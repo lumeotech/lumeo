@@ -9,3 +9,6 @@ next-env.d.ts
 _source/
 npm-debug.log*
 .claude/
+
+.vercel
+.env*
