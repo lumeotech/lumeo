@@ -1,5 +1,6 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
+import { IconTile, SiteFooter, SiteNav } from "@/components/Chrome";
 import FormatPicker from "@/components/FormatPicker";
 
 type Shape = CSSProperties;
@@ -38,149 +39,205 @@ const KITS: Kit[] = [
   },
 ];
 
-const STEPS = [
-  { n: "01", title: "Build your brand kit", body: "Upload the logo as SVG or PNG. Choose up to four colors and one or two typefaces. Done once per project." },
-  { n: "02", title: "Pick a format", body: "Choose where the visual is going. Lumeo sets the size, the safe area and the text limits for that placement." },
-  { n: "03", title: "Write one sentence", body: "Type what you are announcing. You get several layouts in your brand, ready to download and post." },
+const SAMPLE = { ground: "#3A1D5C", accent: "#F2C4E0", text: "#FFE9C7" };
+
+/** Small illustrations for the three steps (sample kit, not real output). */
+function KitCard() {
+  return (
+    <div className="mini-card">
+      <span className="mini-label mono">brand kit · sample</span>
+      <div className="mini-kit">
+        <span className="mini-logo">S</span>
+        <div className="mini-swatches">
+          {Object.values(SAMPLE).map((c) => <span key={c} style={{ background: c }} title={c} />)}
+        </div>
+      </div>
+      <div className="mini-type">
+        <span className="display">Aa</span>
+        <span>Aa</span>
+        <span className="mono mini-values">{Object.values(SAMPLE).join("  ")}</span>
+      </div>
+    </div>
+  );
+}
+
+function FormatsCard() {
+  return (
+    <div className="mini-card mini-formats">
+      <span className="mini-label mono">formats</span>
+      <div className="mini-frames">
+        <span style={{ aspectRatio: "3 / 1", width: "100%" }}><i className="mono">3:1</i></span>
+        <span style={{ aspectRatio: "16 / 9", width: "62%" }}><i className="mono">16:9</i></span>
+        <span style={{ aspectRatio: "1 / 1", width: "34%" }}><i className="mono">1:1</i></span>
+      </div>
+    </div>
+  );
+}
+
+function SentenceCard() {
+  return (
+    <div className="mini-card">
+      <span className="mini-label mono">one sentence</span>
+      <div className="mini-input">Dev burn 03: 1,000,000 $SMPL<span className="caret" aria-hidden="true" /></div>
+      <div className="mini-outs">
+        {[SAMPLE.ground, SAMPLE.accent, SAMPLE.text].map((bg, i) => (
+          <span key={bg} style={{ background: bg, color: i === 0 ? SAMPLE.text : SAMPLE.ground }}>Dev burn 03</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const STEPS: { n: string; tag: string; title: string; body: string; art: ReactNode }[] = [
+  { n: "01", tag: "Once per project", title: "Build your brand kit", body: "Upload the logo as SVG or PNG. Choose up to four colors and one or two typefaces. Done once per project.", art: <KitCard /> },
+  { n: "02", tag: "Per placement", title: "Pick a format", body: "Choose where the visual is going. Lumeo sets the size, the safe area and the text limits for that placement.", art: <FormatsCard /> },
+  { n: "03", tag: "Every post", title: "Write one sentence", body: "Type what you are announcing. You get several layouts in your brand, ready to download and post.", art: <SentenceCard /> },
 ];
 
 const FIXED = ["Logo file, proportions and clear space", "Exact color values from the kit", "Typeface, weights and casing", "Size and safe area of the format"];
 const CHANGES = ["Headline and numbers you typed", "Layout and composition", "Generated background or scene", "Which kit color leads"];
 
 const STATUS = [
-  { when: "Building now", now: true, title: "Brand kit and static images.", body: "Kit editor, built-in formats, PNG download." },
-  { when: "Planned next", now: false, title: "Short announcement video.", body: "The same kit applied to clips of a few seconds." },
-  { when: "Planned later", now: false, title: "API and external compute.", body: "Generate from your own tools, with jobs able to run on outside GPU networks." },
+  { when: "Building now", tone: "tag-purple", title: "Brand kit and static images.", body: "Kit editor, built-in formats, PNG download." },
+  { when: "Planned next", tone: "tag-peach", title: "Short announcement video.", body: "The same kit applied to clips of a few seconds." },
+  { when: "Planned later", tone: "tag-grey", title: "API and external compute.", body: "Generate from your own tools, with jobs able to run on outside GPU networks." },
+];
+
+const CHIPS = [
+  { label: "X banner", color: "#FFB627" },
+  { label: "Post image", color: "#FF6B35" },
+  { label: "Square post", color: "#E0348C" },
+  { label: "DEX header", color: "#7B3FE4" },
 ];
 
 export default function Home() {
   return (
-    <div className="page">
-      <div style={{ position: "relative" }}>
-        <span aria-hidden="true" className="glow" />
-        <header className="wrap site-header">
-          <a href="#top" className="brand">
-            <img src="/lumeo-icon.svg" alt="" width={30} height={30} />
-            lumeo
-          </a>
-          <nav className="site-nav">
-            <a href="#how">How it works</a>
-            <a href="#outputs">Formats</a>
-            <a href="#status">Status</a>
-            <Link href="/docs" className="pill-dark">Docs</Link>
-          </nav>
-        </header>
+    <div className="page" id="top">
+      <SiteNav
+        links={[{ href: "#how", label: "How it works" }, { href: "#outputs", label: "Formats" }, { href: "#status", label: "Status" }]}
+        cta={{ href: "/docs", label: "Docs" }}
+      />
 
-        <section id="top" className="wrap hero">
-          <span className="eyebrow">Visual studio for token projects · in development</span>
-          <h1>One brand.<br /><span className="grad">Every visual.</span></h1>
-          <div className="hero-row">
-            <p>Upload your logo, set your colors and type once. Lumeo turns one sentence into banners, post images and headers that all look like they came from the same team.</p>
-            <div className="btns">
-              <Link href="/docs" className="btn gradbg">Read the docs</Link>
-              <a href="#how" className="btn btn-outline">See how it works</a>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <section className="wrap kits">
-        {KITS.map((k) => (
-          <div className="kit" key={k.id}>
-            <div className="kit-meta"><b>{k.id}</b><span>{k.desc}</span><span>one logo, three colors, one typeface</span></div>
-            <div className="kit-row">
-              {k.tiles.map((t) => (
-                <div key={t.label} className="tile" style={{ flex: `0 0 ${t.w}px`, background: t.bg, color: t.fg }}>
-                  {t.shapes.map((s, i) => <span key={i} aria-hidden="true" className="shape" style={{ ...s, position: "absolute" }} />)}
-                  <span className="tile-label">{t.label}</span>
-                  <span className="tile-head" style={{ fontSize: t.size }}>{t.head[0]}<br />{t.head[1]}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        ))}
-        <p className="note">Illustrations with made-up sample kits, not real projects. Read each row left to right: three formats, the same brand.</p>
+      <section className="hero">
+        <span className="tag tag-purple">Visual studio for token projects · in development</span>
+        <h1>
+          One <IconTile size="inline" /> brand.<br />
+          <span className="grad">Every visual.</span>
+        </h1>
+        <div className="chips">
+          {CHIPS.map((c) => (
+            <a key={c.label} href="#outputs" className="chip">
+              <span className="chip-swatch" style={{ background: c.color }} aria-hidden="true" />
+              {c.label}
+            </a>
+          ))}
+        </div>
+        <p className="hero-lede">Upload your logo, set your colors and type once. Lumeo turns one sentence into banners, post images and headers that all look like they came from the same team.</p>
+        <div className="btns">
+          <Link href="/docs" className="pill pill-grad">Read the docs</Link>
+          <a href="#how" className="pill pill-outline">See how it works</a>
+        </div>
       </section>
 
-      <section className="dark-band">
-        <div className="wrap">
+      <section className="shell">
+        <div className="panel-xl panel-cream showcase">
+          {KITS.map((k) => (
+            <div className="kit" key={k.id}>
+              <div className="kit-meta"><span className="tag tag-white">{k.id}</span><span>{k.desc}</span><span>one logo, three colors, one typeface</span></div>
+              <div className="kit-row">
+                {k.tiles.map((t) => (
+                  <div key={t.label} className="tile" style={{ flex: `0 0 ${t.w}px`, background: t.bg, color: t.fg }}>
+                    {t.shapes.map((s, i) => <span key={i} aria-hidden="true" className="shape" style={{ ...s, position: "absolute" }} />)}
+                    <span className="tile-label">{t.label}</span>
+                    <span className="tile-head" style={{ fontSize: t.size }}>{t.head[0]}<br />{t.head[1]}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+          <p className="note">Illustrations with made-up sample kits, not real projects. Read each row left to right: three formats, the same brand.</p>
+        </div>
+      </section>
+
+      <section className="shell">
+        <div className="panel-xl panel-lavender problem">
+          <span className="tag tag-white">The problem</span>
           <h2>General generators forget your logo by the second image.</h2>
           <p>A token project posts a new visual almost every day: a burn, a listing, a release. Each one has to look like the last. Lumeo keeps the logo, colors and type fixed and changes only what the announcement needs.</p>
         </div>
       </section>
 
-      <section id="how" className="wrap how">
-        <h2 className="h2">How it works</h2>
-        <div className="steps">
+      <section id="how" className="shell section">
+        <h2 className="h2-center">How it works</h2>
+        <div className="rows">
           {STEPS.map((s) => (
-            <div className="step" key={s.n}>
-              <span className="step-num grad">{s.n}</span>
-              <h3>{s.title}</h3>
-              <p>{s.body}</p>
+            <div className="step-row" key={s.n}>
+              <div className="row-art">{s.art}</div>
+              <div className="row-text">
+                <span className="tag tag-purple">{s.tag}</span>
+                <span className="step-num grad">{s.n}</span>
+                <h3>{s.title}</h3>
+                <p>{s.body}</p>
+              </div>
             </div>
           ))}
         </div>
       </section>
 
-      <section id="outputs" className="wrap outputs">
-        <div className="stack-12">
-          <h2 className="h2">Formats built in</h2>
-          <p className="lede">Pick one to see its frame. The kit stays the same in every format.</p>
+      <section id="outputs" className="shell section">
+        <div className="panel-xl panel-cream">
+          <div className="section-head">
+            <span className="tag tag-white">In development</span>
+            <h2 className="h2-left">Formats built in</h2>
+            <p className="lede">Pick one to see its frame. The kit stays the same in every format.</p>
+          </div>
+          <FormatPicker />
         </div>
-        <FormatPicker />
       </section>
 
-      <section className="lock">
-        <div className="wrap">
-          <div className="stack-12" style={{ gap: 14 }}>
-            <h2 className="h2">The model never draws your logo.</h2>
+      <section className="shell section">
+        <div className="panel-xl panel-peach lock">
+          <div className="section-head">
+            <span className="tag tag-white">Brand lock</span>
+            <h2 className="h2-left">The model never draws your logo.</h2>
             <p className="lede">Logo, color and type are placed by the layout engine from the kit you saved. They are not generated, so they cannot drift.</p>
           </div>
           <div className="cols">
-            <div className="col">
-              <h3 style={{ color: "var(--purple)" }}>Stays fixed</h3>
+            <div className="card">
+              <h3 className="card-title" style={{ color: "var(--purple)" }}>Stays fixed</h3>
               <ul>{FIXED.map((x) => <li key={x}>{x}</li>)}</ul>
             </div>
-            <div className="col">
-              <h3 style={{ color: "var(--muted)" }}>Changes each time</h3>
+            <div className="card">
+              <h3 className="card-title" style={{ color: "var(--muted)" }}>Changes each time</h3>
               <ul>{CHANGES.map((x) => <li key={x}>{x}</li>)}</ul>
             </div>
           </div>
         </div>
       </section>
 
-      <section id="status" className="wrap status">
-        <div className="stack-12">
-          <h2 className="h2">Where Lumeo stands</h2>
-          <p className="lede">Nothing on this list is live yet. This page changes as each part ships.</p>
-        </div>
+      <section id="status" className="shell section">
+        <h2 className="h2-center">Where Lumeo stands</h2>
+        <p className="lede center">Nothing on this list is live yet. This page changes as each part ships.</p>
         <div className="status-list">
           {STATUS.map((s) => (
             <div className="status-row" key={s.when}>
-              <span className={`when${s.now ? " now" : ""}`}>{s.when}</span>
+              <span className={`tag ${s.tone}`}>{s.when}</span>
               <span className="what"><strong>{s.title}</strong> <span>{s.body}</span></span>
             </div>
           ))}
         </div>
       </section>
 
-      <section className="wrap credits">
-        <div className="credits-card gradbg">
-          <div>
-            <h2>Credits run on $LUMEO.</h2>
-            <p>Each generation costs credits, paid in $LUMEO. Holders get a free daily allowance. Prices and tiers will be published before the studio opens.</p>
-          </div>
-          <Link href="/docs#credits">How credits work</Link>
+      <section className="shell section">
+        <div className="panel-xl gradbg credits">
+          <span className="tag tag-white">Not final</span>
+          <h2>Credits run on $LUMEO.</h2>
+          <p>Each generation costs credits, paid in $LUMEO. Holders get a free daily allowance. Prices and tiers will be published before the studio opens.</p>
+          <Link href="/docs#credits" className="pill pill-dark">How credits work</Link>
         </div>
       </section>
 
-      <footer className="site-footer">
-        <div className="wrap">
-          <span className="wordmark">lumeo</span>
-          <span className="links"><Link href="/docs">Docs</Link><span>X: [YOUR X HANDLE]</span><span>Contact: [YOUR EMAIL]</span></span>
-          <span className="legal">Lumeo is in development. Nothing on this site is financial advice or an offer to sell tokens.</span>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

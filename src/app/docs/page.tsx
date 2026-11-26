@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import Link from "next/link";
+import { SiteFooter, SiteNav } from "@/components/Chrome";
 
 export const metadata: Metadata = {
   title: "Lumeo docs",
@@ -53,23 +53,15 @@ const s = (t: string) => <strong>{t}</strong>;
 export default function Docs() {
   return (
     <div className="docs">
-      <header className="docs-header">
-        <div className="bar">
-          <Link href="/" className="docs-brand">
-            {/* Logo icon from the kit */}
-            <img src="/lumeo-icon.svg" alt="" width={26} height={26} />
-            lumeo <span className="mono">/ docs</span>
-          </Link>
-          <Link href="/" className="docs-back">Back to site</Link>
-        </div>
-      </header>
+      <SiteNav here="docs" links={[{ href: "/#how", label: "How it works" }, { href: "/#status", label: "Status" }]} cta={{ href: "/", label: "Back to site" }} />
       <div className="docs-body">
         <nav aria-label="Docs sections" className="docs-nav">
           <span className="label">On this page</span>
           {NAV.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
         </nav>
         <main className="docs-main">
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div className="docs-intro">
+            <span className="tag tag-purple">Lumeo is in development</span>
             <h1 className="grad">Technical docs</h1>
             <p className="intro">How Lumeo turns a saved brand kit and one sentence into visuals that stay on-brand.</p>
           </div>
@@ -203,6 +195,7 @@ export default function Docs() {
           </section>
         </main>
       </div>
+      <SiteFooter />
     </div>
   );
 }

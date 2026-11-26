@@ -194,7 +194,7 @@ export default function Studio() {
             <input type="password" autoComplete="off" value={access} onChange={(e) => setAccess(e.target.value)} />
           </label>
         )}
-        <button type="button" className="btn gradbg" disabled={busy} onClick={generate}>
+        <button type="button" className="pill pill-grad" disabled={busy} onClick={generate}>
           {busy ? "Working…" : format.text ? "Generate layouts" : "Make token logos"}
         </button>
         {error && <p role="alert" style={{ margin: 0, color: "#b3261e", fontSize: 14 }}>{error}</p>}
