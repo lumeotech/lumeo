@@ -1,0 +1,55 @@
+import { contrast, isHex } from "./color.ts";
+
+/** A brand kit, as in the docs ("Brand kit"): logo, up to four colors with roles, type and rules. */
+export type ColorRole = "ground" | "accent" | "text" | "extra";
+export type FontKey = "display" | "text" | "mono";
+
+export type Kit = {
+  version: number;
+  name: string;
+  ticker: string;
+  /** The logo stays in the browser (data: URL or a path under /public); it is never sent to a GPU worker. */
+  logo: { src: string; aspect: number };
+  colors: { role: ColorRole; value: string }[];
+  type: { display: FontKey; text: FontKey };
+  rules: { logoClearSpace: number; minTextContrast: number };
+};
+
+export const SAMPLE_KIT: Kit = {
+  version: 3,
+  name: "Sample Project",
+  ticker: "SMPL",
+  logo: { src: "/lumeo-icon.svg", aspect: 1 },
+  colors: [
+    { role: "ground", value: "#3A1D5C" },
+    { role: "accent", value: "#F2C4E0" },
+    { role: "text", value: "#FFE9C7" },
+  ],
+  type: { display: "display", text: "text" },
+  rules: { logoClearSpace: 0.5, minTextContrast: 4.5 },
+};
+
+export const MAX_COLORS = 4;
+
+export const colorOf = (kit: Kit, role: ColorRole) => kit.colors.find((c) => c.role === role)?.value ?? null;
+export const palette = (kit: Kit) => kit.colors.map((c) => c.value.toUpperCase());
+
+/** The palette a generate request may carry: 1 to 4 exact hex values. Throws with a readable message. */
+export function cleanPalette(v: unknown): string[] {
+  if (!Array.isArray(v) || v.length < 1 || v.length > MAX_COLORS || !v.every(isHex)) {
+    throw new Error(`palette: 1 to ${MAX_COLORS} colors like "#3A1D5C"`);
+  }
+  return v.map((c) => c.toUpperCase());
+}
+
+/** Text and ground colors for a layout: the kit's own pair when it passes, else the kit pair with the best contrast. */
+export function textPair(kit: Kit): { text: string; ground: string } {
+  const text = colorOf(kit, "text"), ground = colorOf(kit, "ground");
+  if (text && ground && contrast(text, ground) >= kit.rules.minTextContrast) return { text, ground };
+  let best = { text: kit.colors[0].value, ground: kit.colors[0].value, ratio: 0 };
+  for (const a of kit.colors) for (const b of kit.colors) {
+    const r = contrast(a.value, b.value);
+    if (r > best.ratio) best = { text: a.value, ground: b.value, ratio: r };
+  }
+  return { text: best.text, ground: best.ground };
+}
