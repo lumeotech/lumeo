@@ -150,7 +150,6 @@ export default function Home() {
       {/* credits */}
       <section className="mx-auto max-w-6xl px-6 pt-24">
         <div className={`relative overflow-hidden rounded-3xl px-6 py-14 shadow-sm ring-1 ring-black/5 sm:px-14 ${soft}`}>
-          <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-sunset" />
           <div className="flex flex-wrap items-end justify-between gap-8">
             <div className="max-w-2xl">
               <Badge variant="secondary" className="bg-white font-mono text-[10px] font-normal tracking-wider uppercase ring-1 ring-black/5">Not final</Badge>
