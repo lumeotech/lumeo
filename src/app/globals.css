@@ -259,3 +259,13 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--purple); outlin
   .hero-lede { font-size: 18px; }
   .island-word { font-size: 21px; }
 }
+
+/* ---------- built with (third-party marks, monochrome) ---------- */
+.built { display: flex; flex-direction: column; align-items: center; gap: 22px; }
+.built-title { margin: 0; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.logo-row { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.logo-pill { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center; background: var(--cream); border-radius: 20px; padding: 12px 20px 12px 12px; }
+.logo-mark { grid-row: 1 / 3; width: 40px; height: 40px; padding: 9px; background: var(--white); border-radius: 13px; fill: var(--ink); box-shadow: var(--shadow-sm); }
+.logo-name { font-weight: 600; font-size: 16px; line-height: 1.2; }
+.logo-role { font-size: 11px; color: var(--muted); line-height: 1.2; }
+.note.center { text-align: center; }

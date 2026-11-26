@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
 import { IconTile, SiteFooter, SiteNav } from "@/components/Chrome";
+import BuiltWith from "@/components/BuiltWith";
 import FormatPicker from "@/components/FormatPicker";
 
 type Shape = CSSProperties;
@@ -159,7 +160,9 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="shell">
+      <BuiltWith />
+
+      <section className="shell section">
         <div className="panel-xl panel-lavender problem">
           <span className="tag tag-white">The problem</span>
           <h2>General generators forget your logo by the second image.</h2>
