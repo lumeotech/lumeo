@@ -11,9 +11,9 @@ Next.js (App Router, TypeScript). Routes:
 | `/studio` | Developer preview of the pipeline (not linked from the site, `noindex`) |
 | `POST /api/generate` | Files a background job on GpuNode (or mock), returns at once |
 | `GET /api/generate/{id}` | One short read of the job's state |
-| `GET /api/gpunode/output?u=` | Same-origin pass-through of an GpuNode output image (allowlisted URLs only) |
-| `GET /api/gpunode/status` | Mode, image models and nodes online |
-| `POST /api/gpunode/webhook` | Signed GpuNode job webhook (HMAC-SHA256, 5 min tolerance) |
+| `GET /api/compute/output?u=` | Same-origin pass-through of an GpuNode output image (allowlisted URLs only) |
+| `GET /api/compute/status` | Mode, image models and nodes online |
+| `POST /api/compute/webhook` | Signed GpuNode job webhook (HMAC-SHA256, 5 min tolerance) |
 
 ## Pipeline
 
@@ -35,7 +35,7 @@ The logo never leaves the browser.
 |---|---|
 | `GPUNODE_API_KEY` | Builder key from gpu.invalid/build. Empty → **mock mode** (no GpuNode call, nothing charged, clearly labelled). |
 | `GPUNODE_BASE_URL` | Default `https://gpu.invalid` |
-| `GPUNODE_WEBHOOK_SECRET` | The `whsec_…` shown once when setting the webhook on /build, URL `https://<domain>/api/gpunode/webhook` |
+| `GPUNODE_WEBHOOK_SECRET` | The `whsec_…` shown once when setting the webhook on /build, URL `https://<domain>/api/compute/webhook` |
 | `LUMEO_ACCESS_CODE` | Required for live generation, so only the team can spend the Compute Pass from `/studio` |
 
 `NEXT_PUBLIC_LUMEO_CA` (public) is the $LUMEO contract address shown and copyable in the hero; empty = "Incoming".

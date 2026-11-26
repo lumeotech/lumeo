@@ -3,7 +3,7 @@ import { gpunodeConfig } from "@/lib/gpunode";
 import { verifyGpuNodeSignature } from "@/lib/gpunode-signature";
 
 /**
- * POST /api/gpunode/webhook: GpuNode calls this when a job of Lumeo's builder wallet ends (job.verified, job.failed,
+ * POST /api/compute/webhook: GpuNode calls this when a job of Lumeo's builder wallet ends (job.verified, job.failed,
  * job.disputed, job.refunded) or for a test ping. Set the URL on gpu.invalid/build and put the whsec_… secret it
  * shows in GPUNODE_WEBHOOK_SECRET.
  *

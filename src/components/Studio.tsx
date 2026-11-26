@@ -20,7 +20,6 @@ import { layoutToPng } from "./render";
 
 type Status = {
   mode: "live" | "mock";
-  baseUrl: string;
   webhook: string;
   liveGeneration: string;
   models: { id: string; listedUsdg: number; unit: string; nodesOnline: number }[] | null;
@@ -94,7 +93,7 @@ export default function Studio() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    fetch("/api/gpunode/status").then((r) => r.json()).then(setStatus).catch(() => setStatus(null));
+    fetch("/api/compute/status").then((r) => r.json()).then(setStatus).catch(() => setStatus(null));
     return () => { if (pollRef.current) clearTimeout(pollRef.current); };
   }, []);
 
@@ -280,7 +279,7 @@ export default function Studio() {
             )}
           </div>
           <p className="px-5 pb-4 text-[11px] text-muted-foreground">
-            {jobState?.imageUrl ? "Background: generated on GpuNode." : job?.mode === "live" ? "Background: waiting for the GpuNode job." : "Background: mock scene from your palette (no GPU job)."}
+            {jobState?.imageUrl ? "Background: generated on GPU compute." : job?.mode === "live" ? "Background: waiting for the GPU job." : "Background: mock scene from your palette (no GPU job)."}
           </p>
         </div>
 
@@ -328,11 +327,11 @@ export default function Studio() {
           <div className="space-y-2 rounded-xl bg-white p-3 text-xs shadow-sm ring-1 ring-black/5" role="status">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1.5 font-medium"><CpuIcon className="size-3.5" />Compute</span>
-              <Badge variant="secondary" className={cn("font-mono text-[10px] font-normal", status?.mode === "mock" && "bg-amber-100 text-amber-900")}>{status ? (status.mode === "mock" ? "Mock mode" : "GpuNode live") : "…"}</Badge>
+              <Badge variant="secondary" className={cn("font-mono text-[10px] font-normal", status?.mode === "mock" && "bg-amber-100 text-amber-900")}>{status ? (status.mode === "mock" ? "Mock mode" : "Compute live") : "…"}</Badge>
             </div>
             <p className="text-muted-foreground">
-              {status?.mode === "mock" && "No GpuNode key is set: no GPU job is filed and nothing is charged."}
-              {status?.mode === "live" && `GpuNode at ${status.baseUrl.replace(/^https?:\/\//, "")}. ${status.liveGeneration}.`}
+              {status?.mode === "mock" && "No compute key is set: no GPU job is filed and nothing is charged."}
+              {status?.mode === "live" && `Compute is connected. ${status.liveGeneration}.`}
               {status?.models && ` ${model.toUpperCase()} nodes online: ${modelInfo?.nodesOnline ?? 0}.`}
             </p>
             {job?.job && (
@@ -343,7 +342,7 @@ export default function Studio() {
             {job?.mode === "live" && job.id && (
               <p className="font-mono text-[10px]">Job {job.id.slice(0, 10)}… {jobState?.status ?? job.status}{jobState?.note ? ` (${jobState.note})` : ""}</p>
             )}
-            {waitingForImage && !busy && <p className="text-muted-foreground">No image yet. The job keeps running on GpuNode.</p>}
+            {waitingForImage && !busy && <p className="text-muted-foreground">No image yet. The job keeps running.</p>}
           </div>
 
           {sel && (

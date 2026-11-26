@@ -14,7 +14,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
   const { id } = await ctx.params;
   if (/^mock_\d+$/.test(id)) return json({ mode: "mock", id, status: "verified", done: true, imageUrl: null });
   if (!isJobId(id)) return json({ error: "unknown job id" }, 404);
-  if (gpunodeConfig().mode !== "live") return json({ error: "mock mode: there are no GpuNode jobs to read" }, 404);
+  if (gpunodeConfig().mode !== "live") return json({ error: "mock mode: there are no compute jobs to read" }, 404);
   try {
     const j = await getJob(id);
     const out = j.output_url ? allowedOutputUrl(j.output_url) : null;
@@ -25,12 +25,12 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
       status: j.status,
       done: ENDED.includes(j.status),
       // "verifying": a node answered and a spot-check is running; the image can already be shown.
-      imageUrl: out && showable ? `/api/gpunode/output?u=${encodeURIComponent(out.toString())}` : null,
+      imageUrl: out && showable ? `/api/compute/output?u=${encodeURIComponent(out.toString())}` : null,
       note: j.note,
       priceUsdg: j.credits ? Number(j.credits) / 1e6 : null,
     });
   } catch (e) {
-    if (e instanceof GpuNodeError) return json({ error: `GpuNode: ${e.message}` }, e.status === 404 ? 404 : 502);
-    return json({ error: "could not reach GpuNode" }, 502);
+    if (e instanceof GpuNodeError) return json({ error: `compute: ${e.message}` }, e.status === 404 ? 404 : 502);
+    return json({ error: "could not reach compute" }, 502);
   }
 }

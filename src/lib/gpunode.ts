@@ -98,7 +98,7 @@ export function listModels() {
 }
 
 /**
- * Whether an output URL may be fetched through /api/gpunode/output: GpuNode's own outputs path on the configured base,
+ * Whether an output URL may be fetched through /api/compute/output: GpuNode's own outputs path on the configured base,
  * or a public Vercel Blob file (where GpuNode stores outputs in production). Anything else is refused, so the proxy
  * can't be pointed at arbitrary hosts.
  */

@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
   if (cfg.mode === "mock") {
     return json({
       mode: "mock", id: `mock_${seed}`, status: "verified", parsed, seed, job,
-      note: "Mock mode: GPUNODE_API_KEY is not set, so no GpuNode job was filed and nothing was charged.",
+      note: "Mock mode: GPUNODE_API_KEY is not set, so no GPU job was filed and nothing was charged.",
     });
   }
   if (!cfg.accessCode) return json({ error: "Live generation is off: set LUMEO_ACCESS_CODE so only the team can spend the Compute Pass." }, 503);
@@ -67,9 +67,9 @@ export async function POST(req: NextRequest) {
     if (e instanceof GpuNodeError) {
       // 402: the Compute Pass is empty or the key's cap is reached. A 401 from GpuNode is our key's problem, not the caller's.
       const status = e.status === 402 ? 402 : e.status === 400 ? 400 : 502;
-      return json({ error: `GpuNode: ${e.message}` }, status);
+      return json({ error: `compute: ${e.message}` }, status);
     }
     console.error("[generate]", e);
-    return json({ error: "could not reach GpuNode" }, 502);
+    return json({ error: "could not reach compute" }, 502);
   }
 }

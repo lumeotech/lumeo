@@ -1,14 +1,13 @@
 import { NextResponse } from "next/server";
 import { gpunodeConfig, listModels } from "@/lib/gpunode";
 
-/** GET /api/gpunode/status: which mode runs, and the image models GpuNode lists with how many nodes offer them now. */
+/** GET /api/compute/status: which mode runs, and the image models GpuNode lists with how many nodes offer them now. */
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   const cfg = gpunodeConfig();
   const base = {
     mode: cfg.mode,
-    baseUrl: cfg.baseUrl,
     webhook: cfg.webhookSecret ? "configured" : "not configured",
     liveGeneration: cfg.mode === "mock" ? "mock" : cfg.accessCode ? "needs access code" : "off: LUMEO_ACCESS_CODE not set",
   };
@@ -20,6 +19,6 @@ export async function GET() {
       .map((x) => ({ id: x.id, listedUsdg: x.gpunode.listed_usdg, unit: x.gpunode.unit, nodesOnline: x.gpunode.nodes_online }));
     return NextResponse.json({ ...base, models }, { headers });
   } catch {
-    return NextResponse.json({ ...base, models: null, error: "could not read GpuNode models" }, { headers });
+    return NextResponse.json({ ...base, models: null, error: "could not read the model list" }, { headers });
   }
 }
