@@ -16,14 +16,14 @@ export type Kit = {
 };
 
 export const SAMPLE_KIT: Kit = {
-  version: 3,
-  name: "Sample Project",
-  ticker: "SMPL",
+  version: 1,
+  name: "Lumeo",
+  ticker: "LUMEO",
   logo: { src: "/lumeo-icon.svg", aspect: 1 },
   colors: [
-    { role: "ground", value: "#3A1D5C" },
-    { role: "accent", value: "#F2C4E0" },
-    { role: "text", value: "#FFE9C7" },
+    { role: "ground", value: "#0B0A0A" },
+    { role: "accent", value: "#FF6B35" },
+    { role: "text", value: "#F4F1EA" },
   ],
   type: { display: "display", text: "text" },
   rules: { logoClearSpace: 0.5, minTextContrast: 4.5 },

@@ -75,12 +75,12 @@ function ColorRow({ role, value, onChange, onRemove }: { role: ColorRole; value:
 
 export default function Studio() {
   const [status, setStatus] = useState<Status | null>(null);
-  const [colors, setColors] = useState<string[]>([...SAMPLE_KIT.colors.map((c) => c.value), "#FFFFFF"]);
+  const [colors, setColors] = useState<string[]>([...SAMPLE_KIT.colors.map((c) => c.value), "#7B3FE4"]);
   const [useExtra, setUseExtra] = useState(false);
   const [logo, setLogo] = useState({ ...SAMPLE_KIT.logo, name: "lumeo-icon.svg" });
   const [formatId, setFormatId] = useState<FormatId>("post-16x9");
   const [model, setModel] = useState<"sdxl" | "sd15">("sdxl");
-  const [text, setText] = useState("Dev burn 03: 1,000,000 $SMPL");
+  const [text, setText] = useState("The docs are live: how Lumeo keeps one brand");
   const [access, setAccess] = useState("");
   const [guides, setGuides] = useState(false);
   const [busy, setBusy] = useState(false);

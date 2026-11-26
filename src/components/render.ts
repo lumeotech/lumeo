@@ -52,6 +52,18 @@ export async function layoutToPng(l: Layout, logoSrc: string, bg: Background): P
   };
   const gradient = (x: GradientLayer) => {
     const r = x.rect;
+    if (x.dir === "r") {
+      // An ellipse filling the rect, like SVG radialGradient in objectBoundingBox units.
+      ctx.save();
+      ctx.translate(r.x + r.w / 2, r.y + r.h / 2);
+      ctx.scale(r.w / 2, r.h / 2);
+      const rg = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      for (const [o, a] of x.stops) rg.addColorStop(o, rgba(x.color, a));
+      ctx.fillStyle = rg;
+      ctx.fillRect(-1, -1, 2, 2);
+      ctx.restore();
+      return;
+    }
     const g = x.dir === "x" ? ctx.createLinearGradient(r.x, 0, r.x + r.w, 0) : ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
     for (const [o, a] of x.stops) g.addColorStop(o, rgba(x.color, a));
     ctx.fillStyle = g;

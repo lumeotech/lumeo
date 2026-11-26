@@ -8,7 +8,7 @@ import { FORMATS } from "@/lib/formats";
 import { palette } from "@/lib/kit";
 import { planLayouts } from "@/lib/layout";
 import { parseAnnouncement } from "@/lib/parse";
-import { SAMPLE_KITS } from "@/lib/samples";
+import { SAMPLE_POSTS } from "@/lib/samples";
 import { cn } from "@/lib/utils";
 import LayoutSvg from "./LayoutSvg";
 
@@ -19,9 +19,9 @@ export default function FormatPicker() {
   const [picked, setPicked] = useState(0);
   const [guides, setGuides] = useState(true);
   const f = FORMATS[picked];
-  const kit = SAMPLE_KITS[0];
+  const kit = SAMPLE_POSTS[0];
   const layout = useMemo(() => {
-    const p = f.text ? parseAnnouncement(f.id === "dex-header" ? "SAMPLE · $SMPL" : f.sample) : null;
+    const p = f.text ? parseAnnouncement(f.sample) : null;
     return planLayouts(kit, f, p, 3)[0];
   }, [f, kit]);
   const pct = (v: number) => `${Math.round(v * 100)}%`;

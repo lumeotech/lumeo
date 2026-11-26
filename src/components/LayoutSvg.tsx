@@ -17,6 +17,9 @@ function Paint({ x, id }: { x: Layer; id: string }) {
 }
 
 function Grad({ x, id }: { x: GradientLayer; id: string }) {
+  if (x.dir === "r") {
+    return <radialGradient id={id}>{x.stops.map(([o, a], i) => <stop key={i} offset={o} stopColor={x.color} stopOpacity={a} />)}</radialGradient>;
+  }
   return (
     <linearGradient id={id} x1="0" y1="0" x2={x.dir === "x" ? "1" : "0"} y2={x.dir === "y" ? "1" : "0"}>
       {x.stops.map(([o, a], i) => <stop key={i} offset={o} stopColor={x.color} stopOpacity={a} />)}

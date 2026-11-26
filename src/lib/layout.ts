@@ -27,7 +27,7 @@ export type TextBlock = {
   box: Rect;
 };
 /** A gradient of one color whose opacity changes along x or y; `stops` are [offset 0..1, opacity 0..1]. */
-export type GradientLayer = { type: "gradient"; rect: Rect; color: string; dir: "x" | "y"; stops: [number, number][] };
+export type GradientLayer = { type: "gradient"; rect: Rect; color: string; dir: "x" | "y" | "r"; stops: [number, number][] };
 export type Layer =
   | { type: "background" }
   | { type: "fill"; shape: "rect" | "circle"; rect: Rect; color: string; opacity: number; radius: number }
@@ -314,19 +314,19 @@ export function planLayouts(kit: Kit, f: Format, p: Parsed | null, seed: number)
 // ---- mock background -------------------------------------------------------------------------------------------
 
 /**
- * Mock mode only: a calm seeded scene from the kit palette standing in for the GPU result: the ground color, a wash of
- * the accent from one side and two large soft shapes.
+ * Mock mode only: a calm seeded scene from the kit palette standing in for the GPU result: the ground color lit by two
+ * soft radial glows (accent, then the extra or text color) that fade to nothing, so no shape edge is ever visible.
  */
 export function mockBackground(palette: string[], W: number, H: number, seed: number): Layer[] {
   let s = seed >>> 0 || 1;
   const rnd = () => ((s = (Math.imul(s ^ (s >>> 15), 2246822507) + 0x9e3779b9) >>> 0) / 4294967296);
-  const ground = palette[0], accent = palette[1] ?? palette[0], light = palette[2] ?? accent;
+  const ground = palette[0], accent = palette[1] ?? palette[0], second = palette[3] ?? palette[2] ?? accent;
   const big = Math.max(W, H);
-  const d1 = big * (0.7 + rnd() * 0.25), d2 = big * (0.3 + rnd() * 0.2);
+  const glow = (cx: number, cy: number, d: number): Rect => ({ x: cx - d / 2, y: cy - d / 2, w: d, h: d });
+  const d1 = big * (1.1 + rnd() * 0.2), d2 = big * (0.9 + rnd() * 0.2);
   return [
     { type: "fill", shape: "rect", rect: { x: 0, y: 0, w: W, h: H }, color: ground, opacity: 1, radius: 0 },
-    { type: "gradient", rect: { x: 0, y: 0, w: W, h: H }, color: accent, dir: "x", stops: [[0, 0], [0.45, 0], [1, 0.55]] },
-    { type: "fill", shape: "circle", rect: { x: W * (0.55 + rnd() * 0.2), y: H * (rnd() * 0.6) - d1 / 2, w: d1, h: d1 }, color: accent, opacity: 0.45, radius: 0 },
-    { type: "fill", shape: "circle", rect: { x: W * (0.6 + rnd() * 0.3) - d2 / 2, y: H * (0.5 + rnd() * 0.4) - d2 / 2, w: d2, h: d2 }, color: light, opacity: 0.35, radius: 0 },
+    { type: "gradient", rect: glow(W * (0.85 + rnd() * 0.15), H * (rnd() * 0.3), d1), color: accent, dir: "r", stops: [[0, 0.75], [0.35, 0.32], [0.7, 0.08], [1, 0]] },
+    { type: "gradient", rect: glow(W * (0.55 + rnd() * 0.2), H * (0.95 + rnd() * 0.15), d2), color: second, dir: "r", stops: [[0, 0.6], [0.4, 0.22], [0.75, 0.05], [1, 0]] },
   ];
 }

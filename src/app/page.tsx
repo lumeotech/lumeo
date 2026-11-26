@@ -70,7 +70,7 @@ export default function Home() {
 
       <section className="mx-auto max-w-6xl px-4 sm:px-6">
         <KitCanvas />
-        <p className="mt-3 text-center text-xs text-muted-foreground">Made-up sample kits, not real projects. Logo and text are placed by the layout engine; the backgrounds here are mock scenes, not GPU output.</p>
+        <p className="mt-3 text-center text-xs text-muted-foreground">Sample posts made with Lumeo's own brand kit. Logo and text are placed by the layout engine; the backgrounds here are mock gradients, not GPU output.</p>
       </section>
 
       <ComputeStack />

@@ -26,28 +26,28 @@ export type Format = {
 export const FORMATS: Format[] = [
   {
     id: "x-banner", name: "X banner", size: "1500 × 500", ratio: "3 / 1", frameW: "100%",
-    sample: "Compute that pays its own way.", use: "Profile header. Text is kept clear of the avatar corner.",
+    sample: "One brand. Every visual.", use: "Profile header. Text is kept clear of the avatar corner.",
     // The avatar overlaps the lower left on X profiles, so the bottom-left quarter is kept clear.
     width: 1500, height: 500, safe: { top: 0.1, right: 0.06, bottom: 0.12, left: 0.3 }, maxChars: 48, text: true,
   },
   {
     id: "post-16x9", name: "Post image", size: "16:9", ratio: "16 / 9", frameW: "82%",
-    sample: "Dev burn 03: 1,000,000 $SMPL", use: "Announcements in the feed: burns, releases, listings, recaps.",
+    sample: "The docs are live: how Lumeo keeps one brand", use: "Announcements in the feed: burns, releases, listings, recaps.",
     width: 1600, height: 900, safe: { top: 0.08, right: 0.06, bottom: 0.08, left: 0.06 }, maxChars: 64, text: true,
   },
   {
     id: "square", name: "Square post", size: "1:1", ratio: "1 / 1", frameW: "48%",
-    sample: "Node client is out.", use: "Feeds that crop to a square, and quote cards.",
+    sample: "$LUMEO: CA incoming", use: "Feeds that crop to a square, and quote cards.",
     width: 1080, height: 1080, safe: { top: 0.08, right: 0.08, bottom: 0.08, left: 0.08 }, maxChars: 48, text: true,
   },
   {
     id: "dex-header", name: "DEX page header", size: "3:1", ratio: "3 / 1", frameW: "100%",
-    sample: "SAMPLE · $SMPL", use: "Wide header for a token page on a DEX tracker.",
+    sample: "LUMEO · $LUMEO", use: "Wide header for a token page on a DEX tracker.",
     width: 1500, height: 500, safe: { top: 0.12, right: 0.08, bottom: 0.12, left: 0.08 }, maxChars: 32, text: true,
   },
   {
     id: "token-logo", name: "Token logo", size: "1:1", ratio: "1 / 1", frameW: "38%",
-    sample: "$SMPL", use: "Square mark for token lists and trackers, exported on a solid ground.",
+    sample: "$LUMEO", use: "Square mark for token lists and trackers, exported on a solid ground.",
     width: 1024, height: 1024, safe: { top: 0.16, right: 0.16, bottom: 0.16, left: 0.16 }, maxChars: 0, text: false,
   },
 ];

@@ -8,7 +8,7 @@ import { formatById, type FormatId } from "@/lib/formats";
 import { palette } from "@/lib/kit";
 import { planLayouts, type Layout, type Variant } from "@/lib/layout";
 import { parseAnnouncement } from "@/lib/parse";
-import { SAMPLE_KITS, SAMPLE_LINES } from "@/lib/samples";
+import { SAMPLE_POSTS } from "@/lib/samples";
 import { cn } from "@/lib/utils";
 import LayoutSvg from "./LayoutSvg";
 
@@ -35,14 +35,15 @@ function layerRows(l: Layout) {
 
 /**
  * The hero's preview: a design-tool style canvas (layers, canvas, properties) showing real output of the layout
- * engine for three made-up sample kits. Backgrounds are the mock scene, as labelled.
+ * engine for Lumeo's own brand kit, in three sample posts that each lead with a different kit color. Backgrounds
+ * are the mock scene, as labelled.
  */
 export default function KitCanvas() {
-  const [kitId, setKitId] = useState(SAMPLE_KITS[0].id);
+  const [kitId, setKitId] = useState(SAMPLE_POSTS[0].id);
   const [selected, setSelected] = useState(0);
-  const kit = SAMPLE_KITS.find((k) => k.id === kitId)!;
+  const kit = SAMPLE_POSTS.find((k) => k.id === kitId)!;
   const frames = useMemo(() => {
-    const p = parseAnnouncement(SAMPLE_LINES[kit.id]);
+    const p = parseAnnouncement(kit.line);
     return FRAMES.map((fr) => {
       const f = formatById(fr.format)!;
       const all = planLayouts(kit, f, p, 7);
@@ -76,17 +77,15 @@ export default function KitCanvas() {
           <span className="font-medium">{kit.name}</span>
           <span className="text-muted-foreground">/ Brand kit v{kit.version}</span>
         </div>
-        <ToggleGroup type="single" size="sm" variant="outline" value={kitId} onValueChange={(v) => v && setKitId(v)} aria-label="Sample kit">
-          {SAMPLE_KITS.map((k) => (
+        <ToggleGroup type="single" size="sm" variant="outline" value={kitId} onValueChange={(v) => v && setKitId(v)} aria-label="Sample post">
+          {SAMPLE_POSTS.map((k) => (
             <ToggleGroupItem key={k.id} value={k.id} className="gap-1.5 px-2.5 text-xs">
-              <span className="flex -space-x-1">
-                {k.colors.map((c) => <span key={c.value} className="size-2.5 rounded-full ring-1 ring-white" style={{ background: c.value }} />)}
-              </span>
-              <span className="hidden sm:inline">{k.label}</span><span className="sm:hidden">{k.label.replace("Sample ", "")}</span>
+              <span className="size-2.5 rounded-full shadow-[inset_0_0_0_1px_rgba(0,0,0,0.12)]" style={{ background: k.colors[0].value }} />
+              {k.label}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <Badge variant="secondary" className="font-mono text-[10px] font-normal">Preview · sample kits · mock backgrounds</Badge>
+        <Badge variant="secondary" className="font-mono text-[10px] font-normal">Preview · Lumeo kit · mock backgrounds</Badge>
       </div>
 
       <div className="grid lg:grid-cols-[200px_1fr_232px]">
