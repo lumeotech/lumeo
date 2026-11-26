@@ -1,0 +1,91 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { CheckIcon, CopyIcon } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+export type DocNavGroup = { title: string; items: { id: string; label: string }[] };
+
+/** Watches which section is on screen, for the sidebar and the "On this page" list. */
+function useActive(ids: string[]) {
+  const [active, setActive] = useState(ids[0]);
+  useEffect(() => {
+    const els = ids.map((id) => document.getElementById(id)).filter(Boolean) as HTMLElement[];
+    const io = new IntersectionObserver(
+      (entries) => {
+        const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (vis[0]) setActive(vis[0].target.id);
+      },
+      { rootMargin: "-90px 0px -65% 0px" },
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [ids]);
+  return active;
+}
+
+export function DocsSidebar({ groups, onNavigate }: { groups: DocNavGroup[]; onNavigate?: () => void }) {
+  const active = useActive(groups.flatMap((g) => g.items.map((i) => i.id)));
+  return (
+    <nav aria-label="Docs" className="space-y-6 text-sm">
+      {groups.map((g) => (
+        <div key={g.title} className="space-y-1">
+          <p className="px-3 pb-1 text-xs font-semibold text-foreground">{g.title}</p>
+          {g.items.map((it) => (
+            <a
+              key={it.id}
+              href={`#${it.id}`}
+              onClick={onNavigate}
+              className={cn("block rounded-md px-3 py-1.5 transition-colors", active === it.id ? "bg-neutral-100 font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}
+            >
+              {it.label}
+            </a>
+          ))}
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+export function DocsToc({ items }: { items: { id: string; label: string }[] }) {
+  const active = useActive(items.map((i) => i.id));
+  return (
+    <nav aria-label="On this page" className="space-y-2 text-sm">
+      <p className="text-xs font-semibold">On this page</p>
+      <ul className="space-y-1.5">
+        {items.map((it) => (
+          <li key={it.id}>
+            <a href={`#${it.id}`} className={cn("block transition-colors", active === it.id ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}>{it.label}</a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+export function CodeBlock({ code, label }: { code: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      toast.success(`${label} copied`);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      toast.error("Could not copy");
+    }
+  }
+  return (
+    <div className="overflow-hidden rounded-xl bg-neutral-950 shadow-sm">
+      <div className="flex items-center justify-between px-4 py-2">
+        <span className="font-mono text-[11px] text-neutral-400">{label}</span>
+        <Button size="icon" variant="ghost" onClick={copy} aria-label={`Copy ${label}`} className="size-7 text-neutral-400 hover:bg-white/10 hover:text-white">
+          {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+        </Button>
+      </div>
+      <pre className="scrollbar-thin overflow-x-auto px-4 pb-4 font-mono text-[13px] leading-relaxed text-neutral-100"><code>{code}</code></pre>
+    </div>
+  );
+}

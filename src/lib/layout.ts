@@ -26,9 +26,12 @@ export type TextBlock = {
   lines: Line[];
   box: Rect;
 };
+/** A gradient of one color whose opacity changes along x or y; `stops` are [offset 0..1, opacity 0..1]. */
+export type GradientLayer = { type: "gradient"; rect: Rect; color: string; dir: "x" | "y"; stops: [number, number][] };
 export type Layer =
   | { type: "background" }
   | { type: "fill"; shape: "rect" | "circle"; rect: Rect; color: string; opacity: number; radius: number }
+  | GradientLayer
   | { type: "logo"; rect: Rect }
   | { type: "text"; block: TextBlock };
 export type Check = { name: string; pass: boolean; detail: string; onFail: "discard" | "re-plan" | "scrim" };
@@ -82,14 +85,21 @@ export function wrap(text: string, size: number, maxW: number, font: FontKey, ls
   return lines;
 }
 
-/** Largest size from `start` down to `min` at which the text wraps into `maxLines` lines inside the box. */
+/**
+ * Largest size from `start` down to `min` at which the text wraps into `maxLines` lines inside the box. A wrap that
+ * leaves one short word alone on the last line ("Dev burn / 03") is skipped while a smaller size still avoids it.
+ */
 export function fit(text: string, box: { w: number; h: number }, o: { start: number; min: number; maxLines: number; lh: number; font: FontKey; ls: number }) {
+  let fallback: { size: number; lines: string[] } | null = null;
   for (let size = o.start; size >= o.min; size *= 0.95) {
     const lines = wrap(text, size, box.w, o.font, o.ls);
     const widest = Math.max(...lines.map((l) => measure(l, size, o.font, o.ls)));
-    if (lines.length <= o.maxLines && lines.length * size * o.lh <= box.h && widest <= box.w) return { size: Math.floor(size), lines };
+    if (lines.length > o.maxLines || lines.length * size * o.lh > box.h || widest > box.w) continue;
+    const orphan = lines.length > 1 && lines[lines.length - 1].length < 6;
+    if (!orphan) return { size: Math.floor(size), lines };
+    fallback ??= { size: Math.floor(size), lines };
   }
-  return null;
+  return fallback;
 }
 
 // ---- geometry --------------------------------------------------------------------------------------------------
@@ -102,6 +112,8 @@ const union = (rs: Rect[]): Rect => {
   return { x, y, w: Math.max(...rs.map((r) => r.x + r.w)) - x, h: Math.max(...rs.map((r) => r.y + r.h)) - y };
 };
 const round = (r: Rect): Rect => ({ x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) });
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
 // ---- planning --------------------------------------------------------------------------------------------------
 
@@ -156,19 +168,19 @@ function logoRect(kit: Kit, f: Format, safe: Rect, align: "start" | "middle", sc
   return { x: align === "middle" ? safe.x + (safe.w - w) / 2 : safe.x, y: safe.y, w, h };
 }
 
-function checksFor(kit: Kit, f: Format, p: Parsed | null, safe: Rect, logo: Rect, clear: Rect, text: TextPlan | null, scrimRects: Rect[], contrastInfo: { ratio: number; how: string } | null): Check[] {
+function checksFor(kit: Kit, f: Format, p: Parsed | null, safe: Rect, logo: Rect, clear: Rect, text: TextPlan | null, contrastInfo: { ratio: number; how: string } | null): Check[] {
   const out: Check[] = [];
   out.push({ name: "Logo integrity", pass: true, onFail: "discard", detail: `kit file placed at its own ratio ${kit.logo.aspect.toFixed(2)}, not generated` });
-  const intruders = [...(text ? [text.box] : []), ...scrimRects].filter((r) => overlaps(r, clear));
-  out.push({ name: "Clear space", pass: !intruders.length, onFail: "re-plan", detail: intruders.length ? "text or scrim enters the logo's clear space" : `${kit.rules.logoClearSpace} × logo height kept clear` });
+  const intrudes = !!text && overlaps(text.box, clear);
+  out.push({ name: "Clear space", pass: !intrudes, onFail: "re-plan", detail: intrudes ? "text enters the logo's clear space" : `${kit.rules.logoClearSpace} × logo height kept clear` });
   out.push({ name: "Color accuracy", pass: true, onFail: "discard", detail: "flat brand areas use exact kit values" });
   if (contrastInfo) {
     const ok = contrastInfo.ratio >= kit.rules.minTextContrast;
     out.push({ name: "Text contrast", pass: ok, onFail: "scrim", detail: `${contrastInfo.ratio.toFixed(2)}:1 ${contrastInfo.how} (kit minimum ${kit.rules.minTextContrast}:1)` });
   }
   const items = [logo, ...(text ? [text.box] : [])];
-  const out_ = items.filter((r) => !inside(r, safe));
-  out.push({ name: "Safe area", pass: !out_.length, onFail: "re-plan", detail: out_.length ? "headline or logo outside the safe area" : "headline and logo inside the safe area" });
+  const outside = items.filter((r) => !inside(r, safe));
+  out.push({ name: "Safe area", pass: !outside.length, onFail: "re-plan", detail: outside.length ? "headline or logo outside the safe area" : "headline and logo inside the safe area" });
   if (p && f.text) {
     const ok = p.headline.length <= f.maxChars;
     out.push({ name: "Text limits", pass: ok, onFail: "discard", detail: `headline ${p.headline.length}/${f.maxChars} characters` });
@@ -180,17 +192,18 @@ function finish(l: Omit<Layout, "pass" | "id">, seed: number): Layout {
   const r = (v: number) => Math.round(v * 100) / 100;
   const layers = l.layers.map((x) => {
     if (x.type === "fill" || x.type === "logo") return { ...x, rect: round(x.rect) };
+    if (x.type === "gradient") return { ...x, rect: round(x.rect), stops: x.stops.map(([o, a]) => [r3(clamp01(o)), r3(a)] as [number, number]) };
     if (x.type === "text") return { ...x, block: { ...x.block, box: round(x.block.box), lines: x.block.lines.map((ln) => ({ ...ln, x: r(ln.x), y: r(ln.y) })) } };
     return x;
   });
   return { ...l, layers, safe: round(l.safe), logoClear: round(l.logoClear), id: `${l.format}-${l.variant}-${seed}`, pass: l.checks.every((c) => c.pass) };
 }
 
-/** Scrim colour and opacity so text passes the kit's contrast on any background pixel. */
+/** Scrim opacity so text passes the kit's contrast on any background pixel under it. */
 function scrimFor(text: string, ground: string, min: number) {
   const soft = worstContrastOnScrim(text, ground, SCRIM_ALPHA);
-  if (soft >= min) return { alpha: SCRIM_ALPHA, ratio: soft, how: `worst case on a ${Math.round(SCRIM_ALPHA * 100)}% scrim over any pixel` };
-  return { alpha: 1, ratio: contrast(text, ground), how: "on an opaque scrim (a soft one was not enough)" };
+  if (soft >= min) return { alpha: SCRIM_ALPHA, ratio: soft, how: `worst case over any pixel, under a ${Math.round(SCRIM_ALPHA * 100)}% kit-ground scrim` };
+  return { alpha: 1, ratio: contrast(text, ground), how: "on an opaque kit-ground scrim (a soft one was not enough)" };
 }
 
 function planVariant(variant: Exclude<Variant, "mark">, kit: Kit, f: Format, p: Parsed, seed: number): Layout | null {
@@ -199,66 +212,76 @@ function planVariant(variant: Exclude<Variant, "mark">, kit: Kit, f: Format, p: 
   const { text: textColor, ground } = textPair(kit);
   const accent = colorOf(kit, "accent");
   const wide = W / H > 1.5;
-  const layers: Layer[] = [{ type: "background" }];
 
-  // Up to two tries: if the scrim would touch the logo's clear space, the text area shrinks and the plan runs again.
+  // Up to two tries: if text would touch the logo's clear space, the text area shrinks and the plan runs again.
   for (let attempt = 0; attempt < 2; attempt++) {
     const shrink = attempt * 0.12;
     let logo: Rect, area: Rect, anchor: "start" | "middle" = "start", valign: "bottom" | "middle" = "bottom";
     let panel: Rect | null = null;
     if (variant === "stack") {
       logo = logoRect(kit, f, safe, "start");
-      const c = kit.rules.logoClearSpace * logo.h;
-      const top = logo.y + logo.h + c * 2;
-      area = { x: safe.x, y: top + safe.h * shrink, w: safe.w * (wide ? 0.72 : 1), h: safe.y + safe.h - top - safe.h * shrink };
+      const top = logo.y + logo.h + kit.rules.logoClearSpace * logo.h * 2;
+      area = { x: safe.x, y: top + safe.h * shrink, w: safe.w * (wide ? 0.62 : 1), h: safe.y + safe.h - top - safe.h * shrink };
     } else if (variant === "center") {
       logo = logoRect(kit, f, safe, "middle", 0.85);
-      const c = kit.rules.logoClearSpace * logo.h;
-      const top = logo.y + logo.h + c * 2;
+      const top = logo.y + logo.h + kit.rules.logoClearSpace * logo.h * 2;
       area = { x: safe.x + safe.w * 0.08, y: top + safe.h * shrink, w: safe.w * 0.84, h: safe.y + safe.h - top - safe.h * shrink };
       anchor = "middle";
       valign = "middle";
     } else {
       // panel: an opaque block in the kit ground; the generated scene shows beside (wide) or above (square) it.
-      if (wide) panel = { x: 0, y: 0, w: safe.x + safe.w * 0.6, h: H };
-      else panel = { x: 0, y: H * 0.5, w: W, h: H * 0.5 };
-      const pSafe: Rect = wide ? { ...safe, w: panel.w - safe.x - W * 0.04 } : { x: safe.x, y: panel.y + H * 0.06, w: safe.w, h: safe.y + safe.h - panel.y - H * 0.06 };
+      panel = wide ? { x: 0, y: 0, w: safe.x + safe.w * 0.58, h: H } : { x: 0, y: H * 0.46, w: W, h: H * 0.54 };
+      const pSafe: Rect = wide
+        ? { ...safe, w: panel.w - safe.x - W * 0.04 }
+        : { x: safe.x, y: panel.y + H * 0.06, w: safe.w, h: safe.y + safe.h - panel.y - H * 0.06 };
       logo = logoRect(kit, f, pSafe, "start");
-      const c = kit.rules.logoClearSpace * logo.h;
-      const top = logo.y + logo.h + c * 2;
+      const top = logo.y + logo.h + kit.rules.logoClearSpace * logo.h * 2;
       area = { x: pSafe.x, y: top + pSafe.h * shrink, w: pSafe.w, h: pSafe.y + pSafe.h - top - pSafe.h * shrink };
     }
-    const clearD = kit.rules.logoClearSpace * logo.h;
-    const clear = inset(logo, clearD);
+    const clear = inset(logo, kit.rules.logoClearSpace * logo.h);
     const text = area.h > 0 ? planText(p, area, textColor, anchor, valign, f, kit) : null;
     if (!text) return null;
 
-    const out: Layer[] = [...layers];
-    const scrims: Rect[] = [];
+    const out: Layer[] = [{ type: "background" }];
     let contrastInfo: { ratio: number; how: string };
     if (panel) {
+      // A soft fade from the panel into the scene, then the panel itself.
+      const fade = wide ? W * 0.12 : H * 0.12;
+      out.push(wide
+        ? { type: "gradient", rect: { x: panel.w, y: 0, w: fade, h: H }, color: ground, dir: "x", stops: [[0, 1], [1, 0]] }
+        : { type: "gradient", rect: { x: 0, y: panel.y - fade, w: W, h: fade }, color: ground, dir: "y", stops: [[0, 0], [1, 1]] });
       out.push({ type: "fill", shape: "rect", rect: panel, color: ground, opacity: 1, radius: 0 });
       contrastInfo = { ratio: contrast(textColor, ground), how: "on the kit ground panel" };
-      if (contrastInfo.ratio < kit.rules.minTextContrast) contrastInfo.how += ", no kit pair passes";
     } else {
       const s = scrimFor(textColor, ground, kit.rules.minTextContrast);
-      const pad = Math.max(text.blocks[0].size * 0.35, H * 0.03);
-      const rect = inset(text.box, pad);
-      scrims.push(rect);
-      out.push({ type: "fill", shape: "rect", rect, color: ground, opacity: s.alpha, radius: pad * 0.8 });
-      // The logo sits on a chip of the ground colour so it reads on any scene.
-      const chip = inset(logo, logo.h * 0.22);
-      out.push({ type: "fill", shape: "rect", rect: chip, color: ground, opacity: s.alpha, radius: logo.h * 0.3 });
+      const pad = Math.max(text.blocks[0].size * 0.5, H * 0.04);
+      if (variant === "center") {
+        out.push({ type: "fill", shape: "rect", rect: { x: 0, y: 0, w: W, h: H }, color: ground, opacity: s.alpha, radius: 0 });
+      } else if (wide) {
+        // Horizontal scrim: solid behind logo and text, fading out to the right.
+        const solid = Math.max(text.box.x + text.box.w, logo.x + logo.w) + pad;
+        const w = Math.min(W, solid + W * 0.28);
+        out.push({ type: "gradient", rect: { x: 0, y: 0, w, h: H }, color: ground, dir: "x", stops: [[0, s.alpha], [solid / w, s.alpha], [1, 0]] });
+      } else {
+        // Vertical scrim: a light veil under the logo, clear in the middle, solid behind the text.
+        const logoEnd = (logo.y + logo.h + pad) / H;
+        const textStart = (text.box.y - pad) / H;
+        const veil = Math.min(s.alpha, 0.7);
+        out.push({
+          type: "gradient", rect: { x: 0, y: 0, w: W, h: H }, color: ground, dir: "y",
+          stops: [[0, veil], [logoEnd, veil * 0.6], [Math.max(logoEnd + 0.01, textStart - 0.18), 0], [textStart, s.alpha], [1, s.alpha]],
+        });
+      }
       contrastInfo = { ratio: s.ratio, how: s.how };
     }
     if (accent && variant !== "center") {
       const hb = text.blocks[0].box;
-      out.push({ type: "fill", shape: "rect", rect: { x: hb.x, y: hb.y - H * 0.03, w: Math.min(hb.w, W * 0.06), h: Math.max(4, H * 0.008) }, color: accent, opacity: 1, radius: 2 });
+      out.push({ type: "fill", shape: "rect", rect: { x: hb.x, y: hb.y - H * 0.035, w: Math.min(hb.w, W * 0.05), h: Math.max(4, H * 0.008) }, color: accent, opacity: 1, radius: 2 });
     }
     out.push({ type: "logo", rect: logo });
     for (const b of text.blocks) out.push({ type: "text", block: b });
 
-    const checks = checksFor(kit, f, p, safe, logo, clear, text, scrims, contrastInfo);
+    const checks = checksFor(kit, f, p, safe, logo, clear, text, contrastInfo);
     const clearOk = checks.find((c) => c.name === "Clear space")!.pass;
     if (!clearOk && attempt === 0) continue;
     return finish({ variant, format: f.id, width: W, height: H, ground, usesBackground: true, layers: out, safe, logoClear: clear, checks }, seed);
@@ -275,7 +298,7 @@ function planMark(kit: Kit, f: Format, groundColor: string, seed: number): Layou
   const logo: Rect = { x: (W - w) / 2, y: (H - h) / 2, w, h };
   const clear = inset(logo, Math.min(kit.rules.logoClearSpace * h, (W - w) / 2, (H - h) / 2));
   const layers: Layer[] = [{ type: "fill", shape: "rect", rect: { x: 0, y: 0, w: W, h: H }, color: groundColor, opacity: 1, radius: 0 }, { type: "logo", rect: logo }];
-  const checks = checksFor(kit, f, null, safe, logo, clear, null, [], null);
+  const checks = checksFor(kit, f, null, safe, logo, clear, null, null);
   return finish({ variant: "mark", format: f.id, width: W, height: H, ground: groundColor, usesBackground: false, layers, safe, logoClear: clear, checks }, seed);
 }
 
@@ -290,14 +313,20 @@ export function planLayouts(kit: Kit, f: Format, p: Parsed | null, seed: number)
 
 // ---- mock background -------------------------------------------------------------------------------------------
 
-/** Mock mode only: a seeded flat-shape scene from the kit palette, standing in for the GPU result. */
+/**
+ * Mock mode only: a calm seeded scene from the kit palette standing in for the GPU result: the ground color, a wash of
+ * the accent from one side and two large soft shapes.
+ */
 export function mockBackground(palette: string[], W: number, H: number, seed: number): Layer[] {
   let s = seed >>> 0 || 1;
   const rnd = () => ((s = (Math.imul(s ^ (s >>> 15), 2246822507) + 0x9e3779b9) >>> 0) / 4294967296);
-  const out: Layer[] = [{ type: "fill", shape: "rect", rect: { x: 0, y: 0, w: W, h: H }, color: palette[0], opacity: 1, radius: 0 }];
-  for (let i = 0; i < 5; i++) {
-    const d = Math.max(W, H) * (0.25 + rnd() * 0.5);
-    out.push({ type: "fill", shape: "circle", rect: { x: W * rnd() - d / 4, y: H * rnd() - d / 2, w: d, h: d }, color: palette[1 + (i % Math.max(1, palette.length - 1))] ?? palette[0], opacity: 0.35 + rnd() * 0.4, radius: 0 });
-  }
-  return out;
+  const ground = palette[0], accent = palette[1] ?? palette[0], light = palette[2] ?? accent;
+  const big = Math.max(W, H);
+  const d1 = big * (0.7 + rnd() * 0.25), d2 = big * (0.3 + rnd() * 0.2);
+  return [
+    { type: "fill", shape: "rect", rect: { x: 0, y: 0, w: W, h: H }, color: ground, opacity: 1, radius: 0 },
+    { type: "gradient", rect: { x: 0, y: 0, w: W, h: H }, color: accent, dir: "x", stops: [[0, 0], [0.45, 0], [1, 0.55]] },
+    { type: "fill", shape: "circle", rect: { x: W * (0.55 + rnd() * 0.2), y: H * (rnd() * 0.6) - d1 / 2, w: d1, h: d1 }, color: accent, opacity: 0.45, radius: 0 },
+    { type: "fill", shape: "circle", rect: { x: W * (0.6 + rnd() * 0.3) - d2 / 2, y: H * (0.5 + rnd() * 0.4) - d2 / 2, w: d2, h: d2 }, color: light, opacity: 0.35, radius: 0 },
+  ];
 }

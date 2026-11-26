@@ -1,13 +1,15 @@
 "use client";
 
 import type { FontKey } from "@/lib/kit";
-import { mockBackground, type Layer, type Layout } from "@/lib/layout";
+import { mockBackground, type GradientLayer, type Layer, type Layout } from "@/lib/layout";
 
 /** CSS variable that holds each kit font (set by next/font in the root layout). */
-export const FONT_VAR: Record<FontKey, string> = { display: "--font-display", text: "--font-text", mono: "--font-mono" };
+export const FONT_VAR: Record<FontKey, string> = { display: "--font-display", text: "--font-text", mono: "--font-jetbrains" };
 
-/** Background layers for a layout: the generated image, or (mock mode) seeded shapes from the palette. */
-export function backgroundLayers(l: Layout, bg: { imageUrl: string | null; palette: string[]; seed: number }): Layer[] | "image" {
+export type Background = { imageUrl: string | null; palette: string[]; seed: number };
+
+/** Background layers for a layout: the generated image, or (mock mode) a seeded scene from the palette. */
+export function backgroundLayers(l: Layout, bg: Background): Layer[] | "image" {
   if (!l.usesBackground) return [];
   if (bg.imageUrl) return "image";
   return mockBackground(bg.palette, l.width, l.height, bg.seed);
@@ -22,11 +24,16 @@ const loadImage = (src: string) =>
     img.src = src;
   });
 
+function rgba(hex: string, a: number) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
+
 /**
  * PNG export: draws the same layout plan on a canvas at the format's full pixel size. Text uses the page's own
  * fonts, so the download matches the preview.
  */
-export async function layoutToPng(l: Layout, logoSrc: string, bg: { imageUrl: string | null; palette: string[]; seed: number }): Promise<Blob> {
+export async function layoutToPng(l: Layout, logoSrc: string, bg: Background): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = l.width;
   canvas.height = l.height;
@@ -43,6 +50,14 @@ export async function layoutToPng(l: Layout, logoSrc: string, bg: { imageUrl: st
     ctx.fill();
     ctx.globalAlpha = 1;
   };
+  const gradient = (x: GradientLayer) => {
+    const r = x.rect;
+    const g = x.dir === "x" ? ctx.createLinearGradient(r.x, 0, r.x + r.w, 0) : ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
+    for (const [o, a] of x.stops) g.addColorStop(o, rgba(x.color, a));
+    ctx.fillStyle = g;
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+  };
+  const paint = (x: Layer) => (x.type === "fill" ? fill(x) : x.type === "gradient" ? gradient(x) : null);
 
   const back = backgroundLayers(l, bg);
   if (back === "image") {
@@ -51,11 +66,11 @@ export async function layoutToPng(l: Layout, logoSrc: string, bg: { imageUrl: st
     const s = Math.max(l.width / img.naturalWidth, l.height / img.naturalHeight);
     const w = img.naturalWidth * s, h = img.naturalHeight * s;
     ctx.drawImage(img, (l.width - w) / 2, (l.height - h) / 2, w, h);
-  } else back.forEach((x) => x.type === "fill" && fill(x));
+  } else back.forEach(paint);
 
   const logo = await loadImage(logoSrc);
   for (const layer of l.layers) {
-    if (layer.type === "fill") fill(layer);
+    if (layer.type === "fill" || layer.type === "gradient") paint(layer);
     else if (layer.type === "logo") ctx.drawImage(logo, layer.rect.x, layer.rect.y, layer.rect.w, layer.rect.h);
     else if (layer.type === "text") {
       const b = layer.block;

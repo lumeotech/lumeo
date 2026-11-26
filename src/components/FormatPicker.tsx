@@ -1,35 +1,85 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { FORMATS } from "@/lib/formats";
+import { palette } from "@/lib/kit";
+import { planLayouts } from "@/lib/layout";
+import { parseAnnouncement } from "@/lib/parse";
+import { SAMPLE_KITS } from "@/lib/samples";
+import { cn } from "@/lib/utils";
+import LayoutSvg from "./LayoutSvg";
 
-/** "Formats built in": pick a format to see its frame. Same behaviour as the static site's script. */
+const PREVIEW_W: Record<string, string> = { "x-banner": "100%", "post-16x9": "86%", square: "52%", "dex-header": "100%", "token-logo": "44%" };
+
+/** "Formats built in": pick a format to see the sample kit laid out in it, with its safe area if wanted. */
 export default function FormatPicker() {
   const [picked, setPicked] = useState(0);
-  const p = FORMATS[picked];
+  const [guides, setGuides] = useState(true);
+  const f = FORMATS[picked];
+  const kit = SAMPLE_KITS[0];
+  const layout = useMemo(() => {
+    const p = f.text ? parseAnnouncement(f.id === "dex-header" ? "SAMPLE · $SMPL" : f.sample) : null;
+    return planLayouts(kit, f, p, 3)[0];
+  }, [f, kit]);
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+
   return (
-    <div className="picker">
-      <div className="presets" id="presets">
-        {FORMATS.map((f, i) => (
-          <button key={f.id} type="button" className="preset" aria-pressed={i === picked} onClick={() => setPicked(i)}>
-            <span>{f.name}</span>
-            <span className="mono">{f.size}</span>
+    <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
+      <div className="flex flex-col gap-2" role="radiogroup" aria-label="Format">
+        {FORMATS.map((x, i) => (
+          <button
+            key={x.id}
+            type="button"
+            role="radio"
+            aria-checked={i === picked}
+            onClick={() => setPicked(i)}
+            className={cn(
+              "flex items-center justify-between rounded-xl px-4 py-3.5 text-left text-[15px] font-medium transition",
+              i === picked ? "bg-neutral-900 text-white shadow-md" : "bg-white text-foreground shadow-sm ring-1 ring-black/5 hover:bg-neutral-50",
+            )}
+          >
+            <span>{x.name}</span>
+            <span className={cn("font-mono text-xs", i === picked ? "text-white/70" : "text-muted-foreground")}>{x.size}</span>
           </button>
         ))}
       </div>
-      <div className="viewer">
-        <div className="viewer-stage">
-          <div id="frame" className="frame" style={{ aspectRatio: p.ratio, width: p.frameW }}>
-            <span aria-hidden="true" className="frame-dot" />
-            <span className="frame-logo">S</span>
-            <span className="frame-text" id="sample">{p.sample}</span>
+
+      <Card className="gap-0 border-0 bg-white py-0 shadow-sm ring-1 ring-black/5">
+        <CardContent className="flex flex-col gap-5 p-5 sm:p-6">
+          <div className="grid min-h-[280px] place-items-center rounded-xl bg-dots p-4 sm:p-8">
+            <div className="overflow-hidden rounded-md shadow-md ring-1 ring-black/5" style={{ width: PREVIEW_W[f.id] }}>
+              <LayoutSvg layout={layout} logoSrc={kit.logo.src} bg={{ imageUrl: null, palette: palette(kit), seed: 3 }} showGuides={guides} label={`${f.name} sample layout`} />
+            </div>
           </div>
-        </div>
-        <div className="viewer-info" aria-live="polite">
-          <strong id="picked-name">{p.name} · {p.size}</strong>
-          <span id="picked-use">{p.use}</span>
-        </div>
-      </div>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-1">
+              <p className="text-lg font-semibold">{f.name} · {f.size}</p>
+              <p className="text-sm text-muted-foreground" aria-live="polite">{f.use}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Checkbox id="guides" checked={guides} onCheckedChange={(v) => setGuides(v === true)} />
+              <Label htmlFor="guides" className="text-sm font-normal text-muted-foreground">Show safe area and clear space</Label>
+            </div>
+          </div>
+          <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+            {[
+              ["Render size", `${f.width} × ${f.height}`],
+              ["Safe area", `${pct(f.safe.top)} / ${pct(f.safe.right)} / ${pct(f.safe.bottom)} / ${pct(f.safe.left)}`],
+              ["Headline limit", f.text ? `${f.maxChars} characters` : "Mark only"],
+              ["Size source", f.id === "x-banner" ? "Fixed size" : f.id === "dex-header" || f.id === "token-logo" ? "Ratio, not verified yet" : "Ratio"],
+            ].map(([k, v]) => (
+              <div key={k} className="rounded-lg bg-neutral-50 px-3 py-2.5">
+                <dt className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase">{k}</dt>
+                <dd className="mt-0.5 font-medium">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="text-xs text-muted-foreground">Sample kit with a mock background. Green: safe area. Red: logo clear space.</p>
+        </CardContent>
+      </Card>
     </div>
   );
 }

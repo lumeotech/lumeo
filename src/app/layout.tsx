@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Instrument_Sans, JetBrains_Mono } from "next/font/google";
+import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import "./globals.css";
 
+// Brand type from BRIEF.md: Bricolage Grotesque for logo and headings, Instrument Sans for text, JetBrains Mono for labels.
 const display = Bricolage_Grotesque({ subsets: ["latin"], axes: ["opsz"], variable: "--font-display", display: "swap" });
 const text = Instrument_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-text", display: "swap" });
-const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-mono", display: "swap" });
+const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-jetbrains", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Lumeo",
@@ -14,8 +18,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${text.variable} ${mono.variable}`}>
-      <body>{children}</body>
+    <html lang="en" className={cn(display.variable, text.variable, mono.variable, "scroll-smooth")}>
+      <body className="bg-background font-sans text-foreground antialiased">
+        <TooltipProvider delayDuration={150}>{children}</TooltipProvider>
+        <Toaster position="bottom-center" theme="light" />
+      </body>
     </html>
   );
 }

@@ -38,6 +38,10 @@ The logo never leaves the browser.
 | `GPUNODE_WEBHOOK_SECRET` | The `whsec_…` shown once when setting the webhook on /build, URL `https://<domain>/api/gpunode/webhook` |
 | `LUMEO_ACCESS_CODE` | Required for live generation, so only the team can spend the Compute Pass from `/studio` |
 
+`NEXT_PUBLIC_LUMEO_CA` (public) is the $LUMEO contract address shown and copyable in the hero; empty = "Incoming".
+
+UI: Tailwind v4 + shadcn/ui (radix-nova, neutral), lucide icons; brand fonts and the Sunset gradient from the brief.
+
 Not built yet: a job store (the webhook verifies and logs; the studio polls), x402 payment (needs a paying wallet on the server), brand check on real pixels.
 
 ## Develop

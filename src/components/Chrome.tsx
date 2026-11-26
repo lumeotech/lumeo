@@ -1,66 +1,104 @@
 import Link from "next/link";
+import { MenuIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { SITE } from "@/lib/site";
+import { cn } from "@/lib/utils";
 
-/** The ray icon on a white rounded tile, used in the nav, inline in big headings and in the footer. */
-export function IconTile({ size = "md" }: { size?: "sm" | "md" | "inline" }) {
+export function Wordmark({ className, here }: { className?: string; here?: string }) {
   return (
-    <span className={`icon-tile icon-tile-${size}`} aria-hidden="true">
-      <img src="/lumeo-icon.svg" alt="" />
-    </span>
+    <Link href="/" className={cn("flex items-center gap-2.5 text-foreground", className)} aria-label="Lumeo home">
+      <span className="grid size-9 place-items-center rounded-xl bg-white shadow-sm ring-1 ring-black/5">
+        <img src="/lumeo-icon.svg" alt="" className="size-6" />
+      </span>
+      <span className="font-heading text-[22px] font-extrabold tracking-[-0.04em]">lumeo</span>
+      {here && <span className="hidden font-mono text-xs text-muted-foreground sm:inline">/ {here}</span>}
+    </Link>
   );
 }
 
 type NavLink = { href: string; label: string };
 
-/** Floating nav: two islands, brand on the left, links and one dark pill on the right. */
-export function SiteNav({ here, links, cta }: { here?: string; links: NavLink[]; cta: NavLink }) {
+/** Floating island navbar (after Watermelon UI navigation-5), with a sheet menu on small screens. */
+export function SiteHeader({ here, links, cta }: { here?: string; links: NavLink[]; cta: NavLink }) {
   return (
-    <div className="nav-float">
-      <Link href="/" className="island island-brand" aria-label="Lumeo home">
-        <IconTile size="sm" />
-        <span className="island-word">lumeo</span>
-        {here && <span className="island-here mono">/ {here}</span>}
-      </Link>
-      <nav className="island island-links" aria-label="Main">
-        {links.map((l) => (
-          <Link key={l.href} href={l.href} className="island-link">{l.label}</Link>
-        ))}
-        <Link href={cta.href} className="pill pill-dark">{cta.label}</Link>
-      </nav>
-    </div>
+    <header className="sticky top-3 z-50 px-3">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 rounded-full bg-white/80 pr-2 pl-3 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] ring-1 ring-black/5 backdrop-blur-md">
+        <Wordmark here={here} />
+        <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
+          {links.map((l) => (
+            <Button key={l.href} variant="ghost" size="sm" className="rounded-full text-muted-foreground hover:text-foreground" asChild>
+              <Link href={l.href}>{l.label}</Link>
+            </Button>
+          ))}
+          <Button size="sm" className="ml-1 rounded-full px-4" asChild>
+            <Link href={cta.href}>{cta.label}</Link>
+          </Button>
+        </nav>
+        <Sheet>
+          <SheetTrigger asChild>
+            <Button variant="ghost" size="icon" className="rounded-full md:hidden" aria-label="Open menu">
+              <MenuIcon />
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="right" className="w-72">
+            <SheetHeader>
+              <SheetTitle className="font-heading text-xl font-extrabold tracking-tight">lumeo</SheetTitle>
+            </SheetHeader>
+            <nav className="flex flex-col gap-1 px-4" aria-label="Mobile">
+              {links.map((l) => (
+                <Button key={l.href} variant="ghost" className="justify-start" asChild>
+                  <Link href={l.href}>{l.label}</Link>
+                </Button>
+              ))}
+              <Button className="mt-2" asChild>
+                <Link href={cta.href}>{cta.label}</Link>
+              </Button>
+            </nav>
+          </SheetContent>
+        </Sheet>
+      </div>
+    </header>
   );
 }
 
-const DOTS = ["#FFB627", "#FF6B35", "#E0348C", "#7B3FE4"];
-
-/** Footer: a big statement line with the icon tile, link columns, the legal line and a giant wordmark. */
+/** Footer with link columns and an oversized muted wordmark (after Watermelon UI footer-16). */
 export function SiteFooter() {
   const cols: { title: string; items: { href?: string; label: string }[] }[] = [
-    { title: "Lumeo", items: [{ href: "/#how", label: "How it works" }, { href: "/#outputs", label: "Formats" }, { href: "/#status", label: "Status" }] },
+    { title: "Product", items: [{ href: "/#how", label: "How it works" }, { href: "/#formats", label: "Formats" }, { href: "/#status", label: "Status" }] },
     { title: "Docs", items: [{ href: "/docs#overview", label: "Overview" }, { href: "/docs#pipeline", label: "Generation pipeline" }, { href: "/docs#credits", label: "Credits and $LUMEO" }] },
-    { title: "Contact", items: [{ label: "X: [YOUR X HANDLE]" }, { label: "Contact: [YOUR EMAIL]" }] },
+    { title: "Contact", items: [{ label: `X: ${SITE.xHandle}` }, { label: `Contact: ${SITE.email}` }] },
   ];
   return (
-    <footer className="site-footer">
-      <p className="footer-statement">
-        One brand. <IconTile size="inline" /> <span className="grad">Every visual.</span>
-      </p>
-      <div className="footer-cols">
-        {cols.map((c, i) => (
-          <div key={c.title} className="footer-col">
-            <span className="footer-title">{c.title}</span>
-            <ul>
-              {c.items.map((it, j) => (
-                <li key={it.label}>
-                  <span className="dot" style={{ background: DOTS[(i + j) % DOTS.length] }} aria-hidden="true" />
-                  {it.href ? <Link href={it.href}>{it.label}</Link> : <span>{it.label}</span>}
-                </li>
-              ))}
-            </ul>
+    <footer className="mt-24 overflow-hidden bg-gradient-to-b from-white to-neutral-100">
+      <div className="mx-auto max-w-6xl px-6 pt-16">
+        <div className="flex flex-col gap-10 md:flex-row md:justify-between">
+          <div className="max-w-xs space-y-3">
+            <Wordmark />
+            <p className="text-sm text-muted-foreground">One brand. Every visual. A visual studio for token projects, in development.</p>
           </div>
-        ))}
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
+            {cols.map((c) => (
+              <div key={c.title} className="space-y-3">
+                <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">{c.title}</p>
+                <ul className="space-y-2 text-sm">
+                  {c.items.map((it) => (
+                    <li key={it.label}>
+                      {it.href ? <Link href={it.href} className="text-foreground/80 transition-colors hover:text-foreground">{it.label}</Link> : <span className="text-foreground/80">{it.label}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+        <Separator className="my-10" />
+        <p className="text-xs text-muted-foreground">Lumeo is in development. Nothing on this site is financial advice or an offer to sell tokens.</p>
       </div>
-      <p className="footer-legal">Lumeo is in development. Nothing on this site is financial advice or an offer to sell tokens.</p>
-      <div className="footer-giant" aria-hidden="true">lumeo</div>
+      <div aria-hidden="true" className="pointer-events-none mt-6 text-center font-heading text-[30vw] leading-[0.72] font-extrabold tracking-[-0.06em] text-neutral-200/80 select-none lg:text-[22rem]">
+        lumeo
+      </div>
     </footer>
   );
 }
