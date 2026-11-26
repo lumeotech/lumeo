@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRightIcon, CheckIcon, LayoutTemplateIcon, PaletteIcon, RefreshCwIcon, TypeIcon } from "lucide-react";
-import BuiltWith from "@/components/BuiltWith";
+import ComputeStack from "@/components/ComputeStack";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import ContractAddress from "@/components/ContractAddress";
 import FormatPicker from "@/components/FormatPicker";
@@ -73,7 +73,7 @@ export default function Home() {
         <p className="mt-3 text-center text-xs text-muted-foreground">Made-up sample kits, not real projects. Logo and text are placed by the layout engine; the backgrounds here are mock scenes, not GPU output.</p>
       </section>
 
-      <BuiltWith />
+      <ComputeStack />
 
       {/* problem */}
       <section className="mx-auto max-w-6xl px-4 sm:px-6">
