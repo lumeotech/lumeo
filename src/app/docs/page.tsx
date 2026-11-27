@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 const GROUPS: DocNavGroup[] = [
   { title: "Introduction", items: [{ id: "overview", label: "Overview" }, { id: "architecture", label: "Architecture" }] },
   { title: "Product", items: [{ id: "brand-kit", label: "Brand kit" }, { id: "pipeline", label: "Generation pipeline" }, { id: "brand-lock", label: "Brand lock checks" }, { id: "formats", label: "Formats" }] },
-  { title: "Platform", items: [{ id: "api", label: "API" }, { id: "compute", label: "Compute layer" }, { id: "credits", label: "Credits and $LUMEO" }, { id: "data", label: "Data and privacy" }] },
+  { title: "Platform", items: [{ id: "api", label: "API" }, { id: "compute", label: "Compute layer" }, { id: "credits", label: "Credits and $LUMEO" }, { id: "rewards", label: "Creator rewards" }, { id: "data", label: "Data and privacy" }] },
   { title: "Project", items: [{ id: "status", label: "Status" }] },
 ];
 
@@ -196,6 +196,27 @@ export default function Docs() {
               <p>Credit prices and allowance tiers are not final. They will be published here before the studio opens.</p>
             </Section>
 
+            <Section id="rewards" title="Creator rewards" state="Planned">
+              <p>Part of what creators spend comes back. Each verified post earns a small $LUMEO reward from a public pool, credited every hour and claimable at any time.</p>
+              <ul>
+                <li><strong>What counts:</strong> a post paid with credits that passed all six brand checks. Rejected results earn nothing.</li>
+                <li><strong>How much:</strong> each format has its own range. Each post draws a reward between its format&apos;s minimum and maximum, from the hour&apos;s public seed, the post id and the format, so anyone can recompute it.</li>
+                <li><strong>Rules fixed ahead:</strong> a change to a range or a cap applies from the next hour, never to an hour that is running or done.</li>
+                <li><strong>Limits:</strong> a cap per wallet per hour, a cap per hour, and a minimum $LUMEO holding to be credited. In a busy hour every reward is scaled down evenly.</li>
+                <li><strong>No withdraw:</strong> tokens enter the pool and only leave as rewards claimed by creators. Every credited reward is already in the pool.</li>
+                <li><strong>Farming does not pay:</strong> the most a post can earn is kept below what that post costs in credits.</li>
+              </ul>
+              <DataTable head={["Step, every hour", "What happens"]} rows={[
+                ["1. Receipts", "Each verified post of the hour becomes a receipt: post, wallet, format, output hash."],
+                ["2. Seed", "The Merkle root of the hour’s receipts, published on-chain."],
+                ["3. Draw", "Each post draws a reward in its format’s range from the seed."],
+                ["4. Limits", "Wallet cap, minimum holding, then even scaling to the hourly cap and the pool."],
+                ["5. Credit", "One on-chain credit for the hour; the contract re-checks every bound."],
+                ["6. Claim", "Each wallet claims whenever it wants, to any address. Nothing expires."],
+              ]} />
+              <p>The reward contract is drafted and tested, not audited and not deployed. Ranges, caps, the minimum holding and the pool size are not decided; they will be published here before rewards start.</p>
+            </Section>
+
             <Section id="data" title="Data and privacy" state="Planned">
               <ul>
                 <li>A kit is private to the wallet that created it.</li>
@@ -213,6 +234,7 @@ export default function Docs() {
                 ["Static image generation", "In development"],
                 ["Brand check", "In development"],
                 ["Credits with $LUMEO", "Not final"],
+                ["Creator rewards (hourly, claim any time)", "Planned"],
                 ["Short video", "Planned"],
                 ["API", "Planned"],
                 ["Background jobs on a GPU network", "In development"],

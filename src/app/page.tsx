@@ -161,7 +161,7 @@ export default function Home() {
             <div className="max-w-2xl">
               <Badge variant="secondary" className="bg-card font-mono text-[10px] font-normal tracking-wider uppercase ring-1 ring-white/10">Not final</Badge>
               <h2 className="mt-4 font-heading text-4xl leading-[0.98] font-extrabold tracking-[-0.035em] sm:text-6xl">Credits run on <span className="text-sunset">$LUMEO</span>.</h2>
-              <p className="mt-4 text-lg text-muted-foreground">Each generation costs credits, paid in $LUMEO. Holders get a free daily allowance. Prices and tiers will be published before the studio opens.</p>
+              <p className="mt-4 text-lg text-muted-foreground">Each generation costs credits, paid in $LUMEO. Holders get a free daily allowance, and every verified post earns a little back: creator rewards, credited hourly and claimable any time. Prices, tiers and reward ranges will be published before the studio opens.</p>
             </div>
             <Button size="lg" className="h-11 rounded-full px-6" asChild>
               <Link href="/docs#credits">How credits work <ArrowRightIcon /></Link>

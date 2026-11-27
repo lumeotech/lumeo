@@ -296,6 +296,16 @@
   </ul>
   <p>Credit prices and allowance tiers are not final and will be published before the studio opens. $LUMEO launches on Pons; the contract address is not published yet. This paper sets no token supply, allocation or price.</p>
 
+  <h3>Creator rewards <span class="tag plan">Planned</span></h3>
+  <p>Every verified post earns a little back: a post paid with credits that passes all six brand checks draws a $LUMEO reward from a public pool, within its format's range. Rewards are credited every hour and can be claimed at any time.</p>
+  <ul>
+    <li><b>Recomputable.</b> Each hour's seed is the Merkle root of its post receipts, published on-chain. Every draw follows from the seed, the post id and the format.</li>
+    <li><b>Rules fixed ahead.</b> Ranges, caps and the minimum holding change only from the next hour.</li>
+    <li><b>Bounded on-chain.</b> The contract checks each wallet against Σ posts × max and a per-wallet cap, and each hour against its hourly cap. The pool has no withdraw, and every credited reward is already in it.</li>
+    <li><b>Farming does not pay.</b> The most a post can earn stays below what it costs in credits.</li>
+  </ul>
+  <p>The contract is drafted and tested, not audited and not deployed. No amounts are set.</p>
+
   <div class="eyebrow" style="margin-top:14pt">11 · Data and privacy <span class="tag plan">Planned</span></div>
   <ul>
     <li>A kit is private to the wallet that created it.</li>
