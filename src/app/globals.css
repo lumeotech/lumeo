@@ -171,3 +171,61 @@
   h1, h2, h3 { text-wrap: balance; }
   [id] { scroll-margin-top: 6rem; }
 }
+
+/* ---- motion: slow hero drift, a sunset that flows, and a pointer spotlight on cards ---- */
+@keyframes lumeo-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(2.5%, 4%, 0) scale(1.08); }
+}
+@keyframes lumeo-pan {
+  from { background-position: 0% 50%; }
+  to { background-position: 200% 50%; }
+}
+@utility animate-drift {
+  animation: lumeo-drift 16s ease-in-out infinite;
+}
+@utility text-sunset-live {
+  background-image: linear-gradient(90deg, #ffb627, #ff6b35 17%, #e0348c 34%, #7b3fe4 50%, #e0348c 66%, #ff6b35 83%, #ffb627);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: lumeo-pan 9s linear infinite;
+  }
+}
+/* Cards with .spot pick up a soft glow under the pointer; SpotlightTracker sets --mx/--my. */
+@utility spot {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: -1;
+    opacity: var(--spot, 0);
+    transition: opacity 300ms ease;
+    background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), rgb(255 107 53 / 13%), rgb(123 63 228 / 6%) 45%, transparent 70%);
+  }
+}
+@keyframes lumeo-rise {
+  from { opacity: 0; transform: translateY(28px); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+/* Scroll reveal: only where scroll-driven animations exist and motion is welcome; everywhere else content is static. */
+@utility reveal {
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: lumeo-rise linear both;
+      animation-timeline: view();
+      animation-range: entry calc(4% + var(--reveal-shift, 0%)) entry calc(70% + var(--reveal-shift, 0%));
+    }
+  }
+}
+@utility enter {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: lumeo-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}

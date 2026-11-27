@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { CheckIcon, FrameIcon, ImageIcon, LayersIcon, SquareIcon, TypeIcon, XIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -11,6 +11,10 @@ import { parseAnnouncement } from "@/lib/parse";
 import { SAMPLE_POSTS } from "@/lib/samples";
 import { cn } from "@/lib/utils";
 import LayoutSvg from "./LayoutSvg";
+import { checksPassed } from "./motion/AdjustScene";
+import { useMounted } from "./motion/useMounted";
+
+const AdjustPlayer = lazy(() => import("./motion/AdjustPlayer"));
 
 const FRAMES: { format: FormatId; variant: Variant; label: string }[] = [
   { format: "x-banner", variant: "stack", label: "X banner" },
@@ -41,6 +45,18 @@ function layerRows(l: Layout) {
 export default function KitCanvas() {
   const [kitId, setKitId] = useState(SAMPLE_POSTS[0].id);
   const [selected, setSelected] = useState(0);
+  const [passed, setPassed] = useState(6);
+  const [auto, setAuto] = useState(true); // cycle the sample posts until the visitor picks one
+  const mounted = useMounted();
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const next = () => {
+    if (!auto) return;
+    timer.current = setTimeout(() => {
+      setKitId((id) => SAMPLE_POSTS[(SAMPLE_POSTS.findIndex((k) => k.id === id) + 1) % SAMPLE_POSTS.length].id);
+      setPassed(0);
+    }, 1800);
+  };
   const kit = SAMPLE_POSTS.find((k) => k.id === kitId)!;
   const frames = useMemo(() => {
     const p = parseAnnouncement(kit.line);
@@ -56,15 +72,23 @@ export default function KitCanvas() {
   const frame = (i: number, className: string) => {
     const fr = frames[i];
     const on = i === selected;
+    const still = <LayoutSvg layout={fr.layout} logoSrc={kit.logo.src} bg={bg} label={`${fr.label} for ${kit.label}`} />;
     return (
-      <button type="button" onClick={() => setSelected(i)} className={cn("group flex min-w-0 flex-col gap-1.5 text-left", className)} aria-pressed={on}>
-        <span className={cn("flex items-center gap-1.5 font-mono text-[10px]", on ? "text-brand" : "text-muted-foreground")}>
+      <div className={cn("group flex min-w-0 flex-col gap-1.5 text-left", className)}>
+        <button type="button" onClick={() => setSelected(i)} aria-pressed={on} className={cn("flex w-fit items-center gap-1.5 font-mono text-[10px]", on ? "text-brand" : "text-muted-foreground hover:text-foreground")}>
           <FrameIcon className="size-3" />{fr.label} · {fr.f.width}×{fr.f.height}
-        </span>
-        <span className={cn("relative block overflow-hidden rounded-[6px] shadow-sm transition", on ? "ring-2 ring-brand ring-offset-2 ring-offset-background" : "ring-1 ring-white/10 group-hover:ring-white/25")}>
-          <LayoutSvg layout={fr.layout} logoSrc={kit.logo.src} bg={bg} label={`${fr.label} for ${kit.label}`} />
-        </span>
-      </button>
+        </button>
+        <div onClick={() => setSelected(i)} className={cn("relative block cursor-pointer overflow-hidden rounded-[6px] shadow-sm transition duration-300 hover:-translate-y-0.5", on ? "ring-2 ring-brand ring-offset-2 ring-offset-background" : "ring-1 ring-white/10 group-hover:ring-white/25")}>
+          {i === 0 && mounted ? (
+            <Suspense fallback={still}>
+              <AdjustPlayer key={kit.id} layout={fr.layout} logoSrc={kit.logo.src} palette={bg.palette} seed={bg.seed} guides={false} loop={false}
+                label={`${fr.label} for ${kit.label}, assembled by the layout engine`} onFrame={(n) => setPassed(checksPassed(n))} onEnded={next} />
+            </Suspense>
+          ) : (
+            <div key={kit.id} className="motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-500">{still}</div>
+          )}
+        </div>
+      </div>
     );
   };
 
@@ -77,7 +101,7 @@ export default function KitCanvas() {
           <span className="font-medium">{kit.name}</span>
           <span className="text-muted-foreground">/ Brand kit v{kit.version}</span>
         </div>
-        <ToggleGroup type="single" size="sm" variant="outline" value={kitId} onValueChange={(v) => v && setKitId(v)} aria-label="Sample post">
+        <ToggleGroup type="single" size="sm" variant="outline" value={kitId} onValueChange={(v) => { if (!v) return; clearTimeout(timer.current); setAuto(false); setKitId(v); setPassed(0); }} aria-label="Sample post">
           {SAMPLE_POSTS.map((k) => (
             <ToggleGroupItem key={k.id} value={k.id} className="gap-1.5 px-2.5 text-xs data-[state=on]:bg-foreground data-[state=on]:text-background">
               <span className="size-2.5 rounded-full shadow-[inset_0_0_0_1px_rgba(0,0,0,0.12)]" style={{ background: k.colors[0].value }} />
@@ -150,12 +174,16 @@ export default function KitCanvas() {
           <section className="space-y-1.5">
             <p className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase">Brand check · {sel.label}</p>
             <ul className="space-y-1">
-              {sel.layout.checks.map((c) => (
-                <li key={c.name} className="flex items-center gap-1.5">
-                  {c.pass ? <CheckIcon className="size-3.5 text-emerald-400" /> : <XIcon className="size-3.5 text-red-400" />}
-                  {c.name}
-                </li>
-              ))}
+              {sel.layout.checks.map((c, j) => {
+                const shown = selected !== 0 || j < passed;
+                return (
+                  <li key={c.name} className={cn("flex items-center gap-1.5 transition-colors duration-300", shown ? "text-foreground" : "text-muted-foreground/50")}>
+                    {!shown ? <span className="grid size-3.5 place-items-center"><span className="size-1.5 rounded-full bg-white/20 motion-safe:animate-pulse" /></span>
+                      : c.pass ? <CheckIcon className="size-3.5 text-emerald-400 motion-safe:animate-in motion-safe:zoom-in-50" /> : <XIcon className="size-3.5 text-red-400" />}
+                    {c.name}
+                  </li>
+                );
+              })}
             </ul>
           </section>
         </aside>

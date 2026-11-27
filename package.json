@@ -10,6 +10,7 @@
     "test": "node --experimental-strip-types --test tests/*.test.ts"
   },
   "dependencies": {
+    "@remotion/player": "4.0.542",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.80.0",
@@ -19,6 +20,7 @@
     "radix-ui": "^1.8.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "remotion": "4.0.542",
     "server-only": "0.0.1",
     "shadcn": "^4.23.1",
     "simple-icons": "16.38.1",

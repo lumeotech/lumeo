@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, lazy, useMemo, useState } from "react";
+import { CheckIcon, LoaderIcon } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -11,6 +12,10 @@ import { parseAnnouncement } from "@/lib/parse";
 import { SAMPLE_POSTS } from "@/lib/samples";
 import { cn } from "@/lib/utils";
 import LayoutSvg from "./LayoutSvg";
+import { checksPassed } from "./motion/AdjustScene";
+import { useMounted } from "./motion/useMounted";
+
+const AdjustPlayer = lazy(() => import("./motion/AdjustPlayer"));
 
 const PREVIEW_W: Record<string, string> = { "x-banner": "100%", "post-16x9": "86%", square: "52%", "dex-header": "100%", "token-logo": "44%" };
 
@@ -25,6 +30,11 @@ export default function FormatPicker() {
     return planLayouts(kit, f, p, 3)[0];
   }, [f, kit]);
   const pct = (v: number) => `${Math.round(v * 100)}%`;
+  const mounted = useMounted();
+  const [passed, setPassed] = useState(0);
+  const bg = { imageUrl: null, palette: palette(kit), seed: 3 };
+  const still = <LayoutSvg layout={layout} logoSrc={kit.logo.src} bg={bg} showGuides={guides} label={`${f.name} sample layout`} />;
+  const done = passed >= layout.checks.length;
 
   return (
     <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
@@ -35,7 +45,7 @@ export default function FormatPicker() {
             type="button"
             role="radio"
             aria-checked={i === picked}
-            onClick={() => setPicked(i)}
+            onClick={() => { setPicked(i); setPassed(0); }}
             className={cn(
               "flex items-center justify-between rounded-xl px-4 py-3.5 text-left text-[15px] font-medium transition",
               i === picked ? "bg-foreground text-background shadow-md" : "bg-card text-foreground shadow-sm ring-1 ring-white/10 hover:bg-white/[0.08]",
@@ -49,10 +59,26 @@ export default function FormatPicker() {
 
       <Card className="gap-0 border-0 bg-card py-0 shadow-sm ring-1 ring-white/10">
         <CardContent className="flex flex-col gap-5 p-5 sm:p-6">
-          <div className="grid min-h-[280px] place-items-center rounded-xl bg-dots p-4 sm:p-8">
-            <div className="overflow-hidden rounded-md shadow-md ring-1 ring-white/10" style={{ width: PREVIEW_W[f.id] }}>
-              <LayoutSvg layout={layout} logoSrc={kit.logo.src} bg={{ imageUrl: null, palette: palette(kit), seed: 3 }} showGuides={guides} label={`${f.name} sample layout`} />
+          <div className="flex min-h-[280px] flex-col items-center justify-center gap-4 rounded-xl bg-dots p-4 sm:p-8">
+            <div className="w-full overflow-hidden rounded-md shadow-md ring-1 ring-white/10 transition-[max-width] duration-500 ease-out" style={{ maxWidth: PREVIEW_W[f.id] }}>
+              {mounted ? (
+                <Suspense fallback={still}>
+                  <AdjustPlayer key={f.id} layout={layout} logoSrc={kit.logo.src} palette={bg.palette} seed={bg.seed} guides={guides} label={`${f.name} sample layout, assembled by the layout engine`} onFrame={(fr) => setPassed(checksPassed(fr))} />
+                </Suspense>
+              ) : still}
             </div>
+            <ul className="flex flex-wrap justify-center gap-1.5" aria-label="Brand checks">
+              <li className={cn("flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[10px] tracking-wider uppercase transition-colors", done ? "bg-emerald-400/15 text-emerald-300" : "bg-white/[0.06] text-muted-foreground")}>
+                {done ? <CheckIcon className="size-3" /> : <LoaderIcon className="size-3 motion-safe:animate-spin" />}
+                {done ? `${layout.checks.length}/${layout.checks.length} checks pass` : "Adjusting"}
+              </li>
+              {layout.checks.map((c, i) => (
+                <li key={c.name} className={cn("flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] ring-1 transition-all duration-300", i < passed ? "bg-white/[0.06] text-foreground ring-emerald-400/30" : "text-muted-foreground/50 ring-white/5")}>
+                  <CheckIcon className={cn("size-3 transition-all duration-300", i < passed ? "scale-100 text-emerald-400 opacity-100" : "scale-50 opacity-0")} />
+                  {c.name}
+                </li>
+              ))}
+            </ul>
           </div>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1">

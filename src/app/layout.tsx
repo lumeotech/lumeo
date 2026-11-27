@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Bricolage_Grotesque, Instrument_Sans, JetBrains_Mono } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import SpotlightTracker from "@/components/motion/SpotlightTracker";
 import { cn } from "@/lib/utils";
 import "./globals.css";
 
@@ -21,6 +22,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={cn(display.variable, text.variable, mono.variable, "dark scroll-smooth")}>
       <body className="bg-background font-sans text-foreground antialiased">
         <TooltipProvider delayDuration={150}>{children}</TooltipProvider>
+        <SpotlightTracker />
         <Toaster position="bottom-center" theme="dark" />
       </body>
     </html>
