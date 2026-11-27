@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lumeo Whitepaper · Draft v0.1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=block" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0b0a0a; --paper: #f4f1ea; --muted: #5c5a57; --line: rgba(0,0,0,0.09);
+    --sunset: linear-gradient(90deg, #FFB627, #FF6B35 34%, #E0348C 68%, #7B3FE4);
+  }
+  @page { size: A4; margin: 20mm 18mm 20mm 18mm;
+    @bottom-left { content: "Lumeo Whitepaper · Draft v0.1 · not final"; font: 400 7.5pt "JetBrains Mono", monospace; color: #8a8782; }
+    @bottom-right { content: counter(page); font: 400 7.5pt "JetBrains Mono", monospace; color: #8a8782; }
+  }
+  @page cover { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font: 400 10pt/1.55 "Instrument Sans", system-ui, sans-serif; color: var(--ink); background: #fff; }
+  h1, h2, h3 { font-family: "Bricolage Grotesque", sans-serif; letter-spacing: -0.03em; margin: 0; }
+  h2 { font-size: 22pt; line-height: 1.02; font-weight: 800; margin: 0 0 10pt; }
+  h3 { font-size: 12.5pt; font-weight: 700; margin: 16pt 0 5pt; letter-spacing: -0.015em; }
+  p { margin: 0 0 8pt; }
+  ul, ol { margin: 0 0 9pt; padding-left: 15pt; }
+  li { margin: 0 0 3pt; }
+  code, .mono { font-family: "JetBrains Mono", monospace; font-size: 8.6pt; }
+  .eyebrow { font: 500 7.8pt "JetBrains Mono", monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 6pt; display: flex; gap: 8pt; align-items: center; }
+  .tag { display: inline-block; font: 500 6.8pt "JetBrains Mono", monospace; letter-spacing: 0.1em; text-transform: uppercase; padding: 2pt 6pt; border-radius: 99px; background: #f0eeea; color: #3a3835; }
+  .tag.dev { background: #fdf0d2; color: #7a4d00; }
+  .tag.plan { background: #ece6fb; color: #4b2aa0; }
+  .tag.nf { background: #fde3e3; color: #8f1d1d; }
+  .sunset { background: var(--sunset); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  section { break-before: page; }
+  .lede { font-size: 11.5pt; color: #2d2b29; }
+  .muted { color: var(--muted); }
+  .small { font-size: 8.4pt; }
+
+  /* cover */
+  .cover { page: cover; height: 297mm; background: var(--ink); color: var(--paper); padding: 22mm 20mm; display: flex; flex-direction: column; position: relative; overflow: hidden; break-before: auto; }
+  .cover .glow1 { position: absolute; right: -60mm; top: -50mm; width: 190mm; height: 190mm; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,107,53,0.55), rgba(255,107,53,0.18) 45%, rgba(255,107,53,0) 100%); }
+  .cover .glow2 { position: absolute; left: 10mm; bottom: -80mm; width: 200mm; height: 200mm; border-radius: 50%; background: radial-gradient(closest-side, rgba(123,63,228,0.5), rgba(123,63,228,0.15) 50%, rgba(123,63,228,0) 100%); }
+  .cover > * { position: relative; }
+  .cover img { width: 46mm; }
+  .cover .kicker { margin-top: auto; font: 500 8pt "JetBrains Mono", monospace; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(244,241,234,0.6); }
+  .cover h1 { font-size: 54pt; line-height: 0.92; font-weight: 800; letter-spacing: -0.045em; margin: 8pt 0 14pt; }
+  .cover .sub { font-size: 13pt; max-width: 135mm; color: rgba(244,241,234,0.78); }
+  .cover .meta { margin-top: 18mm; display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 4pt 14mm; font: 400 8pt "JetBrains Mono", monospace; color: rgba(244,241,234,0.55); }
+  .cover .meta b { display: block; font-weight: 500; color: var(--paper); }
+  .cover .bar { height: 3pt; background: var(--sunset); margin-top: 12mm; border-radius: 3pt; width: 60mm; }
+
+  /* blocks */
+  .notice { border-radius: 10pt; background: #f6f4f0; padding: 11pt 13pt; font-size: 8.8pt; color: #3a3835; margin: 0 0 14pt; }
+  .notice b { color: var(--ink); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9pt; margin: 6pt 0 10pt; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9pt; margin: 6pt 0 10pt; }
+  .card { border-radius: 10pt; background: linear-gradient(180deg, #f3f2f0, #fff); box-shadow: inset 0 0 0 0.6pt var(--line); padding: 10pt 11pt; break-inside: avoid; }
+  .card .n { font: 500 7.4pt "JetBrains Mono", monospace; color: #8a8782; letter-spacing: 0.08em; text-transform: uppercase; }
+  .card h4 { margin: 4pt 0 3pt; font: 700 11pt "Bricolage Grotesque", sans-serif; letter-spacing: -0.015em; }
+  .card p { margin: 0; font-size: 8.9pt; color: #45423f; }
+  .dark { background: var(--ink); color: var(--paper); border-radius: 12pt; padding: 14pt 16pt; break-inside: avoid; }
+  .dark .card { background: rgba(255,255,255,0.06); box-shadow: inset 0 0 0 0.6pt rgba(255,255,255,0.12); }
+  .dark .card h4 { color: var(--paper); }
+  .dark .card p, .dark p { color: rgba(244,241,234,0.7); }
+  .dark .card .n { color: rgba(244,241,234,0.45); }
+  table { width: 100%; border-collapse: collapse; margin: 6pt 0 12pt; font-size: 8.8pt; break-inside: avoid; }
+  th { text-align: left; font: 500 7.2pt "JetBrains Mono", monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 5pt 6pt; border-bottom: 0.8pt solid var(--ink); }
+  td { padding: 5.5pt 6pt; border-bottom: 0.6pt solid var(--line); vertical-align: top; }
+  td.m { font-family: "JetBrains Mono", monospace; font-size: 8.2pt; white-space: nowrap; }
+  pre { background: var(--ink); color: rgba(244,241,234,0.85); border-radius: 10pt; padding: 11pt 13pt; font: 400 8pt/1.55 "JetBrains Mono", monospace; white-space: pre-wrap; margin: 6pt 0 10pt; break-inside: avoid; }
+  pre .k { color: #7dd3fc; } pre .s { color: #fcd34d; } pre .c { color: rgba(244,241,234,0.42); } pre .g { color: #4ade80; }
+  .flow { display: flex; align-items: stretch; gap: 0; margin: 8pt 0 12pt; break-inside: avoid; }
+  .flow .st { flex: 1; padding: 8pt 9pt; border-radius: 9pt; background: #f4f3f1; box-shadow: inset 0 0 0 0.6pt var(--line); }
+  .flow .st.gpu { background: var(--ink); color: var(--paper); }
+  .flow .st b { display: block; font: 700 10pt "Bricolage Grotesque", sans-serif; letter-spacing: -0.01em; }
+  .flow .st span { font: 400 7.2pt "JetBrains Mono", monospace; color: #7a7773; text-transform: uppercase; letter-spacing: 0.06em; }
+  .flow .st.gpu span { color: rgba(244,241,234,0.55); }
+  .flow .ar { align-self: center; padding: 0 4pt; color: #a19e99; font-size: 10pt; }
+  .toc { columns: 2; column-gap: 12mm; font-size: 10pt; margin-top: 8pt; }
+  .toc div { display: flex; gap: 8pt; padding: 4pt 0; border-bottom: 0.6pt solid var(--line); break-inside: avoid; }
+  .toc .mono { color: #8a8782; width: 16pt; }
+  .stat { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9pt; margin: 8pt 0 12pt; break-inside: avoid; }
+  .stat div { border-radius: 10pt; box-shadow: inset 0 0 0 0.6pt var(--line); padding: 9pt 10pt; }
+  .stat b { display: block; font: 800 17pt "Bricolage Grotesque", sans-serif; letter-spacing: -0.03em; }
+  .stat span { font-size: 7.8pt; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- ============ COVER ============ -->
+<div class="cover">
+  <div class="glow1"></div><div class="glow2"></div>
+  <img src="../public/lumeo-logo-on-dark.svg" alt="lumeo">
+  <div class="kicker">Whitepaper · Draft v0.1 · November 2026</div>
+  <h1>One brand.<br><span class="sunset">Every visual.</span></h1>
+  <p class="sub">A brand-locked visual studio for token projects. Your logo, colors and type stay fixed in the browser; only a small background render goes out, built to run on a decentralized network of idle GPUs.</p>
+  <div class="bar"></div>
+  <div class="meta">
+    <div>Token<b>$LUMEO</b></div>
+    <div>Launchpad<b>Pons</b></div>
+    <div>Status<b>In development</b></div>
+  </div>
+</div>
+
+<!-- ============ NOTICE + CONTENTS ============ -->
+<section>
+  <div class="eyebrow">Before you read</div>
+  <div class="notice">
+    <b>Lumeo is in development. Nothing in this paper is live unless it says so.</b> Every part carries a state: <span class="tag dev">In development</span> is being built now, <span class="tag plan">Planned</span> is designed but not started, <span class="tag nf">Not final</span> may still change. Prices marked "listed" are a GPU network's published rates today and can change. No GPU network is connected to Lumeo yet and no partnership has been announced. This paper is not financial advice and not an offer to sell tokens. Credits and $LUMEO terms are not final.
+  </div>
+
+  <h2>Contents</h2>
+  <div class="toc">
+    <div><span class="mono">01</span>Abstract</div>
+    <div><span class="mono">02</span>The problem</div>
+    <div><span class="mono">03</span>Design principles</div>
+    <div><span class="mono">04</span>The brand kit</div>
+    <div><span class="mono">05</span>Formats</div>
+    <div><span class="mono">06</span>The pipeline</div>
+    <div><span class="mono">07</span>Brand checks</div>
+    <div><span class="mono">08</span>Compute: idle GPUs</div>
+    <div><span class="mono">09</span>The network flywheel</div>
+    <div><span class="mono">10</span>Credits and $LUMEO</div>
+    <div><span class="mono">11</span>Data and privacy</div>
+    <div><span class="mono">12</span>Status and roadmap</div>
+    <div><span class="mono">13</span>Risks and open questions</div>
+    <div><span class="mono">14</span>Contact</div>
+  </div>
+
+  <div style="margin-top:22pt">
+    <div class="eyebrow">01 · Abstract</div>
+    <h2>Type one sentence. Get every format, in your brand.</h2>
+    <p class="lede">Token projects publish a new visual almost every day: burns, listings, releases, recaps. Each one has to look like the last. General image generators redraw the logo every time, so it drifts by the second image.</p>
+    <p>Lumeo splits the job in two. Everything that defines a brand (logo file, exact colors, typefaces, clear space, safe areas) is placed by a deterministic layout engine that runs in the browser. The only thing a model generates is an empty background scene, from the kit palette. That background is one small GPU job, which is why Lumeo is built to send it to a decentralized network of idle GPUs: at listed prices a 1024×768 SDXL render costs under one cent, and the network verifies the job before it is paid.</p>
+    <p>The result: one sentence in, several on-brand layouts out for X banners, post images, square posts and DEX headers, each passing six brand checks before it can be exported.</p>
+  </div>
+</section>
+
+<!-- ============ PROBLEM + PRINCIPLES ============ -->
+<section>
+  <div class="eyebrow">02 · The problem</div>
+  <h2>General generators forget your logo by the second image.</h2>
+  <p>A token project's feed is a stream of small announcements. The work is repetitive, but the bar is high: the logo has to be the real file, the colors have to be the exact hex values, the type has to match, and the layout has to fit the placement it is going to.</p>
+  <div class="grid3">
+    <div class="card"><div class="n">Drift</div><h4>Models redraw the brand</h4><p>Text-to-image models re-imagine the logo and lettering on every call. Close is not the same as correct.</p></div>
+    <div class="card"><div class="n">Bottleneck</div><h4>Design is the queue</h4><p>Every post waits on one designer. Daily posting turns brand consistency into a staffing problem.</p></div>
+    <div class="card"><div class="n">Fragile</div><h4>Templates break</h4><p>A template made for one size breaks in the next: avatar corners, crops, long headlines, low contrast.</p></div>
+  </div>
+
+  <div class="eyebrow" style="margin-top:18pt">03 · Design principles</div>
+  <h2>The model never draws your brand.</h2>
+  <table>
+    <tr><th style="width:34%">Principle</th><th>What it means in practice</th></tr>
+    <tr><td><b>Brand is placed, not generated</b></td><td>Logo, color and type are vector layers from the kit. The model's prompt asks for an empty scene and its negative prompt rules out text and logos.</td></tr>
+    <tr><td><b>Deterministic layout</b></td><td>Same kit, format, text and seed always give the same layout. Results are reproducible and testable.</td></tr>
+    <tr><td><b>Brand stays in the browser</b></td><td>The logo file never leaves the user's machine. Compositing and PNG export happen in the browser.</td></tr>
+    <tr><td><b>Small jobs on idle compute</b></td><td>The GPU only renders a background: one short, latency-tolerant job that fits spare GPU capacity.</td></tr>
+    <tr><td><b>Verify before pay, check before export</b></td><td>The network verifies a job before it is charged. Lumeo runs brand checks before a layout can be downloaded.</td></tr>
+  </table>
+</section>
+
+<!-- ============ KIT + FORMATS ============ -->
+<section>
+  <div class="eyebrow">04 · The brand kit <span class="tag dev">In development</span></div>
+  <h2>Set once per project.</h2>
+  <p>A kit is the single source of truth for a project's look. It is versioned, so every output can be traced to the kit version that made it.</p>
+  <table>
+    <tr><th style="width:24%">Field</th><th>Spec</th></tr>
+    <tr><td><b>Logo</b></td><td>SVG or PNG, placed at its own aspect ratio. Never sent to a GPU.</td></tr>
+    <tr><td><b>Colors</b></td><td>Up to four exact hex values, each with a role: <code>ground</code>, <code>accent</code>, <code>text</code>, <code>extra</code>.</td></tr>
+    <tr><td><b>Type</b></td><td>One or two typefaces: a display face for headlines, a text face for supporting lines.</td></tr>
+    <tr><td><b>Rules</b></td><td>Logo clear space (default 0.5 × logo height) and minimum text contrast (default 4.5:1, the WCAG AA level for body text).</td></tr>
+  </table>
+  <p class="small muted">If the kit's own text/ground pair falls below the contrast minimum, the engine picks the kit pair with the best contrast. It never invents a color.</p>
+
+  <div class="eyebrow" style="margin-top:16pt">05 · Formats <span class="tag dev">In development</span></div>
+  <h2>Built in, sized for where it goes.</h2>
+  <table>
+    <tr><th>Format</th><th>Render size</th><th>Safe area (T/R/B/L)</th><th>Headline limit</th><th>Note</th></tr>
+    <tr><td><b>X banner</b></td><td class="m">1500 × 500</td><td class="m">10/6/12/30 %</td><td class="m">48 chars</td><td>Left 30% kept clear of the profile avatar.</td></tr>
+    <tr><td><b>Post image</b></td><td class="m">1600 × 900</td><td class="m">8/6/8/6 %</td><td class="m">64 chars</td><td>Feed announcements: burns, releases, listings.</td></tr>
+    <tr><td><b>Square post</b></td><td class="m">1080 × 1080</td><td class="m">8 % all sides</td><td class="m">48 chars</td><td>Feeds that crop square, quote cards.</td></tr>
+    <tr><td><b>DEX page header</b></td><td class="m">1500 × 500</td><td class="m">12/8/12/8 %</td><td class="m">32 chars</td><td>3:1 ratio; pixel size not verified yet.</td></tr>
+    <tr><td><b>Token logo</b></td><td class="m">1024 × 1024</td><td class="m">16 % all sides</td><td class="m">no text</td><td>Mark only, on a solid kit color.</td></tr>
+  </table>
+  <p>For each request the engine plans three compositions per format: <b>stack</b> (logo, accent bar, headline, support line), <b>center</b> (everything centered over a full overlay) and <b>panel</b> (a solid kit-color panel with a soft fade into the background). Token logos get one mark per kit ground color.</p>
+</section>
+
+<!-- ============ PIPELINE + CHECKS ============ -->
+<section>
+  <div class="eyebrow">06 · The pipeline <span class="tag dev">In development</span></div>
+  <h2>Brand in the browser. Pixels on idle GPUs.</h2>
+  <div class="flow">
+    <div class="st"><span>01 · browser</span><b>Parse</b></div><div class="ar">→</div>
+    <div class="st"><span>02 · browser</span><b>Plan</b></div><div class="ar">→</div>
+    <div class="st gpu"><span>03 · idle GPU</span><b>Render</b></div><div class="ar">→</div>
+    <div class="st"><span>04 · browser</span><b>Compose</b></div><div class="ar">→</div>
+    <div class="st"><span>05 · browser</span><b>Check</b></div>
+  </div>
+  <ol>
+    <li><b>Parse.</b> The sentence is split into a headline, an optional support line and the figures in it (amounts, percentages, tickers). Figures are found, never rewritten. Input is capped at 160 characters.</li>
+    <li><b>Plan.</b> The layout engine fits the headline to the format: it measures text, wraps it, and steps the size down rather than leave a one-word last line. It places the logo with its clear space, keeps everything inside the safe area, and adds a scrim where text sits over the background.</li>
+    <li><b>Render.</b> One background job goes to the GPU: model, prompt (style and color names from the palette), negative prompt, size, steps, guidance, seed. Nothing else.</li>
+    <li><b>Compose.</b> The finished background goes under the planned layers. The same plan renders to SVG for preview and to a canvas for the full-size PNG, so the download matches the preview.</li>
+    <li><b>Check.</b> Six brand checks run on every layout. A layout that fails cannot be exported.</li>
+  </ol>
+
+  <div class="eyebrow" style="margin-top:14pt">07 · Brand checks</div>
+  <h2>Six checks. All must pass.</h2>
+  <table>
+    <tr><th style="width:22%">Check</th><th>Passes when</th><th style="width:16%">On fail</th></tr>
+    <tr><td><b>Logo integrity</b></td><td>The kit file is placed at its own ratio, not generated.</td><td class="m">discard</td></tr>
+    <tr><td><b>Clear space</b></td><td>No text enters the logo's clear space (0.5 × logo height by default).</td><td class="m">re-plan</td></tr>
+    <tr><td><b>Color accuracy</b></td><td>Flat brand areas use exact kit values.</td><td class="m">discard</td></tr>
+    <tr><td><b>Text contrast</b></td><td>Worst-case contrast over any background pixel under the text's scrim meets the kit minimum.</td><td class="m">stronger scrim</td></tr>
+    <tr><td><b>Safe area</b></td><td>Headline and logo sit inside the format's safe area.</td><td class="m">re-plan</td></tr>
+    <tr><td><b>Text limits</b></td><td>The headline fits the format's character limit.</td><td class="m">discard</td></tr>
+  </table>
+  <p class="small muted">Text contrast is computed against the worst case, not the average: with a scrim at 0.86 opacity, the engine checks the darkest and lightest pixel the background could contain. That is why it holds before the background even exists.</p>
+</section>
+
+<!-- ============ COMPUTE ============ -->
+<section>
+  <div class="eyebrow">08 · Compute: idle GPUs <span class="tag dev">In development</span></div>
+  <h2>A post doesn't need a data center.</h2>
+  <p class="lede">It needs one background render. That workload is small, bursty and tolerant of a few seconds of latency: exactly what idle consumer and prosumer GPUs are good at.</p>
+  <div class="stat">
+    <div><b>0</b><span>logo bytes sent to the GPU</span></div>
+    <div><b>0.009</b><span>USDG listed, SDXL 1024×768 · 25 steps</span></div>
+    <div><b>1</b><span>short server request per job</span></div>
+    <div><b>6/6</b><span>brand checks before export</span></div>
+  </div>
+  <h3>The whole request a GPU ever sees</h3>
+<pre><span class="c">// real job for the Lumeo sample post (post image, seed 7)</span>
+<span class="g">POST</span> /jobs  <span class="c">· kind: image · prefer: cheapest</span>
+{
+  <span class="k">"model"</span>: <span class="s">"sdxl"</span>,
+  <span class="k">"prompt"</span>: <span class="s">"smooth layered paper waves background, color palette of black, orange, cream, black dominant, smooth lighting, clean composition with calm empty areas, no text, high quality"</span>,
+  <span class="k">"negative"</span>: <span class="s">"text, letters, words, typography, numbers, logo, watermark, signature, caption, label, people, faces, hands, cluttered, noisy, blurry, low quality"</span>,
+  <span class="k">"width"</span>: 1024, <span class="k">"height"</span>: 768, <span class="k">"steps"</span>: 25, <span class="k">"guidance"</span>: 7, <span class="k">"seed"</span>: 7
+}
+<span class="c">→</span> <span class="g">queued</span> <span class="c">· returns at once · charged only once verified</span></pre>
+  <h3>Job lifecycle</h3>
+  <ol>
+    <li><b>File.</b> Lumeo's server files the job with a nonce and returns the job id immediately. No function is held open while a GPU works.</li>
+    <li><b>Read.</b> The studio reads the job's state with short requests every few seconds.</li>
+    <li><b>Webhook.</b> When the job ends (verified, failed, disputed or refunded) the network calls Lumeo's webhook. The request is signed with HMAC-SHA256 over <code>timestamp.body</code>; Lumeo rejects bad signatures and anything older than five minutes.</li>
+    <li><b>Fetch.</b> The output image is passed through on Lumeo's own origin from an allowlist of output URLs, so the browser can composite and export it.</li>
+  </ol>
+  <table>
+    <tr><th>Model</th><th>Sides</th><th>Steps</th><th>Listed price</th></tr>
+    <tr><td><b>SDXL</b></td><td class="m">768–1024 px, steps of 64</td><td class="m">25</td><td class="m">0.012 USDG per 1024² · 0.009 per 1024×768</td></tr>
+    <tr><td><b>SD 1.5</b></td><td class="m">256–768 px, steps of 64</td><td class="m">20</td><td class="m">0.004 USDG per 512²</td></tr>
+  </table>
+  <p class="small muted">Prices scale with pixels × steps, are charged only after verification, and are capped per epoch on the API key. Open model weights (Stability AI's SDXL and SD 1.5 via Hugging Face) run with PyTorch on NVIDIA GPUs. The job format is provider-agnostic, so work can move between GPU networks without changes to the studio.</p>
+</section>
+
+<!-- ============ FLYWHEEL ============ -->
+<section>
+  <div class="eyebrow">09 · The network flywheel <span class="tag plan">Planned</span></div>
+  <h2>Visuals for the network, rendered by the network.</h2>
+  <p class="lede">Every GPU network has a feed to run: node uptime, epoch rewards, releases, listings. Lumeo is designed to turn that feed into steady work for the same GPUs that render it.</p>
+  <div class="dark">
+    <div class="grid2" style="margin:0">
+      <div class="card"><div class="n">01 · post</div><h4>A project posts</h4><p>One line in, on-brand visuals out for every format.</p></div>
+      <div class="card"><div class="n">02 · job</div><h4>Each visual is a job</h4><p>Every post files one background render. Small, steady, daily.</p></div>
+      <div class="card"><div class="n">03 · earn</div><h4>Idle GPUs earn</h4><p>A node picks it up, the network verifies it, the owner gets paid. No new hardware, just hours that were going to waste.</p></div>
+      <div class="card"><div class="n">04 · repeat</div><h4>The network posts too</h4><p>Node operators and network projects get ready-made kits: node online, epoch rewards, release notes. Each post is another job.</p></div>
+    </div>
+    <p class="mono" style="margin:12pt 0 0; font-size:8.4pt">more posts → more jobs → more GPUs earning → more posts</p>
+  </div>
+  <h3>Why this loop matters</h3>
+  <ul>
+    <li><b>For GPU owners:</b> image jobs are a steady, everyday workload, not a one-off spike.</li>
+    <li><b>For projects:</b> visuals cost a fraction of a cent of compute instead of a designer's hour.</li>
+    <li><b>For networks:</b> their own community becomes a source of demand, and every post shows the network at work.</li>
+  </ul>
+  <p class="small muted">This is the design, not a live system. No GPU network is connected yet and no partnership has been announced.</p>
+</section>
+
+<!-- ============ CREDITS + DATA + STATUS ============ -->
+<section>
+  <div class="eyebrow">10 · Credits and $LUMEO <span class="tag nf">Not final</span></div>
+  <h2>Credits run on $LUMEO.</h2>
+  <ul>
+    <li>Generations are paid for with credits. Credits are bought with $LUMEO from a connected wallet.</li>
+    <li>One credit price per format. Video will cost more than a static image.</li>
+    <li>Wallets holding $LUMEO receive a free daily allowance. Larger holdings get a larger allowance.</li>
+    <li>A result rejected by the brand check is not charged.</li>
+  </ul>
+  <p>Credit prices and allowance tiers are not final and will be published before the studio opens. $LUMEO launches on Pons; the contract address is not published yet. This paper sets no token supply, allocation or price.</p>
+
+  <div class="eyebrow" style="margin-top:14pt">11 · Data and privacy <span class="tag plan">Planned</span></div>
+  <ul>
+    <li>A kit is private to the wallet that created it.</li>
+    <li>Outputs belong to the project that generated them.</li>
+    <li>Kits and outputs can be deleted from the studio. Deletion removes the stored files.</li>
+    <li>Uploaded logos are used only to compose that project's outputs. They are not used to train models, and they are never sent to a GPU.</li>
+  </ul>
+
+  <div class="eyebrow" style="margin-top:14pt">12 · Status and roadmap</div>
+  <table>
+    <tr><th style="width:20%">Stage</th><th>Item</th></tr>
+    <tr><td><span class="tag dev">Building now</span></td><td><b>Brand kit and static images.</b> Kit editor, built-in formats, layout engine, brand checks, PNG download.</td></tr>
+    <tr><td><span class="tag dev">Building now</span></td><td><b>Background jobs on idle GPUs.</b> Async jobs to a decentralized GPU network, results back by signed webhook. Mock backgrounds until it is connected.</td></tr>
+    <tr><td><span class="tag plan">Planned next</span></td><td><b>Short announcement video.</b> The same kit applied to clips of a few seconds.</td></tr>
+    <tr><td><span class="tag plan">Planned later</span></td><td><b>API and network kits.</b> One endpoint for your own tools and bots, plus ready-made kits for node operators and network projects.</td></tr>
+  </table>
+</section>
+
+<!-- ============ RISKS + CONTACT ============ -->
+<section>
+  <div class="eyebrow">13 · Risks and open questions</div>
+  <h2>What could go wrong, said plainly.</h2>
+  <table>
+    <tr><th style="width:26%">Risk</th><th>What it means and how Lumeo handles it</th></tr>
+    <tr><td><b>Compute availability</b></td><td>A decentralized network can have few or no nodes online for a model at a given time. Jobs then wait or fail; the studio shows the state and never charges for a job that was not verified.</td></tr>
+    <tr><td><b>Background quality</b></td><td>Model output varies. Brand layers never depend on it, and text contrast is guaranteed by the scrim regardless of what the background contains.</td></tr>
+    <tr><td><b>Price changes</b></td><td>Listed GPU prices can change. Credit prices will be published before launch and updated openly.</td></tr>
+    <tr><td><b>Third-party formats</b></td><td>DEX header and token logo pixel sizes are working values, not yet verified against those sites.</td></tr>
+    <tr><td><b>Brand check scope</b></td><td>Today checks run on the layout plan. Checking the final pixels of a generated background is planned.</td></tr>
+    <tr><td><b>Not final</b></td><td>Credits, allowance tiers and $LUMEO utility details can change before the studio opens.</td></tr>
+  </table>
+
+  <div class="eyebrow" style="margin-top:18pt">14 · Contact</div>
+  <div class="dark" style="display:flex; justify-content:space-between; align-items:flex-end; gap:12pt">
+    <div>
+      <h2 style="color:var(--paper); margin-bottom:6pt">One brand. <span class="sunset">Every visual.</span></h2>
+      <p style="margin:0">Site: lumeo-neon.vercel.app · Docs: /docs</p>
+      <p style="margin:0">X: [YOUR X HANDLE] · Email: [YOUR EMAIL]</p>
+    </div>
+    <img src="../public/lumeo-icon.svg" alt="" style="width:22mm">
+  </div>
+  <p class="small muted" style="margin-top:14pt">Lumeo is in development. Nothing in this document is financial advice or an offer to sell tokens. Company and product names are used only to describe the open tools involved; naming them is not a partnership or an endorsement.</p>
+</section>
+
+</body>
+</html>
