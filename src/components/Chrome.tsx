@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 export function Wordmark({ className, here }: { className?: string; here?: string }) {
   return (
     <Link href="/" className={cn("flex items-center gap-2.5 text-foreground", className)} aria-label="Lumeo home">
-      <span className="grid size-9 place-items-center rounded-xl bg-white shadow-sm ring-1 ring-black/5">
+      <span className="grid size-9 place-items-center rounded-xl bg-card shadow-sm ring-1 ring-white/10">
         <img src="/lumeo-icon.svg" alt="" className="size-6" />
       </span>
       <span className="font-heading text-[22px] font-extrabold tracking-[-0.04em]">lumeo</span>
@@ -24,7 +24,7 @@ type NavLink = { href: string; label: string };
 export function SiteHeader({ here, links, cta }: { here?: string; links: NavLink[]; cta: NavLink }) {
   return (
     <header className="sticky top-3 z-50 px-3">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 rounded-full bg-white/80 pr-2 pl-3 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] ring-1 ring-black/5 backdrop-blur-md">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 rounded-full bg-card/75 pr-2 pl-3 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] ring-1 ring-white/10 backdrop-blur-md">
         <Wordmark here={here} />
         <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
           {links.map((l) => (
@@ -71,7 +71,7 @@ export function SiteFooter() {
     { title: "Contact", items: [{ label: `X: ${SITE.xHandle}` }, { label: `Contact: ${SITE.email}` }] },
   ];
   return (
-    <footer className="mt-24 overflow-hidden bg-gradient-to-b from-white to-neutral-100">
+    <footer className="mt-24 overflow-hidden bg-gradient-to-b from-transparent to-white/[0.03]">
       <div className="mx-auto max-w-6xl px-6 pt-16">
         <div className="flex flex-col gap-10 md:flex-row md:justify-between">
           <div className="max-w-xs space-y-3">
@@ -96,7 +96,7 @@ export function SiteFooter() {
         <Separator className="my-10" />
         <p className="text-xs text-muted-foreground">Lumeo is in development. Nothing on this site is financial advice or an offer to sell tokens.</p>
       </div>
-      <div aria-hidden="true" className="pointer-events-none mt-6 text-center font-heading text-[30vw] leading-[0.72] font-extrabold tracking-[-0.06em] text-neutral-200/80 select-none lg:text-[22rem]">
+      <div aria-hidden="true" className="pointer-events-none mt-6 text-center font-heading text-[30vw] leading-[0.72] font-extrabold tracking-[-0.06em] text-white/[0.04] select-none lg:text-[22rem]">
         lumeo
       </div>
     </footer>

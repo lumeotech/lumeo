@@ -63,7 +63,7 @@ function ColorRow({ role, value, onChange, onRemove }: { role: ColorRole; value:
           if (isHex(v)) onChange(v);
         }}
         aria-label={`${ROLE_LABEL[role]} hex value`}
-        className="h-8 border-0 bg-neutral-100 font-mono text-xs shadow-none focus-visible:bg-white"
+        className="h-8 border-0 bg-white/[0.06] font-mono text-xs shadow-none focus-visible:bg-white/[0.08]"
         maxLength={7}
       />
       {onRemove && (
@@ -196,16 +196,16 @@ export default function Studio() {
   const canDownload = (l: Layout) => l.pass && !(l.usesBackground && waitingForImage);
 
   return (
-    <div className="overflow-hidden rounded-2xl bg-white shadow-[0_30px_80px_-30px_rgba(0,0,0,0.25)] ring-1 ring-black/5">
+    <div className="overflow-hidden rounded-2xl bg-card shadow-[0_30px_80px_-30px_rgba(0,0,0,0.25)] ring-1 ring-white/10">
       <div className="grid lg:grid-cols-[272px_minmax(0,1fr)_300px]">
         {/* kit */}
-        <aside className="space-y-6 bg-neutral-50/80 p-5">
+        <aside className="space-y-6 bg-white/[0.02] p-5">
           <div className="space-y-2.5">
             <PanelTitle>Logo</PanelTitle>
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="flex w-full items-center gap-3 rounded-xl bg-white p-3 text-left shadow-sm ring-1 ring-black/5 transition hover:bg-neutral-50"
+              className="flex w-full items-center gap-3 rounded-xl bg-card p-3 text-left shadow-sm ring-1 ring-white/10 transition hover:bg-white/[0.08]"
             >
               <img src={logo.src} alt="" className="size-10 rounded-lg object-contain" />
               <span className="min-w-0 flex-1">
@@ -215,7 +215,7 @@ export default function Studio() {
               <UploadIcon className="size-4 text-muted-foreground" />
             </button>
             <input ref={fileRef} type="file" accept="image/svg+xml,image/png" className="sr-only" onChange={(e) => onLogo(e.target.files?.[0])} />
-            {notice && <p className="text-xs text-amber-700">{notice}</p>}
+            {notice && <p className="text-xs text-amber-400">{notice}</p>}
           </div>
 
           <div className="space-y-2.5">
@@ -267,10 +267,10 @@ export default function Studio() {
                 {draft.layouts.map((l, i) => (
                   <button key={l.id} type="button" onClick={() => setSelected(i)} className="group flex min-w-0 flex-col gap-1.5 text-left" aria-pressed={sel?.id === l.id}>
                     <span className={cn("flex items-center gap-1.5 font-mono text-[10px]", sel?.id === l.id ? "text-brand" : "text-muted-foreground")}>
-                      {l.pass ? <CheckIcon className="size-3 text-emerald-600" /> : <XIcon className="size-3 text-red-600" />}
+                      {l.pass ? <CheckIcon className="size-3 text-emerald-400" /> : <XIcon className="size-3 text-red-400" />}
                       {l.variant}
                     </span>
-                    <span className={cn("block overflow-hidden rounded-[6px] shadow-sm transition", sel?.id === l.id ? "ring-2 ring-brand ring-offset-2 ring-offset-neutral-50" : "ring-1 ring-black/5 group-hover:ring-black/15")}>
+                    <span className={cn("block overflow-hidden rounded-[6px] shadow-sm transition", sel?.id === l.id ? "ring-2 ring-brand ring-offset-2 ring-offset-background" : "ring-1 ring-white/10 group-hover:ring-white/25")}>
                       <LayoutSvg layout={l} logoSrc={kit.logo.src} bg={bg} showGuides={guides} label={`${format.name} layout, ${l.variant}`} />
                     </span>
                   </button>
@@ -284,11 +284,11 @@ export default function Studio() {
         </div>
 
         {/* generate */}
-        <aside className="space-y-5 bg-neutral-50/80 p-5">
+        <aside className="space-y-5 bg-white/[0.02] p-5">
           <div className="space-y-2">
             <Label className="text-xs">Format</Label>
             <Select value={formatId} onValueChange={(v) => { setFormatId(v as FormatId); setSelected(0); }}>
-              <SelectTrigger className="w-full border-0 bg-white shadow-sm ring-1 ring-black/5"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-full border-0 bg-card shadow-sm ring-1 ring-white/10"><SelectValue /></SelectTrigger>
               <SelectContent>{FORMATS.map((f) => <SelectItem key={f.id} value={f.id}>{f.name} · {f.size}</SelectItem>)}</SelectContent>
             </Select>
           </div>
@@ -296,13 +296,13 @@ export default function Studio() {
             <>
               <div className="space-y-2">
                 <div className="flex items-center justify-between"><Label htmlFor="sentence" className="text-xs">One sentence</Label><span className="font-mono text-[10px] text-muted-foreground">{text.length}/{MAX_TEXT}</span></div>
-                <Textarea id="sentence" value={text} maxLength={MAX_TEXT} onChange={(e) => setText(e.target.value)} className="min-h-20 border-0 bg-white shadow-sm ring-1 ring-black/5" />
+                <Textarea id="sentence" value={text} maxLength={MAX_TEXT} onChange={(e) => setText(e.target.value)} className="min-h-20 border-0 bg-card shadow-sm ring-1 ring-white/10" />
                 {draft.parsed && <p className="text-[11px] text-muted-foreground">Headline “{draft.parsed.headline}”{draft.parsed.figures.length ? ` · figures kept as typed: ${draft.parsed.figures.join(", ")}` : ""}</p>}
               </div>
               <div className="space-y-2">
                 <Label className="text-xs">Background model</Label>
                 <Select value={model} onValueChange={(v) => setModel(v as "sdxl" | "sd15")}>
-                  <SelectTrigger className="w-full border-0 bg-white shadow-sm ring-1 ring-black/5"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="w-full border-0 bg-card shadow-sm ring-1 ring-white/10"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="sdxl">SDXL · listed 0.012 USDG / 1024²</SelectItem>
                     <SelectItem value="sd15">SD 1.5 · listed 0.004 USDG / 512²</SelectItem>
@@ -314,7 +314,7 @@ export default function Studio() {
           {live && (
             <div className="space-y-2">
               <Label htmlFor="access" className="text-xs">Access code</Label>
-              <Input id="access" type="password" autoComplete="off" value={access} onChange={(e) => setAccess(e.target.value)} className="border-0 bg-white shadow-sm ring-1 ring-black/5" />
+              <Input id="access" type="password" autoComplete="off" value={access} onChange={(e) => setAccess(e.target.value)} className="border-0 bg-card shadow-sm ring-1 ring-white/10" />
               <p className="text-[11px] text-muted-foreground">Live generation spends the Compute Pass.</p>
             </div>
           )}
@@ -322,12 +322,12 @@ export default function Studio() {
             {busy ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
             {busy ? "Working…" : format.text ? "Generate background" : "Make token logos"}
           </Button>
-          {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
+          {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
 
-          <div className="space-y-2 rounded-xl bg-white p-3 text-xs shadow-sm ring-1 ring-black/5" role="status">
+          <div className="space-y-2 rounded-xl bg-card p-3 text-xs shadow-sm ring-1 ring-white/10" role="status">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1.5 font-medium"><CpuIcon className="size-3.5" />Compute</span>
-              <Badge variant="secondary" className={cn("font-mono text-[10px] font-normal", status?.mode === "mock" && "bg-amber-100 text-amber-900")}>{status ? (status.mode === "mock" ? "Mock mode" : "Compute live") : "…"}</Badge>
+              <Badge variant="secondary" className={cn("font-mono text-[10px] font-normal", status?.mode === "mock" && "bg-amber-400/15 text-amber-300")}>{status ? (status.mode === "mock" ? "Mock mode" : "Compute live") : "…"}</Badge>
             </div>
             <p className="text-muted-foreground">
               {status?.mode === "mock" && "No compute key is set: no GPU job is filed and nothing is charged."}
@@ -351,12 +351,12 @@ export default function Studio() {
               <ul className="space-y-1.5 text-xs">
                 {sel.checks.map((c) => (
                   <li key={c.name} className="flex gap-1.5">
-                    {c.pass ? <CheckIcon className="mt-0.5 size-3.5 shrink-0 text-emerald-600" /> : <XIcon className="mt-0.5 size-3.5 shrink-0 text-red-600" />}
+                    {c.pass ? <CheckIcon className="mt-0.5 size-3.5 shrink-0 text-emerald-400" /> : <XIcon className="mt-0.5 size-3.5 shrink-0 text-red-400" />}
                     <span><span className="font-medium">{c.name}</span> <span className="text-muted-foreground">{c.detail}</span></span>
                   </li>
                 ))}
               </ul>
-              <Button variant="secondary" className="w-full rounded-full bg-white shadow-sm ring-1 ring-black/5" disabled={!canDownload(sel)} onClick={() => download(sel)}>
+              <Button variant="secondary" className="w-full rounded-full bg-card shadow-sm ring-1 ring-white/10" disabled={!canDownload(sel)} onClick={() => download(sel)}>
                 <DownloadIcon />Download PNG
               </Button>
               {!sel.pass && <p className="text-[11px] text-muted-foreground">Layouts that fail the brand check can't be downloaded.</p>}

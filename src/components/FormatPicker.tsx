@@ -38,19 +38,19 @@ export default function FormatPicker() {
             onClick={() => setPicked(i)}
             className={cn(
               "flex items-center justify-between rounded-xl px-4 py-3.5 text-left text-[15px] font-medium transition",
-              i === picked ? "bg-neutral-900 text-white shadow-md" : "bg-white text-foreground shadow-sm ring-1 ring-black/5 hover:bg-neutral-50",
+              i === picked ? "bg-foreground text-background shadow-md" : "bg-card text-foreground shadow-sm ring-1 ring-white/10 hover:bg-white/[0.08]",
             )}
           >
             <span>{x.name}</span>
-            <span className={cn("font-mono text-xs", i === picked ? "text-white/70" : "text-muted-foreground")}>{x.size}</span>
+            <span className={cn("font-mono text-xs", i === picked ? "text-background/60" : "text-muted-foreground")}>{x.size}</span>
           </button>
         ))}
       </div>
 
-      <Card className="gap-0 border-0 bg-white py-0 shadow-sm ring-1 ring-black/5">
+      <Card className="gap-0 border-0 bg-card py-0 shadow-sm ring-1 ring-white/10">
         <CardContent className="flex flex-col gap-5 p-5 sm:p-6">
           <div className="grid min-h-[280px] place-items-center rounded-xl bg-dots p-4 sm:p-8">
-            <div className="overflow-hidden rounded-md shadow-md ring-1 ring-black/5" style={{ width: PREVIEW_W[f.id] }}>
+            <div className="overflow-hidden rounded-md shadow-md ring-1 ring-white/10" style={{ width: PREVIEW_W[f.id] }}>
               <LayoutSvg layout={layout} logoSrc={kit.logo.src} bg={{ imageUrl: null, palette: palette(kit), seed: 3 }} showGuides={guides} label={`${f.name} sample layout`} />
             </div>
           </div>
@@ -71,7 +71,7 @@ export default function FormatPicker() {
               ["Headline limit", f.text ? `${f.maxChars} characters` : "Mark only"],
               ["Size source", f.id === "x-banner" ? "Fixed size" : f.id === "dex-header" || f.id === "token-logo" ? "Ratio, not verified yet" : "Ratio"],
             ].map(([k, v]) => (
-              <div key={k} className="rounded-lg bg-neutral-50 px-3 py-2.5">
+              <div key={k} className="rounded-lg bg-white/[0.04] px-3 py-2.5">
                 <dt className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase">{k}</dt>
                 <dd className="mt-0.5 font-medium">{v}</dd>
               </div>

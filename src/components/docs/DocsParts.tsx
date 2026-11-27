@@ -38,7 +38,7 @@ export function DocsSidebar({ groups, onNavigate }: { groups: DocNavGroup[]; onN
               key={it.id}
               href={`#${it.id}`}
               onClick={onNavigate}
-              className={cn("block rounded-md px-3 py-1.5 transition-colors", active === it.id ? "bg-neutral-100 font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}
+              className={cn("block rounded-md px-3 py-1.5 transition-colors", active === it.id ? "bg-white/[0.06] font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}
             >
               {it.label}
             </a>
@@ -78,7 +78,7 @@ export function CodeBlock({ code, label }: { code: string; label: string }) {
     }
   }
   return (
-    <div className="overflow-hidden rounded-xl bg-neutral-950 shadow-sm">
+    <div className="overflow-hidden rounded-xl bg-[#100e0d] shadow-sm ring-1 ring-white/10">
       <div className="flex items-center justify-between px-4 py-2">
         <span className="font-mono text-[11px] text-neutral-400">{label}</span>
         <Button size="icon" variant="ghost" onClick={copy} aria-label={`Copy ${label}`} className="size-7 text-neutral-400 hover:bg-white/10 hover:text-white">

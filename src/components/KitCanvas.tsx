@@ -61,7 +61,7 @@ export default function KitCanvas() {
         <span className={cn("flex items-center gap-1.5 font-mono text-[10px]", on ? "text-brand" : "text-muted-foreground")}>
           <FrameIcon className="size-3" />{fr.label} · {fr.f.width}×{fr.f.height}
         </span>
-        <span className={cn("relative block overflow-hidden rounded-[6px] shadow-sm transition", on ? "ring-2 ring-brand ring-offset-2 ring-offset-neutral-50" : "ring-1 ring-black/5 group-hover:ring-black/15")}>
+        <span className={cn("relative block overflow-hidden rounded-[6px] shadow-sm transition", on ? "ring-2 ring-brand ring-offset-2 ring-offset-background" : "ring-1 ring-white/10 group-hover:ring-white/25")}>
           <LayoutSvg layout={fr.layout} logoSrc={kit.logo.src} bg={bg} label={`${fr.label} for ${kit.label}`} />
         </span>
       </button>
@@ -69,9 +69,9 @@ export default function KitCanvas() {
   };
 
   return (
-    <div className="overflow-hidden rounded-2xl bg-white text-left shadow-[0_30px_80px_-30px_rgba(0,0,0,0.25)] ring-1 ring-black/5">
+    <div className="overflow-hidden rounded-2xl bg-card text-left shadow-[0_30px_80px_-30px_rgba(0,0,0,0.25)] ring-1 ring-white/10">
       {/* toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-b from-neutral-50 to-white px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-b from-white/[0.04] to-transparent px-4 py-2.5">
         <div className="flex items-center gap-2 text-sm">
           <img src="/lumeo-icon.svg" alt="" className="size-5" />
           <span className="font-medium">{kit.name}</span>
@@ -79,7 +79,7 @@ export default function KitCanvas() {
         </div>
         <ToggleGroup type="single" size="sm" variant="outline" value={kitId} onValueChange={(v) => v && setKitId(v)} aria-label="Sample post">
           {SAMPLE_POSTS.map((k) => (
-            <ToggleGroupItem key={k.id} value={k.id} className="gap-1.5 px-2.5 text-xs">
+            <ToggleGroupItem key={k.id} value={k.id} className="gap-1.5 px-2.5 text-xs data-[state=on]:bg-foreground data-[state=on]:text-background">
               <span className="size-2.5 rounded-full shadow-[inset_0_0_0_1px_rgba(0,0,0,0.12)]" style={{ background: k.colors[0].value }} />
               {k.label}
             </ToggleGroupItem>
@@ -90,12 +90,12 @@ export default function KitCanvas() {
 
       <div className="grid lg:grid-cols-[200px_1fr_232px]">
         {/* layers */}
-        <aside className="hidden bg-neutral-50/70 p-3 lg:block">
+        <aside className="hidden bg-white/[0.02] p-3 lg:block">
           <p className="px-2 pb-2 font-mono text-[10px] tracking-wider text-muted-foreground uppercase">Layers</p>
           <ul className="space-y-0.5 text-xs">
             {frames.map((fr, i) => (
               <li key={fr.format}>
-                <button type="button" onClick={() => setSelected(i)} className={cn("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left", i === selected ? "bg-white font-medium shadow-sm ring-1 ring-black/5" : "text-muted-foreground hover:bg-white/70")}>
+                <button type="button" onClick={() => setSelected(i)} className={cn("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left", i === selected ? "bg-card font-medium shadow-sm ring-1 ring-white/10" : "text-muted-foreground hover:bg-white/[0.06]")}>
                   <FrameIcon className="size-3.5" />{fr.label}
                 </button>
                 {i === selected && (
@@ -122,7 +122,7 @@ export default function KitCanvas() {
         </div>
 
         {/* properties */}
-        <aside className="hidden space-y-5 bg-neutral-50/70 p-4 text-xs lg:block">
+        <aside className="hidden space-y-5 bg-white/[0.02] p-4 text-xs lg:block">
           <section className="space-y-2">
             <p className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase">Logo</p>
             <div className="flex items-center gap-3">
@@ -152,7 +152,7 @@ export default function KitCanvas() {
             <ul className="space-y-1">
               {sel.layout.checks.map((c) => (
                 <li key={c.name} className="flex items-center gap-1.5">
-                  {c.pass ? <CheckIcon className="size-3.5 text-emerald-600" /> : <XIcon className="size-3.5 text-red-600" />}
+                  {c.pass ? <CheckIcon className="size-3.5 text-emerald-400" /> : <XIcon className="size-3.5 text-red-400" />}
                   {c.name}
                 </li>
               ))}

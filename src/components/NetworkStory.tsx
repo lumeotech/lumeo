@@ -43,7 +43,7 @@ const eyebrow = "font-mono text-xs tracking-wider uppercase";
 function JobPayload() {
   const lines = JSON.stringify(JOB, null, 2).split("\n");
   return (
-    <pre className="rounded-2xl bg-neutral-950 p-5 font-mono text-[12px] leading-relaxed whitespace-pre-wrap text-white/80 sm:p-6">
+    <pre className="rounded-2xl bg-[#100e0d] p-5 ring-1 ring-white/10 font-mono text-[12px] leading-relaxed whitespace-pre-wrap text-white/80 sm:p-6">
       <span className="text-white/40">{"// the whole request a GPU ever sees"}</span>{"\n"}
       <span className="text-emerald-400">POST</span> /jobs <span className="text-white/40">· kind: image</span>{"\n"}
       {lines.map((ln, i) => {
@@ -67,13 +67,13 @@ export function PixelsSection() {
       <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {PIPELINE.map((s, i) => (
           <li key={s.step}>
-            <Card className="h-full border-0 bg-gradient-to-b from-neutral-100 to-white shadow-sm ring-1 ring-black/5">
+            <Card className="h-full border-0 bg-gradient-to-b from-white/[0.07] to-white/[0.02] shadow-sm ring-1 ring-white/10">
               <CardHeader className="gap-3">
                 <div className="flex items-center justify-between">
-                  <span className="grid size-10 place-items-center rounded-xl bg-white shadow-sm ring-1 ring-black/5"><s.icon className="size-5" /></span>
+                  <span className="grid size-10 place-items-center rounded-xl bg-card shadow-sm ring-1 ring-white/10"><s.icon className="size-5" /></span>
                   <span className="font-mono text-xs text-muted-foreground">0{i + 1} · {s.step}</span>
                 </div>
-                <Badge variant="secondary" className={cn("w-fit font-mono text-[10px] font-normal tracking-wider uppercase ring-1 ring-black/5", s.where === "Idle GPU" ? "bg-neutral-900 text-white" : "bg-white")}>{s.where}</Badge>
+                <Badge variant="secondary" className={cn("w-fit font-mono text-[10px] font-normal tracking-wider uppercase ring-1 ring-white/10", s.where === "Idle GPU" ? "bg-sunset text-white ring-0" : "bg-card")}>{s.where}</Badge>
                 <CardTitle className="font-heading text-xl font-extrabold tracking-tight">{s.title}</CardTitle>
                 <CardDescription className="text-[15px] leading-relaxed">{s.body}</CardDescription>
               </CardHeader>
@@ -83,7 +83,7 @@ export function PixelsSection() {
       </ol>
       <div className="mt-4 grid gap-4 lg:grid-cols-[1.25fr_1fr]">
         <JobPayload />
-        <dl className="divide-y divide-black/5 rounded-2xl bg-white px-5 shadow-sm ring-1 ring-black/5">
+        <dl className="divide-y divide-white/10 rounded-2xl bg-card px-5 shadow-sm ring-1 ring-white/10">
           {SPECS.map(([k, v]) => (
             <div key={k} className="flex items-baseline justify-between gap-4 py-4">
               <dt className="text-sm text-muted-foreground">{k}</dt>
@@ -100,7 +100,7 @@ export function PixelsSection() {
 export function NetworkLoop() {
   return (
     <section id="network" className="mx-auto max-w-6xl px-4 pt-24 sm:px-6">
-      <div className="rounded-3xl bg-neutral-950 px-6 py-16 text-white sm:px-14 sm:py-20">
+      <div className="rounded-3xl bg-glow px-6 py-16 text-white ring-1 ring-white/10 sm:px-14 sm:py-20">
         <p className={cn(eyebrow, "text-white/50")}>The flywheel · planned</p>
         <h2 className="mt-4 max-w-3xl font-heading text-4xl leading-[0.96] font-extrabold tracking-[-0.04em] sm:text-6xl">Visuals for the network, rendered by the network.</h2>
         <p className="mt-6 max-w-2xl text-lg text-white/70">Every GPU network has a feed to run: node uptime, epoch rewards, releases, listings. Lumeo turns that feed into steady work for the same GPUs that render it.</p>

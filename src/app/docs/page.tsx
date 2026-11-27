@@ -23,20 +23,20 @@ const GROUPS: DocNavGroup[] = [
 type State = "In development" | "Planned" | "Not final";
 
 function StateBadge({ state }: { state: State }) {
-  const tone = state === "In development" ? "bg-amber-100 text-amber-900" : "bg-neutral-100 text-neutral-700";
+  const tone = state === "In development" ? "bg-amber-400/15 text-amber-300" : "bg-white/[0.06] text-foreground/75";
   return <Badge variant="secondary" className={`font-mono text-[10px] font-normal tracking-wider uppercase ${tone}`}>{state}</Badge>;
 }
 
 function Section({ id, title, state, children }: { id: string; title: string; state?: State; children: ReactNode }) {
   return (
-    <section id={id} className="scroll-mt-24 space-y-4 border-b border-black/5 pb-12 last:border-0">
+    <section id={id} className="scroll-mt-24 space-y-4 border-b border-white/10 pb-12 last:border-0">
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="font-heading text-3xl font-extrabold tracking-[-0.03em]">
-          <a href={`#${id}`} className="hover:underline hover:decoration-neutral-300 hover:underline-offset-4">{title}</a>
+          <a href={`#${id}`} className="hover:underline hover:decoration-white/30 hover:underline-offset-4">{title}</a>
         </h2>
         {state && <StateBadge state={state} />}
       </div>
-      <div className="space-y-4 text-[15.5px] leading-7 text-neutral-600 [&_li]:pl-1 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-5 [&_strong]:font-semibold [&_strong]:text-foreground [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
+      <div className="space-y-4 text-[15.5px] leading-7 text-foreground/70 [&_li]:pl-1 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-5 [&_strong]:font-semibold [&_strong]:text-foreground [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
         {children}
       </div>
     </section>
@@ -45,17 +45,17 @@ function Section({ id, title, state, children }: { id: string; title: string; st
 
 function DataTable({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
   return (
-    <div className="overflow-hidden rounded-xl shadow-sm ring-1 ring-black/5">
+    <div className="overflow-hidden rounded-xl shadow-sm ring-1 ring-white/10">
       <Table className="text-[14.5px]">
-        <TableHeader className="bg-neutral-50">
-          <TableRow className="border-black/5 hover:bg-transparent">
+        <TableHeader className="bg-white/[0.04]">
+          <TableRow className="border-white/10 hover:bg-transparent">
             {head.map((h) => <TableHead key={h} className="font-mono text-[11px] font-medium tracking-wider text-muted-foreground uppercase">{h}</TableHead>)}
           </TableRow>
         </TableHeader>
         <TableBody>
           {rows.map((r, i) => (
-            <TableRow key={i} className="border-black/5">
-              {r.map((c, j) => <TableCell key={j} className="align-top whitespace-normal text-neutral-700 first:font-medium first:text-foreground">{c}</TableCell>)}
+            <TableRow key={i} className="border-white/10">
+              {r.map((c, j) => <TableCell key={j} className="align-top whitespace-normal text-foreground/75 first:font-medium first:text-foreground">{c}</TableCell>)}
             </TableRow>
           ))}
         </TableBody>
@@ -88,7 +88,7 @@ const JOB_EXAMPLE = {
 export default function Docs() {
   const toc = GROUPS.flatMap((g) => g.items);
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-background">
       <DocsHeader groups={GROUPS} />
       <div className="mx-auto grid max-w-[1400px] gap-10 px-4 sm:px-6 lg:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1fr)_200px]">
         <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] overflow-y-auto py-8 lg:block">

@@ -26,7 +26,7 @@ const STATUS = [
   { when: "Planned later", tone: "later", title: "API and network kits", body: "One endpoint for your own tools and bots, plus ready-made kits for node operators and network projects." },
 ];
 
-const soft = "bg-gradient-to-b from-neutral-100 to-white";
+const soft = "bg-gradient-to-b from-white/[0.07] to-white/[0.02]";
 
 function SectionHead({ eyebrow, title, lede, center }: { eyebrow: string; title: string; lede?: string; center?: boolean }) {
   return (
@@ -41,7 +41,7 @@ function SectionHead({ eyebrow, title, lede, center }: { eyebrow: string; title:
 export default function Home() {
   return (
     <div className="relative">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[820px] bg-gradient-to-b from-neutral-100 via-neutral-50 to-white" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[820px] bg-hero-glow" />
       <SiteHeader
         links={[{ href: "#how", label: "How it works" }, { href: "#compute", label: "Compute" }, { href: "#formats", label: "Formats" }, { href: "#status", label: "Status" }]}
         cta={{ href: "/docs", label: "Docs" }}
@@ -49,7 +49,7 @@ export default function Home() {
 
       {/* hero */}
       <section id="top" className="mx-auto max-w-6xl px-6 pt-16 pb-10 text-center sm:pt-24">
-        <Badge variant="secondary" className="h-auto max-w-full rounded-full bg-white px-3 py-1 text-center font-mono text-[11px] font-normal tracking-wider whitespace-normal text-muted-foreground uppercase shadow-sm ring-1 ring-black/5">
+        <Badge variant="secondary" className="h-auto max-w-full rounded-full bg-card px-3 py-1 text-center font-mono text-[11px] font-normal tracking-wider whitespace-normal text-muted-foreground uppercase shadow-sm ring-1 ring-white/10">
           <span className="mr-1.5 inline-block size-1.5 rounded-full bg-amber-500" aria-hidden="true" />
           Visual studio for token projects · in development
         </Badge>
@@ -63,7 +63,7 @@ export default function Home() {
           <Button size="lg" className="h-11 rounded-full px-6" asChild>
             <Link href="/docs">Read the docs <ArrowRightIcon /></Link>
           </Button>
-          <Button size="lg" variant="secondary" className="h-11 rounded-full bg-white px-6 shadow-sm ring-1 ring-black/5 hover:bg-neutral-50" asChild>
+          <Button size="lg" variant="secondary" className="h-11 rounded-full bg-card px-6 shadow-sm ring-1 ring-white/10 hover:bg-white/[0.08]" asChild>
             <a href="#how">See how it works</a>
           </Button>
         </div>
@@ -79,7 +79,7 @@ export default function Home() {
 
       {/* problem */}
       <section className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="rounded-3xl bg-neutral-950 px-6 py-16 text-white sm:px-14 sm:py-20">
+        <div className="rounded-3xl bg-glow px-6 py-16 text-white ring-1 ring-white/10 sm:px-14 sm:py-20">
           <p className="font-mono text-xs tracking-wider text-white/50 uppercase">The problem</p>
           <h2 className="mt-4 max-w-4xl font-heading text-4xl leading-[0.96] font-extrabold tracking-[-0.04em] sm:text-6xl">General generators forget your logo by the second image.</h2>
           <p className="mt-6 max-w-2xl text-lg text-white/70">A token project posts a new visual almost every day: a burn, a listing, a release. Each one has to look like the last. Lumeo keeps the logo, colors and type fixed and changes only what the announcement needs.</p>
@@ -91,13 +91,13 @@ export default function Home() {
         <SectionHead eyebrow="How it works" title="Three steps, one brand." center />
         <div className="mt-12 grid gap-4 md:grid-cols-3">
           {STEPS.map((s) => (
-            <Card key={s.n} className={`border-0 shadow-sm ring-1 ring-black/5 ${soft}`}>
+            <Card key={s.n} className={`border-0 shadow-sm ring-1 ring-white/10 ${soft}`}>
               <CardHeader className="gap-4">
                 <div className="flex items-center justify-between">
-                  <span className="grid size-11 place-items-center rounded-xl bg-white shadow-sm ring-1 ring-black/5"><s.icon className="size-5" /></span>
-                  <span className="font-heading text-4xl font-extrabold text-neutral-200">{s.n}</span>
+                  <span className="grid size-11 place-items-center rounded-xl bg-card shadow-sm ring-1 ring-white/10"><s.icon className="size-5" /></span>
+                  <span className="font-heading text-4xl font-extrabold text-white/10">{s.n}</span>
                 </div>
-                <Badge variant="secondary" className="w-fit bg-white font-mono text-[10px] font-normal tracking-wider uppercase ring-1 ring-black/5">{s.tag}</Badge>
+                <Badge variant="secondary" className="w-fit bg-card font-mono text-[10px] font-normal tracking-wider uppercase ring-1 ring-white/10">{s.tag}</Badge>
                 <CardTitle className="font-heading text-2xl font-extrabold tracking-tight">{s.title}</CardTitle>
                 <CardDescription className="text-[15px] leading-relaxed">{s.body}</CardDescription>
               </CardHeader>
@@ -121,13 +121,13 @@ export default function Home() {
         <SectionHead eyebrow="Brand lock" title="The model never draws your logo." lede="Logo, color and type are placed by the layout engine from the kit you saved. They are not generated, so they cannot drift." />
         <div className="mt-10 grid gap-4 md:grid-cols-2">
           {[
-            { title: "Stays fixed", icon: CheckIcon, items: FIXED, iconClass: "text-emerald-600" },
+            { title: "Stays fixed", icon: CheckIcon, items: FIXED, iconClass: "text-emerald-400" },
             { title: "Changes each time", icon: RefreshCwIcon, items: CHANGES, iconClass: "text-muted-foreground" },
           ].map((c) => (
-            <Card key={c.title} className={`border-0 shadow-sm ring-1 ring-black/5 ${soft}`}>
+            <Card key={c.title} className={`border-0 shadow-sm ring-1 ring-white/10 ${soft}`}>
               <CardHeader><CardTitle className="font-mono text-xs font-medium tracking-wider text-muted-foreground uppercase">{c.title}</CardTitle></CardHeader>
               <CardContent>
-                <ul className="divide-y divide-black/5">
+                <ul className="divide-y divide-white/10">
                   {c.items.map((x) => (
                     <li key={x} className="flex items-center gap-3 py-3 text-[17px]"><c.icon className={`size-4 shrink-0 ${c.iconClass}`} />{x}</li>
                   ))}
@@ -143,10 +143,10 @@ export default function Home() {
       {/* status */}
       <section id="status" className="mx-auto max-w-6xl px-6 pt-24">
         <SectionHead eyebrow="Status" title="Where Lumeo stands" lede="Nothing on this list is live yet. This page changes as each part ships." />
-        <Card className="mt-10 gap-0 border-0 py-0 shadow-sm ring-1 ring-black/5">
+        <Card className="mt-10 gap-0 border-0 py-0 shadow-sm ring-1 ring-white/10">
           {STATUS.map((s, i) => (
-            <div key={s.title} className={`flex flex-col gap-3 px-6 py-5 sm:flex-row sm:items-center sm:gap-8 ${i ? "border-t border-black/5" : ""}`}>
-              <Badge variant="secondary" className={`w-36 justify-center font-mono text-[10px] font-normal tracking-wider uppercase ${s.tone === "now" ? "bg-amber-100 text-amber-900" : ""}`}>{s.when}</Badge>
+            <div key={s.title} className={`flex flex-col gap-3 px-6 py-5 sm:flex-row sm:items-center sm:gap-8 ${i ? "border-t border-white/10" : ""}`}>
+              <Badge variant="secondary" className={`w-36 justify-center font-mono text-[10px] font-normal tracking-wider uppercase ${s.tone === "now" ? "bg-amber-400/15 text-amber-300" : ""}`}>{s.when}</Badge>
               <p className="text-[17px]"><span className="font-semibold">{s.title}.</span> <span className="text-muted-foreground">{s.body}</span></p>
             </div>
           ))}
@@ -155,10 +155,10 @@ export default function Home() {
 
       {/* credits */}
       <section className="mx-auto max-w-6xl px-6 pt-24">
-        <div className={`relative overflow-hidden rounded-3xl px-6 py-14 shadow-sm ring-1 ring-black/5 sm:px-14 ${soft}`}>
+        <div className={`relative overflow-hidden rounded-3xl px-6 py-14 shadow-sm ring-1 ring-white/10 sm:px-14 ${soft}`}>
           <div className="flex flex-wrap items-end justify-between gap-8">
             <div className="max-w-2xl">
-              <Badge variant="secondary" className="bg-white font-mono text-[10px] font-normal tracking-wider uppercase ring-1 ring-black/5">Not final</Badge>
+              <Badge variant="secondary" className="bg-card font-mono text-[10px] font-normal tracking-wider uppercase ring-1 ring-white/10">Not final</Badge>
               <h2 className="mt-4 font-heading text-4xl leading-[0.98] font-extrabold tracking-[-0.035em] sm:text-6xl">Credits run on <span className="text-sunset">$LUMEO</span>.</h2>
               <p className="mt-4 text-lg text-muted-foreground">Each generation costs credits, paid in $LUMEO. Holders get a free daily allowance. Prices and tiers will be published before the studio opens.</p>
             </div>

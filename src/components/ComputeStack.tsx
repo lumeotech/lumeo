@@ -27,10 +27,10 @@ export default function ComputeStack() {
       <ul className="mt-8 grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-4">
         {STACK.map((s) => (
           <li key={s.name} className="group flex flex-col items-center gap-2 text-center">
-            <svg viewBox="0 0 24 24" role="img" aria-label={s.name} className="size-8 fill-neutral-400 transition-colors group-hover:fill-neutral-900">
+            <svg viewBox="0 0 24 24" role="img" aria-label={s.name} className="size-8 fill-white/45 transition-colors group-hover:fill-white">
               {s.paths.map((d, i) => <path key={i} d={d} fillRule="evenodd" />)}
             </svg>
-            <span className="text-[15px] font-semibold tracking-tight text-neutral-500 transition-colors group-hover:text-neutral-900">{s.name}</span>
+            <span className="text-[15px] font-semibold tracking-tight text-muted-foreground transition-colors group-hover:text-white">{s.name}</span>
             <span className="text-xs text-muted-foreground">{s.role}</span>
           </li>
         ))}

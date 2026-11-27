@@ -12,7 +12,7 @@ import { DocsSidebar, type DocNavGroup } from "./DocsParts";
 export default function DocsHeader({ groups }: { groups: DocNavGroup[] }) {
   const [open, setOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-50 bg-white/85 shadow-[0_1px_0_rgba(0,0,0,0.06)] backdrop-blur-md">
+    <header className="sticky top-0 z-50 bg-background/80 shadow-[0_1px_0_rgba(0,0,0,0.06)] backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-4 px-4 sm:px-6">
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>

@@ -85,37 +85,39 @@
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
+    color-scheme: dark;
+    /* Lumeo ink and paper: a warm near-black, never pure grey. */
+    --background: #0b0a0a;
+    --foreground: #f4f1ea;
+    --card: #141211;
+    --card-foreground: #f4f1ea;
+    --popover: #181614;
+    --popover-foreground: #f4f1ea;
+    --primary: #f4f1ea;
+    --primary-foreground: #0b0a0a;
+    --secondary: #1d1a18;
+    --secondary-foreground: #f4f1ea;
+    --muted: #1d1a18;
+    --muted-foreground: #a29d95;
+    --accent: #24201d;
+    --accent-foreground: #f4f1ea;
     --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
+    --border: rgb(244 241 234 / 10%);
+    --input: rgb(244 241 234 / 14%);
+    --ring: #ff6b35;
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    --sidebar: #141211;
+    --sidebar-foreground: #f4f1ea;
+    --sidebar-primary: #ff6b35;
+    --sidebar-primary-foreground: #0b0a0a;
+    --sidebar-accent: #24201d;
+    --sidebar-accent-foreground: #f4f1ea;
+    --sidebar-border: rgb(244 241 234 / 10%);
+    --sidebar-ring: #ff6b35;
 }
 
 @layer base {
@@ -133,7 +135,7 @@
     }
 }
 
-/* Lumeo brand: the Sunset gradient is kept for the logo and a few key accents; the UI itself is neutral grey to white. */
+/* Lumeo brand: the Sunset gradient is kept for the logo and a few key accents; the UI itself is warm ink and paper. */
 @utility text-sunset {
   background-image: linear-gradient(90deg, #ffb627, #ff6b35 34%, #e0348c 68%, #7b3fe4);
   -webkit-background-clip: text;
@@ -145,14 +147,23 @@
 }
 /* Canvas dot grid, as in a design tool. */
 @utility bg-dots {
-  background-color: oklch(0.975 0 0);
-  background-image: radial-gradient(oklch(0.86 0 0) 1px, transparent 1px);
+  background-color: #0f0d0c;
+  background-image: radial-gradient(rgb(244 241 234 / 9%) 1px, transparent 1px);
   background-size: 16px 16px;
+}
+/* Warm glows from the cover: orange top right, violet bottom left, on a raised ink panel. */
+@utility bg-glow {
+  background-color: #131110;
+  background-image: radial-gradient(70% 90% at 100% 0%, rgb(255 107 53 / 18%), transparent 60%), radial-gradient(60% 80% at 0% 100%, rgb(123 63 228 / 22%), transparent 65%);
+}
+/* Hero light: a soft sunset bloom above the fold. */
+@utility bg-hero-glow {
+  background-image: radial-gradient(45% 55% at 50% 0%, rgb(255 107 53 / 20%), transparent 70%), radial-gradient(35% 45% at 88% 8%, rgb(123 63 228 / 22%), transparent 70%), radial-gradient(30% 40% at 10% 18%, rgb(224 52 140 / 12%), transparent 70%);
 }
 /* Thin, quiet scrollbars for horizontal strips. */
 @utility scrollbar-thin {
   scrollbar-width: thin;
-  scrollbar-color: oklch(0.85 0 0) transparent;
+  scrollbar-color: rgb(244 241 234 / 20%) transparent;
 }
 @layer base {
   h1, h2, h3 { text-wrap: balance; }

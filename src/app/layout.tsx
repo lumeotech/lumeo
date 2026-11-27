@@ -18,10 +18,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={cn(display.variable, text.variable, mono.variable, "scroll-smooth")}>
+    <html lang="en" className={cn(display.variable, text.variable, mono.variable, "dark scroll-smooth")}>
       <body className="bg-background font-sans text-foreground antialiased">
         <TooltipProvider delayDuration={150}>{children}</TooltipProvider>
-        <Toaster position="bottom-center" theme="light" />
+        <Toaster position="bottom-center" theme="dark" />
       </body>
     </html>
   );
