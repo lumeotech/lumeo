@@ -5,6 +5,7 @@ import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import ContractAddress from "@/components/ContractAddress";
 import FormatPicker from "@/components/FormatPicker";
 import KitCanvas from "@/components/KitCanvas";
+import { NetworkLoop, PixelsSection } from "@/components/NetworkStory";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,8 +21,9 @@ const CHANGES = ["Headline and numbers you typed", "Layout and composition", "Ge
 
 const STATUS = [
   { when: "Building now", tone: "now", title: "Brand kit and static images", body: "Kit editor, built-in formats, PNG download." },
+  { when: "Building now", tone: "now", title: "Background jobs on idle GPUs", body: "Async jobs to a decentralized GPU network, results back by signed webhook. Mock backgrounds until it is connected." },
   { when: "Planned next", tone: "next", title: "Short announcement video", body: "The same kit applied to clips of a few seconds." },
-  { when: "Planned later", tone: "later", title: "API and external compute", body: "Generate from your own tools, with jobs able to run on outside GPU networks." },
+  { when: "Planned later", tone: "later", title: "API and network kits", body: "One endpoint for your own tools and bots, plus ready-made kits for node operators and network projects." },
 ];
 
 const soft = "bg-gradient-to-b from-neutral-100 to-white";
@@ -41,7 +43,7 @@ export default function Home() {
     <div className="relative">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[820px] bg-gradient-to-b from-neutral-100 via-neutral-50 to-white" />
       <SiteHeader
-        links={[{ href: "#how", label: "How it works" }, { href: "#formats", label: "Formats" }, { href: "#status", label: "Status" }]}
+        links={[{ href: "#how", label: "How it works" }, { href: "#compute", label: "Compute" }, { href: "#formats", label: "Formats" }, { href: "#status", label: "Status" }]}
         cta={{ href: "/docs", label: "Docs" }}
       />
 
@@ -55,7 +57,7 @@ export default function Home() {
           One brand.<br /><span className="text-sunset">Every visual.</span>
         </h1>
         <p className="mx-auto mt-6 max-w-xl text-lg text-muted-foreground sm:text-xl">
-          Upload your logo, set your colors and type once. Lumeo turns one sentence into banners, post images and headers that all look like they came from the same team.
+          Lock your logo, colors and type once. Type one sentence, get banners, post images and headers that look like the same team made them. Your brand stays in the browser; the backgrounds are built to render on idle GPUs.
         </p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <Button size="lg" className="h-11 rounded-full px-6" asChild>
@@ -104,6 +106,8 @@ export default function Home() {
         </div>
       </section>
 
+      <PixelsSection />
+
       {/* formats */}
       <section id="formats" className="mx-auto max-w-6xl px-6 pt-24">
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -134,12 +138,14 @@ export default function Home() {
         </div>
       </section>
 
+      <NetworkLoop />
+
       {/* status */}
       <section id="status" className="mx-auto max-w-6xl px-6 pt-24">
         <SectionHead eyebrow="Status" title="Where Lumeo stands" lede="Nothing on this list is live yet. This page changes as each part ships." />
         <Card className="mt-10 gap-0 border-0 py-0 shadow-sm ring-1 ring-black/5">
           {STATUS.map((s, i) => (
-            <div key={s.when} className={`flex flex-col gap-3 px-6 py-5 sm:flex-row sm:items-center sm:gap-8 ${i ? "border-t border-black/5" : ""}`}>
+            <div key={s.title} className={`flex flex-col gap-3 px-6 py-5 sm:flex-row sm:items-center sm:gap-8 ${i ? "border-t border-black/5" : ""}`}>
               <Badge variant="secondary" className={`w-36 justify-center font-mono text-[10px] font-normal tracking-wider uppercase ${s.tone === "now" ? "bg-amber-100 text-amber-900" : ""}`}>{s.when}</Badge>
               <p className="text-[17px]"><span className="font-semibold">{s.title}.</span> <span className="text-muted-foreground">{s.body}</span></p>
             </div>

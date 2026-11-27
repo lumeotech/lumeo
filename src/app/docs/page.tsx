@@ -182,7 +182,7 @@ export default function Docs() {
 
             <Section id="compute" title="Compute layer" state="In development">
               <p>Generation workers do not hold state. A job contains everything a worker needs: model reference, prompt, kit colors and output size. The worker returns an image and a hash of its inputs.</p>
-              <p>This keeps compute replaceable. Workers run on Lumeo&apos;s own GPUs first. The same job format lets work move to external GPU networks later without changes to the studio.</p>
+              <p>This keeps compute replaceable. Workers are built to run on a decentralized network of idle GPUs. A job carries the model, a prompt built from the palette, size, steps and seed: never the logo, the text or the kit file. The network verifies each job before it is paid. The same job format lets work move between GPU networks without changes to the studio.</p>
               <CodeBlock label="job.json" code={json(JOB_EXAMPLE)} />
             </Section>
 
@@ -215,7 +215,8 @@ export default function Docs() {
                 ["Credits with $LUMEO", "Not final"],
                 ["Short video", "Planned"],
                 ["API", "Planned"],
-                ["External compute", "Planned"],
+                ["Background jobs on a GPU network", "In development"],
+                ["Kits for GPU network communities", "Planned"],
               ] as [string, State][]).map(([a, s]) => [a, <StateBadge key={a} state={s} />])} />
             </Section>
           </div>

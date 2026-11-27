@@ -36,7 +36,7 @@ export default function ComputeStack() {
         ))}
       </ul>
       <p className="mx-auto mt-8 max-w-2xl text-center text-xs text-muted-foreground">
-        Lumeo&apos;s backgrounds are built to come from open Stable Diffusion models running on GPUs. This part is in development and not live yet. Naming a company here is not a partnership or an endorsement.
+        Lumeo&apos;s backgrounds are built to come from open Stable Diffusion models running on idle GPUs in a decentralized network. This part is in development and not live yet. Naming a company here is not a partnership or an endorsement.
       </p>
     </section>
   );
