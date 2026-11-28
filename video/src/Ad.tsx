@@ -34,21 +34,47 @@ const S = {
 /* ---------- shared pieces ---------- */
 
 /**
- * The website's background: ink, a faint dot grid, and the hero's sunset bloom (orange top, violet right, rose left)
- * drifting slowly like the site's animate-drift. The bloom is brighter on the opening and end cards.
+ * Background in the website's palette, made smooth: one wide sunset band glows from the top and a softer violet one from
+ * the bottom. Each is a single horizontal gradient faded by an eased mask, so colors blend with no separate blobs. A
+ * faint dither keeps the video encoder from banding the dark falloff. The faint dot grid matches the site.
  */
 const Backdrop: React.FC = () => {
   const frame = useCurrentFrame();
+  const { height } = useVideoConfig();
   const d = (1 - Math.cos((frame / AD_FPS) * ((2 * Math.PI) / 12))) / 2;
-  const bloom = interpolate(frame, [0, 20, 96, 190, 630, 680, 750], [0.4, 1, 1, 0.7, 0.7, 1, 1], { extrapolateRight: "clamp" });
+  const bloom = interpolate(frame, [0, 20, 96, 190, 630, 680, 750], [0.55, 1, 1, 0.82, 0.82, 1, 1], { extrapolateRight: "clamp" });
+  const top = "radial-gradient(62% 100% at 50% 0%, #000 0%, rgba(0,0,0,.88) 16%, rgba(0,0,0,.66) 32%, rgba(0,0,0,.42) 48%, rgba(0,0,0,.22) 64%, rgba(0,0,0,.08) 80%, transparent 100%)";
+  const bottom = "radial-gradient(70% 100% at 50% 100%, #000 0%, rgba(0,0,0,.7) 22%, rgba(0,0,0,.38) 46%, rgba(0,0,0,.14) 70%, transparent 100%)";
   const dots = "radial-gradient(75% 75% at 50% 45%, #000 25%, transparent 100%)";
   return (
     <AbsoluteFill>
-      <AbsoluteFill style={{ backgroundImage: "radial-gradient(rgba(244,241,234,.09) 1.5px, transparent 1.5px)", backgroundSize: "22px 22px", WebkitMaskImage: dots, maskImage: dots }} />
-      <AbsoluteFill style={{
-        opacity: bloom, transform: `translate3d(${2.5 * d}%, ${4 * d}%, 0) scale(${1 + 0.08 * d})`,
-        backgroundImage: "radial-gradient(45% 55% at 50% 0%, rgba(255,107,53,.24), transparent 70%), radial-gradient(35% 45% at 88% 8%, rgba(123,63,228,.26), transparent 70%), radial-gradient(30% 40% at 10% 18%, rgba(224,52,140,.15), transparent 70%), radial-gradient(55% 60% at 0% 100%, rgba(123,63,228,.14), transparent 65%)",
+      <div style={{
+        position: "absolute", left: "-10%", right: "-10%", top: 0, height: height * (0.78 + 0.05 * d), opacity: 0.62 * bloom,
+        backgroundImage: `linear-gradient(90deg, ${C.ember} 0%, ${C.rose} 50%, ${C.violet} 100%)`,
+        backgroundSize: "140% 100%", backgroundPosition: `${20 + 60 * d}% 0%`, WebkitMaskImage: top, maskImage: top,
       }} />
+      <div style={{
+        position: "absolute", left: "-10%", right: "-10%", bottom: 0, height: height * 0.5, opacity: 0.3 * bloom,
+        backgroundImage: `linear-gradient(90deg, ${C.violet}, ${C.rose} 55%, ${C.violet})`, WebkitMaskImage: bottom, maskImage: bottom,
+      }} />
+      <AbsoluteFill style={{ backgroundImage: "radial-gradient(rgba(244,241,234,.08) 1.5px, transparent 1.5px)", backgroundSize: "22px 22px", WebkitMaskImage: dots, maskImage: dots }} />
+      <Dither />
+    </AbsoluteFill>
+  );
+};
+
+/** A barely visible noise tile that breaks up banding in the dark gradients after video compression. */
+const Dither: React.FC = () => {
+  const seed = Math.floor(useCurrentFrame() / 3) % 4;
+  return (
+    <AbsoluteFill style={{ opacity: 0.05, mixBlendMode: "overlay" }}>
+      <svg width="100%" height="100%">
+        <defs>
+          <filter id={`dn${seed}`} x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.95" numOctaves={1} seed={seed} stitchTiles="stitch" /></filter>
+          <pattern id={`dp${seed}`} width="200" height="200" patternUnits="userSpaceOnUse"><rect width="200" height="200" filter={`url(#dn${seed})`} /></pattern>
+        </defs>
+        <rect width="100%" height="100%" fill={`url(#dp${seed})`} />
+      </svg>
     </AbsoluteFill>
   );
 };
