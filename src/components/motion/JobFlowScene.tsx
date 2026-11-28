@@ -28,7 +28,7 @@ const ease = Easing.bezier(0.33, 0, 0.2, 1);
 const MONO = "var(--font-jetbrains), monospace";
 const DISPLAY = "var(--font-display), sans-serif";
 const TEXT = "var(--font-text), sans-serif";
-const LINE = "$LUMEO is coming to Pons: CA incoming";
+const LINE = "New formats are in: X banner and more";
 
 function Check({ x, y, s, color = "#34d399" }: { x: number; y: number; s: number; color?: string }) {
   return (

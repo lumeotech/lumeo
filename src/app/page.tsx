@@ -1,12 +1,11 @@
 import Link from "next/link";
 import type { IconType } from "react-icons";
-import { LuActivity, LuArrowRight, LuBadgeCheck, LuBookOpen, LuCheck, LuClock, LuCoins, LuCpu, LuGift, LuHammer, LuLayoutGrid, LuLayoutTemplate, LuLock, LuMousePointerClick, LuPalette, LuRefreshCw, LuRocket, LuScanEye, LuShieldCheck, LuSparkles, LuType, LuWorkflow } from "react-icons/lu";
+import { LuActivity, LuArrowRight, LuBookOpen, LuCheck, LuClock, LuCpu, LuHammer, LuLayoutGrid, LuLayoutTemplate, LuLock, LuMousePointerClick, LuPalette, LuRefreshCw, LuRocket, LuScanEye, LuShieldCheck, LuType, LuWorkflow } from "react-icons/lu";
 import ComputeStack from "@/components/ComputeStack";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
-import ContractAddress from "@/components/ContractAddress";
 import FormatPicker from "@/components/FormatPicker";
 import KitCanvas from "@/components/KitCanvas";
-import { NetworkLoop, PixelsSection } from "@/components/NetworkStory";
+import { NetworkLoop } from "@/components/NetworkStory";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -33,12 +32,6 @@ const STATUS: { when: string; tone: string; title: string; body: string; icon: I
 const soft = "bg-gradient-to-b from-white/[0.07] to-white/[0.02]";
 const arrow = "transition-transform group-hover/button:translate-x-1";
 
-const CREDIT_POINTS = [
-  { icon: LuCoins, label: "Credits paid in $LUMEO" },
-  { icon: LuGift, label: "Daily allowance for holders" },
-  { icon: LuSparkles, label: "Creator rewards, hourly" },
-];
-
 function SectionHead({ eyebrow, title, lede, center, icon: Icon }: { eyebrow: string; title: string; lede?: string; center?: boolean; icon?: IconType }) {
   return (
     <Reveal className={center ? "mx-auto max-w-2xl text-center" : "max-w-2xl"}>
@@ -56,7 +49,7 @@ export default function Home() {
     <div className="relative">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[820px] bg-hero-glow motion-safe:animate-drift" />
       <SiteHeader
-        links={[{ href: "#how", label: "How it works", icon: LuWorkflow }, { href: "#compute", label: "Compute", icon: LuCpu }, { href: "#formats", label: "Formats", icon: LuLayoutGrid }, { href: "#status", label: "Status", icon: LuActivity }]}
+        links={[{ href: "#how", label: "How it works", icon: LuWorkflow }, { href: "#formats", label: "Formats", icon: LuLayoutGrid }, { href: "#status", label: "Status", icon: LuActivity }]}
         cta={{ href: "/docs", label: "Docs", icon: LuBookOpen }}
       />
 
@@ -85,7 +78,6 @@ export default function Home() {
             <a href="#how"><LuMousePointerClick />See how it works</a>
           </Button>
         </Enter>
-        <Enter delay={0.32}><ContractAddress className="mt-6" /></Enter>
       </section>
 
       <Enter delay={0.4} className="mx-auto max-w-6xl px-4 sm:px-6">
@@ -123,8 +115,6 @@ export default function Home() {
           ))}
         </div>
       </section>
-
-      <PixelsSection />
 
       {/* formats */}
       <section id="formats" className="mx-auto max-w-6xl px-6 pt-24">
@@ -172,28 +162,6 @@ export default function Home() {
         </Card></Reveal>
       </section>
 
-      {/* credits */}
-      <section className="mx-auto max-w-6xl px-6 pt-24">
-        <Reveal className={`spot relative overflow-hidden rounded-3xl px-6 py-14 shadow-sm ring-1 ring-white/10 sm:px-14 ${soft}`}>
-          <div className="flex flex-wrap items-end justify-between gap-8">
-            <div className="max-w-2xl">
-              <Badge variant="secondary" className="bg-card font-mono text-[10px] font-normal tracking-wider uppercase ring-1 ring-white/10"><LuBadgeCheck aria-hidden="true" />Not final</Badge>
-              <h2 className="mt-4 font-heading text-4xl leading-[0.98] font-extrabold tracking-[-0.035em] sm:text-6xl">Credits run on <span className="text-sunset">$LUMEO</span>.</h2>
-              <p className="mt-4 text-lg text-muted-foreground">Each generation costs credits, paid in $LUMEO. Holders get a free daily allowance, and every verified post earns a little back: creator rewards, credited hourly and claimable any time. Prices, tiers and reward ranges will be published before the studio opens.</p>
-              <ul className="mt-6 flex flex-wrap gap-2">
-                {CREDIT_POINTS.map((c) => (
-                  <li key={c.label} className="group inline-flex items-center gap-2 rounded-full bg-card px-3 py-1.5 text-sm text-foreground/85 ring-1 ring-white/10 transition duration-200 hover:ring-orange-400/40 motion-safe:hover:-translate-y-0.5">
-                    <c.icon aria-hidden="true" className="size-4 text-orange-300 transition-transform duration-300 motion-safe:group-hover:scale-110" />{c.label}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <Button size="lg" className="h-11 rounded-full px-6" asChild>
-              <Link href="/docs#credits"><LuCoins />How credits work <LuArrowRight className={arrow} /></Link>
-            </Button>
-          </div>
-        </Reveal>
-      </section>
 
       <SiteFooter />
     </div>

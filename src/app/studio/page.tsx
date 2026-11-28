@@ -19,7 +19,7 @@ export default function StudioPage() {
           <h1 className="font-heading text-4xl leading-[0.95] font-extrabold tracking-[-0.04em] sm:text-5xl">Layout engine test bench</h1>
           <p className="text-muted-foreground">
             A working preview of the pipeline: parse, plan, generate, compose, check. Not the studio, not open to projects, and nothing here is final.
-            Credits and $LUMEO are not wired in.
+            Payments are not wired in.
           </p>
         </div>
         <Studio />

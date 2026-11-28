@@ -37,17 +37,17 @@ export const FORMATS: Format[] = [
   },
   {
     id: "square", name: "Square post", size: "1:1", ratio: "1 / 1", frameW: "48%",
-    sample: "$LUMEO: CA incoming", use: "Feeds that crop to a square, and quote cards.",
+    sample: "One brand. Every visual.", use: "Feeds that crop to a square, and quote cards.",
     width: 1080, height: 1080, safe: { top: 0.08, right: 0.08, bottom: 0.08, left: 0.08 }, maxChars: 48, text: true,
   },
   {
     id: "dex-header", name: "DEX page header", size: "3:1", ratio: "3 / 1", frameW: "100%",
-    sample: "LUMEO · $LUMEO", use: "Wide header for a token page on a DEX tracker.",
+    sample: "Lumeo · visual studio", use: "Wide header for a token page on a DEX tracker.",
     width: 1500, height: 500, safe: { top: 0.12, right: 0.08, bottom: 0.12, left: 0.08 }, maxChars: 32, text: true,
   },
   {
     id: "token-logo", name: "Token logo", size: "1:1", ratio: "1 / 1", frameW: "38%",
-    sample: "$LUMEO", use: "Square mark for token lists and trackers, exported on a solid ground.",
+    sample: "Lumeo mark", use: "Square mark for token lists and trackers, exported on a solid ground.",
     width: 1024, height: 1024, safe: { top: 0.16, right: 0.16, bottom: 0.16, left: 0.16 }, maxChars: 0, text: false,
   },
 ];

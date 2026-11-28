@@ -22,7 +22,7 @@ const { ink, paper, orange, violet } = LUMEO_COLORS;
 
 export const SAMPLE_POSTS: SamplePost[] = [
   {
-    ...base, id: "launch", label: "Launch", line: "$LUMEO is coming to Pons: CA incoming",
+    ...base, id: "launch", label: "Launch", line: "Lumeo is still building: follow along",
     colors: [{ role: "ground", value: ink }, { role: "accent", value: orange }, { role: "text", value: paper }, { role: "extra", value: violet }],
   },
   {

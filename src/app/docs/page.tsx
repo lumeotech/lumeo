@@ -12,13 +12,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 
 export const metadata: Metadata = {
   title: "Lumeo docs",
-  description: "Technical docs for Lumeo: brand kit, generation pipeline, brand checks, formats, API draft and credits.",
+  description: "Technical docs for Lumeo: brand kit, generation pipeline, brand checks, formats and the API draft.",
 };
 
 const GROUPS: DocNavGroup[] = [
   { title: "Introduction", items: [{ id: "overview", label: "Overview" }, { id: "architecture", label: "Architecture" }] },
   { title: "Product", items: [{ id: "brand-kit", label: "Brand kit" }, { id: "pipeline", label: "Generation pipeline" }, { id: "brand-lock", label: "Brand lock checks" }, { id: "formats", label: "Formats" }] },
-  { title: "Platform", items: [{ id: "api", label: "API" }, { id: "compute", label: "Compute layer" }, { id: "credits", label: "Credits and $LUMEO" }, { id: "rewards", label: "Creator rewards" }, { id: "data", label: "Data and privacy" }] },
+  { title: "Platform", items: [{ id: "api", label: "API" }, { id: "rewards", label: "Creator rewards" }, { id: "data", label: "Data and privacy" }] },
   { title: "Project", items: [{ id: "status", label: "Status" }] },
 ];
 
@@ -187,31 +187,17 @@ export default function Docs() {
               <CodeBlock label="Response" code={json({ id: "gen_example", status: "queued", kitVersion: 3, format: "post-16x9" })} />
             </Section>
 
-            <Section id="compute" title="Compute layer" state="In development">
-              <p>Generation workers do not hold state. A job contains everything a worker needs: model reference, prompt, kit colors and output size. The worker returns an image and a hash of its inputs.</p>
-              <p>This keeps compute replaceable. Workers are built to run on a decentralized network of idle GPUs. A job carries the model, a prompt built from the palette, size, steps and seed: never the logo, the text or the kit file. The network verifies each job before it is paid. The same job format lets work move between GPU networks without changes to the studio.</p>
-              <CodeBlock label="job.json" code={json(JOB_EXAMPLE)} />
-            </Section>
 
-            <Section id="credits" title="Credits and $LUMEO" state="Not final">
-              <p>Generations are paid for with credits. Credits are bought with $LUMEO from a connected wallet.</p>
-              <ul>
-                <li>One credit price per format. Video will cost more than a static image.</li>
-                <li>Wallets holding $LUMEO receive a free daily allowance. Larger holdings get a larger allowance.</li>
-                <li>A result rejected by the brand check is not charged.</li>
-              </ul>
-              <p>Credit prices and allowance tiers are not final. They will be published here before the studio opens.</p>
-            </Section>
 
             <Section id="rewards" title="Creator rewards" state="Planned">
-              <p>Part of what creators spend comes back. Each verified post earns a small $LUMEO reward from a public pool, credited every hour and claimable at any time.</p>
+              <p>Part of what creators spend comes back. Each verified post earns a small reward from a public pool, credited every hour and claimable at any time.</p>
               <ul>
-                <li><strong>What counts:</strong> a post paid with credits that passed all six brand checks. Rejected results earn nothing.</li>
+                <li><strong>What counts:</strong> a paid post that passed all six brand checks. Rejected results earn nothing.</li>
                 <li><strong>How much:</strong> each format has its own range. Each post draws a reward between its format&apos;s minimum and maximum, from the hour&apos;s public seed, the post id and the format, so anyone can recompute it.</li>
                 <li><strong>Rules fixed ahead:</strong> a change to a range or a cap applies from the next hour, never to an hour that is running or done.</li>
-                <li><strong>Limits:</strong> a cap per wallet per hour, a cap per hour, and a minimum $LUMEO holding to be credited. In a busy hour every reward is scaled down evenly.</li>
+                <li><strong>Limits:</strong> a cap per wallet per hour, a cap per hour, and a minimum holding to be credited. In a busy hour every reward is scaled down evenly.</li>
                 <li><strong>No withdraw:</strong> tokens enter the pool and only leave as rewards claimed by creators. Every credited reward is already in the pool.</li>
-                <li><strong>Farming does not pay:</strong> the most a post can earn is kept below what that post costs in credits.</li>
+                <li><strong>Farming does not pay:</strong> the most a post can earn is kept below what that post costs.</li>
               </ul>
               <DataTable head={["Step, every hour", "What happens"]} rows={[
                 ["1. Receipts", "Each verified post of the hour becomes a receipt: post, wallet, format, output hash."],
@@ -240,7 +226,6 @@ export default function Docs() {
                 ["Layout engine and formats", "In development"],
                 ["Static image generation", "In development"],
                 ["Brand check", "In development"],
-                ["Credits with $LUMEO", "Not final"],
                 ["Creator rewards (hourly, claim any time)", "Planned"],
                 ["Short video", "Planned"],
                 ["API", "Planned"],
