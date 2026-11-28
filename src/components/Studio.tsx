@@ -13,7 +13,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { isHex } from "@/lib/color";
 import { FORMATS, formatById, type Format, type FormatId } from "@/lib/formats";
 import { SAMPLE_KIT, palette as paletteOf, type ColorRole, type FontKey, type Kit } from "@/lib/kit";
+import { sentenceOf, type Direction } from "@/lib/ai-guard";
 import { editables } from "@/lib/edit";
+import { dominantColors, suggestKit } from "@/lib/palette-extract";
 import { planLayouts, type Layout } from "@/lib/layout";
 import { features, rank } from "@/lib/ranker";
 import { MAX_TEXT, parseAnnouncement, type Parsed } from "@/lib/parse";
@@ -167,6 +169,14 @@ export default function Studio() {
   const [editing, setEditing] = useState(false);
   const [edited, setEdited] = useState<Layout | null>(null);
   const [consent, setConsent] = useState(false);
+  const [aiOn, setAiOn] = useState(false);
+  const [mode, setMode] = useState<"ai" | "write">("ai");
+  const [idea, setIdea] = useState("");
+  const [thinking, setThinking] = useState(false);
+  const [directions, setDirections] = useState<Direction[]>([]);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [wantVariant, setWantVariant] = useState<string | null>(null);
+  const [logoColors, setLogoColors] = useState<string[] | null>(null);
   const pollRef = useRef<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -176,6 +186,7 @@ export default function Studio() {
     try { setConsent(localStorage.getItem(CONSENT) === "yes"); } catch { /* ignore */ }
     setReady(true);
     fetch("/api/compute/status").then((r) => r.json()).then((s) => setStatus({ mode: s.mode })).catch(() => setStatus(null));
+    fetch("/api/ai/brief").then((r) => r.json()).then((s) => { setAiOn(!!s.configured); if (!s.configured) setMode("write"); }).catch(() => setMode("write"));
     return () => { if (pollRef.current) clearTimeout(pollRef.current); };
   }, []);
   useEffect(() => {
@@ -206,6 +217,36 @@ export default function Studio() {
   // Leaving the plan (new kit, format, sentence or variation) ends an edit.
   useEffect(() => { setEditing(false); setEdited(null); }, [sel?.id, view]);
   const active = editing && edited ? edited : sel;
+  // After an AI direction is applied, select the layout variant the art director asked for.
+  useEffect(() => {
+    if (!wantVariant) return;
+    const i = layouts.findIndex((l) => l.variant === wantVariant && l.pass);
+    if (i >= 0) setSelected(i);
+    setWantVariant(null);
+  }, [layouts, wantVariant]);
+
+  async function getDirections() {
+    setThinking(true);
+    setAiError(null);
+    setDirections([]);
+    try {
+      const fmt = format.text ? format.id : "post-16x9";
+      const res = await fetch("/api/ai/brief", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idea, format: fmt }) });
+      const j = (await res.json()) as { directions?: Direction[]; error?: string };
+      if (!res.ok || !j.directions) throw new Error(j.error ?? "The AI could not write directions.");
+      setDirections(j.directions);
+    } catch (e) {
+      setAiError((e as Error).message);
+    } finally {
+      setThinking(false);
+    }
+  }
+
+  function applyDirection(d: Direction) {
+    set("text", sentenceOf(d));
+    setWantVariant(d.variant);
+    setView("one");
+  }
   const onEdit = useCallback((l: Layout) => setEdited(l), []);
   function toggleConsent(on: boolean) {
     setConsent(on);
@@ -237,6 +278,17 @@ export default function Studio() {
         setError(null);
         setNotice(file.type === "image/png" && Math.min(img.naturalWidth, img.naturalHeight) < 1024 ? "For sharp exports, use a PNG of at least 1024 px on its short side, or an SVG." : null);
         set("logo", { src, aspect, name: file.name });
+        // Read the logo's colors on this device and offer them as a starting kit.
+        try {
+          const c = document.createElement("canvas");
+          c.width = 96; c.height = Math.max(1, Math.round(96 / aspect));
+          const ctx = c.getContext("2d", { willReadFrequently: true });
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, c.width, c.height);
+            const cs = dominantColors(ctx.getImageData(0, 0, c.width, c.height).data);
+            setLogoColors(cs.length ? suggestKit(cs, SAMPLE_KIT.rules.minTextContrast) : null);
+          }
+        } catch { setLogoColors(null); }
       };
       img.src = src;
     };
@@ -350,6 +402,16 @@ export default function Studio() {
             </button>
             <input ref={fileRef} type="file" accept="image/svg+xml,image/png" className="sr-only" onChange={(e) => onLogo(e.target.files?.[0])} />
             {notice && <p className="text-xs text-amber-300">{notice}</p>}
+            {logoColors && (
+              <div className="flex items-center gap-3 rounded-2xl bg-orange-400/[0.06] p-3 ring-1 ring-orange-400/25">
+                <LuSparkles className="size-4 shrink-0 text-orange-300" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-medium">Colors from your logo</p>
+                  <div className="mt-1.5 flex gap-1">{logoColors.map((c) => <span key={c} className="size-5 rounded-full ring-1 ring-white/20" style={{ background: c }} />)}</div>
+                </div>
+                <Button size="sm" className="h-7 rounded-full px-3 text-xs" onClick={() => { set("colors", [...logoColors, colors[3] ?? "#7B3FE4"]); setLogoColors(null); }}>Apply</Button>
+              </div>
+            )}
           </Step>
 
           <div className="space-y-2.5">
@@ -389,7 +451,7 @@ export default function Studio() {
         </aside>
 
         {/* canvas */}
-        <div className="flex min-h-[600px] min-w-0 flex-col bg-dots">
+        <div id="studio-canvas" className="flex min-h-[600px] min-w-0 scroll-mt-20 flex-col bg-dots">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-3">
             <div className="flex rounded-full bg-black/30 p-1 ring-1 ring-white/10" role="tablist" aria-label="View">
               {([["one", "This format", LuSquare], ["all", "All formats", LuGrid2X2]] as const).map(([v, label, Icon]) => (
@@ -409,9 +471,9 @@ export default function Studio() {
             </div>
           </div>
 
-          <div className="flex flex-1 items-center justify-center p-5 sm:p-8">
+          <div className="flex flex-1 items-start justify-center p-5 sm:p-8">
             {view === "one" && editing && sel ? (
-              <Editor key={sel.id} planned={sel} kit={kit} format={format} parsed={format.text ? parsed.value : null} bg={bg} onChange={onEdit} />
+              <Editor key={sel.id} planned={sel} kit={kit} format={format} parsed={format.text ? parsed.value : null} bg={bg} onChange={onEdit} ai={aiOn} />
             ) : view === "one" ? (
               format.text && parsed.error ? (
                 <p className="text-sm text-muted-foreground">{parsed.error}</p>
@@ -473,6 +535,39 @@ export default function Studio() {
           </Step>
 
           <Step n={3} title="One sentence" aside={<span className={cn("font-mono text-[10px]", tooLong ? "text-amber-300" : "text-muted-foreground")}>{text.length}/{format.text ? format.maxChars : MAX_TEXT}</span>}>
+            {aiOn && (
+              <div className="flex rounded-full bg-black/30 p-1 ring-1 ring-white/10" role="tablist" aria-label="How to write">
+                {([["ai", "AI art director"], ["write", "Write it myself"]] as const).map(([m, label]) => (
+                  <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
+                    className={cn("flex flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-1.5 text-[11px] transition", mode === m ? "bg-white text-black" : "text-muted-foreground hover:text-foreground")}>
+                    {m === "ai" && <LuSparkles className="size-3" />}{label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {aiOn && mode === "ai" && (
+              <div className="space-y-2.5">
+                <Textarea value={idea} maxLength={600} onChange={(e) => setIdea(e.target.value)} placeholder="Tell the AI what you're announcing, in your own words. Numbers are kept exactly." className="min-h-24 border-0 bg-white/[0.05] shadow-none ring-1 ring-white/10 focus-visible:ring-orange-400/50" />
+                <Button className="h-9 w-full rounded-full" onClick={getDirections} disabled={thinking || idea.trim().length < 4}>
+                  {thinking ? <LuLoaderCircle className="animate-spin" /> : <LuSparkles />}{thinking ? "Art directing…" : "Get 3 directions"}
+                </Button>
+                {aiError && <p role="alert" className="text-xs text-red-400">{aiError}</p>}
+                {thinking && <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-20 animate-pulse rounded-2xl bg-white/[0.04] ring-1 ring-white/10" />)}</div>}
+                {directions.map((d) => (
+                  <button key={d.name + d.headline} type="button" onClick={() => applyDirection(d)}
+                    className="group w-full space-y-1.5 rounded-2xl bg-white/[0.03] p-3 text-left ring-1 ring-white/10 transition hover:bg-white/[0.06] hover:ring-orange-400/40">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] tracking-wider text-orange-300 uppercase">{d.name}</span>
+                      <span className="rounded-full bg-white/[0.06] px-2 py-0.5 font-mono text-[9px] text-muted-foreground capitalize">{d.variant} · {d.mood}</span>
+                    </div>
+                    <p className="font-heading text-[15px] leading-tight font-extrabold">{d.headline}</p>
+                    {d.support && <p className="text-xs text-foreground/80">{d.support}</p>}
+                    <p className="text-[11px] text-muted-foreground">{d.why}</p>
+                    <p className="text-[11px] font-medium text-orange-300 opacity-0 transition group-hover:opacity-100">Use this direction →</p>
+                  </button>
+                ))}
+              </div>
+            )}
             <Textarea id="sentence" value={text} maxLength={MAX_TEXT} onChange={(e) => set("text", e.target.value)} placeholder="What are you announcing?" className="min-h-24 border-0 bg-white/[0.05] shadow-none ring-1 ring-white/10 focus-visible:ring-orange-400/50" />
             <div className="flex flex-wrap gap-1.5">
               {PRESETS.map((p) => (
@@ -513,7 +608,7 @@ export default function Studio() {
               <Button className="h-10 w-full rounded-full" disabled={!active.pass} onClick={() => downloadOne(active)}>
                 <LuDownload />Download PNG
               </Button>
-              <Button variant="secondary" className="h-9 w-full rounded-full bg-white/[0.05] ring-1 ring-white/10" onClick={() => setEditing((e) => !e)}>
+              <Button variant="secondary" className="h-9 w-full rounded-full bg-white/[0.05] ring-1 ring-white/10" onClick={() => { setEditing((e) => !e); requestAnimationFrame(() => document.getElementById("studio-canvas")?.scrollIntoView({ block: "start", behavior: "smooth" })); }}>
                 {editing ? <><LuArrowLeft />Back to layouts</> : <><LuPenTool />Edit this layout</>}
               </Button>
               {!active.pass && <p className="text-[11px] text-muted-foreground">Only layouts that pass every check can be downloaded.</p>}

@@ -120,3 +120,24 @@ export function recheck(kit: Kit, f: Format, p: Parsed | null, planned: Layout, 
   }
   return { ...edited, id: `${planned.id}-edit`, checks, pass: checks.every((c) => c.pass) };
 }
+
+/** An AI edit operation (see ai-guard.ts EditSchema), already validated. */
+export type Op = { target: EditableKind; action: "move" | "scale" | "align"; dx: number | null; dy: number | null; k: number | null; align: "left" | "center" | "right" | "top" | "middle" | "bottom" | null };
+
+/** Applies edit operations to a layout. Moves are shares of the frame; align snaps to the safe area. */
+export function applyOps(l: Layout, ops: Op[]): Layout {
+  let out = l;
+  for (const o of ops) {
+    const it = editables(out).find((e) => e.kind === o.target);
+    if (!it) continue;
+    if (o.action === "move" && o.dx !== null && o.dy !== null) out = moveLayer(out, it.index, o.dx * out.width, o.dy * out.height);
+    if (o.action === "scale" && o.k !== null) out = scaleLayer(out, it.index, o.k);
+    if (o.action === "align" && o.align) {
+      const s = out.safe, r = it.rect;
+      const tx = o.align === "left" ? s.x : o.align === "right" ? s.x + s.w - r.w : o.align === "center" ? s.x + (s.w - r.w) / 2 : r.x;
+      const ty = o.align === "top" ? s.y : o.align === "bottom" ? s.y + s.h - r.h : o.align === "middle" ? s.y + (s.h - r.h) / 2 : r.y;
+      out = moveLayer(out, it.index, tx - r.x, ty - r.y);
+    }
+  }
+  return out;
+}

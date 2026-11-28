@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
-import { LuImage, LuLock, LuRedo2, LuRotateCcw, LuType, LuUndo2, LuText } from "react-icons/lu";
+import { LuImage, LuLoaderCircle, LuLock, LuRedo2, LuRotateCcw, LuSparkles, LuType, LuUndo2, LuText } from "react-icons/lu";
 import { Button } from "@/components/ui/button";
-import { editables, moveLayer, recheck, scaleLayer, snap, type Editable } from "@/lib/edit";
+import { applyOps, editables, moveLayer, recheck, scaleLayer, snap, type Editable, type Op } from "@/lib/edit";
 import type { Format } from "@/lib/formats";
 import type { Kit } from "@/lib/kit";
 import type { Layout } from "@/lib/layout";
@@ -24,7 +24,8 @@ type Drag = { mode: "move" | "scale"; index: number; start: { x: number; y: numb
 const KIND_LABEL = { logo: "Logo", headline: "Headline", support: "Supporting line" } as const;
 const KIND_ICON = { logo: LuImage, headline: LuType, support: LuText } as const;
 
-export default function Editor({ planned, kit, format, parsed, bg, onChange }: {
+export default function Editor({ planned, kit, format, parsed, bg, onChange, ai = false }: {
+  ai?: boolean;
   planned: Layout;
   kit: Kit;
   format: Format;
@@ -38,6 +39,9 @@ export default function Editor({ planned, kit, format, parsed, bg, onChange }: {
   const [selected, setSelected] = useState<number | null>(null);
   const [guides, setGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null });
   const drag = useRef<Drag | null>(null);
+  const [ask, setAsk] = useState("");
+  const [asking, setAsking] = useState(false);
+  const [reply, setReply] = useState<string | null>(null);
   const svg = useRef<SVGSVGElement>(null);
 
   const current = live ?? history[at];
@@ -112,6 +116,27 @@ export default function Editor({ planned, kit, format, parsed, bg, onChange }: {
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  /** Sends the instruction and the layout's geometry (no logo, no text) and applies the returned operations. */
+  async function askAi() {
+    const instruction = ask.trim();
+    if (instruction.length < 3) return;
+    setAsking(true);
+    setReply(null);
+    try {
+      const layout = { format: format.id, width: current.width, height: current.height, safe: current.safe, items: items.map((it) => ({ kind: it.kind, rect: it.rect })) };
+      const res = await fetch("/api/ai/edit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ instruction, layout }) });
+      const j = (await res.json()) as { ops?: Op[]; reply?: string; error?: string };
+      if (!res.ok) throw new Error(j.error ?? "The AI could not edit this layout.");
+      if (j.ops?.length) commit(applyOps(current, j.ops));
+      setReply(j.reply ?? (j.ops?.length ? "Done." : "Nothing to change."));
+      setAsk("");
+    } catch (err) {
+      setReply((err as Error).message);
+    } finally {
+      setAsking(false);
+    }
+  }
+
   const handle = current.width * 0.014;
   const stroke = current.width * 0.0022;
   return (
@@ -145,6 +170,16 @@ export default function Editor({ planned, kit, format, parsed, bg, onChange }: {
           <Button variant="ghost" size="sm" className="h-8 rounded-full text-xs" onClick={reset} disabled={current === planned}><LuRotateCcw className="size-3.5" />Reset</Button>
           {sel && <span className="ml-auto font-mono text-[10px] text-muted-foreground">{KIND_LABEL[sel.kind]} · x {Math.round(sel.rect.x)} · y {Math.round(sel.rect.y)} · w {Math.round(sel.rect.w)}</span>}
         </div>
+        {ai && (
+          <form onSubmit={(ev) => { ev.preventDefault(); void askAi(); }} className="flex items-center gap-2 rounded-full bg-black/30 p-1 pl-4 ring-1 ring-white/10 focus-within:ring-orange-400/50">
+            <LuSparkles className="size-4 shrink-0 text-orange-300" />
+            <input value={ask} onChange={(ev) => setAsk(ev.target.value)} maxLength={200} placeholder="Ask AI: make the headline bigger, move the logo to the right…" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+            <Button type="submit" size="sm" className="h-8 rounded-full px-4 text-xs" disabled={asking || ask.trim().length < 3}>
+              {asking ? <LuLoaderCircle className="size-3.5 animate-spin" /> : <LuSparkles className="size-3.5" />}Apply
+            </Button>
+          </form>
+        )}
+        {reply && <p className="text-xs text-muted-foreground" role="status"><span className="text-orange-300">AI:</span> {reply}</p>}
         <div className="relative overflow-hidden rounded-lg ring-1 ring-white/15" onPointerDown={() => setSelected(null)}>
           <LayoutSvg layout={current} logoSrc={kit.logo.src} bg={bg} showGuides={!!drag.current} label={`${format.name}, editing`} />
           <svg ref={svg} viewBox={`0 0 ${current.width} ${current.height}`} className="absolute inset-0 h-full w-full touch-none" onPointerMove={move} onPointerUp={end} onPointerCancel={end}>

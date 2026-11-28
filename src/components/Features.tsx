@@ -273,3 +273,107 @@ export function UseCases() {
     </section>
   );
 }
+
+/* ---------- AI ---------- */
+
+function DirectionsMock() {
+  const ds = [
+    { n: "The news", h: "Orbit 2.0 is live" },
+    { n: "The benefit", h: "Sync in half the time" },
+    { n: "The invite", h: "Try Orbit 2.0 today" },
+  ];
+  return (
+    <div className={cn(stage, "flex flex-col justify-center gap-2 px-4")}>
+      <div className="ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-white/[0.08] px-3 py-2 text-xs text-foreground/90">we shipped orbit 2.0, sync is way faster now</div>
+      {ds.map((d, i) => (
+        <div key={d.n} className="flex items-center gap-2 rounded-xl bg-[#141211] px-3 py-1.5 ring-1 ring-white/10 transition duration-500 motion-safe:group-hover:translate-x-1" style={{ transitionDelay: `${i * 70}ms` }}>
+          <span className="font-mono text-[9px] tracking-wider text-orange-300 uppercase">{d.n}</span>
+          <span className="truncate text-xs font-semibold">{d.h}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function AskMock() {
+  return (
+    <div className={cn(stage, "flex flex-col justify-center gap-3 px-4")}>
+      <div className="flex items-center gap-2 rounded-full bg-black/40 px-3 py-2 ring-1 ring-orange-400/40">
+        <LuSparkles aria-hidden="true" className="size-3.5 text-orange-300" />
+        <span className="truncate text-xs">Make the headline bigger, logo top right</span>
+      </div>
+      <div className="relative mx-auto h-16 w-48 rounded-lg bg-[linear-gradient(120deg,#ffb627,#ff6b35_34%,#e0348c_68%,#7b3fe4)] ring-1 ring-white/20">
+        <span className="absolute top-2 right-2 size-4 rounded-full bg-[#0b0a0a] transition duration-500 motion-safe:group-hover:scale-110" />
+        <span className="absolute bottom-3 left-3 h-3 w-24 rounded bg-white/90 transition-all duration-500 group-hover:w-28" />
+        <span className="absolute -inset-1 rounded-xl border border-dashed border-orange-300/70" />
+      </div>
+    </div>
+  );
+}
+
+function ColorsMock() {
+  return (
+    <div className={cn(stage, "grid place-items-center")}>
+      <div className="flex items-center gap-4">
+        <span className="grid size-16 place-items-center rounded-2xl bg-[#0E1B3D] ring-1 ring-white/10">
+          <svg viewBox="0 0 256 256" className="size-10" aria-hidden="true"><circle cx="128" cy="128" r="84" fill="none" stroke="#3DDC97" strokeWidth="28" /><circle cx="196" cy="70" r="26" fill="#F2F5FA" /></svg>
+        </span>
+        <span className="font-mono text-xs text-muted-foreground">→</span>
+        <div className="flex gap-1.5">
+          {["#0E1B3D", "#3DDC97", "#F2F5FA"].map((c, i) => <span key={c} className="size-8 rounded-full ring-1 ring-white/20 transition duration-500 motion-safe:group-hover:-translate-y-1" style={{ background: c, transitionDelay: `${i * 70}ms` }} />)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LearnMock() {
+  const bars = [0.55, 0.8, 0.4];
+  return (
+    <div className={cn(stage, "flex flex-col justify-center gap-2.5 px-6")}>
+      {bars.map((w, i) => (
+        <div key={i} className="flex items-center gap-3">
+          <span className="w-14 font-mono text-[10px] text-muted-foreground">{["stack", "center", "panel"][i]}</span>
+          <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
+            <span className={cn("block h-full rounded-full transition-all duration-700", i === 1 ? "bg-[linear-gradient(90deg,#ffb627,#e0348c)]" : "bg-white/25")} style={{ width: `${w * 100}%` }} />
+          </span>
+          {i === 1 && <span className="rounded-full bg-orange-400/15 px-1.5 font-mono text-[9px] text-orange-300">pick</span>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const AI = [
+  { icon: LuSparkles, title: "AI art director", body: "Describe the news in your own words. Get three directions, each with a headline, a layout and a background mood. Your numbers are kept exactly.", mock: DirectionsMock },
+  { icon: LuShuffle, title: "Edit by asking", body: "Tell the canvas what to change. The AI moves, scales and aligns layers, and every edit is checked against your kit again.", mock: AskMock },
+  { icon: LuPalette, title: "Colors from your logo", body: "Drop in your logo and Lumeo reads its colors on your device, then proposes a kit with readable contrast.", mock: ColorsMock },
+  { icon: LuActivity, title: "A layout model that learns", body: "A small model ranks the layouts, so the one people keep comes first. It learns only from people who opt in.", mock: LearnMock },
+];
+
+export function AiFeatures() {
+  return (
+    <section id="ai" className="mx-auto max-w-6xl scroll-mt-24 px-6 pt-24">
+      <SectionHead icon={LuSparkles} eyebrow="Lumeo AI" title={<>AI that knows <span className="text-sunset-live">your brand.</span></>} lede="The AI writes, plans and edits. Your kit and six brand checks decide what ships, so nothing off-brand gets out." center />
+      <div className="mt-12 grid gap-4 md:grid-cols-2">
+        {AI.map((a, i) => (
+          <Reveal key={a.title} delay={i * 0.08} className="h-full">
+            <article className="spot group lift flex h-full flex-col rounded-3xl bg-gradient-to-b from-white/[0.07] to-white/[0.02] p-3 ring-1 ring-white/10">
+              <a.mock />
+              <div className="px-3 pt-5 pb-4">
+                <div className="flex items-center gap-3">
+                  <IconChip icon={a.icon} size="sm" />
+                  <h3 className="font-heading text-xl font-extrabold tracking-tight">{a.title}</h3>
+                </div>
+                <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">{a.body}</p>
+              </div>
+            </article>
+          </Reveal>
+        ))}
+      </div>
+      <Reveal className="mx-auto mt-6 flex w-fit items-center gap-2 rounded-full bg-card px-4 py-2 text-sm text-muted-foreground ring-1 ring-white/10">
+        <LuLock aria-hidden="true" className="size-4 text-emerald-300" />The AI suggests. The brand checks decide. Your logo is never used to train a model.
+      </Reveal>
+    </section>
+  );
+}

@@ -42,6 +42,12 @@ export default function PrivacyPage() {
           <p>When GPU rendering is turned on, a background job is sent for each new variation. The job carries only what a renderer needs: the size, a seed and a prompt built from your palette. It never carries your logo, your sentence or your kit file.</p>
         </Block>
 
+        <Block title="AI features">
+          <p>When you use the <strong>AI art director</strong>, the description you type is sent to our AI provider, Anthropic, to write the directions. When you use <strong>Ask AI</strong> in the editor, your instruction and the layout&apos;s geometry (the frame, the safe area and where each layer sits) are sent. Your logo file, your colors and your kit are never sent.</p>
+          <p>The answers are checked before you see them: a direction that changes or invents a number is dropped, and every AI edit runs through the brand checks again.</p>
+          <p><strong>Colors from your logo</strong> are read on your device; nothing is uploaded for that.</p>
+        </Block>
+
         <Block title="Help improve Lumeo (opt-in)">
           <p>The studio has a box labelled <strong>Help improve Lumeo</strong>. It is off until you tick it. If you tick it, each download sends an anonymous record that we use to train the model that orders layouts:</p>
           <ul>

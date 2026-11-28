@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { LuBookOpen, LuActivity, LuArrowRight, LuClapperboard, LuLayoutGrid, LuPlay, LuScanEye, LuWandSparkles, LuWorkflow } from "react-icons/lu";
+import { LuSparkles, LuBookOpen, LuArrowRight, LuClapperboard, LuLayoutGrid, LuPlay, LuScanEye, LuWandSparkles, LuWorkflow } from "react-icons/lu";
 import ComputeStack from "@/components/ComputeStack";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
-import { BrandLock, HowItWorks, Roadmap, SectionHead, UseCases } from "@/components/Features";
+import { AiFeatures, BrandLock, HowItWorks, Roadmap, SectionHead, UseCases } from "@/components/Features";
 import FormatPicker from "@/components/FormatPicker";
 import KitCanvas from "@/components/KitCanvas";
 import Trailer from "@/components/Trailer";
@@ -18,10 +18,10 @@ export default function Home() {
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[820px] bg-hero-glow motion-safe:animate-drift" />
       <SiteHeader
         links={[
+          { href: "#ai", label: "AI", icon: LuSparkles },
           { href: "#trailer", label: "Trailer", icon: LuClapperboard },
           { href: "#how", label: "How it works", icon: LuWorkflow },
           { href: "#formats", label: "Formats", icon: LuLayoutGrid },
-          { href: "#status", label: "Status", icon: LuActivity },
           { href: "/docs", label: "Docs", icon: LuBookOpen },
         ]}
         cta={{ href: "/studio", label: "Try the studio", icon: LuWandSparkles }}
@@ -42,7 +42,7 @@ export default function Home() {
           One brand.<br /><span className="text-sunset-live">Every visual.</span>
         </h1></Enter>
         <Enter delay={0.16}><p className="mx-auto mt-6 max-w-xl text-lg text-muted-foreground sm:text-xl">
-          Lock your logo, colors and type once. Type one sentence, get banners, post images and headers that look like the same team made them. Your brand stays in your browser.
+          Lumeo&apos;s AI art director turns your news into banners, post images and headers. Your logo, colors and type are locked once, and every visual is checked against them before you can export it.
         </p></Enter>
         <Enter delay={0.24} className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <Button size="lg" className="h-11 rounded-full px-6" asChild>
@@ -64,6 +64,8 @@ export default function Home() {
         <SectionHead icon={LuClapperboard} eyebrow="Trailer · 0:25" title={<>Lumeo in <span className="text-sunset-live">25 seconds</span>.</>} lede="From one typed line to every format, checked before it ships." center />
         <Reveal className="mt-10"><Trailer /></Reveal>
       </section>
+
+      <AiFeatures />
 
       <ComputeStack />
 

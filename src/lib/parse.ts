@@ -6,7 +6,7 @@ export type Parsed = { headline: string; support: string | null; figures: string
 
 export const MAX_TEXT = 160;
 
-const FIGURE = /\$[A-Za-z][A-Za-z0-9]{0,11}\b|[+-]?\d[\d,]*(?:\.\d+)?\s?(?:%|[kKmMbB]\b|x\b)?/g;
+export const FIGURE = /\$[A-Za-z][A-Za-z0-9]{0,11}\b|[+-]?\d[\d,]*(?:\.\d+)?\s?(?:%|[kKmMbB]\b|x\b)?/g;
 
 export function parseAnnouncement(raw: string): Parsed {
   const text = raw.replace(/\s+/g, " ").trim();
