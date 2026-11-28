@@ -1,5 +1,6 @@
 import { neon } from "@neondatabase/serverless";
 import { NextResponse, type NextRequest } from "next/server";
+import { FORMATS as ALL_FORMATS } from "@/lib/formats";
 
 /**
  * POST /api/events: opt-in studio events (which layouts were shown, which one was downloaded, how it was edited).
@@ -11,7 +12,7 @@ export const maxDuration = 5;
 
 const MAX_BYTES = 8_000;
 const KINDS = new Set(["download", "download-all"]);
-const FORMATS = new Set(["x-banner", "post-16x9", "square", "dex-header", "token-logo"]);
+const FORMATS = new Set<string>(ALL_FORMATS.map((f) => f.id));
 const ALLOWED = new Set(["v", "kind", "format", "formats", "variants", "shown", "chosen", "edited", "edits", "fonts", "colors", "textLength", "figures"]);
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "cache-control": "no-store" } });

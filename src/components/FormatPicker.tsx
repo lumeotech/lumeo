@@ -17,7 +17,7 @@ import { useMounted } from "./motion/useMounted";
 
 const AdjustPlayer = lazy(() => import("./motion/AdjustPlayer"));
 
-const PREVIEW_W: Record<string, string> = { "x-banner": "100%", "post-16x9": "86%", square: "52%", "dex-header": "100%", "token-logo": "44%" };
+const PREVIEW_W: Record<string, string> = { "x-banner": "100%", "post-16x9": "86%", square: "52%", "dex-header": "100%", "token-logo": "44%", story: "30%", "link-preview": "82%", "linkedin-banner": "100%" };
 
 /** "Formats built in": pick a format to see the sample kit laid out in it, with its safe area if wanted. */
 export default function FormatPicker() {
@@ -95,7 +95,7 @@ export default function FormatPicker() {
               ["Render size", `${f.width} × ${f.height}`],
               ["Safe area", `${pct(f.safe.top)} / ${pct(f.safe.right)} / ${pct(f.safe.bottom)} / ${pct(f.safe.left)}`],
               ["Headline limit", f.text ? `${f.maxChars} characters` : "Mark only"],
-              ["Size source", f.id === "x-banner" ? "Fixed size" : f.id === "dex-header" || f.id === "token-logo" ? "Ratio, not verified yet" : "Ratio"],
+              ["Size source", f.id === "x-banner" || f.id === "link-preview" || f.id === "linkedin-banner" ? "Fixed size" : f.id === "dex-header" || f.id === "token-logo" ? "Ratio, not verified yet" : "Ratio"],
             ].map(([k, v]) => (
               <div key={k} className="rounded-lg bg-white/[0.04] px-3 py-2.5">
                 <dt className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase">{k}</dt>

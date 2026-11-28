@@ -1,38 +1,43 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import {
-  LuArrowLeft, LuCheck, LuDownload, LuEye, LuEyeOff, LuGrid2X2, LuImage, LuLoaderCircle, LuPenTool, LuPlus, LuRotateCcw, LuShuffle, LuSparkles, LuSquare, LuUpload, LuX,
+  LuArrowLeft, LuCheck, LuClipboardCopy, LuCopy, LuDownload, LuEye, LuEyeOff, LuFileDown, LuFileUp, LuGrid2X2, LuImage, LuLayers, LuLink, LuLoaderCircle, LuPenTool, LuPlus,
+  LuRotateCcw, LuRows3, LuShuffle, LuSparkles, LuSquare, LuTrash2, LuTriangleAlert, LuUpload, LuX,
 } from "react-icons/lu";
-import { Checkbox } from "@/components/ui/checkbox";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { isHex } from "@/lib/color";
-import { FORMATS, formatById, type Format, type FormatId } from "@/lib/formats";
-import { SAMPLE_KIT, palette as paletteOf, type ColorRole, type FontKey, type Kit } from "@/lib/kit";
 import { sentenceOf, type Direction } from "@/lib/ai-guard";
+import { contrast, isHex } from "@/lib/color";
 import { editables } from "@/lib/edit";
+import { FORMATS, formatById, type Format } from "@/lib/formats";
+import { SAMPLE_KIT, palette as paletteOf, type ColorRole, type FontKey, type Kit } from "@/lib/kit";
+import { BG_STYLES, planLayouts, type BgStyle, type Layout } from "@/lib/layout";
 import { dominantColors, suggestKit } from "@/lib/palette-extract";
-import { planLayouts, type Layout } from "@/lib/layout";
-import { features, rank } from "@/lib/ranker";
 import { MAX_TEXT, parseAnnouncement, type Parsed } from "@/lib/parse";
+import { features, rank } from "@/lib/ranker";
+import { decodeShare, encodeShare, kitFile, newId, parseKitFile, readStore, type Doc, type Store, type StoredKit } from "@/lib/studio-store";
 import { cn } from "@/lib/utils";
-import Workspace from "./Workspace";
+import BatchView, { planBatch } from "./BatchView";
+import { copyPng, saveBlob, slug, zipBlobs } from "./export";
 import LayoutSvg from "./LayoutSvg";
-import { layoutToPng } from "./render";
+import { layoutToBlob, type ExportOptions } from "./render";
+import Workspace from "./Workspace";
 
 /**
- * Lumeo Studio (preview). Everything runs in the browser: the kit, the layout plans, the brand checks and the PNG
- * export. Backgrounds are mock gradients from the palette until GPU rendering is connected; when the server reports
- * live compute, "New variation" files a real background job instead (access code required).
+ * Lumeo Studio (preview). Everything runs in the browser: brand kits, layout plans, brand checks and export.
+ * Backgrounds are preview scenes from the palette until GPU rendering is connected; when the server reports live
+ * compute, "New variation" files a real background job instead (access code required).
  */
 
 type Status = { mode: "live" | "mock"; models: { id: string; nodesOnline: number }[] | null };
 type JobState = { status: string; imageUrl: string | null };
-type Saved = { colors: string[]; useExtra: boolean; logo: { src: string; aspect: number; name: string }; display: FontKey; body: FontKey; text: string; formatId: FormatId };
+type View = "one" | "all" | "batch";
 
 const ROLES: ColorRole[] = ["ground", "accent", "text", "extra"];
 const ROLE_LABEL: Record<ColorRole, string> = { ground: "Background", accent: "Accent", text: "Text", extra: "Extra" };
@@ -42,8 +47,20 @@ const FONTS: { key: FontKey; label: string; cssVar: string }[] = [
   { key: "mono", label: "JetBrains Mono", cssVar: "var(--font-jetbrains)" },
 ];
 const PRESETS = ["Weekend update: v2 is live", "New release: faster exports for every format", "The docs are live: how Lumeo keeps one brand", "Community call this Friday"];
-const STORE = "lumeo.studio.v1";
+const STYLE_LABEL: Record<BgStyle, string> = { glow: "Glow", mesh: "Mesh", horizon: "Horizon", orbit: "Orbit", calm: "Calm" };
+const STORE_KEY = "lumeo.kits.v2";
+const LEGACY_KEY = "lumeo.studio.v1";
 const CONSENT = "lumeo.consent.v1";
+const MAX_KITS = 12;
+const POLL_MS = 3000;
+const POLL_MAX_MS = 4 * 60_000;
+
+const SAMPLE: StoredKit = {
+  id: "kit_sample", name: "Lumeo sample", colors: [...SAMPLE_KIT.colors.map((c) => c.value), "#7B3FE4"], useExtra: false,
+  logo: { ...SAMPLE_KIT.logo, name: "lumeo-icon.svg" }, display: "display", body: "text",
+};
+const DEFAULT_DOC: Doc = { text: PRESETS[0], formatId: "post-16x9", style: "glow" };
+const DEFAULT_STORE: Store = { kits: [SAMPLE], activeId: SAMPLE.id, doc: DEFAULT_DOC };
 
 /** How an edited layout differs from its plan: per layer, offsets as a share of the format and a scale factor. */
 function editsOf(planned: Layout, edited: Layout) {
@@ -63,31 +80,8 @@ function sendEvent(payload: Record<string, unknown>) {
     if (!navigator.sendBeacon?.("/api/events", body)) void fetch("/api/events", { method: "POST", body, keepalive: true });
   } catch { /* telemetry must never break the studio */ }
 }
-const POLL_MS = 3000;
-const POLL_MAX_MS = 4 * 60_000;
 
-const DEFAULTS: Saved = {
-  colors: [...SAMPLE_KIT.colors.map((c) => c.value), "#7B3FE4"],
-  useExtra: false,
-  logo: { ...SAMPLE_KIT.logo, name: "lumeo-icon.svg" },
-  display: "display",
-  body: "text",
-  text: PRESETS[0],
-  formatId: "post-16x9",
-};
-
-function load(): Saved {
-  try {
-    const raw = localStorage.getItem(STORE);
-    if (!raw) return DEFAULTS;
-    const s = JSON.parse(raw) as Partial<Saved>;
-    return { ...DEFAULTS, ...s, colors: Array.isArray(s.colors) && s.colors.every(isHex) ? s.colors : DEFAULTS.colors, formatId: s.formatId && formatById(s.formatId) ? s.formatId : DEFAULTS.formatId };
-  } catch {
-    return DEFAULTS;
-  }
-}
-
-function Step({ n, title, children, aside }: { n: number; title: string; children: React.ReactNode; aside?: React.ReactNode }) {
+function Step({ n, title, children, aside }: { n: number; title: string; children: ReactNode; aside?: ReactNode }) {
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between gap-2">
@@ -130,38 +124,64 @@ function ColorRow({ role, value, onChange, onRemove }: { role: ColorRole; value:
   );
 }
 
-/** A format as a tile with its real proportions. */
+/** A format as a compact tile with its real proportions. */
 function FormatTile({ f, active, onClick }: { f: Format; active: boolean; onClick: () => void }) {
   const r = f.width / f.height;
-  const w = r >= 1 ? 40 : 40 * r, h = r >= 1 ? 40 / r : 40;
+  const w = r >= 1 ? 30 : 30 * r, h = r >= 1 ? 30 / r : 30;
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={cn("group flex items-center gap-3 rounded-xl p-2.5 text-left ring-1 transition duration-200", active ? "bg-orange-400/10 ring-orange-400/50" : "bg-white/[0.03] ring-white/10 hover:bg-white/[0.06] hover:ring-white/20")}
-    >
-      <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-[#0f0d0c]">
-        <span className={cn("rounded-[3px] transition duration-300", active ? "bg-[linear-gradient(120deg,#ffb627,#ff6b35_34%,#e0348c_68%,#7b3fe4)]" : "bg-white/25 group-hover:bg-white/40")} style={{ width: w, height: h }} />
+    <button type="button" onClick={onClick} aria-pressed={active} title={f.use}
+      className={cn("group flex min-w-0 items-center gap-2.5 rounded-xl p-2 text-left ring-1 transition duration-200", active ? "bg-orange-400/10 ring-orange-400/50" : "bg-white/[0.03] ring-white/10 hover:bg-white/[0.06] hover:ring-white/20")}>
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#0f0d0c]">
+        <span className={cn("rounded-[2px] transition duration-300", active ? "bg-[linear-gradient(120deg,#ffb627,#ff6b35_34%,#e0348c_68%,#7b3fe4)]" : "bg-white/25 group-hover:bg-white/40")} style={{ width: w, height: h }} />
       </span>
       <span className="min-w-0">
-        <span className="block truncate text-sm font-medium">{f.name}</span>
-        <span className="block font-mono text-[10px] text-muted-foreground">{f.size}</span>
+        <span className="block text-xs leading-tight font-medium">{f.name}</span>
+        <span className="block truncate font-mono text-[10px] text-muted-foreground">{f.size}</span>
       </span>
+    </button>
+  );
+}
+
+function Segmented<T extends string | number>({ value, options, onChange, label }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div className="flex rounded-lg bg-black/30 p-0.5 ring-1 ring-white/10" role="radiogroup" aria-label={label}>
+      {options.map(([v, text]) => (
+        <button key={String(v)} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)}
+          className={cn("flex-1 rounded-md px-2 py-1 font-mono text-[11px] transition", value === v ? "bg-white/[0.12] text-foreground" : "text-muted-foreground hover:text-foreground")}>
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function KitAction({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
+  return (
+    <button type="button" aria-label={`${label} kit`} onClick={onClick} disabled={disabled}
+      className="flex flex-col items-center gap-1 rounded-lg py-1.5 text-[10px] text-muted-foreground transition hover:bg-white/[0.07] hover:text-foreground disabled:opacity-30">
+      {children}{label}
+    </button>
+  );
+}
+
+function ToolButton({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
+  return (
+    <button type="button" title={label} aria-label={label} onClick={onClick} disabled={disabled}
+      className="grid size-8 place-items-center rounded-lg text-muted-foreground ring-1 ring-white/10 transition hover:bg-white/[0.07] hover:text-foreground disabled:opacity-30">
+      {children}
     </button>
   );
 }
 
 export default function Studio() {
   const [ready, setReady] = useState(false);
-  const [saved, setSaved] = useState<Saved>(DEFAULTS);
+  const [store, setStore] = useState<Store>(DEFAULT_STORE);
   const [status, setStatus] = useState<Status | null>(null);
-  const [view, setView] = useState<"one" | "all">("one");
+  const [view, setView] = useState<View>("one");
   const [guides, setGuides] = useState(false);
   const [seed, setSeed] = useState(1);
   const [selected, setSelected] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [access, setAccess] = useState("");
@@ -170,6 +190,8 @@ export default function Studio() {
   const [edited, setEdited] = useState<Layout | null>(null);
   const [consent, setConsent] = useState(false);
   const [exported, setExported] = useState(false);
+  const [exportOpts, setExportOpts] = useState<Required<ExportOptions>>({ type: "png", scale: 1 });
+  const [batch, setBatch] = useState("Weekend update: v2 is live\nCommunity call this Friday\nNew release: faster exports for every format");
   const [aiOn, setAiOn] = useState(false);
   const [mode, setMode] = useState<"ai" | "write">("ai");
   const [idea, setIdea] = useState("");
@@ -180,31 +202,51 @@ export default function Studio() {
   const [logoColors, setLogoColors] = useState<string[] | null>(null);
   const pollRef = useRef<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const importRef = useRef<HTMLInputElement>(null);
+  const warnedStorage = useRef(false);
 
-  // Restore the last kit from this browser, then keep saving it.
+  // Restore kits from this browser (or open a shared design), then keep saving.
   useEffect(() => {
-    setSaved(load());
+    let s: Store = DEFAULT_STORE;
+    try { s = readStore(localStorage.getItem(STORE_KEY), localStorage.getItem(LEGACY_KEY), { kit: SAMPLE, doc: DEFAULT_DOC }); } catch { /* storage blocked: start from the sample */ }
+    const frag = window.location.hash.startsWith("#s=") ? decodeShare(window.location.hash.slice(3)) : null;
+    if (frag) {
+      const kit: StoredKit = { id: newId(), name: "Shared design", colors: [...frag.colors, ...(frag.colors.length === 3 ? ["#7B3FE4"] : [])], useExtra: frag.useExtra, logo: SAMPLE.logo, display: frag.display, body: frag.body };
+      s = { kits: [...s.kits.slice(0, MAX_KITS - 1), kit], activeId: kit.id, doc: { text: frag.text, formatId: frag.formatId, style: frag.style } };
+      setSeed(frag.seed);
+      history.replaceState(null, "", window.location.pathname);
+      toast("Opened a shared design", { description: "Links carry colors, type and words. Add your own logo in the brand kit." });
+    }
+    setStore(s);
     try { setConsent(localStorage.getItem(CONSENT) === "yes"); } catch { /* ignore */ }
     setReady(true);
-    fetch("/api/compute/status").then((r) => r.json()).then((s) => setStatus({ mode: s.mode, models: Array.isArray(s.models) ? s.models : null })).catch(() => setStatus(null));
-    fetch("/api/ai/brief").then((r) => r.json()).then((s) => { setAiOn(!!s.configured); if (!s.configured) setMode("write"); }).catch(() => setMode("write"));
+    fetch("/api/compute/status").then((r) => r.json()).then((x) => setStatus({ mode: x.mode, models: Array.isArray(x.models) ? x.models : null })).catch(() => setStatus(null));
+    fetch("/api/ai/brief").then((r) => r.json()).then((x) => { setAiOn(!!x.configured); if (!x.configured) setMode("write"); }).catch(() => setMode("write"));
     return () => { if (pollRef.current) clearTimeout(pollRef.current); };
   }, []);
   useEffect(() => {
     if (!ready) return;
-    try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch { /* private mode or full storage: the studio still works */ }
-  }, [saved, ready]);
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(store));
+    } catch {
+      if (!warnedStorage.current) { warnedStorage.current = true; toast.error("This browser's storage is full", { description: "Kits still work now, but may not be saved. Export a kit file to keep it." }); }
+    }
+  }, [store, ready]);
 
-  const set = <K extends keyof Saved>(k: K, v: Saved[K]) => setSaved((s) => ({ ...s, [k]: v }));
-  const { colors, useExtra, logo, display, body, text, formatId } = saved;
+  const k = store.kits.find((x) => x.id === store.activeId) ?? store.kits[0];
+  const { text, formatId, style } = store.doc;
+  const setKit = (patch: Partial<StoredKit>) => setStore((s) => ({ ...s, kits: s.kits.map((x) => (x.id === s.activeId ? { ...x, ...patch } : x)) }));
+  const setDoc = (patch: Partial<Doc>) => setStore((s) => ({ ...s, doc: { ...s.doc, ...patch } }));
 
   const kit: Kit = useMemo(() => ({
     ...SAMPLE_KIT,
-    logo: { src: logo.src, aspect: logo.aspect },
-    colors: colors.slice(0, useExtra ? 4 : 3).map((value, i) => ({ role: ROLES[i], value })),
-    type: { display, text: body },
-  }), [colors, useExtra, logo, display, body]);
+    name: k.name,
+    logo: { src: k.logo.src, aspect: k.logo.aspect },
+    colors: k.colors.slice(0, k.useExtra ? 4 : 3).map((value, i) => ({ role: ROLES[i], value })),
+    type: { display: k.display, text: k.body },
+  }), [k]);
   const format = formatById(formatId)!;
+  const kitContrast = contrast(k.colors[2], k.colors[0]);
 
   const parsed = useMemo((): { value: Parsed | null; error: string | null } => {
     try { return { value: parseAnnouncement(text), error: null }; } catch (e) { return { value: null, error: (e as Error).message }; }
@@ -226,13 +268,28 @@ export default function Studio() {
     setWantVariant(null);
   }, [layouts, wantVariant]);
 
+  const allFormats = useMemo(() => {
+    if (view !== "all") return [];
+    return FORMATS.map((f) => {
+      const ls = f.text && !parsed.value ? [] : planLayouts(kit, f, f.text ? parsed.value : null, seed);
+      return { f, layout: rank(ls)[0] ?? null };
+    });
+  }, [view, kit, parsed.value, seed]);
+  const batchItems = useMemo(() => (view === "batch" && format.text ? planBatch(batch, kit, format, seed) : []), [view, batch, kit, format, seed]);
+
+  const bg = useMemo(() => ({ imageUrl: jobState?.imageUrl ?? null, palette: paletteOf(kit), seed, style }), [jobState, kit, seed, style]);
+  const live = status?.mode === "live";
+  const ext = exportOpts.type === "jpeg" ? "jpg" : "png";
+
+  /* ---------- AI ---------- */
+
   async function getDirections() {
     setThinking(true);
     setAiError(null);
     setDirections([]);
     try {
       const fmt = format.text ? format.id : "post-16x9";
-      const res = await fetch("/api/ai/brief", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idea, format: fmt }) });
+      const res = await fetch("/api/ai/brief", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idea, format: fmt, brand: k.name }) });
       const j = (await res.json()) as { directions?: Direction[]; error?: string };
       if (!res.ok || !j.directions) throw new Error(j.error ?? "The AI could not write directions.");
       setDirections(j.directions);
@@ -244,7 +301,7 @@ export default function Studio() {
   }
 
   function applyDirection(d: Direction) {
-    set("text", sentenceOf(d));
+    setDoc({ text: sentenceOf(d) });
     setWantVariant(d.variant);
     setView("one");
   }
@@ -254,31 +311,20 @@ export default function Studio() {
     try { localStorage.setItem(CONSENT, on ? "yes" : "no"); } catch { /* ignore */ }
   }
 
-  const allFormats = useMemo(() => {
-    if (view !== "all") return [];
-    return FORMATS.map((f) => {
-      const ls = f.text && !parsed.value ? [] : planLayouts(kit, f, f.text ? parsed.value : null, seed);
-      const ranked = rank(ls);
-      return { f, layout: ranked[0] ?? null };
-    });
-  }, [view, kit, parsed.value, seed]);
-
-  const bg = { imageUrl: jobState?.imageUrl ?? null, palette: paletteOf(kit), seed };
-  const live = status?.mode === "live";
+  /* ---------- brand kits ---------- */
 
   function onLogo(file: File | undefined) {
     if (!file) return;
-    if (!/^image\/(svg\+xml|png)$/.test(file.type)) return setError("Logo: SVG or PNG only.");
-    if (file.size > 1_000_000) return setError("Logo: 1 MB at most.");
+    if (!/^image\/(svg\+xml|png)$/.test(file.type)) return void toast.error("Logo: SVG or PNG only.");
+    if (file.size > 1_000_000) return void toast.error("Logo: 1 MB at most.");
     const reader = new FileReader();
     reader.onload = () => {
       const src = String(reader.result);
       const img = new Image();
       img.onload = () => {
         const aspect = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1;
-        setError(null);
         setNotice(file.type === "image/png" && Math.min(img.naturalWidth, img.naturalHeight) < 1024 ? "For sharp exports, use a PNG of at least 1024 px on its short side, or an SVG." : null);
-        set("logo", { src, aspect, name: file.name });
+        setKit({ logo: { src, aspect, name: file.name } });
         // Read the logo's colors on this device and offer them as a starting kit.
         try {
           const c = document.createElement("canvas");
@@ -302,6 +348,36 @@ export default function Studio() {
     onLogo(e.dataTransfer.files?.[0]);
   }
 
+  function addKit(kitToAdd: StoredKit) {
+    if (store.kits.length >= MAX_KITS) return void toast.error(`You can keep up to ${MAX_KITS} kits. Delete one first.`);
+    setStore((s) => ({ ...s, kits: [...s.kits, kitToAdd], activeId: kitToAdd.id }));
+    setLogoColors(null);
+  }
+  const newKit = () => addKit({ ...SAMPLE, id: newId(), name: `Brand ${store.kits.length + 1}` });
+  const duplicateKit = () => addKit({ ...k, id: newId(), name: `${k.name} copy`.slice(0, 40) });
+  function deleteKit() {
+    if (store.kits.length < 2) return;
+    const before = store;
+    setStore((s) => { const kits = s.kits.filter((x) => x.id !== s.activeId); return { ...s, kits, activeId: kits[0].id }; });
+    toast(`Deleted “${k.name}”`, { action: { label: "Undo", onClick: () => setStore(before) } });
+  }
+  function resetKit() {
+    const before = k;
+    setKit({ colors: SAMPLE.colors, useExtra: false, logo: SAMPLE.logo, display: "display", body: "text" });
+    setLogoColors(null);
+    setNotice(null);
+    toast("Kit reset to the sample", { action: { label: "Undo", onClick: () => setKit(before) } });
+  }
+  async function importKit(file: File | undefined) {
+    if (!file) return;
+    const kitFromFile = file.size < 2_500_000 ? parseKitFile(await file.text(), SAMPLE.logo) : null;
+    if (!kitFromFile) return void toast.error("That file is not a Lumeo kit.");
+    addKit(kitFromFile);
+    toast.success(`Imported “${kitFromFile.name}”`);
+  }
+
+  /* ---------- background ---------- */
+
   function poll(id: string, started: number) {
     fetch(`/api/generate/${id}`, { cache: "no-store" })
       .then((r) => r.json())
@@ -311,14 +387,13 @@ export default function Studio() {
         if (!(s.imageUrl || s.done) && Date.now() - started < POLL_MAX_MS) pollRef.current = window.setTimeout(() => poll(id, started), POLL_MS);
         else setBusy(false);
       })
-      .catch((e) => { setError(String(e.message ?? e)); setBusy(false); });
+      .catch((e) => { toast.error(String(e.message ?? e)); setBusy(false); });
   }
 
   /** A new background variation: a new seed in preview mode, a real GPU job when compute is live. */
   async function variation() {
-    setError(null);
     if (!live) { setSeed((s) => s + 1); return; }
-    if (parsed.error && format.text) return setError(parsed.error);
+    if (parsed.error && format.text) return void toast.error(parsed.error);
     setBusy(true);
     setJobState(null);
     try {
@@ -334,94 +409,131 @@ export default function Studio() {
       if (j.mode === "live" && j.id) poll(j.id, Date.now());
       else setBusy(false);
     } catch (e) {
-      setError((e as Error).message);
+      toast.error((e as Error).message);
       setBusy(false);
     }
   }
 
-  async function download(l: Layout, name: string) {
+  /* ---------- export ---------- */
+
+  const render = (l: Layout, b = bg, opts: ExportOptions = exportOpts) => layoutToBlob(l, kit.logo.src, b, opts);
+  const fileName = (name: string) => `${slug(k.name)}-${name}${exportOpts.scale === 2 ? "@2x" : ""}.${ext}`;
+
+  async function downloadOne(l: Layout, name = l.id) {
     try {
-      const blob = await layoutToPng(l, kit.logo.src, bg);
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `lumeo-${name}.png`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    } catch (e) {
-      setError(`PNG export: ${(e as Error).message}`);
-    }
-  }
-
-  async function downloadOne(l: Layout) {
-    await download(l, l.id);
-    setExported(true);
-    if (consent && sel) {
-      const changes = edited ? editsOf(sel, edited) : [];
-      sendEvent({ kind: "download", format: format.id, variants: layouts.map((x) => x.variant), shown: layouts.map(features), chosen: layouts.indexOf(sel), edited: changes.length > 0, edits: changes, fonts: [display, body], colors: kit.colors.length, textLength: text.length, figures: parsed.value?.figures.length ?? 0 });
-    }
-  }
-
-  async function downloadAll() {
-    if (consent) sendEvent({ kind: "download-all", formats: allFormats.filter((x) => x.layout?.pass).map((x) => x.f.id), fonts: [display, body], colors: kit.colors.length, textLength: text.length });
-    for (const { f, layout } of allFormats) {
-      if (layout?.pass) {
-        await download(layout, `${f.id}-${layout.variant}`);
-        await new Promise((r) => setTimeout(r, 350));
+      saveBlob(await render(l), fileName(name));
+      setExported(true);
+      toast.success("Downloaded", { description: `${l.width * exportOpts.scale} × ${l.height * exportOpts.scale} ${ext.toUpperCase()}` });
+      if (consent && sel && l.format === format.id) {
+        const changes = edited ? editsOf(sel, edited) : [];
+        sendEvent({ kind: "download", format: format.id, variants: layouts.map((x) => x.variant), shown: layouts.map(features), chosen: layouts.indexOf(sel), edited: changes.length > 0, edits: changes, fonts: [k.display, k.body], colors: kit.colors.length, textLength: text.length, figures: parsed.value?.figures.length ?? 0 });
       }
+    } catch (e) {
+      toast.error(`Export failed: ${(e as Error).message}`);
     }
   }
 
-  function reset() {
-    setSaved(DEFAULTS);
-    setSeed(1);
-    setSelected(0);
-    setNotice(null);
-    setError(null);
+  async function copyOne(l: Layout) {
+    try {
+      const ok = await copyPng(await render(l, bg, { type: "png", scale: exportOpts.scale }));
+      if (ok) toast.success("Copied to the clipboard"); else toast.error("This browser cannot copy images. Use Download instead.");
+    } catch (e) {
+      toast.error(`Copy failed: ${(e as Error).message}`);
+    }
+  }
+
+  async function downloadZip(items: { name: string; layout: Layout; seed?: number }[], zipName: string) {
+    if (!items.length) return;
+    const id = toast.loading(`Rendering ${items.length} images…`);
+    try {
+      const files = [];
+      for (const it of items) files.push({ name: fileName(it.name), blob: await render(it.layout, it.seed === undefined ? bg : { ...bg, seed: it.seed }) });
+      saveBlob(await zipBlobs(files), `${slug(k.name)}-${zipName}.zip`);
+      setExported(true);
+      toast.success(`Downloaded ${files.length} images as one ZIP`, { id });
+    } catch (e) {
+      toast.error(`Export failed: ${(e as Error).message}`, { id });
+    }
+  }
+
+  function downloadAll() {
+    if (consent) sendEvent({ kind: "download-all", formats: allFormats.filter((x) => x.layout?.pass).map((x) => x.f.id), fonts: [k.display, k.body], colors: kit.colors.length, textLength: text.length });
+    void downloadZip(allFormats.flatMap((x) => (x.layout?.pass ? [{ name: `${x.f.id}-${x.layout.variant}`, layout: x.layout }] : [])), "all-formats");
+  }
+  const downloadBatch = () => downloadZip(batchItems.flatMap((it, i) => (it.layout ? [{ name: `${String(i + 1).padStart(2, "0")}-${slug(it.line)}`, layout: it.layout, seed: seed + i }] : [])), `batch-${format.id}`);
+
+  async function shareLink() {
+    const url = `${window.location.origin}/studio#s=${encodeShare({ colors: k.colors, useExtra: k.useExtra, display: k.display, body: k.body, text, formatId, style, seed })}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Link copied", { description: "It opens this design with your colors, type and words. The logo is not included." });
+    } catch {
+      toast.error("Could not copy the link.");
+    }
   }
 
   const passing = layouts.filter((l) => l.pass).length;
-  const tooLong = format.text && text.length > format.maxChars;
+  const headLen = parsed.value?.headline.length ?? 0;
+  const tooLong = format.text && headLen > format.maxChars;
+  const tallPreview = format.width / format.height < 1;
+
+  const steps = [
+    { label: "Brand kit", done: true, note: k.name },
+    { label: "Format", done: true, note: format.name },
+    { label: "Words", done: !format.text || !!parsed.value, note: format.text ? (parsed.value ? `${text.length} chars` : "needed") : "none" },
+    { label: "Edit", done: !!edited, note: edited ? "edited" : "optional" },
+    { label: "Export", done: exported, note: exported ? "done" : ext.toUpperCase() },
+  ];
+  const reached = steps.filter((x) => x.done).length;
 
   return (
     <>
     {editing && sel && (
       <Workspace key={sel.id} planned={sel} initial={edited ?? undefined} kit={kit} format={format} parsed={format.text ? parsed.value : null} bg={bg} source={text} ai={aiOn}
-        onClose={() => setEditing(false)} onChange={onEdit} onDownload={(l) => void downloadOne(l)} />
+        onClose={() => setEditing(false)} onChange={onEdit} onDownload={(l) => void downloadOne(l)} onCopy={(l) => void copyOne(l)} />
     )}
     <div className="overflow-hidden rounded-3xl bg-card shadow-[0_40px_120px_-50px_rgba(255,107,53,0.35)] ring-1 ring-white/10">
       {/* progress: where the person is in the flow */}
-      {(() => {
-        const steps = [
-          { label: "Brand kit", done: true, note: logo.name === DEFAULTS.logo.name ? "sample" : "yours" },
-          { label: "Format", done: true, note: format.name },
-          { label: "Words", done: !format.text || !!parsed.value, note: format.text ? (parsed.value ? `${text.length} chars` : "needed") : "none" },
-          { label: "Edit", done: !!edited, note: edited ? "edited" : "optional" },
-          { label: "Export", done: exported, note: exported ? "done" : "PNG" },
-        ];
-        const reached = steps.filter((x) => x.done).length;
-        return (
-          <div className="relative border-b border-white/10 bg-white/[0.02] px-5 py-3">
-            <ol className="relative z-10 grid grid-cols-5 gap-2">
-              {steps.map((st, i) => (
-                <li key={st.label} className="flex min-w-0 items-center gap-2.5">
-                  <span className={cn("grid size-6 shrink-0 place-items-center rounded-full font-mono text-[10px] transition", st.done ? "bg-[linear-gradient(135deg,#ffb627,#ff6b35_50%,#e0348c)] text-white shadow-[0_0_16px_-2px_rgba(255,107,53,0.7)]" : "bg-white/[0.06] text-muted-foreground ring-1 ring-white/10")}>
-                    {st.done ? <LuCheck className="size-3" /> : i + 1}
-                  </span>
-                  <span className="min-w-0">
-                    <span className={cn("block truncate text-xs font-medium", st.done ? "text-foreground" : "text-muted-foreground")}>{st.label}</span>
-                    <span className="block truncate font-mono text-[10px] text-muted-foreground">{st.note}</span>
-                  </span>
-                </li>
-              ))}
-            </ol>
-            <div className="absolute inset-x-0 bottom-0 h-0.5 bg-white/[0.04]"><div className="h-full bg-[linear-gradient(90deg,#ffb627,#ff6b35,#e0348c,#7b3fe4)] transition-all duration-700" style={{ width: `${(reached / steps.length) * 100}%` }} /></div>
-          </div>
-        );
-      })()}
+      <div className="relative border-b border-white/10 bg-white/[0.02] px-4 py-3 sm:px-5">
+        <ol className="relative z-10 grid grid-cols-5 gap-1 sm:gap-2">
+          {steps.map((st, i) => (
+            <li key={st.label} className="flex min-w-0 flex-col items-center gap-1 sm:flex-row sm:gap-2.5">
+              <span className={cn("grid size-6 shrink-0 place-items-center rounded-full font-mono text-[10px] transition", st.done ? "bg-[linear-gradient(135deg,#ffb627,#ff6b35_50%,#e0348c)] text-white shadow-[0_0_16px_-2px_rgba(255,107,53,0.7)]" : "bg-white/[0.06] text-muted-foreground ring-1 ring-white/10")}>
+                {st.done ? <LuCheck className="size-3" /> : i + 1}
+              </span>
+              <span className="min-w-0 text-center sm:text-left">
+                <span className={cn("block truncate text-[10px] font-medium sm:text-xs", st.done ? "text-foreground" : "text-muted-foreground")}>{st.label}</span>
+                <span className="hidden truncate font-mono text-[10px] text-muted-foreground sm:block">{st.note}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+        <div className="absolute inset-x-0 bottom-0 h-0.5 bg-white/[0.04]"><div className="h-full bg-[linear-gradient(90deg,#ffb627,#ff6b35,#e0348c,#7b3fe4)] transition-all duration-700" style={{ width: `${(reached / steps.length) * 100}%` }} /></div>
+      </div>
+
       <div className="grid lg:grid-cols-[300px_minmax(0,1fr)_320px]">
         {/* 1. brand kit */}
-        <aside className="space-y-7 border-b border-white/10 bg-white/[0.02] p-5 lg:border-r lg:border-b-0">
+        <aside className="space-y-6 border-b border-white/10 bg-white/[0.02] p-5 lg:border-r lg:border-b-0">
           <Step n={1} title="Brand kit" aside={<span className="flex items-center gap-1 font-mono text-[10px] text-emerald-300"><LuCheck className="size-3" />Saved in this browser</span>}>
+            <div className="space-y-2 rounded-2xl bg-white/[0.03] p-2.5 ring-1 ring-white/10">
+              <div className="flex items-center gap-1.5">
+                <label className="sr-only" htmlFor="kit-select">Brand kit</label>
+                <select id="kit-select" value={k.id} onChange={(e) => { setStore((s) => ({ ...s, activeId: e.target.value })); setLogoColors(null); }}
+                  className="h-8 min-w-0 flex-1 cursor-pointer rounded-lg bg-white/[0.05] px-2 text-[13px] font-medium outline-none ring-1 ring-white/10 focus:ring-orange-400/50 [&>option]:bg-[#1a1716]">
+                  {store.kits.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </select>
+                <ToolButton label="New kit" onClick={newKit}><LuPlus className="size-3.5" /></ToolButton>
+              </div>
+              <Input value={k.name} maxLength={40} onChange={(e) => setKit({ name: e.target.value })} onBlur={() => { if (!k.name.trim()) setKit({ name: "Untitled kit" }); }} aria-label="Kit name" placeholder="Kit name" className="h-8 border-0 bg-transparent px-2 text-xs shadow-none focus-visible:bg-white/[0.05]" />
+              <div className="grid grid-cols-4 gap-1">
+                <KitAction label="Duplicate" onClick={duplicateKit}><LuCopy className="size-3.5" /></KitAction>
+                <KitAction label="Export" onClick={() => saveBlob(new Blob([kitFile(k)], { type: "application/json" }), `${slug(k.name)}.lumeo-kit.json`)}><LuFileDown className="size-3.5" /></KitAction>
+                <KitAction label="Import" onClick={() => importRef.current?.click()}><LuFileUp className="size-3.5" /></KitAction>
+                <KitAction label="Delete" onClick={deleteKit} disabled={store.kits.length < 2}><LuTrash2 className="size-3.5" /></KitAction>
+              </div>
+              <input ref={importRef} type="file" accept="application/json,.json" aria-label="Import a Lumeo kit file" className="sr-only" onChange={(e) => { void importKit(e.target.files?.[0]); e.target.value = ""; }} />
+            </div>
+
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
@@ -430,14 +542,14 @@ export default function Studio() {
               onDrop={onDrop}
               className={cn("group flex w-full items-center gap-3 rounded-2xl border border-dashed p-3 text-left transition duration-200", dragging ? "border-orange-400 bg-orange-400/10" : "border-white/15 bg-white/[0.02] hover:border-white/30 hover:bg-white/[0.05]")}
             >
-              <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#0f0d0c]"><img src={logo.src} alt="" className="size-9 object-contain" /></span>
+              <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#0f0d0c]"><img src={k.logo.src} alt="" className="size-9 object-contain" /></span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{logo.name}</span>
+                <span className="block truncate text-sm font-medium">{k.logo.name}</span>
                 <span className="block text-xs text-muted-foreground">Drop or click · SVG or PNG</span>
               </span>
               <LuUpload className="size-4 text-muted-foreground transition group-hover:text-orange-300 motion-safe:group-hover:-translate-y-0.5" />
             </button>
-            <input ref={fileRef} type="file" accept="image/svg+xml,image/png" className="sr-only" onChange={(e) => onLogo(e.target.files?.[0])} />
+            <input ref={fileRef} type="file" accept="image/svg+xml,image/png" aria-label="Upload a logo (SVG or PNG)" className="sr-only" onChange={(e) => { onLogo(e.target.files?.[0]); e.target.value = ""; }} />
             {notice && <p className="text-xs text-amber-300">{notice}</p>}
             {logoColors && (
               <div className="flex items-center gap-3 rounded-2xl bg-orange-400/[0.06] p-3 ring-1 ring-orange-400/25">
@@ -446,18 +558,26 @@ export default function Studio() {
                   <p className="text-xs font-medium">Colors from your logo</p>
                   <div className="mt-1.5 flex gap-1">{logoColors.map((c) => <span key={c} className="size-5 rounded-full ring-1 ring-white/20" style={{ background: c }} />)}</div>
                 </div>
-                <Button size="sm" className="h-7 rounded-full px-3 text-xs" onClick={() => { set("colors", [...logoColors, colors[3] ?? "#7B3FE4"]); setLogoColors(null); }}>Apply</Button>
+                <Button size="sm" className="h-7 rounded-full px-3 text-xs" onClick={() => { setKit({ colors: [...logoColors, k.colors[3] ?? "#7B3FE4"] }); setLogoColors(null); }}>Apply</Button>
               </div>
             )}
           </Step>
 
           <div className="space-y-2.5">
-            <p className="text-xs font-medium text-muted-foreground">Colors</p>
-            {colors.slice(0, useExtra ? 4 : 3).map((c, i) => (
-              <ColorRow key={i} role={ROLES[i]} value={c} onChange={(v) => set("colors", colors.map((x, j) => (j === i ? v : x)))} onRemove={i === 3 ? () => set("useExtra", false) : undefined} />
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium text-muted-foreground">Colors</p>
+              <span title="Contrast between your text and background colors" className={cn("flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px]", kitContrast >= kit.rules.minTextContrast ? "bg-emerald-400/10 text-emerald-300" : "bg-amber-400/10 text-amber-300")}>
+                {kitContrast >= kit.rules.minTextContrast ? <LuCheck className="size-3" /> : <LuTriangleAlert className="size-3" />}{kitContrast.toFixed(1)}:1
+              </span>
+            </div>
+            {k.colors.slice(0, k.useExtra ? 4 : 3).map((c, i) => (
+              <ColorRow key={i} role={ROLES[i]} value={c} onChange={(v) => setKit({ colors: k.colors.map((x, j) => (j === i ? v : x)) })} onRemove={i === 3 ? () => setKit({ useExtra: false }) : undefined} />
             ))}
-            {!useExtra && (
-              <Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" onClick={() => set("useExtra", true)}>
+            {kitContrast < kit.rules.minTextContrast && (
+              <p className="text-[11px] leading-relaxed text-amber-300">Text on this background is hard to read (needs {kit.rules.minTextContrast}:1). Lumeo will pick the most readable pair from your kit instead.</p>
+            )}
+            {!k.useExtra && (
+              <Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" onClick={() => setKit({ useExtra: true })}>
                 <LuPlus className="size-3.5" />Add a fourth color
               </Button>
             )}
@@ -470,9 +590,9 @@ export default function Studio() {
                 <p className="text-[11px] text-muted-foreground">{label}</p>
                 <div className="grid grid-cols-3 gap-1.5">
                   {FONTS.map((ft) => {
-                    const on = (key === "display" ? display : body) === ft.key;
+                    const on = k[key] === ft.key;
                     return (
-                      <button key={ft.key} type="button" onClick={() => set(key, ft.key)} aria-pressed={on} title={ft.label}
+                      <button key={ft.key} type="button" onClick={() => setKit({ [key]: ft.key })} aria-pressed={on} title={ft.label} aria-label={`${label}: ${ft.label}`}
                         className={cn("rounded-lg py-2 text-lg leading-none ring-1 transition duration-200", on ? "bg-orange-400/10 ring-orange-400/50" : "bg-white/[0.03] ring-white/10 hover:bg-white/[0.06]")}
                         style={{ fontFamily: ft.cssVar, fontWeight: key === "display" ? 800 : 500 }}>
                         Aa
@@ -484,14 +604,14 @@ export default function Studio() {
             ))}
           </div>
 
-          <Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" onClick={reset}><LuRotateCcw className="size-3.5" />Reset to the sample kit</Button>
+          <Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" onClick={resetKit}><LuRotateCcw className="size-3.5" />Reset this kit to the sample</Button>
         </aside>
 
         {/* canvas */}
         <div id="studio-canvas" className="flex min-h-[600px] min-w-0 scroll-mt-20 flex-col bg-dots">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-white/10 px-4 py-3 sm:px-5">
             <div className="flex rounded-full bg-black/30 p-1 ring-1 ring-white/10" role="tablist" aria-label="View">
-              {([["one", "This format", LuSquare], ["all", "All formats", LuGrid2X2]] as const).map(([v, label, Icon]) => (
+              {([["one", "This format", LuSquare], ["all", "All formats", LuGrid2X2], ["batch", "Batch", LuRows3]] as const).map(([v, label, Icon]) => (
                 <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)}
                   className={cn("flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition", view === v ? "bg-white text-black" : "text-muted-foreground hover:text-foreground")}>
                   <Icon className="size-3.5" />{label}
@@ -507,115 +627,135 @@ export default function Studio() {
               </Button>
             </div>
           </div>
+          <div className="flex items-center gap-2 overflow-x-auto border-b border-white/10 px-4 py-2 sm:px-5" role="radiogroup" aria-label="Background style">
+            <span className="flex shrink-0 items-center gap-1.5 font-mono text-[10px] tracking-wider text-muted-foreground uppercase"><LuLayers className="size-3" />Background</span>
+            {BG_STYLES.map((st) => (
+              <button key={st} type="button" role="radio" aria-checked={style === st} onClick={() => setDoc({ style: st })} disabled={!!jobState?.imageUrl}
+                className={cn("shrink-0 rounded-full px-3 py-1 text-xs ring-1 transition disabled:opacity-40", style === st ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "text-muted-foreground ring-white/10 hover:bg-white/[0.06] hover:text-foreground")}>
+                {STYLE_LABEL[st]}
+              </button>
+            ))}
+          </div>
 
-          <div className="flex flex-1 items-start justify-center p-5 sm:p-8">
+          <div className="flex flex-1 items-start justify-center p-4 sm:p-8">
             {view === "one" ? (
               format.text && parsed.error ? (
-                <p className="text-sm text-muted-foreground">{parsed.error}</p>
+                <p className="py-16 text-sm text-muted-foreground">{parsed.error}</p>
               ) : layouts.length === 0 ? (
-                <p className="max-w-sm text-center text-sm text-muted-foreground">No layout fits this sentence in a {format.name.toLowerCase()}. Try a shorter one.</p>
+                <p className="max-w-sm py-16 text-center text-sm text-muted-foreground">No layout fits this sentence in a {format.name.toLowerCase()}. Try a shorter one.</p>
               ) : (
                 <div className={cn("grid w-full gap-6", format.width / format.height >= 2.5 ? "grid-cols-1" : format.width / format.height > 1.2 ? "grid-cols-1 xl:grid-cols-2" : "grid-cols-1 sm:grid-cols-3")}>
                   {layouts.map((l, i) => (
-                    <button key={l.id} type="button" onClick={() => setSelected(i)} className="group flex min-w-0 flex-col gap-2 text-left" aria-pressed={sel?.id === l.id}>
+                    <button key={l.id} type="button" onClick={() => setSelected(i)} onDoubleClick={() => { setSelected(i); setEditing(true); }} className="group flex min-w-0 flex-col gap-2 text-left" aria-pressed={sel?.id === l.id} title="Click to select, double-click to edit">
                       <span className={cn("flex items-center gap-1.5 font-mono text-[10px] capitalize", sel?.id === l.id ? "text-orange-300" : "text-muted-foreground")}>
                         {l.pass ? <LuCheck className="size-3 text-emerald-400" /> : <LuX className="size-3 text-red-400" />}
                         {l.variant}
                         {i === 0 && l.pass && <span className="ml-1 flex items-center gap-1 rounded-full bg-orange-400/15 px-1.5 py-0.5 text-[9px] tracking-wider text-orange-300 uppercase"><LuSparkles className="size-2.5" />Recommended</span>}
                       </span>
-                      <span className={cn("block overflow-hidden rounded-lg transition duration-300", sel?.id === l.id ? "ring-2 ring-orange-400 ring-offset-2 ring-offset-[#0f0d0c]" : "ring-1 ring-white/10 group-hover:ring-white/30 motion-safe:group-hover:-translate-y-0.5")}>
+                      <span className={cn("block overflow-hidden rounded-lg transition duration-300", tallPreview && "mx-auto w-full max-w-[260px] sm:max-w-none", sel?.id === l.id ? "ring-2 ring-orange-400 ring-offset-2 ring-offset-[#0f0d0c]" : "ring-1 ring-white/10 group-hover:ring-white/30 motion-safe:group-hover:-translate-y-0.5")}>
                         <LayoutSvg layout={l} logoSrc={kit.logo.src} bg={bg} showGuides={guides} label={`${format.name} layout, ${l.variant}`} />
                       </span>
                     </button>
                   ))}
                 </div>
               )
-            ) : (
+            ) : view === "all" ? (
               <div className="grid w-full gap-6 sm:grid-cols-2">
                 {allFormats.map(({ f, layout }) => (
                   <div key={f.id} className="group flex min-w-0 flex-col gap-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-1.5 font-mono text-[10px] text-muted-foreground">
-                        {layout?.pass ? <LuCheck className="size-3 text-emerald-400" /> : <LuX className="size-3 text-red-400" />}{f.name} · {f.size}
+                      <span className="flex min-w-0 items-center gap-1.5 font-mono text-[10px] text-muted-foreground">
+                        {layout?.pass ? <LuCheck className="size-3 shrink-0 text-emerald-400" /> : <LuX className="size-3 shrink-0 text-red-400" />}<span className="truncate">{f.name} · {f.size}</span>
                       </span>
                       {layout?.pass && (
-                        <button type="button" onClick={() => download(layout, `${f.id}-${layout.variant}`)} className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-muted-foreground transition hover:bg-white/10 hover:text-foreground">
-                          <LuDownload className="size-3" />PNG
+                        <button type="button" onClick={() => void downloadOne(layout, `${f.id}-${layout.variant}`)} className="flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-muted-foreground transition hover:bg-white/10 hover:text-foreground">
+                          <LuDownload className="size-3" />{ext.toUpperCase()}
                         </button>
                       )}
                     </div>
                     {layout ? (
-                      <span className="block overflow-hidden rounded-lg ring-1 ring-white/10 transition duration-300 group-hover:ring-white/30">
+                      <span className={cn("block overflow-hidden rounded-lg ring-1 ring-white/10 transition duration-300 group-hover:ring-white/30", f.width / f.height < 1 && "w-full max-w-[220px]")}>
                         <LayoutSvg layout={layout} logoSrc={kit.logo.src} bg={bg} showGuides={guides} label={`${f.name}, ${layout.variant}`} />
                       </span>
                     ) : (
-                      <span className="grid aspect-video place-items-center rounded-lg bg-white/[0.03] p-4 text-center text-xs text-muted-foreground ring-1 ring-white/10">Too long for this format ({text.length}/{f.maxChars} characters)</span>
+                      <span className="grid aspect-video place-items-center rounded-lg bg-white/[0.03] p-4 text-center text-xs text-muted-foreground ring-1 ring-white/10">{parsed.error ?? `The headline is too long for this format (${headLen}/${f.maxChars} characters)`}</span>
                     )}
                   </div>
                 ))}
               </div>
+            ) : format.text ? (
+              <BatchView value={batch} onChange={setBatch} kit={kit} format={format} seed={seed} bg={bg} guides={guides} />
+            ) : (
+              <p className="max-w-sm py-16 text-center text-sm text-muted-foreground">Batch needs a format with text. Pick another format on the right.</p>
             )}
           </div>
           <p className="border-t border-white/10 px-5 py-3 text-[11px] text-muted-foreground">
-            {jobState?.imageUrl ? "Background rendered on GPU." : "Preview: backgrounds are gradients from your palette. Logo and text are placed by the layout engine, exactly as in export."}
+            {jobState?.imageUrl ? "Background rendered on GPU." : "Preview: backgrounds are drawn from your palette. Logo and text are placed by the layout engine, exactly as in export."}
           </p>
         </div>
 
         {/* 2. format, 3. sentence, export */}
-        <aside className="space-y-7 border-t border-white/10 bg-white/[0.02] p-5 lg:border-t-0 lg:border-l">
-          <Step n={2} title="Format">
-            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-1">
-              {FORMATS.map((f) => <FormatTile key={f.id} f={f} active={f.id === formatId} onClick={() => { set("formatId", f.id); setSelected(0); setView("one"); }} />)}
+        <aside className="space-y-6 border-t border-white/10 bg-white/[0.02] p-5 lg:border-t-0 lg:border-l">
+          <Step n={2} title="Format" aside={<span className="font-mono text-[10px] text-muted-foreground">{format.width} × {format.height}</span>}>
+            <div className="grid grid-cols-2 gap-1.5">
+              {FORMATS.map((f) => <FormatTile key={f.id} f={f} active={f.id === formatId} onClick={() => { setDoc({ formatId: f.id }); setSelected(0); if (view === "all") setView("one"); }} />)}
             </div>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">{format.use}</p>
           </Step>
 
-          <Step n={3} title="One sentence" aside={<span className={cn("font-mono text-[10px]", tooLong ? "text-amber-300" : "text-muted-foreground")}>{text.length}/{format.text ? format.maxChars : MAX_TEXT}</span>}>
-            {aiOn && (
-              <div className="flex rounded-full bg-black/30 p-1 ring-1 ring-white/10" role="tablist" aria-label="How to write">
-                {([["ai", "AI art director"], ["write", "Write it myself"]] as const).map(([m, label]) => (
-                  <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
-                    className={cn("flex flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-1.5 text-[11px] transition", mode === m ? "bg-white text-black" : "text-muted-foreground hover:text-foreground")}>
-                    {m === "ai" && <LuSparkles className="size-3" />}{label}
+          {view !== "batch" && (
+            <Step n={3} title="One sentence" aside={format.text ? <span className={cn("font-mono text-[10px]", tooLong ? "text-amber-300" : "text-muted-foreground")} title="Headline length and its limit in this format">headline {headLen}/{format.maxChars}</span> : null}>
+              {aiOn && (
+                <div className="flex rounded-full bg-black/30 p-1 ring-1 ring-white/10" role="tablist" aria-label="How to write">
+                  {([["ai", "AI art director"], ["write", "Write it myself"]] as const).map(([m, label]) => (
+                    <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
+                      className={cn("flex flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-1.5 text-[11px] transition", mode === m ? "bg-white text-black" : "text-muted-foreground hover:text-foreground")}>
+                      {m === "ai" && <LuSparkles className="size-3" />}{label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {aiOn && mode === "ai" && (
+                <div className="space-y-2.5">
+                  <Textarea value={idea} maxLength={600} onChange={(e) => setIdea(e.target.value)} aria-label="Describe your announcement for the AI" placeholder="Tell the AI what you're announcing, in your own words. Numbers are kept exactly." className="min-h-24 border-0 bg-white/[0.05] shadow-none ring-1 ring-white/10 focus-visible:ring-orange-400/50" />
+                  <Button className="h-9 w-full rounded-full" onClick={getDirections} disabled={thinking || idea.trim().length < 4}>
+                    {thinking ? <LuLoaderCircle className="animate-spin" /> : <LuSparkles />}{thinking ? "Art directing…" : "Get 3 directions"}
+                  </Button>
+                  {aiError && <p role="alert" className="text-xs text-red-400">{aiError}</p>}
+                  {thinking && <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-20 animate-pulse rounded-2xl bg-white/[0.04] ring-1 ring-white/10" />)}</div>}
+                  {directions.map((d) => (
+                    <button key={d.name + d.headline} type="button" onClick={() => applyDirection(d)}
+                      className="group w-full space-y-1.5 rounded-2xl bg-white/[0.03] p-3 text-left ring-1 ring-white/10 transition hover:bg-white/[0.06] hover:ring-orange-400/40">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[10px] tracking-wider text-orange-300 uppercase">{d.name}</span>
+                        <span className="rounded-full bg-white/[0.06] px-2 py-0.5 font-mono text-[9px] text-muted-foreground capitalize">{d.variant} · {d.mood}</span>
+                      </div>
+                      <p className="font-heading text-[15px] leading-tight font-extrabold">{d.headline}</p>
+                      {d.support && <p className="text-xs text-foreground/80">{d.support}</p>}
+                      <p className="text-[11px] text-muted-foreground">{d.why}</p>
+                      <p className="text-[11px] font-medium text-orange-300 opacity-0 transition group-hover:opacity-100">Use this direction →</p>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <Textarea id="sentence" value={text} maxLength={MAX_TEXT} onChange={(e) => setDoc({ text: e.target.value })} aria-label="Your announcement" placeholder="What are you announcing?" className="min-h-24 border-0 bg-white/[0.05] shadow-none ring-1 ring-white/10 focus-visible:ring-orange-400/50" />
+              <div className="flex flex-wrap gap-1.5">
+                {PRESETS.map((p) => (
+                  <button key={p} type="button" onClick={() => setDoc({ text: p })} className="rounded-full bg-white/[0.04] px-2.5 py-1 text-[11px] text-muted-foreground ring-1 ring-white/10 transition hover:bg-white/[0.08] hover:text-foreground">
+                    {p.split(":")[0]}
                   </button>
                 ))}
               </div>
-            )}
-            {aiOn && mode === "ai" && (
-              <div className="space-y-2.5">
-                <Textarea value={idea} maxLength={600} onChange={(e) => setIdea(e.target.value)} placeholder="Tell the AI what you're announcing, in your own words. Numbers are kept exactly." className="min-h-24 border-0 bg-white/[0.05] shadow-none ring-1 ring-white/10 focus-visible:ring-orange-400/50" />
-                <Button className="h-9 w-full rounded-full" onClick={getDirections} disabled={thinking || idea.trim().length < 4}>
-                  {thinking ? <LuLoaderCircle className="animate-spin" /> : <LuSparkles />}{thinking ? "Art directing…" : "Get 3 directions"}
-                </Button>
-                {aiError && <p role="alert" className="text-xs text-red-400">{aiError}</p>}
-                {thinking && <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-20 animate-pulse rounded-2xl bg-white/[0.04] ring-1 ring-white/10" />)}</div>}
-                {directions.map((d) => (
-                  <button key={d.name + d.headline} type="button" onClick={() => applyDirection(d)}
-                    className="group w-full space-y-1.5 rounded-2xl bg-white/[0.03] p-3 text-left ring-1 ring-white/10 transition hover:bg-white/[0.06] hover:ring-orange-400/40">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] tracking-wider text-orange-300 uppercase">{d.name}</span>
-                      <span className="rounded-full bg-white/[0.06] px-2 py-0.5 font-mono text-[9px] text-muted-foreground capitalize">{d.variant} · {d.mood}</span>
-                    </div>
-                    <p className="font-heading text-[15px] leading-tight font-extrabold">{d.headline}</p>
-                    {d.support && <p className="text-xs text-foreground/80">{d.support}</p>}
-                    <p className="text-[11px] text-muted-foreground">{d.why}</p>
-                    <p className="text-[11px] font-medium text-orange-300 opacity-0 transition group-hover:opacity-100">Use this direction →</p>
-                  </button>
-                ))}
-              </div>
-            )}
-            <Textarea id="sentence" value={text} maxLength={MAX_TEXT} onChange={(e) => set("text", e.target.value)} placeholder="What are you announcing?" className="min-h-24 border-0 bg-white/[0.05] shadow-none ring-1 ring-white/10 focus-visible:ring-orange-400/50" />
-            <div className="flex flex-wrap gap-1.5">
-              {PRESETS.map((p) => (
-                <button key={p} type="button" onClick={() => set("text", p)} className="rounded-full bg-white/[0.04] px-2.5 py-1 text-[11px] text-muted-foreground ring-1 ring-white/10 transition hover:bg-white/[0.08] hover:text-foreground">
-                  {p.split(":")[0]}
-                </button>
-              ))}
-            </div>
-            {parsed.value && format.text && (
-              <p className="text-[11px] text-muted-foreground">Headline “{parsed.value.headline}”{parsed.value.figures.length ? ` · numbers kept exactly: ${parsed.value.figures.join(", ")}` : ""}</p>
-            )}
-            {!format.text && <p className="text-[11px] text-muted-foreground">The logo mark has no text: it is your logo on a solid kit color.</p>}
-          </Step>
+              {parsed.value && format.text && (
+                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  Headline “{parsed.value.headline}”{parsed.value.support ? ` · support “${parsed.value.support}”` : ""}{parsed.value.figures.length ? ` · numbers kept exactly: ${parsed.value.figures.join(", ")}` : ""}
+                  {!parsed.value.support && <span className="block text-white/35">Tip: add “: more detail” after the headline for a supporting line.</span>}
+                </p>
+              )}
+              {tooLong && <p className="text-[11px] text-amber-300">The headline is {headLen - format.maxChars} characters over this format&apos;s limit.</p>}
+              {!format.text && <p className="text-[11px] text-muted-foreground">The logo mark has no text: it is your logo on a solid kit color.</p>}
+            </Step>
+          )}
 
           {live && (
             <div className="space-y-2">
@@ -624,45 +764,75 @@ export default function Studio() {
             </div>
           )}
 
-          {view === "one" && sel && active && (
-            <section className="space-y-3 rounded-2xl bg-white/[0.03] p-4 ring-1 ring-white/10">
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold capitalize">{sel.variant} layout{edited ? " · edited" : ""}</p>
-                <span className={cn("rounded-full px-2 py-0.5 font-mono text-[10px]", active.pass ? "bg-emerald-400/10 text-emerald-300" : "bg-red-400/10 text-red-300")}>
-                  {active.checks.filter((c) => c.pass).length}/{active.checks.length} checks
-                </span>
-              </div>
-              <ul className="space-y-1.5 text-xs">
-                {active.checks.map((c) => (
-                  <li key={c.name} className="flex gap-1.5">
-                    {c.pass ? <LuCheck className="mt-0.5 size-3.5 shrink-0 text-emerald-400" /> : <LuX className="mt-0.5 size-3.5 shrink-0 text-red-400" />}
-                    <span><span className="font-medium">{c.name}</span> <span className="text-muted-foreground">{c.detail}</span></span>
-                  </li>
-                ))}
-              </ul>
-              <Button className="h-10 w-full rounded-full" disabled={!active.pass} onClick={() => downloadOne(active)}>
-                <LuDownload />Download PNG
-              </Button>
-              <Button variant="secondary" className="h-9 w-full rounded-full bg-white/[0.05] ring-1 ring-white/10" onClick={() => setEditing(true)}>
-                <LuPenTool />{edited ? "Continue editing" : "Open in editor"}
-              </Button>
-              {!active.pass && <p className="text-[11px] text-muted-foreground">Only layouts that pass every check can be downloaded.</p>}
-              {edited && <button type="button" onClick={() => setEdited(null)} className="flex w-full items-center justify-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground"><LuArrowLeft className="size-3" />Discard edits</button>}
-              {active.pass && !edited && <p className="text-center text-[11px] text-muted-foreground">{format.width} × {format.height} px · {passing} of {layouts.length} layouts pass</p>}
-            </section>
-          )}
+          <section className="space-y-3 rounded-2xl bg-white/[0.03] p-4 ring-1 ring-white/10" aria-label="Export">
+            {view === "one" && sel && active && (
+              <>
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-semibold capitalize">{sel.variant} layout{edited ? " · edited" : ""}</p>
+                  <span className={cn("rounded-full px-2 py-0.5 font-mono text-[10px]", active.pass ? "bg-emerald-400/10 text-emerald-300" : "bg-red-400/10 text-red-300")}>
+                    {active.checks.filter((c) => c.pass).length}/{active.checks.length} checks
+                  </span>
+                </div>
+                <ul className="space-y-1.5 text-xs">
+                  {active.checks.map((c) => (
+                    <li key={c.name} className="flex gap-1.5">
+                      {c.pass ? <LuCheck className="mt-0.5 size-3.5 shrink-0 text-emerald-400" /> : <LuX className="mt-0.5 size-3.5 shrink-0 text-red-400" />}
+                      <span><span className="font-medium">{c.name}</span> <span className="text-muted-foreground">{c.detail}</span></span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {view === "all" && (
+              <>
+                <p className="flex items-center gap-2 text-sm font-semibold"><LuImage className="size-4 text-orange-300" />Every format at once</p>
+                <p className="text-xs text-muted-foreground">The best passing layout for each format, from the same sentence and kit.</p>
+              </>
+            )}
+            {view === "batch" && (
+              <>
+                <p className="flex items-center gap-2 text-sm font-semibold"><LuRows3 className="size-4 text-orange-300" />Batch</p>
+                <p className="text-xs text-muted-foreground">One visual per line, in the {format.name.toLowerCase()} format. {batchItems.filter((x) => x.layout).length} of {batchItems.length} pass every check.</p>
+              </>
+            )}
 
-          {view === "all" && (
-            <section className="space-y-3 rounded-2xl bg-white/[0.03] p-4 ring-1 ring-white/10">
-              <p className="flex items-center gap-2 text-sm font-semibold"><LuImage className="size-4 text-orange-300" />Every format at once</p>
-              <p className="text-xs text-muted-foreground">The best passing layout for each format, from the same sentence and kit.</p>
+            <div className="grid grid-cols-2 gap-1.5">
+              <Segmented label="File type" value={exportOpts.type} options={[["png", "PNG"], ["jpeg", "JPG"]] as const} onChange={(type) => setExportOpts((o) => ({ ...o, type }))} />
+              <Segmented label="Size" value={exportOpts.scale} options={[[1, "1×"], [2, "2×"]] as const} onChange={(scale) => setExportOpts((o) => ({ ...o, scale }))} />
+            </div>
+
+            {view === "one" && sel && active && (
+              <>
+                <div className="flex gap-1.5">
+                  <Button className="h-10 min-w-0 flex-1 rounded-full" disabled={!active.pass} onClick={() => void downloadOne(active)}>
+                    <LuDownload />Download {ext.toUpperCase()}
+                  </Button>
+                  <Button variant="secondary" size="icon" className="size-10 shrink-0 rounded-full bg-white/[0.05] ring-1 ring-white/10" disabled={!active.pass} onClick={() => void copyOne(active)} aria-label="Copy image to the clipboard" title="Copy image">
+                    <LuClipboardCopy />
+                  </Button>
+                </div>
+                <Button variant="secondary" className="h-9 w-full rounded-full bg-white/[0.05] ring-1 ring-white/10" onClick={() => setEditing(true)}>
+                  <LuPenTool />{edited ? "Continue editing" : "Open in editor"}
+                </Button>
+                {!active.pass && <p className="text-[11px] text-muted-foreground">Only layouts that pass every check can be downloaded. Open the editor and use Auto-fix.</p>}
+                {edited && <button type="button" onClick={() => setEdited(null)} className="flex w-full items-center justify-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground"><LuArrowLeft className="size-3" />Discard edits</button>}
+                {active.pass && !edited && <p className="text-center text-[11px] text-muted-foreground">{format.width * exportOpts.scale} × {format.height * exportOpts.scale} px · {passing} of {layouts.length} layouts pass</p>}
+              </>
+            )}
+            {view === "all" && (
               <Button className="h-10 w-full rounded-full" onClick={downloadAll} disabled={!allFormats.some((x) => x.layout?.pass)}>
-                <LuDownload />Download all ({allFormats.filter((x) => x.layout?.pass).length})
+                <LuDownload />Download all as ZIP ({allFormats.filter((x) => x.layout?.pass).length})
               </Button>
-            </section>
-          )}
-
-          {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
+            )}
+            {view === "batch" && (
+              <Button className="h-10 w-full rounded-full" onClick={() => void downloadBatch()} disabled={!batchItems.some((x) => x.layout)}>
+                <LuDownload />Download ZIP ({batchItems.filter((x) => x.layout).length})
+              </Button>
+            )}
+            <button type="button" onClick={() => void shareLink()} className="flex w-full items-center justify-center gap-1.5 rounded-full py-1.5 text-[11px] text-muted-foreground transition hover:bg-white/[0.05] hover:text-foreground">
+              <LuLink className="size-3" />Copy a link to this design
+            </button>
+          </section>
 
           <div className="flex items-start gap-2.5 rounded-2xl bg-white/[0.02] p-3 ring-1 ring-white/10">
             <Checkbox id="consent" checked={consent} onCheckedChange={(v) => toggleConsent(v === true)} className="mt-0.5" />

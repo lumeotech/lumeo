@@ -91,7 +91,7 @@ export function CodeBlock({ code, label }: { code: string; label: string }) {
           {copied ? <LuCheck className="size-3.5" /> : <LuCopy className="size-3.5" />}
         </Button>
       </div>
-      <pre className="scrollbar-thin overflow-x-auto px-4 pb-4 font-mono text-[13px] leading-relaxed text-neutral-100"><code>{code}</code></pre>
+      <pre tabIndex={0} aria-label={label} className="scrollbar-thin overflow-x-auto px-4 pb-4 font-mono text-[13px] leading-relaxed text-neutral-100 outline-none focus-visible:ring-1 focus-visible:ring-orange-400/50"><code>{code}</code></pre>
     </div>
   );
 }

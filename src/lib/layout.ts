@@ -313,19 +313,54 @@ export function planLayouts(kit: Kit, f: Format, p: Parsed | null, seed: number)
 
 // ---- mock background -------------------------------------------------------------------------------------------
 
+export const BG_STYLES = ["glow", "mesh", "horizon", "orbit", "calm"] as const;
+export type BgStyle = (typeof BG_STYLES)[number];
+
 /**
- * Mock mode only: a calm seeded scene from the kit palette standing in for the GPU result: the ground color lit by two
- * soft radial glows (accent, then the extra or text color) that fade to nothing, so no shape edge is ever visible.
+ * Preview backgrounds: a seeded scene from the kit palette that stands in for the GPU render. Every style is built
+ * from the ground color plus soft shapes in the kit's other colors, so nothing outside the palette appears.
+ * - glow: two soft radial glows (the default).
+ * - mesh: four glows, one near each corner, for a richer blend.
+ * - horizon: a band of light rising from the bottom edge with a low sun.
+ * - orbit: thin concentric rings around an off-centre point.
+ * - calm: the ground with one faint glow, for text-first posts.
  */
-export function mockBackground(palette: string[], W: number, H: number, seed: number): Layer[] {
+export function mockBackground(palette: string[], W: number, H: number, seed: number, style: BgStyle = "glow"): Layer[] {
   let s = seed >>> 0 || 1;
   const rnd = () => ((s = (Math.imul(s ^ (s >>> 15), 2246822507) + 0x9e3779b9) >>> 0) / 4294967296);
   const ground = palette[0], accent = palette[1] ?? palette[0], second = palette[3] ?? palette[2] ?? accent;
   const big = Math.max(W, H);
   const glow = (cx: number, cy: number, d: number): Rect => ({ x: cx - d / 2, y: cy - d / 2, w: d, h: d });
+  const base: Layer = { type: "fill", shape: "rect", rect: { x: 0, y: 0, w: W, h: H }, color: ground, opacity: 1, radius: 0 };
+  const radial = (cx: number, cy: number, d: number, color: string, a: number): Layer => ({ type: "gradient", rect: glow(cx, cy, d), color, dir: "r", stops: [[0, a], [0.38, a * 0.42], [0.72, a * 0.1], [1, 0]] });
+  if (style === "mesh") {
+    return [base,
+      radial(W * (0.05 + rnd() * 0.15), H * (0.05 + rnd() * 0.2), big * 0.9, second, 0.5),
+      radial(W * (0.85 + rnd() * 0.15), H * (rnd() * 0.25), big * 1.0, accent, 0.7),
+      radial(W * (0.8 + rnd() * 0.2), H * (0.85 + rnd() * 0.15), big * 0.9, second, 0.45),
+      radial(W * (0.1 + rnd() * 0.2), H * (0.9 + rnd() * 0.1), big * 0.8, accent, 0.4),
+    ];
+  }
+  if (style === "horizon") {
+    const cx = W * (0.55 + rnd() * 0.3);
+    return [base,
+      { type: "gradient", rect: { x: 0, y: H * 0.45, w: W, h: H * 0.55 }, color: second, dir: "y", stops: [[0, 0], [0.6, 0.18], [1, 0.42]] },
+      radial(cx, H * 1.02, big * (0.9 + rnd() * 0.2), accent, 0.8),
+      { type: "gradient", rect: { x: 0, y: H * 0.86, w: W, h: H * 0.14 }, color: ground, dir: "y", stops: [[0, 0], [1, 0.55]] },
+    ];
+  }
+  if (style === "orbit") {
+    const cx = W * (0.72 + rnd() * 0.16), cy = H * (0.3 + rnd() * 0.4), r0 = Math.min(W, H) * 0.16;
+    const rings: Layer[] = [0, 1, 2, 3, 4].map((k) => {
+      const d = 2 * (r0 + k * Math.min(W, H) * 0.11);
+      return { type: "fill", shape: "circle", rect: glow(cx, cy, d), color: k % 2 ? second : accent, opacity: 0.1 - k * 0.015, radius: 0 } as Layer;
+    }).reverse();
+    return [base, radial(cx, cy, big * 0.9, accent, 0.35), ...rings, { type: "fill", shape: "circle", rect: glow(cx, cy, r0 * 0.9), color: accent, opacity: 0.85, radius: 0 }];
+  }
+  if (style === "calm") return [base, radial(W * (0.8 + rnd() * 0.2), H * (rnd() * 0.3), big * 1.2, accent, 0.22)];
   const d1 = big * (1.1 + rnd() * 0.2), d2 = big * (0.9 + rnd() * 0.2);
   return [
-    { type: "fill", shape: "rect", rect: { x: 0, y: 0, w: W, h: H }, color: ground, opacity: 1, radius: 0 },
+    base,
     { type: "gradient", rect: glow(W * (0.85 + rnd() * 0.15), H * (rnd() * 0.3), d1), color: accent, dir: "r", stops: [[0, 0.75], [0.35, 0.32], [0.7, 0.08], [1, 0]] },
     { type: "gradient", rect: glow(W * (0.55 + rnd() * 0.2), H * (0.95 + rnd() * 0.15), d2), color: second, dir: "r", stops: [[0, 0.6], [0.4, 0.22], [0.75, 0.05], [1, 0]] },
   ];

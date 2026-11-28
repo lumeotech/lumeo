@@ -35,7 +35,8 @@ export function workerSize(f: Pick<Format, "width" | "height">, model: ImageMode
   const { minSide, maxSide } = MODEL_LIMITS[model];
   const r = f.width / f.height;
   if (Math.abs(r - 1) < 0.01) return { width: maxSide, height: maxSide };
-  const short = Math.max(minSide, Math.floor(maxSide / r / 64) * 64);
+  // Tall formats use the same rule turned on its side: the long side is maxSide, the short side follows the ratio.
+  const short = Math.max(minSide, Math.floor(maxSide / (r > 1 ? r : 1 / r) / 64) * 64);
   return r > 1 ? { width: maxSide, height: short } : { width: short, height: maxSide };
 }
 

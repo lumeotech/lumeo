@@ -4,13 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import {
   LuAlignCenterHorizontal, LuAlignCenterVertical, LuAlignEndHorizontal, LuAlignEndVertical, LuAlignStartHorizontal, LuAlignStartVertical,
   LuArrowLeft, LuCheck, LuCircle, LuCopy, LuDownload, LuEye, LuEyeOff, LuImage, LuLoaderCircle, LuLock, LuMousePointer2, LuRedo2,
-  LuCommand, LuMinus, LuPlus, LuScanSearch, LuSendHorizontal, LuSparkles, LuSquare, LuText, LuTrash2, LuType, LuUndo2, LuWandSparkles, LuX,
+  LuAlignCenter, LuAlignLeft, LuClipboardCopy, LuCommand, LuFrame, LuKeyboard, LuMinus, LuPlus, LuScanSearch, LuSendHorizontal, LuSparkles, LuSquare, LuText, LuTrash2, LuType, LuUndo2, LuWandSparkles, LuX,
 } from "react-icons/lu";
 import { Button } from "@/components/ui/button";
 import type { Suggestion } from "@/lib/ai-guard";
 import {
   addShape, alignLayer, applyOps, autoFix, duplicateShape, editables, moveLayer, placeLayer, recheck, removeShape, resizeShape, retext, scaleLayer,
-  setColor, setHidden, setShapeStyle, snap, textOf, type Editable, type EditableKind,
+  setAnchor, setColor, setHidden, setShapeStyle, snap, textOf, type Editable, type EditableKind,
 } from "@/lib/edit";
 import type { Format } from "@/lib/formats";
 import type { Kit } from "@/lib/kit";
@@ -99,6 +99,36 @@ function HealthRing({ checks, size = 30 }: { checks: { pass: boolean }[]; size?:
   );
 }
 
+const SHORTCUTS: [string, string][] = [
+  ["V", "Move tool"], ["R", "Draw a rectangle"], ["O", "Draw an ellipse"], ["G", "Show or hide guides"],
+  ["Arrows", "Nudge the selection (Shift: bigger steps)"], ["Alt + drag", "Move without snapping"], ["Shift + drag", "Draw a square or circle"],
+  ["Ctrl Z / Ctrl Shift Z", "Undo and redo"], ["Ctrl D", "Duplicate a shape"], ["Delete", "Delete a shape"],
+  ["Ctrl + / Ctrl − / Ctrl 0", "Zoom in, zoom out, fit"], ["Ctrl Shift C", "Copy the image"], ["Ctrl K", "Commands and Ask AI"], ["?", "This list"], ["Esc", "Deselect"],
+];
+
+function Shortcuts({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[90] grid place-items-center bg-black/55 p-4 backdrop-blur-sm" onPointerDown={onClose}>
+      <div role="dialog" aria-label="Keyboard shortcuts" className="w-[min(520px,100%)] rounded-2xl bg-[#171413] p-5 shadow-2xl ring-1 ring-white/10" onPointerDown={(e) => e.stopPropagation()}>
+        <div className="mb-3 flex items-center justify-between">
+          <p className="flex items-center gap-2 text-sm font-semibold"><LuKeyboard className="size-4 text-orange-300" />Keyboard shortcuts</p>
+          <button type="button" aria-label="Close" onClick={onClose} className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-white/[0.07] hover:text-foreground"><LuX className="size-4" /></button>
+        </div>
+        <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+          {SHORTCUTS.map(([k, v]) => (
+            <div key={k} className="flex items-baseline justify-between gap-3 text-xs">
+              <dt className="text-muted-foreground">{v}</dt>
+              <dd className="shrink-0 rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px]">{k}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </div>
+  );
+}
+
+const ZOOMS = [0.25, 0.5, 0.75, 1, 1.5, 2];
+
 type Command = { id: string; label: string; hint?: string; icon: typeof LuType; run: () => void; disabled?: boolean };
 
 /** Ctrl/Cmd+K: every action by name; anything that matches no action can be sent to the AI assistant. */
@@ -154,7 +184,8 @@ function CommandPalette({ commands, ai, onAsk, onClose }: { commands: Command[];
   );
 }
 
-export default function Workspace({ planned, initial, kit, format, parsed, bg, source, ai, onClose, onChange, onDownload }: {
+export default function Workspace({ planned, initial, kit, format, parsed, bg, source, ai, onClose, onChange, onDownload, onCopy }: {
+  onCopy?: (l: Layout) => void;
   planned: Layout;
   initial?: Layout;
   kit: Kit;
@@ -173,7 +204,10 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
   const [selected, setSelected] = useState<number | null>(null);
   const [tool, setTool] = useState<Tool>("move");
   const [zoom, setZoom] = useState<number | null>(null);
-  const [tab, setTab] = useState<"design" | "ai">(ai ? "ai" : "design");
+  const [tab, setTab] = useState<"layers" | "design" | "ai">(ai ? "ai" : "design");
+  const [showGuides, setShowGuides] = useState(false);
+  const [help, setHelp] = useState(false);
+  const zoomBy = (dir: 1 | -1) => setZoom((z) => { const i = z === null ? 1 : ZOOMS.indexOf(z); return ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i + dir))]; });
   const [guides, setGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null });
   const [draft, setDraft] = useState<Rect | null>(null);
   const [ask, setAsk] = useState("");
@@ -329,6 +363,12 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
       if (t.tagName === "INPUT" || t.tagName === "TEXTAREA") return;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((v) => !v); return; }
+      if (mod && (e.key === "=" || e.key === "+")) { e.preventDefault(); zoomBy(1); return; }
+      if (mod && e.key === "-") { e.preventDefault(); zoomBy(-1); return; }
+      if (mod && e.key === "0") { e.preventDefault(); setZoom(null); return; }
+      if (mod && e.shiftKey && e.key.toLowerCase() === "c" && onCopy && checked.pass) { e.preventDefault(); onCopy(checked); return; }
+      if (e.key === "?") { setHelp((v) => !v); return; }
+      if (!mod && (e.key === "g" || e.key === "G")) setShowGuides((v) => !v);
       if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
       if (mod && e.key.toLowerCase() === "d" && sel?.kind === "shape") { e.preventDefault(); const o = duplicateShape(current, sel.index); commit(o.layout); setSelected(o.index); return; }
       if (e.key === "v" || e.key === "V") setTool("move");
@@ -356,7 +396,10 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
     { id: "smaller", label: "Make selection smaller", icon: LuMinus, run: () => sel && commit(sel.kind === "shape" ? resizeShape(current, sel.index, sel.rect.w * 0.9, sel.rect.h * 0.9) : scaleLayer(current, sel.index, 0.9)), disabled: !sel },
     { id: "undo", label: "Undo", hint: "Ctrl Z", icon: LuUndo2, run: undo, disabled: at === 0 },
     { id: "redo", label: "Redo", hint: "Ctrl Shift Z", icon: LuRedo2, run: redo, disabled: at >= history.length - 1 },
-    { id: "fit", label: "Zoom to fit", icon: LuMousePointer2, run: () => setZoom(null) },
+    { id: "fit", label: "Zoom to fit", hint: "Ctrl 0", icon: LuMousePointer2, run: () => setZoom(null) },
+    { id: "guides", label: showGuides ? "Hide guides" : "Show guides", hint: "G", icon: LuFrame, run: () => setShowGuides((v) => !v) },
+    { id: "copy", label: "Copy image to the clipboard", hint: "Ctrl Shift C", icon: LuClipboardCopy, run: () => onCopy?.(checked), disabled: !onCopy || !checked.pass },
+    { id: "keys", label: "Keyboard shortcuts", hint: "?", icon: LuKeyboard, run: () => setHelp(true) },
     { id: "download", label: "Download PNG", icon: LuDownload, run: () => onDownload(checked), disabled: !checked.pass },
     { id: "close", label: "Back to layouts", icon: LuArrowLeft, run: onClose },
   ];
@@ -366,56 +409,8 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
   const aspect = current.width / current.height;
   const textBlock = selLayer?.type === "text" ? selLayer.block : null;
 
-  return (
-    <div className="fixed inset-0 z-[80] flex flex-col bg-[#0b0a0a] text-foreground" role="dialog" aria-label="Lumeo editor">
-      {/* top bar */}
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-white/[0.08] bg-[#121010] px-3">
-        <Button variant="ghost" size="sm" className="h-8 rounded-md text-xs" onClick={onClose}><LuArrowLeft className="size-4" />Layouts</Button>
-        <span className="hidden truncate font-mono text-[11px] text-muted-foreground md:inline">{format.name} · {planned.variant} · {format.width}×{format.height}</span>
-        <div className="mx-auto flex items-center gap-0.5 rounded-lg bg-black/40 p-0.5 ring-1 ring-white/10">
-          <IconBtn label="Move (V)" onClick={() => setTool("move")} active={tool === "move"}><LuMousePointer2 className="size-4" /></IconBtn>
-          <IconBtn label="Rectangle (R)" onClick={() => setTool("rect")} active={tool === "rect"}><LuSquare className="size-4" /></IconBtn>
-          <IconBtn label="Ellipse (O)" onClick={() => setTool("circle")} active={tool === "circle"}><LuCircle className="size-4" /></IconBtn>
-          <span className="mx-1 h-5 w-px bg-white/10" />
-          <IconBtn label="Undo (Ctrl+Z)" onClick={undo} disabled={at === 0}><LuUndo2 className="size-4" /></IconBtn>
-          <IconBtn label="Redo (Ctrl+Shift+Z)" onClick={redo} disabled={at >= history.length - 1}><LuRedo2 className="size-4" /></IconBtn>
-          <span className="mx-1 h-5 w-px bg-white/10" />
-          <select aria-label="Zoom" value={zoom === null ? "fit" : String(zoom)} onChange={(e) => setZoom(e.target.value === "fit" ? null : Number(e.target.value))}
-            className="h-8 rounded-md bg-transparent px-1 font-mono text-[11px] text-muted-foreground outline-none hover:text-foreground">
-            <option value="fit">Fit</option>
-            <option value="0.25">25%</option>
-            <option value="0.5">50%</option>
-            <option value="0.75">75%</option>
-            <option value="1">100%</option>
-          </select>
-        </div>
-        <div className="relative flex items-center gap-2">
-          <button type="button" onClick={() => setPalette(true)} className="hidden h-8 items-center gap-2 rounded-md bg-white/[0.04] px-2.5 text-[11px] text-muted-foreground ring-1 ring-white/10 transition hover:text-foreground lg:flex">
-            <LuCommand className="size-3.5" />Commands<kbd className="font-mono text-[10px]">Ctrl K</kbd>
-          </button>
-          <button type="button" onClick={() => setShowChecks((v) => !v)} aria-label="Brand checks" title="Brand checks"
-            className={cn("flex h-8 items-center gap-1.5 rounded-md pr-2.5 pl-1 text-[11px] transition hover:bg-white/[0.06]", checked.pass ? "text-emerald-300" : "text-red-300")}>
-            <HealthRing checks={checked.checks} />{checked.pass ? "On brand" : `${failing.length} to fix`}
-          </button>
-          <span className="sr-only">{checked.checks.filter((c) => c.pass).length}/{checked.checks.length} checks</span>
-          {showChecks && (
-            <div className="absolute top-11 right-28 z-20 w-80 space-y-2 rounded-xl bg-[#1a1716] p-3 shadow-2xl ring-1 ring-white/10">
-              {checked.checks.map((c) => (
-                <div key={c.name} className="flex gap-2 text-xs">
-                  {c.pass ? <LuCheck className="mt-0.5 size-3.5 shrink-0 text-emerald-400" /> : <LuX className="mt-0.5 size-3.5 shrink-0 text-red-400" />}
-                  <span><span className="font-medium">{c.name}</span> <span className="text-muted-foreground">{c.detail}</span></span>
-                </div>
-              ))}
-            </div>
-          )}
-          {!checked.pass && <Button size="sm" variant="secondary" className="h-8 rounded-md bg-white/[0.06] text-xs" onClick={fix}><LuWandSparkles className="size-3.5" />Auto-fix</Button>}
-          <Button size="sm" className="h-8 rounded-md text-xs" disabled={!checked.pass} onClick={() => onDownload(checked)}><LuDownload className="size-3.5" />Download</Button>
-        </div>
-      </header>
-
-      <div className="grid min-h-0 flex-1 grid-cols-[220px_minmax(0,1fr)_300px]">
-        {/* layers */}
-        <aside className="min-h-0 overflow-y-auto border-r border-white/[0.08] bg-[#121010]">
+  const layersPanel = (
+    <>
           <Section title="Layers">
             <div className="-mx-2 space-y-0.5">
               {[...items].reverse().map((it) => {
@@ -434,7 +429,7 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
                   </div>
                 );
               })}
-              <div className="flex items-center gap-2 px-2 py-1.5 text-xs text-muted-foreground/60"><LuLock className="size-3.5" />Background</div>
+              <div className="flex items-center gap-2 px-2 py-1.5 text-xs text-muted-foreground"><LuLock className="size-3.5" />Background <span className="ml-auto font-mono text-[10px]">locked</span></div>
             </div>
           </Section>
           <Section title="Insert">
@@ -452,17 +447,74 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
             </div>
             <p className="text-[11px] text-muted-foreground">Select text or a shape, then pick a kit color. Nothing outside the kit is possible.</p>
           </Section>
-        </aside>
+    </>
+  );
+
+  return (
+    <div className="fixed inset-0 z-[80] flex flex-col bg-[#0b0a0a] text-foreground" role="dialog" aria-modal="true" aria-label="Lumeo editor">
+      {/* top bar */}
+      <header className="flex h-14 shrink-0 items-center gap-1.5 border-b border-white/[0.08] bg-[#121010] px-2 sm:gap-2 sm:px-3">
+        <Button variant="ghost" size="sm" className="h-8 rounded-md px-2 text-xs" onClick={onClose} aria-label="Back to layouts"><LuArrowLeft className="size-4" /><span className="hidden sm:inline">Layouts</span></Button>
+        <span className="hidden truncate font-mono text-[11px] text-muted-foreground md:inline">{format.name} · {planned.variant} · {format.width}×{format.height}</span>
+        <div className="mx-auto flex items-center gap-0.5 rounded-lg bg-black/40 p-0.5 ring-1 ring-white/10">
+          <IconBtn label="Move (V)" onClick={() => setTool("move")} active={tool === "move"}><LuMousePointer2 className="size-4" /></IconBtn>
+          <IconBtn label="Rectangle (R)" onClick={() => setTool("rect")} active={tool === "rect"}><LuSquare className="size-4" /></IconBtn>
+          <IconBtn label="Ellipse (O)" onClick={() => setTool("circle")} active={tool === "circle"}><LuCircle className="size-4" /></IconBtn>
+          <span className="mx-1 h-5 w-px bg-white/10" />
+          <IconBtn label="Undo (Ctrl+Z)" onClick={undo} disabled={at === 0}><LuUndo2 className="size-4" /></IconBtn>
+          <IconBtn label="Redo (Ctrl+Shift+Z)" onClick={redo} disabled={at >= history.length - 1}><LuRedo2 className="size-4" /></IconBtn>
+          <IconBtn label="Guides (G)" onClick={() => setShowGuides((v) => !v)} active={showGuides}><LuFrame className="size-4" /></IconBtn>
+          <span className="mx-1 hidden h-5 w-px bg-white/10 sm:block" />
+          <select aria-label="Zoom" value={zoom === null ? "fit" : String(zoom)} onChange={(e) => setZoom(e.target.value === "fit" ? null : Number(e.target.value))}
+            className="hidden h-8 rounded-md bg-transparent px-1 font-mono text-[11px] text-muted-foreground outline-none hover:text-foreground sm:block [&>option]:bg-[#1a1716]">
+            <option value="fit">Fit</option>
+            <option value="0.25">25%</option>
+            <option value="0.5">50%</option>
+            <option value="0.75">75%</option>
+            <option value="1">100%</option>
+            <option value="1.5">150%</option>
+            <option value="2">200%</option>
+          </select>
+        </div>
+        <div className="relative flex items-center gap-1 sm:gap-2">
+          <button type="button" onClick={() => setHelp(true)} aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" className="hidden size-8 place-items-center rounded-md text-muted-foreground transition hover:bg-white/[0.07] hover:text-foreground lg:grid"><LuKeyboard className="size-4" /></button>
+          <button type="button" onClick={() => setPalette(true)} className="hidden h-8 items-center gap-2 rounded-md bg-white/[0.04] px-2.5 text-[11px] text-muted-foreground ring-1 ring-white/10 transition hover:text-foreground lg:flex">
+            <LuCommand className="size-3.5" />Commands<kbd className="font-mono text-[10px]">Ctrl K</kbd>
+          </button>
+          <button type="button" onClick={() => setShowChecks((v) => !v)} aria-label="Brand checks" title="Brand checks"
+            className={cn("flex h-8 items-center gap-1.5 rounded-md px-1 text-[11px] transition hover:bg-white/[0.06] sm:pr-2.5", checked.pass ? "text-emerald-300" : "text-red-300")}>
+            <HealthRing checks={checked.checks} /><span className="hidden sm:inline">{checked.pass ? "On brand" : `${failing.length} to fix`}</span>
+          </button>
+          <span className="sr-only">{checked.checks.filter((c) => c.pass).length}/{checked.checks.length} checks</span>
+          {showChecks && (
+            <div className="absolute top-11 right-0 z-20 w-[min(20rem,calc(100vw-1rem))] space-y-2 rounded-xl bg-[#1a1716] p-3 shadow-2xl ring-1 ring-white/10 sm:right-28">
+              {checked.checks.map((c) => (
+                <div key={c.name} className="flex gap-2 text-xs">
+                  {c.pass ? <LuCheck className="mt-0.5 size-3.5 shrink-0 text-emerald-400" /> : <LuX className="mt-0.5 size-3.5 shrink-0 text-red-400" />}
+                  <span><span className="font-medium">{c.name}</span> <span className="text-muted-foreground">{c.detail}</span></span>
+                </div>
+              ))}
+            </div>
+          )}
+          {!checked.pass && <Button size="sm" variant="secondary" className="h-8 rounded-md bg-white/[0.06] px-2 text-xs" onClick={fix} aria-label="Auto-fix failing checks"><LuWandSparkles className="size-3.5" /><span className="hidden sm:inline">Auto-fix</span></Button>}
+          {onCopy && <Button size="icon" variant="secondary" className="hidden size-8 rounded-md bg-white/[0.06] md:inline-flex" disabled={!checked.pass} onClick={() => onCopy(checked)} aria-label="Copy image to the clipboard" title="Copy image (Ctrl Shift C)"><LuClipboardCopy className="size-3.5" /></Button>}
+          <Button size="sm" className="h-8 rounded-md px-2.5 text-xs" disabled={!checked.pass} onClick={() => onDownload(checked)} aria-label="Download"><LuDownload className="size-3.5" /><span className="hidden sm:inline">Download</span></Button>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[220px_minmax(0,1fr)_300px]">
+        {/* layers */}
+        <aside className="hidden min-h-0 overflow-y-auto border-r border-white/[0.08] bg-[#121010] lg:block">{layersPanel}</aside>
 
         {/* canvas */}
-        <main className="relative min-h-0 overflow-auto bg-dots">
-          <div className="flex min-h-full items-center justify-center p-10">
-            <div className="relative shadow-[0_30px_80px_-30px_rgba(0,0,0,0.8),0_0_0_1px_rgba(255,255,255,0.06)]" style={zoom === null ? { width: "100%", maxWidth: `calc((100vh - 180px) * ${aspect})` } : { width: current.width * zoom, flexShrink: 0 }}>
+        <main tabIndex={0} aria-label="Canvas" className="relative min-h-0 flex-1 overflow-auto bg-dots outline-none [--canvas-h:calc(54vh+100px)] lg:[--canvas-h:100vh]">
+          <div className="flex min-h-full items-center justify-center p-4 pt-12 lg:p-10">
+            <div className="relative shadow-[0_30px_80px_-30px_rgba(0,0,0,0.8),0_0_0_1px_rgba(255,255,255,0.06)]" style={zoom === null ? { width: "100%", maxWidth: `calc((var(--canvas-h, 100vh) - 180px) * ${aspect})` } : { width: current.width * zoom, flexShrink: 0 }}>
               <div aria-hidden="true" className="pointer-events-none absolute -inset-16 -z-10 rounded-[40px] bg-[radial-gradient(60%_60%_at_50%_40%,rgba(255,107,53,0.16),transparent_70%),radial-gradient(50%_50%_at_80%_90%,rgba(123,63,228,0.14),transparent_70%)]" />
               <div className="absolute -top-7 left-0 flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
                 <span className="size-2 rounded-full bg-[linear-gradient(135deg,#ffb627,#ff6b35,#e0348c)]" />{format.name}<span className="text-white/30">{current.width} × {current.height}</span>
               </div>
-              <LayoutSvg layout={current} logoSrc={kit.logo.src} bg={bg} showGuides={!!drag.current} label={`${format.name}, editing`} />
+              <LayoutSvg layout={current} logoSrc={kit.logo.src} bg={bg} showGuides={showGuides || !!drag.current} label={`${format.name}, editing`} />
               <svg ref={svg} viewBox={`0 0 ${current.width} ${current.height}`} className={cn("absolute inset-0 h-full w-full touch-none", tool !== "move" && "cursor-crosshair")}
                 onPointerDown={beginCanvas} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
                 {guides.x !== null && <line x1={guides.x} y1={0} x2={guides.x} y2={current.height} stroke="#ff6b35" strokeWidth={stroke} />}
@@ -523,7 +575,7 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
             </div>
           </div>
           {!sel && tool === "move" && (
-            <div className="pointer-events-none absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-full bg-[#1a1716]/90 px-4 py-2 font-mono text-[11px] text-muted-foreground ring-1 ring-white/10">
+            <div className="pointer-events-none absolute bottom-5 left-1/2 hidden -translate-x-1/2 items-center gap-3 rounded-full lg:flex bg-[#1a1716]/90 px-4 py-2 font-mono text-[11px] text-muted-foreground ring-1 ring-white/10">
               <span>Click a layer</span><span className="text-white/20">·</span><span><kbd className="text-foreground">R</kbd> rectangle</span><span className="text-white/20">·</span><span><kbd className="text-foreground">O</kbd> ellipse</span><span className="text-white/20">·</span><span><kbd className="text-foreground">Ctrl K</kbd> commands</span>
             </div>
           )}
@@ -536,18 +588,18 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
         </main>
 
         {/* design / AI */}
-        <aside className="flex min-h-0 flex-col border-l border-white/[0.08] bg-[#121010]">
+        <aside className="flex h-[46vh] shrink-0 flex-col border-t border-white/[0.08] bg-[#121010] lg:h-auto lg:min-h-0 lg:border-t-0 lg:border-l">
           <div className="flex shrink-0 gap-1 border-b border-white/[0.08] p-2" role="tablist">
-            {([["design", "Design"], ["ai", "AI assistant"]] as const).map(([t, label]) => (
+            {([["layers", "Layers"], ["design", "Design"], ["ai", "AI assistant"]] as const).map(([t, label]) => (
               <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-                className={cn("flex flex-1 items-center justify-center gap-1.5 rounded-md py-1.5 text-xs transition", tab === t ? "bg-white/[0.09] text-foreground" : "text-muted-foreground hover:text-foreground")}>
+                className={cn("flex flex-1 items-center justify-center gap-1.5 rounded-md py-1.5 text-xs transition", t === "layers" && "lg:hidden", tab === t ? "bg-white/[0.09] text-foreground" : "text-muted-foreground hover:text-foreground")}>
                 {t === "ai" && <LuSparkles className="size-3.5 text-orange-300" />}{label}
               </button>
             ))}
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto">
-            {tab === "design" ? (
+            {tab === "layers" ? layersPanel : tab === "design" ? (
               <>
                 {sel ? (
                   <>
@@ -578,6 +630,10 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
                       <Section title="Text">
                         <textarea key={`${sel.index}-${textOf(textBlock)}`} defaultValue={textOf(textBlock)} rows={3} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== textOf(textBlock)) commit(retext(current, sel.index, v)); }}
                           className="w-full resize-none rounded-md bg-white/[0.05] px-2.5 py-2 text-sm outline-none ring-1 ring-transparent focus:ring-orange-400/50" />
+                        <div className="flex gap-0.5 rounded-md bg-white/[0.03] p-0.5">
+                          <IconBtn label="Align text left" active={textBlock.anchor === "start"} onClick={() => commit(setAnchor(current, sel.index, "start"))}><LuAlignLeft className="size-4" /></IconBtn>
+                          <IconBtn label="Center text" active={textBlock.anchor === "middle"} onClick={() => commit(setAnchor(current, sel.index, "middle"))}><LuAlignCenter className="size-4" /></IconBtn>
+                        </div>
                         <div className="grid grid-cols-2 gap-1.5">
                           <NumField label="Aa" value={textBlock.size} onCommit={(v) => v > 4 && commit(scaleLayer(current, sel.index, v / textBlock.size))} />
                           <div className="flex h-8 items-center rounded-md bg-white/[0.03] px-2 font-mono text-[10px] text-muted-foreground">{textBlock.font === "display" ? "Bricolage" : textBlock.font === "text" ? "Instrument" : "JetBrains"} · {textBlock.weight}</div>
@@ -691,6 +747,7 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
           </div>
         </aside>
       </div>
+      {help && <Shortcuts onClose={() => setHelp(false)} />}
       {palette && <CommandPalette commands={commands} ai={ai} onAsk={(q) => { setTab("ai"); void runAssist("ask", q); }} onClose={() => setPalette(false)} />}
     </div>
   );

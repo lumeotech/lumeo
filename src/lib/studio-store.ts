@@ -1,0 +1,107 @@
+import { isHex } from "./color.ts";
+import { formatById, type FormatId } from "./formats.ts";
+import type { FontKey } from "./kit.ts";
+import { BG_STYLES, type BgStyle } from "./layout.ts";
+
+/**
+ * What the studio remembers in the browser: a list of brand kits (logo, colors, typefaces) and the working document
+ * (sentence, format, background style). Also the two ways state leaves the browser by the person's own choice: a kit
+ * file (JSON, logo included) and a share link (no logo: only colors, typefaces, sentence and format).
+ */
+
+export type StoredLogo = { src: string; aspect: number; name: string };
+export type StoredKit = { id: string; name: string; colors: string[]; useExtra: boolean; logo: StoredLogo; display: FontKey; body: FontKey };
+export type Doc = { text: string; formatId: FormatId; style: BgStyle };
+export type Store = { kits: StoredKit[]; activeId: string; doc: Doc };
+
+const FONTS: FontKey[] = ["display", "text", "mono"];
+const isFont = (v: unknown): v is FontKey => FONTS.includes(v as FontKey);
+export const newId = () => `kit_${Math.random().toString(36).slice(2, 10)}`;
+
+/** A logo is a small data: URL (SVG or PNG) or a path under the site's own /public. Anything else is refused. */
+export function validLogo(v: unknown): v is StoredLogo {
+  const l = v as StoredLogo;
+  return !!l && typeof l.src === "string" && l.src.length < 1_500_000 && (/^data:image\/(svg\+xml|png);base64,/.test(l.src) || /^\/[\w./-]+\.(svg|png)$/.test(l.src))
+    && typeof l.aspect === "number" && l.aspect > 0.05 && l.aspect < 20 && typeof l.name === "string";
+}
+
+/** Checks and normalises a kit from storage or from an imported file. Returns null when it cannot be trusted. */
+export function cleanKit(v: unknown, fallbackLogo: StoredLogo): StoredKit | null {
+  const k = v as Partial<StoredKit>;
+  if (!k || typeof k !== "object") return null;
+  if (!Array.isArray(k.colors) || k.colors.length < 3 || k.colors.length > 4 || !k.colors.every(isHex)) return null;
+  return {
+    id: typeof k.id === "string" && /^[\w-]{1,40}$/.test(k.id) ? k.id : newId(),
+    name: typeof k.name === "string" && k.name.trim() ? k.name.trim().slice(0, 40) : "Untitled kit",
+    colors: [...k.colors.map((c) => c.toUpperCase()), ...(k.colors.length === 3 ? ["#7B3FE4"] : [])],
+    useExtra: k.useExtra === true,
+    logo: validLogo(k.logo) ? { src: k.logo.src, aspect: k.logo.aspect, name: k.logo.name.slice(0, 80) } : fallbackLogo,
+    display: isFont(k.display) ? k.display : "display",
+    body: isFont(k.body) ? k.body : "text",
+  };
+}
+
+export function cleanDoc(v: unknown, fallback: Doc): Doc {
+  const d = (v ?? {}) as Partial<Doc>;
+  return {
+    text: typeof d.text === "string" ? d.text.slice(0, 160) : fallback.text,
+    formatId: typeof d.formatId === "string" && formatById(d.formatId) ? d.formatId : fallback.formatId,
+    style: BG_STYLES.includes(d.style as BgStyle) ? (d.style as BgStyle) : fallback.style,
+  };
+}
+
+/** Reads the store, moving a version-1 single kit into the list. Never throws. */
+export function readStore(raw: string | null, legacy: string | null, defaults: { kit: StoredKit; doc: Doc }): Store {
+  try {
+    if (raw) {
+      const s = JSON.parse(raw) as Partial<Store>;
+      const kits = (Array.isArray(s.kits) ? s.kits : []).map((k) => cleanKit(k, defaults.kit.logo)).filter((k): k is StoredKit => !!k).slice(0, 12);
+      if (kits.length) return { kits, activeId: kits.some((k) => k.id === s.activeId) ? (s.activeId as string) : kits[0].id, doc: cleanDoc(s.doc, defaults.doc) };
+    }
+    if (legacy) {
+      const o = JSON.parse(legacy) as Record<string, unknown>;
+      const kit = cleanKit({ ...o, id: "kit_first", name: "My brand" }, defaults.kit.logo);
+      if (kit) return { kits: [kit], activeId: kit.id, doc: cleanDoc(o, defaults.doc) };
+    }
+  } catch { /* fall through to defaults */ }
+  return { kits: [defaults.kit], activeId: defaults.kit.id, doc: defaults.doc };
+}
+
+/** A kit as a file the person can keep or hand to a teammate. */
+export const kitFile = (k: StoredKit) => JSON.stringify({ lumeoKit: 1, name: k.name, colors: k.colors, useExtra: k.useExtra, logo: k.logo, display: k.display, body: k.body }, null, 2);
+
+export function parseKitFile(text: string, fallbackLogo: StoredLogo): StoredKit | null {
+  try {
+    const o = JSON.parse(text) as Record<string, unknown>;
+    if (o.lumeoKit !== 1) return null;
+    return cleanKit({ ...o, id: newId() }, fallbackLogo);
+  } catch {
+    return null;
+  }
+}
+
+/* ---------- share link ---------- */
+
+export type Shared = { colors: string[]; useExtra: boolean; display: FontKey; body: FontKey; text: string; formatId: FormatId; style: BgStyle; seed: number };
+
+const b64url = (s: string) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64url = (s: string) => decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/"))));
+
+/** The fragment of a share link. It never contains the logo. */
+export function encodeShare(s: Shared) {
+  return b64url(JSON.stringify({ v: 1, c: s.colors.slice(0, 4), x: s.useExtra ? 1 : 0, d: s.display, b: s.body, t: s.text, f: s.formatId, s: s.style, n: s.seed }));
+}
+
+export function decodeShare(fragment: string): Shared | null {
+  try {
+    const o = JSON.parse(unb64url(fragment)) as Record<string, unknown>;
+    if (o.v !== 1 || !Array.isArray(o.c) || o.c.length < 3 || o.c.length > 4 || !o.c.every(isHex)) return null;
+    if (!isFont(o.d) || !isFont(o.b) || typeof o.t !== "string" || typeof o.f !== "string" || !formatById(o.f)) return null;
+    return {
+      colors: (o.c as string[]).map((c) => c.toUpperCase()), useExtra: o.x === 1, display: o.d, body: o.b, text: o.t.slice(0, 160), formatId: o.f as FormatId,
+      style: BG_STYLES.includes(o.s as BgStyle) ? (o.s as BgStyle) : "glow", seed: typeof o.n === "number" && o.n > 0 && o.n < 1e6 ? Math.floor(o.n) : 1,
+    };
+  } catch {
+    return null;
+  }
+}

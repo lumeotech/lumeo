@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 
 const GROUPS: DocNavGroup[] = [
   { title: "Introduction", items: [{ id: "overview", label: "Overview" }, { id: "architecture", label: "Architecture" }] },
-  { title: "Product", items: [{ id: "brand-kit", label: "Brand kit" }, { id: "pipeline", label: "Generation pipeline" }, { id: "brand-lock", label: "Brand lock checks" }, { id: "formats", label: "Formats" }] },
+  { title: "Product", items: [{ id: "brand-kit", label: "Brand kit" }, { id: "pipeline", label: "Generation pipeline" }, { id: "brand-lock", label: "Brand lock checks" }, { id: "formats", label: "Formats" }, { id: "studio", label: "Studio" }] },
   { title: "Platform", items: [{ id: "api", label: "API" }, { id: "rewards", label: "Creator rewards" }, { id: "data", label: "Data and privacy" }] },
   { title: "Project", items: [{ id: "status", label: "Status" }] },
 ];
@@ -76,7 +76,6 @@ const json = (v: unknown) => JSON.stringify(v, null, 2);
 const KIT_EXAMPLE = {
   version: 3,
   name: "Sample Project",
-  ticker: "SMPL",
   logo: { primary: "logo.svg", mono: "logo-mono.svg" },
   colors: [{ role: "ground", value: "#3A1D5C" }, { role: "accent", value: "#F2C4E0" }, { role: "text", value: "#FFE9C7" }],
   type: { display: { family: "Bricolage Grotesque", weights: [700] }, text: { family: "Instrument Sans", weights: [400, 600] } },
@@ -174,15 +173,33 @@ export default function Docs() {
                 ["X banner", "1500 × 500", "Profile header"],
                 ["Post image", "16:9", "Announcements in the feed"],
                 ["Square post", "1:1", "Square crops and quote cards"],
+                ["Story", "9:16 (1080 × 1920)", "Full-screen vertical stories; top and bottom kept clear"],
+                ["Link preview", "1200 × 630", "The image shown when a link is shared"],
+                ["LinkedIn banner", "1584 × 396", "Company page header; lower left kept clear"],
                 ["Page header", "3:1", "Profiles, listing pages and newsletters"],
                 ["Logo mark", "1:1", "Avatars and app icons"],
                 ["Short video", "16:9 and 9:16", "Planned"],
               ]} />
             </Section>
 
+            <Section id="studio" title="Studio" state="In development">
+              <p>The studio preview runs in the browser. Backgrounds are drawn from the palette until GPU rendering is connected.</p>
+              <DataTable head={["Feature", "What it does"]} rows={[
+                ["Brand kits", "Up to 12 kits, saved in the browser. Each holds a logo, three or four colors and two typefaces. A kit can be exported as a file and imported on another device."],
+                ["Contrast check", "The kit shows the contrast between its text and background colors and warns below the minimum."],
+                ["Background styles", "Glow, Mesh, Horizon, Orbit and Calm. All use only kit colors."],
+                ["All formats", "One sentence planned in every format at once, downloaded as a single ZIP."],
+                ["Batch", "One visual per line, up to 12 lines, in the chosen format, downloaded as a single ZIP."],
+                ["Editor", "Layers, move, resize, align, retype, text alignment, shapes in kit colors, guides, zoom, undo, keyboard shortcuts and a command palette."],
+                ["Auto-fix", "Repairs a failing layout without AI: pulls layers into the safe area, clears the logo's space, restores readable colors."],
+                ["Export", "PNG or JPG, at 1× or 2×, or copied to the clipboard. Only layouts that pass every check can be exported."],
+                ["Share link", "Copies a link that reopens the design. The link itself carries colors, typefaces and words; the logo is never included."],
+              ]} />
+            </Section>
+
             <Section id="api" title="API" state="Planned">
               <p>An HTTP API will expose the same pipeline to scripts and bots. The shape below is a draft and will change.</p>
-              <CodeBlock label="POST /v1/generations" code={json({ kit: "kit_sample", format: "post-16x9", text: "Dev burn 03: 1,000,000 $SMPL", variants: 4 })} />
+              <CodeBlock label="POST /v1/generations" code={json({ kit: "kit_sample", format: "post-16x9", text: "Release 2.0 is live: exports are 40% faster", variants: 4 })} />
               <p>The response returns a job id. Results are fetched when the job completes.</p>
               <CodeBlock label="Response" code={json({ id: "gen_example", status: "queued", kitVersion: 3, format: "post-16x9" })} />
             </Section>
@@ -223,9 +240,9 @@ export default function Docs() {
             </Section>
 
             <Section id="status" title="Status">
-              <p>Nothing below is live yet. This table is updated as parts ship.</p>
+              <p>The studio preview is open in the browser. Nothing else below is live yet. This table is updated as parts ship.</p>
               <DataTable head={["Area", "State"]} rows={([
-                ["Brand kit editor", "In development"],
+                ["Studio preview (kits, formats, editor, export)", "In development"],
                 ["Layout engine and formats", "In development"],
                 ["Static image generation", "In development"],
                 ["Brand check", "In development"],

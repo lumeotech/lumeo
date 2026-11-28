@@ -3,7 +3,7 @@
  * (DEX header, token logo) the brief gives only a ratio; the pixel sizes below are working values, not verified
  * against those sites yet (BRIEF.md: "perlu diverifikasi").
  */
-export type FormatId = "x-banner" | "post-16x9" | "square" | "dex-header" | "token-logo";
+export type FormatId = "x-banner" | "post-16x9" | "square" | "story" | "link-preview" | "linkedin-banner" | "dex-header" | "token-logo";
 
 export type Format = {
   id: FormatId;
@@ -39,6 +39,21 @@ export const FORMATS: Format[] = [
     id: "square", name: "Square post", size: "1:1", ratio: "1 / 1", frameW: "48%",
     sample: "One brand. Every visual.", use: "Feeds that crop to a square, and quote cards.",
     width: 1080, height: 1080, safe: { top: 0.08, right: 0.08, bottom: 0.08, left: 0.08 }, maxChars: 48, text: true,
+  },
+  {
+    id: "story", name: "Story", size: "9:16", ratio: "9 / 16", frameW: "30%",
+    sample: "One brand. Every visual.", use: "Full-screen vertical stories and reels covers. Top and bottom stay clear of the app's own buttons.",
+    width: 1080, height: 1920, safe: { top: 0.14, right: 0.08, bottom: 0.18, left: 0.08 }, maxChars: 48, text: true,
+  },
+  {
+    id: "link-preview", name: "Link preview", size: "1200 × 630", ratio: "1200 / 630", frameW: "78%",
+    sample: "The docs are live: how Lumeo keeps one brand", use: "The image shown when a link is shared in chats and feeds.",
+    width: 1200, height: 630, safe: { top: 0.09, right: 0.07, bottom: 0.09, left: 0.07 }, maxChars: 56, text: true,
+  },
+  {
+    id: "linkedin-banner", name: "LinkedIn banner", size: "1584 × 396", ratio: "4 / 1", frameW: "100%",
+    sample: "One brand. Every visual.", use: "Company page header. The lower left stays clear of the page logo.",
+    width: 1584, height: 396, safe: { top: 0.12, right: 0.06, bottom: 0.14, left: 0.3 }, maxChars: 40, text: true,
   },
   {
     id: "dex-header", name: "Page header", size: "3:1", ratio: "3 / 1", frameW: "100%",

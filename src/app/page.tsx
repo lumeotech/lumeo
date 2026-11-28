@@ -2,7 +2,7 @@ import Link from "next/link";
 import { LuSparkles, LuBookOpen, LuArrowRight, LuClapperboard, LuLayoutGrid, LuPlay, LuScanEye, LuWandSparkles, LuWorkflow } from "react-icons/lu";
 import ComputeStack from "@/components/ComputeStack";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
-import { AiFeatures, BrandLock, HowItWorks, Roadmap, SectionHead, UseCases } from "@/components/Features";
+import { AiFeatures, BrandLock, HowItWorks, Roadmap, SectionHead, StudioFeatures, UseCases } from "@/components/Features";
 import FormatPicker from "@/components/FormatPicker";
 import KitCanvas from "@/components/KitCanvas";
 import Trailer from "@/components/Trailer";
@@ -85,6 +85,8 @@ export default function Home() {
         <SectionHead icon={LuLayoutGrid} eyebrow="Formats · in development" title="Formats built in" lede="Pick one to see its frame. The kit stays the same in every format." />
         <Reveal className="mt-10"><FormatPicker /></Reveal>
       </section>
+
+      <StudioFeatures />
 
       <BrandLock />
 

@@ -1,18 +1,18 @@
 "use client";
 
 import type { FontKey } from "@/lib/kit";
-import { mockBackground, type GradientLayer, type Layer, type Layout } from "@/lib/layout";
+import { mockBackground, type BgStyle, type GradientLayer, type Layer, type Layout } from "@/lib/layout";
 
 /** CSS variable that holds each kit font (set by next/font in the root layout). */
 export const FONT_VAR: Record<FontKey, string> = { display: "--font-display", text: "--font-text", mono: "--font-jetbrains" };
 
-export type Background = { imageUrl: string | null; palette: string[]; seed: number };
+export type Background = { imageUrl: string | null; palette: string[]; seed: number; style?: BgStyle };
 
 /** Background layers for a layout: the generated image, or (mock mode) a seeded scene from the palette. */
 export function backgroundLayers(l: Layout, bg: Background): Layer[] | "image" {
   if (!l.usesBackground) return [];
   if (bg.imageUrl) return "image";
-  return mockBackground(bg.palette, l.width, l.height, bg.seed);
+  return mockBackground(bg.palette, l.width, l.height, bg.seed, bg.style);
 }
 
 const loadImage = (src: string) =>
@@ -33,11 +33,18 @@ function rgba(hex: string, a: number) {
  * PNG export: draws the same layout plan on a canvas at the format's full pixel size. Text uses the page's own
  * fonts, so the download matches the preview.
  */
-export async function layoutToPng(l: Layout, logoSrc: string, bg: Background): Promise<Blob> {
+export type ExportOptions = { type?: "png" | "jpeg"; scale?: 1 | 2 };
+
+export const layoutToPng = (l: Layout, logoSrc: string, bg: Background) => layoutToBlob(l, logoSrc, bg);
+
+/** Draws the layout at its full size (or twice it) and encodes it as PNG or JPEG. */
+export async function layoutToBlob(l: Layout, logoSrc: string, bg: Background, opts: ExportOptions = {}): Promise<Blob> {
+  const scale = opts.scale ?? 1;
   const canvas = document.createElement("canvas");
-  canvas.width = l.width;
-  canvas.height = l.height;
+  canvas.width = l.width * scale;
+  canvas.height = l.height * scale;
   const ctx = canvas.getContext("2d")!;
+  ctx.scale(scale, scale);
   const css = getComputedStyle(document.documentElement);
   const family = (f: FontKey) => css.getPropertyValue(FONT_VAR[f]).trim() || "sans-serif";
 
@@ -97,5 +104,5 @@ export async function layoutToPng(l: Layout, logoSrc: string, bg: Background): P
       for (const line of b.lines) ctx.fillText(line.text, line.x, line.y);
     }
   }
-  return new Promise((ok, fail) => canvas.toBlob((blob) => (blob ? ok(blob) : fail(new Error("canvas export failed"))), "image/png"));
+  return new Promise((ok, fail) => canvas.toBlob((blob) => (blob ? ok(blob) : fail(new Error("canvas export failed"))), opts.type === "jpeg" ? "image/jpeg" : "image/png", 0.92));
 }

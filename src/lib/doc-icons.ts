@@ -9,6 +9,7 @@ export const DOC_ICONS: Record<string, IconType> = {
   pipeline: LuWorkflow,
   "brand-lock": LuShieldCheck,
   formats: LuLayoutGrid,
+  studio: LuPalette,
   api: LuCode,
   compute: LuCpu,
   credits: LuCoins,

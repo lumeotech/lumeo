@@ -189,7 +189,7 @@ export function BrandLock() {
 const ROADMAP: { stage: string; tone: "now" | "next" | "later"; icon: IconType; items: { icon: IconType; title: string; body: string }[] }[] = [
   {
     stage: "Building now", tone: "now", icon: LuHammer, items: [
-      { icon: LuPalette, title: "Brand kit and static images", body: "Kit editor, built-in formats, PNG download." },
+      { icon: LuPalette, title: "Studio preview", body: "Open now in your browser: brand kits, eight formats, the editor, batch and export. Still changing." },
       { icon: LuCpu, title: "Background renders", body: "Async jobs with results back by signed webhook. Mock backgrounds until it is connected." },
     ],
   },
@@ -200,7 +200,7 @@ const ROADMAP: { stage: string; tone: "now" | "next" | "later"; icon: IconType; 
 export function Roadmap() {
   return (
     <section id="status" className="mx-auto max-w-6xl scroll-mt-24 px-6 pt-24">
-      <SectionHead icon={LuActivity} eyebrow="Status" title="Where Lumeo stands" lede="Nothing on this list is live yet. This page changes as each part ships." />
+      <SectionHead icon={LuActivity} eyebrow="Status" title="Where Lumeo stands" lede="The studio preview is open. Everything else here is still being built, and this page changes as each part ships." />
       <div className="relative mt-12 grid gap-8 md:grid-cols-3 md:gap-5">
         <span aria-hidden="true" className="absolute top-[15px] right-0 left-0 hidden h-px bg-gradient-to-r from-amber-400/60 via-white/15 to-white/5 md:block" />
         {ROADMAP.map((col, i) => (
@@ -374,6 +374,36 @@ export function AiFeatures() {
       <Reveal className="mx-auto mt-6 flex w-fit items-center gap-2 rounded-full bg-card px-4 py-2 text-sm text-muted-foreground ring-1 ring-white/10">
         <LuLock aria-hidden="true" className="size-4 text-emerald-300" />The AI suggests. The brand checks decide. Your logo is never used to train a model.
       </Reveal>
+    </section>
+  );
+}
+
+/* ---------- studio features ---------- */
+
+const STUDIO: { icon: IconType; title: string; body: string }[] = [
+  { icon: LuPalette, title: "Brand kits", body: "Keep several brands side by side. Export a kit as a file and open it on another device." },
+  { icon: LuLayoutGrid, title: "Eight formats", body: "X banner, post, square, story, link preview, LinkedIn banner, page header and logo mark." },
+  { icon: LuWorkflow, title: "Batch", body: "Paste a week of announcements, one per line, and download every visual in one ZIP." },
+  { icon: LuFrame, title: "A real editor", body: "Layers, alignment, shapes, guides and shortcuts. Auto-fix repairs anything that breaks a rule." },
+  { icon: LuImage, title: "Export your way", body: "PNG or JPG, at 1× or 2×, or copied straight to the clipboard." },
+  { icon: LuLock, title: "Private by design", body: "Kits live in your browser. Share links carry colors and words, never your logo." },
+];
+
+export function StudioFeatures() {
+  return (
+    <section id="studio-features" className="mx-auto max-w-6xl scroll-mt-24 px-6 pt-24">
+      <SectionHead icon={LuLayoutGrid} eyebrow="In the studio" title="Everything a brand team needs to post daily." lede="The studio preview is open. It runs in your browser, with nothing to install." />
+      <ul className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {STUDIO.map((f, i) => (
+          <Reveal as="li" key={f.title} delay={i * 0.05} className="group lift flex gap-4 rounded-2xl bg-gradient-to-b from-white/[0.06] to-white/[0.02] p-5 ring-1 ring-white/10">
+            <IconChip icon={f.icon} size="sm" />
+            <div>
+              <p className="font-semibold">{f.title}</p>
+              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{f.body}</p>
+            </div>
+          </Reveal>
+        ))}
+      </ul>
     </section>
   );
 }

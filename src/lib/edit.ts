@@ -122,6 +122,15 @@ export function retext(l: Layout, index: number, text: string): Layout {
   return set(l, index, () => ({ ...x, block }));
 }
 
+/** Left-aligns or centres a text block's lines inside its own box. */
+export function setAnchor(l: Layout, index: number, anchor: "start" | "middle"): Layout {
+  return set(l, index, (x) => {
+    if (x.type !== "text" || x.block.anchor === anchor) return x;
+    const b = x.block, lx = anchor === "middle" ? b.box.x + b.box.w / 2 : b.box.x;
+    return { ...x, block: { ...b, anchor, lines: b.lines.map((ln) => ({ ...ln, x: lx })) } };
+  });
+}
+
 /** Adds a user shape in a kit color, under the text and logo so it never covers them. Returns the new layer index. */
 export function addShape(l: Layout, shape: "rect" | "circle", rect: Rect, color: string): { layout: Layout; index: number } {
   const at = l.layers.findIndex((x) => x.type === "logo" || x.type === "text");

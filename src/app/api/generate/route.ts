@@ -1,7 +1,7 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { backgroundJob, listedMicroUsdg, type ImageModel } from "@/lib/background";
-import { formatById } from "@/lib/formats";
+import { FORMATS, formatById } from "@/lib/formats";
 import { GpuNodeError, gpunodeConfig, submitImageJob } from "@/lib/gpunode";
 import { cleanPalette } from "@/lib/kit";
 import { parseAnnouncement, type Parsed } from "@/lib/parse";
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
     return json({ error: "body must be JSON" }, 400);
   }
   const format = formatById(String(body.format ?? ""));
-  if (!format) return json({ error: "format: one of x-banner, post-16x9, square, dex-header, token-logo" }, 400);
+  if (!format) return json({ error: `format: one of ${FORMATS.map((x) => x.id).join(", ")}` }, 400);
   let palette: string[];
   let parsed: Parsed | null;
   try {
