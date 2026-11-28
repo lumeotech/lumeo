@@ -1,0 +1,107 @@
+# Lumeo Agent (concept)
+
+Status: **concept**. Nothing in this document is built beyond the pipeline that exists today (see "Today"). No prices, limits or dates are decided. Public copy should say "GPU nodes" or "a GPU network" and not name a compute provider.
+
+> Give it your brand kit. It plans, renders on GPU nodes, checks every visual, and only ships what passes.
+
+## Today: the loop already exists
+
+Every Lumeo job already runs the loop an agent needs: plan, do the work on a GPU node, check the result, and plan again or drop it when a check fails.
+
+| Step | What happens today | Where |
+|---|---|---|
+| Parse | The announcement is split into a headline, an optional supporting line and its figures. Figures are kept exactly as typed. Rule-based, no model. | [src/lib/parse.ts](../src/lib/parse.ts) |
+| Plan | The layout engine places the logo, text and scrim from the brand kit and the format's safe area. If text would touch the logo's clear space, it shrinks the text area and plans again (two tries). | [src/lib/layout.ts](../src/lib/layout.ts) |
+| Render | A background-only job (model, prompt, palette, size, seed) is filed asynchronously on a GPU network. The network calls back with a signed webhook. The logo, the headline and the kit name never leave Lumeo. | [src/lib/background.ts](../src/lib/background.ts), [api/generate](../src/app/api/generate/route.ts), [api/compute/webhook](../src/app/api/compute/webhook/route.ts) |
+| Verify | Six brand checks: logo integrity, clear space, color accuracy, text contrast, safe area, text limits. Each check has its own action on failure: discard, re-plan or add a scrim. | [src/lib/layout.ts](../src/lib/layout.ts) |
+| Compose | The logo and text are drawn in the browser over the rendered background. | studio |
+
+Live compute is off until the compute keys are set; without them the studio runs in mock mode.
+
+**What it is not yet:**
+- It is not an AI agent: Parse and Plan are rules, not a model.
+- It acts only when a person types.
+- It has no budget of its own.
+
+## The agent: four additions
+
+The principle: **the agent gains initiative and judgment, and the rules keep the final say.** Every output still has to pass the six checks.
+
+### 1. Triggers (initiative)
+
+The agent starts work without anyone typing. Sources to consider for v1:
+- The project's own posts on X (read-only access).
+- On-chain events of the project's token, for example a verified contract or added liquidity.
+- A schedule, for example a weekly recap.
+- A typed prompt, as today.
+
+Each trigger becomes a **brief**: the announcement text and the formats to make. In v1 the agent **never posts by itself**. Drafts go to an approval queue in the studio.
+
+### 2. Judgment (a model in Parse and Plan)
+
+A language model turns a trigger into a short announcement that fits the format's character limit. It also chooses the formats, the layout variant and the background mood from the kit's tone.
+
+Guards:
+- **Figures stay exact.** Every figure in the draft must appear in the source. If one does not, the draft is discarded. Parse already finds figures; the agent compares them with the source.
+- **The model proposes, the engine decides.** The deterministic layout engine places everything, and the six checks still run on every output.
+- **The model never touches the logo file.**
+
+### 3. GPU nodes (render, retry, receipt)
+
+Render jobs keep using the GPU network's job API as today: filed asynchronously, answered by a signed webhook, and charged only once the result is verified. The agent adds:
+- **Retries.** When a job fails, times out or fails a check, the agent files a fresh job with a new seed, up to a limit the project sets.
+- **Receipts.** Every accepted render records its output hash. This is the same `outputHash` the creator rewards receipt uses (see [contracts/README.md](../contracts/README.md)).
+
+Matching jobs to machines is the GPU network's job. Lumeo chooses the model, size and seed; it does not pick individual machines, and public copy should not claim it does.
+
+### 4. Budget (credits in $LUMEO)
+
+Each project's agent spends from the project's credit balance. Credits are paid in $LUMEO, as the site already says.
+- The project sets a **daily spend cap**, and the agent stops when it reaches it.
+- In v1 the agent holds **no private keys**: the project tops up credits itself.
+
+## One run, start to finish
+
+1. **Trigger**, for example a new post by the project.
+2. **Brief.** The model drafts the text and picks formats; figures are checked against the source.
+3. **Plan.** The layout engine, using the kit and each format's safe area.
+4. **Render** on GPU nodes: background only, async, signed webhook.
+5. **Verify** with the six checks, then re-plan, add a scrim or discard. A failed render is retried with a new seed.
+6. **Approval queue.** The project reviews the drafts.
+7. **Compose** in the project's browser when it opens the draft. The logo never leaves the browser.
+8. **Post**, by the project. Automatic posting comes later, only if the project opts in.
+9. **Receipt** (post id, wallet, output hash, round). This feeds creator rewards.
+
+## Safety rails
+
+| Rail | Why |
+|---|---|
+| Rules decide, the model suggests | A model can be wrong; the six checks and the layout engine are deterministic. |
+| Figures copied exactly | A token project must never see a number it did not write. |
+| The logo stays in the browser; GPU nodes see only prompt, palette, size and seed | This holds today, and the agent keeps it. |
+| Human approval by default | Nothing is posted in a project's name without its yes. |
+| Spend caps | A loop cannot drain a project's credits. |
+| Read-only X access in v1 | Posting needs a separate, explicit permission later. |
+| Activity log | Every trigger, draft, job, check result and spend is listed for the project. |
+
+## Creator rewards
+
+Posts the agent drafts and the project approves count like any other post: they must be paid with credits and pass all six checks. The anti-farming rule still holds: every format's maximum reward stays below its credit price. An agent that spams posts therefore loses money instead of earning it.
+
+## Phases (no dates)
+
+0. **Today.** A manual pipeline: a person types, Lumeo plans, renders, checks and composes.
+1. **Draft agent.** Triggers, model briefs and the approval queue. No automatic posting.
+2. **Nodes and budget.** Retries, output-hash receipts, credits and spend caps.
+3. **Opt-in posting.** Automatic posting per format for projects that ask for it, with the activity log.
+
+Until phase 1 ships, public copy should call it the pipeline, not the agent.
+
+## Open decisions (owner)
+
+1. **Model.** Which language model, and where it runs.
+2. **Triggers for v1.** X posts, on-chain events, a schedule, or a subset.
+3. **Automatic posting.** Ever, and for which formats.
+4. **Credits.** Price per job and the default spend caps.
+5. **Composing without a browser.** Keep composing browser-only, which means every post needs an approval click, or add a worker the project controls.
+6. **X access.** Which permissions to request, and when.
