@@ -1,11 +1,11 @@
-_source
+/_source
 .claude
 .env
 .env*.local
 .next
 node_modules
-tests
-whitepaper
-brand
-contracts
-docs
+/tests
+/whitepaper
+/brand
+/contracts
+/docs
