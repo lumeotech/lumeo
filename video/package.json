@@ -1,0 +1,18 @@
+{
+  "name": "lumeo-ad-video",
+  "private": true,
+  "description": "Lumeo ad video (Remotion). Kept apart from the site so the site's install stays lean.",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render:16x9": "remotion render src/index.ts Ad16x9 out/lumeo-ad-16x9.mp4 --codec h264 --crf 18",
+    "render:1x1": "remotion render src/index.ts Ad1x1 out/lumeo-ad-1x1.mp4 --codec h264 --crf 18",
+    "still": "remotion still src/index.ts"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.542",
+    "@remotion/google-fonts": "4.0.542",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.542"
+  }
+}
