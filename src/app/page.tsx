@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Enter, Reveal } from "@/components/motion/Reveal";
+import { SITE } from "@/lib/site";
 
 const STEPS = [
   { n: "01", icon: PaletteIcon, tag: "Once per project", title: "Build your brand kit", body: "Upload the logo as SVG or PNG. Choose up to four colors and one or two typefaces. Done once per project." },
@@ -50,10 +51,15 @@ export default function Home() {
 
       {/* hero */}
       <section id="top" className="mx-auto max-w-6xl px-6 pt-16 pb-10 text-center sm:pt-24">
-        <Enter><Badge variant="secondary" className="h-auto max-w-full rounded-full bg-card px-3 py-1 text-center font-mono text-[11px] font-normal tracking-wider whitespace-normal text-muted-foreground uppercase shadow-sm ring-1 ring-white/10">
-          <span className="mr-1.5 inline-block size-1.5 rounded-full bg-amber-500" aria-hidden="true" />
-          Visual studio for token projects · in development
-        </Badge></Enter>
+        <Enter><a href={SITE.xUrl} target="_blank" rel="noopener noreferrer" className="group inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full bg-card px-3.5 py-1.5 font-mono text-[11px] tracking-wider text-muted-foreground uppercase shadow-sm ring-1 ring-white/10 transition-colors hover:text-foreground hover:ring-white/20">
+          <span className="relative flex size-2" aria-hidden="true">
+            <span className="absolute inline-flex size-full rounded-full bg-amber-400 opacity-70 motion-safe:animate-ping" />
+            <span className="relative inline-flex size-2 rounded-full bg-amber-500" />
+          </span>
+          <span className="text-foreground">Still building</span>
+          <span aria-hidden="true">·</span>
+          <span>Follow on X <span aria-hidden="true" className="inline-block transition-transform group-hover:translate-x-0.5">→</span></span>
+        </a></Enter>
         <Enter delay={0.08}><h1 className="mx-auto mt-6 max-w-4xl font-heading text-[clamp(48px,9vw,112px)] leading-[0.92] font-extrabold tracking-[-0.045em]">
           One brand.<br /><span className="text-sunset-live">Every visual.</span>
         </h1></Enter>
