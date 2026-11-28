@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import {
   LuAlignCenterHorizontal, LuAlignCenterVertical, LuAlignEndHorizontal, LuAlignEndVertical, LuAlignStartHorizontal, LuAlignStartVertical,
   LuArrowLeft, LuCheck, LuCircle, LuCopy, LuDownload, LuEye, LuEyeOff, LuImage, LuLoaderCircle, LuLock, LuMousePointer2, LuRedo2,
-  LuScanSearch, LuSendHorizontal, LuSparkles, LuSquare, LuText, LuTrash2, LuType, LuUndo2, LuWandSparkles, LuX,
+  LuCommand, LuMinus, LuPlus, LuScanSearch, LuSendHorizontal, LuSparkles, LuSquare, LuText, LuTrash2, LuType, LuUndo2, LuWandSparkles, LuX,
 } from "react-icons/lu";
 import { Button } from "@/components/ui/button";
 import type { Suggestion } from "@/lib/ai-guard";
@@ -67,6 +67,93 @@ function IconBtn({ label, onClick, active, disabled, children }: { label: string
   );
 }
 
+/** The layout a suggestion would produce, without committing it (used for previews and for Apply). */
+function withSuggestion(l: Layout, s: Suggestion, kit: Kit): Layout {
+  let out = l;
+  if (s.ops.length) out = applyOps(out, s.ops);
+  const head = editables(out).find((e) => e.kind === "headline");
+  const sup = editables(out).find((e) => e.kind === "support");
+  if (s.headline && head) out = retext(out, head.index, s.headline);
+  if (s.support && sup) out = retext(setHidden(out, sup.index, false), sup.index, s.support);
+  if (s.headlineColor && head) {
+    const c = kit.colors.find((k) => k.role === s.headlineColor)?.value;
+    if (c) out = setColor(out, head.index, c);
+  }
+  return out;
+}
+
+/** Six segments, one per brand check: green when it passes, red when it fails. */
+function HealthRing({ checks, size = 30 }: { checks: { pass: boolean }[]; size?: number }) {
+  const n = checks.length || 1, r = 12, c = 2 * Math.PI * r, gap = 2.2, seg = c / n - gap;
+  const ok = checks.filter((x) => x.pass).length;
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+      <g transform="rotate(-90 16 16)">
+        {checks.map((x, i) => (
+          <circle key={i} cx="16" cy="16" r={r} fill="none" strokeWidth="3.2" strokeLinecap="round" stroke={x.pass ? "#3ddc97" : "#f87171"}
+            strokeDasharray={`${seg} ${c - seg}`} strokeDashoffset={-i * (seg + gap)} style={{ transition: "stroke 300ms" }} />
+        ))}
+      </g>
+      <text x="16" y="19.5" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="currentColor" fontFamily="var(--font-jetbrains)">{ok}</text>
+    </svg>
+  );
+}
+
+type Command = { id: string; label: string; hint?: string; icon: typeof LuType; run: () => void; disabled?: boolean };
+
+/** Ctrl/Cmd+K: every action by name; anything that matches no action can be sent to the AI assistant. */
+function CommandPalette({ commands, ai, onAsk, onClose }: { commands: Command[]; ai: boolean; onAsk: (q: string) => void; onClose: () => void }) {
+  const [q, setQ] = useState("");
+  const [i, setI] = useState(0);
+  const list = commands.filter((c) => !c.disabled && c.label.toLowerCase().includes(q.trim().toLowerCase()));
+  const askRow = ai && q.trim().length >= 3;
+  const total = list.length + (askRow ? 1 : 0);
+  const pick = (k: number) => {
+    if (k < list.length) { list[k].run(); onClose(); }
+    else if (askRow) { onAsk(q.trim()); onClose(); }
+  };
+  return (
+    <div className="fixed inset-0 z-[90] flex items-start justify-center bg-black/50 pt-[14vh] backdrop-blur-sm" onPointerDown={onClose}>
+      <div className="w-[min(560px,92vw)] overflow-hidden rounded-2xl bg-[#171413]/95 shadow-[0_40px_120px_-30px_rgba(0,0,0,0.9),0_0_0_1px_rgba(255,255,255,0.1)]" onPointerDown={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-3 border-b border-white/[0.08] px-4">
+          <LuCommand className="size-4 text-orange-300" />
+          <input autoFocus value={q} placeholder={ai ? "Type a command, or ask the AI…" : "Type a command…"}
+            onChange={(e) => { setQ(e.target.value); setI(0); }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") onClose();
+              if (e.key === "ArrowDown") { e.preventDefault(); setI((x) => Math.min(total - 1, x + 1)); }
+              if (e.key === "ArrowUp") { e.preventDefault(); setI((x) => Math.max(0, x - 1)); }
+              if (e.key === "Enter") { e.preventDefault(); pick(i); }
+            }}
+            className="h-14 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground" />
+          <kbd className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">esc</kbd>
+        </div>
+        <ul className="max-h-[50vh] overflow-y-auto p-2">
+          {list.map((c, k) => (
+            <li key={c.id}>
+              <button type="button" onMouseEnter={() => setI(k)} onClick={() => pick(k)}
+                className={cn("flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm", i === k ? "bg-white/[0.08] text-foreground" : "text-foreground/80")}>
+                <c.icon className={cn("size-4", i === k ? "text-orange-300" : "text-muted-foreground")} />
+                <span className="flex-1">{c.label}</span>
+                {c.hint && <kbd className="font-mono text-[10px] text-muted-foreground">{c.hint}</kbd>}
+              </button>
+            </li>
+          ))}
+          {askRow && (
+            <li>
+              <button type="button" onMouseEnter={() => setI(list.length)} onClick={() => pick(list.length)}
+                className={cn("flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm", i === list.length ? "bg-orange-400/15 text-foreground" : "text-foreground/80")}>
+                <LuSparkles className="size-4 text-orange-300" /><span className="flex-1">Ask AI: “{q.trim()}”</span><kbd className="font-mono text-[10px] text-muted-foreground">enter</kbd>
+              </button>
+            </li>
+          )}
+          {!total && <li className="px-3 py-6 text-center text-sm text-muted-foreground">No command matches.</li>}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 export default function Workspace({ planned, initial, kit, format, parsed, bg, source, ai, onClose, onChange, onDownload }: {
   planned: Layout;
   initial?: Layout;
@@ -94,6 +181,8 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
   const [answer, setAnswer] = useState<AssistAnswer | null>(null);
   const [applied, setApplied] = useState<number[]>([]);
   const [note, setNote] = useState<string | null>(null);
+  const [palette, setPalette] = useState(false);
+  const [showChecks, setShowChecks] = useState(false);
   const drag = useRef<Drag | null>(null);
   const svg = useRef<SVGSVGElement>(null);
 
@@ -203,17 +292,7 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
   };
 
   function applySuggestion(s: Suggestion, i: number) {
-    let l = current;
-    if (s.ops.length) l = applyOps(l, s.ops);
-    const head = editables(l).find((e) => e.kind === "headline");
-    const sup = editables(l).find((e) => e.kind === "support");
-    if (s.headline && head) l = retext(l, head.index, s.headline);
-    if (s.support && sup) l = retext(setHidden(l, sup.index, false), sup.index, s.support);
-    if (s.headlineColor && head) {
-      const c = kit.colors.find((k) => k.role === s.headlineColor)?.value;
-      if (c) l = setColor(l, head.index, c);
-    }
-    commit(l);
+    commit(withSuggestion(current, s, kit));
     setApplied((a) => [...a, i]);
   }
 
@@ -249,6 +328,7 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
       const t = e.target as HTMLElement;
       if (t.tagName === "INPUT" || t.tagName === "TEXTAREA") return;
       const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((v) => !v); return; }
       if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
       if (mod && e.key.toLowerCase() === "d" && sel?.kind === "shape") { e.preventDefault(); const o = duplicateShape(current, sel.index); commit(o.layout); setSelected(o.index); return; }
       if (e.key === "v" || e.key === "V") setTool("move");
@@ -265,6 +345,21 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
+
+  const commands: Command[] = [
+    { id: "review", label: "Review my design", icon: LuScanSearch, run: () => { setTab("ai"); void runAssist("review"); }, disabled: !ai },
+    { id: "fix", label: "Auto-fix failing checks", icon: LuWandSparkles, run: fix, disabled: checked.pass },
+    { id: "rect", label: "Add a rectangle", hint: "R", icon: LuSquare, run: () => addCentered("rect") },
+    { id: "circle", label: "Add an ellipse", hint: "O", icon: LuCircle, run: () => addCentered("circle") },
+    ...(["left", "center", "right", "top", "middle", "bottom"] as const).map((a) => ({ id: "align-" + a, label: `Align selection ${a}`, icon: LuAlignCenterVertical, run: () => sel && commit(alignLayer(current, sel.index, a)), disabled: !sel })),
+    { id: "bigger", label: "Make selection bigger", icon: LuPlus, run: () => sel && commit(sel.kind === "shape" ? resizeShape(current, sel.index, sel.rect.w * 1.1, sel.rect.h * 1.1) : scaleLayer(current, sel.index, 1.1)), disabled: !sel },
+    { id: "smaller", label: "Make selection smaller", icon: LuMinus, run: () => sel && commit(sel.kind === "shape" ? resizeShape(current, sel.index, sel.rect.w * 0.9, sel.rect.h * 0.9) : scaleLayer(current, sel.index, 0.9)), disabled: !sel },
+    { id: "undo", label: "Undo", hint: "Ctrl Z", icon: LuUndo2, run: undo, disabled: at === 0 },
+    { id: "redo", label: "Redo", hint: "Ctrl Shift Z", icon: LuRedo2, run: redo, disabled: at >= history.length - 1 },
+    { id: "fit", label: "Zoom to fit", icon: LuMousePointer2, run: () => setZoom(null) },
+    { id: "download", label: "Download PNG", icon: LuDownload, run: () => onDownload(checked), disabled: !checked.pass },
+    { id: "close", label: "Back to layouts", icon: LuArrowLeft, run: onClose },
+  ];
 
   const handle = current.width * 0.012;
   const stroke = current.width * 0.0018;
@@ -294,10 +389,25 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
             <option value="1">100%</option>
           </select>
         </div>
-        <div className="flex items-center gap-2">
-          <span className={cn("hidden rounded-full px-2.5 py-1 font-mono text-[11px] sm:inline", checked.pass ? "bg-emerald-400/10 text-emerald-300" : "bg-red-400/10 text-red-300")}>
-            {checked.checks.filter((c) => c.pass).length}/{checked.checks.length} checks
-          </span>
+        <div className="relative flex items-center gap-2">
+          <button type="button" onClick={() => setPalette(true)} className="hidden h-8 items-center gap-2 rounded-md bg-white/[0.04] px-2.5 text-[11px] text-muted-foreground ring-1 ring-white/10 transition hover:text-foreground lg:flex">
+            <LuCommand className="size-3.5" />Commands<kbd className="font-mono text-[10px]">Ctrl K</kbd>
+          </button>
+          <button type="button" onClick={() => setShowChecks((v) => !v)} aria-label="Brand checks" title="Brand checks"
+            className={cn("flex h-8 items-center gap-1.5 rounded-md pr-2.5 pl-1 text-[11px] transition hover:bg-white/[0.06]", checked.pass ? "text-emerald-300" : "text-red-300")}>
+            <HealthRing checks={checked.checks} />{checked.pass ? "On brand" : `${failing.length} to fix`}
+          </button>
+          <span className="sr-only">{checked.checks.filter((c) => c.pass).length}/{checked.checks.length} checks</span>
+          {showChecks && (
+            <div className="absolute top-11 right-28 z-20 w-80 space-y-2 rounded-xl bg-[#1a1716] p-3 shadow-2xl ring-1 ring-white/10">
+              {checked.checks.map((c) => (
+                <div key={c.name} className="flex gap-2 text-xs">
+                  {c.pass ? <LuCheck className="mt-0.5 size-3.5 shrink-0 text-emerald-400" /> : <LuX className="mt-0.5 size-3.5 shrink-0 text-red-400" />}
+                  <span><span className="font-medium">{c.name}</span> <span className="text-muted-foreground">{c.detail}</span></span>
+                </div>
+              ))}
+            </div>
+          )}
           {!checked.pass && <Button size="sm" variant="secondary" className="h-8 rounded-md bg-white/[0.06] text-xs" onClick={fix}><LuWandSparkles className="size-3.5" />Auto-fix</Button>}
           <Button size="sm" className="h-8 rounded-md text-xs" disabled={!checked.pass} onClick={() => onDownload(checked)}><LuDownload className="size-3.5" />Download</Button>
         </div>
@@ -347,7 +457,11 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
         {/* canvas */}
         <main className="relative min-h-0 overflow-auto bg-dots">
           <div className="flex min-h-full items-center justify-center p-10">
-            <div className="relative shadow-[0_30px_80px_-30px_rgba(0,0,0,0.8)]" style={zoom === null ? { width: "100%", maxWidth: `calc((100vh - 160px) * ${aspect})` } : { width: current.width * zoom, flexShrink: 0 }}>
+            <div className="relative shadow-[0_30px_80px_-30px_rgba(0,0,0,0.8),0_0_0_1px_rgba(255,255,255,0.06)]" style={zoom === null ? { width: "100%", maxWidth: `calc((100vh - 180px) * ${aspect})` } : { width: current.width * zoom, flexShrink: 0 }}>
+              <div aria-hidden="true" className="pointer-events-none absolute -inset-16 -z-10 rounded-[40px] bg-[radial-gradient(60%_60%_at_50%_40%,rgba(255,107,53,0.16),transparent_70%),radial-gradient(50%_50%_at_80%_90%,rgba(123,63,228,0.14),transparent_70%)]" />
+              <div className="absolute -top-7 left-0 flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
+                <span className="size-2 rounded-full bg-[linear-gradient(135deg,#ffb627,#ff6b35,#e0348c)]" />{format.name}<span className="text-white/30">{current.width} × {current.height}</span>
+              </div>
               <LayoutSvg layout={current} logoSrc={kit.logo.src} bg={bg} showGuides={!!drag.current} label={`${format.name}, editing`} />
               <svg ref={svg} viewBox={`0 0 ${current.width} ${current.height}`} className={cn("absolute inset-0 h-full w-full touch-none", tool !== "move" && "cursor-crosshair")}
                 onPointerDown={beginCanvas} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
@@ -377,8 +491,42 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
                   );
                 })}
               </svg>
+              {sel && !drag.current && tool === "move" && (() => {
+                const left = ((sel.rect.x + sel.rect.w / 2) / current.width) * 100;
+                const top = (sel.rect.y / current.height) * 100;
+                const colors = sel.kind !== "logo";
+                return (
+                  <div className="absolute z-10 flex -translate-x-1/2 -translate-y-[calc(100%+10px)] items-center gap-0.5 rounded-xl bg-[#1d1a19]/95 p-1 shadow-[0_12px_40px_-10px_rgba(0,0,0,0.8)] ring-1 ring-white/10 backdrop-blur"
+                    style={{ left: `clamp(160px, ${left}%, calc(100% - 160px))`, top: `max(36px, ${top}%)` }} onPointerDown={(e) => e.stopPropagation()}>
+                    <IconBtn label="Smaller" onClick={() => commit(sel.kind === "shape" ? resizeShape(current, sel.index, sel.rect.w * 0.9, sel.rect.h * 0.9) : scaleLayer(current, sel.index, 0.9))}><LuMinus className="size-3.5" /></IconBtn>
+                    <IconBtn label="Bigger" onClick={() => commit(sel.kind === "shape" ? resizeShape(current, sel.index, sel.rect.w * 1.1, sel.rect.h * 1.1) : scaleLayer(current, sel.index, 1.1))}><LuPlus className="size-3.5" /></IconBtn>
+                    <span className="mx-0.5 h-5 w-px bg-white/10" />
+                    <IconBtn label="Center horizontally" onClick={() => commit(alignLayer(current, sel.index, "center"))}><LuAlignCenterVertical className="size-3.5" /></IconBtn>
+                    <IconBtn label="Center vertically" onClick={() => commit(alignLayer(current, sel.index, "middle"))}><LuAlignCenterHorizontal className="size-3.5" /></IconBtn>
+                    {colors && <span className="mx-0.5 h-5 w-px bg-white/10" />}
+                    {colors && kit.colors.map((c) => (
+                      <button key={c.role} type="button" title={c.role} onClick={() => commit(setColor(current, sel.index, c.value))} className="mx-0.5 size-5 rounded-full ring-1 ring-white/25 transition hover:scale-110" style={{ background: c.value }} />
+                    ))}
+                    {ai && sel.kind !== "shape" && (
+                      <>
+                        <span className="mx-0.5 h-5 w-px bg-white/10" />
+                        <button type="button" disabled={busy} onClick={() => { setTab("ai"); void runAssist("ask", `Improve the ${LABEL[sel.kind].toLowerCase()}`); }}
+                          className="flex h-8 items-center gap-1 rounded-lg bg-[linear-gradient(135deg,rgba(255,182,39,0.2),rgba(224,52,140,0.2))] px-2.5 text-[11px] font-medium text-orange-100 transition hover:brightness-125 disabled:opacity-50">
+                          <LuSparkles className="size-3.5" />Improve
+                        </button>
+                      </>
+                    )}
+                    {sel.kind === "shape" && <IconBtn label="Delete" onClick={() => { commit(removeShape(current, sel.index)); setSelected(null); }}><LuTrash2 className="size-3.5" /></IconBtn>}
+                  </div>
+                );
+              })()}
             </div>
           </div>
+          {!sel && tool === "move" && (
+            <div className="pointer-events-none absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-full bg-[#1a1716]/90 px-4 py-2 font-mono text-[11px] text-muted-foreground ring-1 ring-white/10">
+              <span>Click a layer</span><span className="text-white/20">·</span><span><kbd className="text-foreground">R</kbd> rectangle</span><span className="text-white/20">·</span><span><kbd className="text-foreground">O</kbd> ellipse</span><span className="text-white/20">·</span><span><kbd className="text-foreground">Ctrl K</kbd> commands</span>
+            </div>
+          )}
           {note && (
             <div className="absolute top-4 left-1/2 flex max-w-lg -translate-x-1/2 items-center gap-2 rounded-full bg-[#1a1716] px-4 py-2 text-xs shadow-lg ring-1 ring-white/10" role="status">
               <LuSparkles className="size-3.5 shrink-0 text-orange-300" /><span>{note}</span>
@@ -511,8 +659,16 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
                       )}
                       <p className="text-xs leading-relaxed">{answer.reply}</p>
                     </div>
-                    {answer.suggestions.map((s, i) => (
-                      <div key={i} className="space-y-2 rounded-xl bg-white/[0.03] p-3 ring-1 ring-white/10">
+                    {answer.suggestions.map((s, i) => {
+                      const preview = recheck(kit, format, parsed, planned, withSuggestion(current, s, kit));
+                      return (
+                      <div key={i} className="space-y-2 rounded-xl bg-white/[0.03] p-3 ring-1 ring-white/10 transition hover:ring-orange-400/40">
+                        <div className="relative overflow-hidden rounded-lg ring-1 ring-white/10">
+                          <LayoutSvg layout={preview} logoSrc={kit.logo.src} bg={bg} label={`Preview: ${s.title}`} />
+                          <span className={cn("absolute top-1.5 right-1.5 rounded-full px-1.5 py-0.5 font-mono text-[9px]", preview.pass ? "bg-emerald-500/90 text-black" : "bg-red-500/90 text-white")}>
+                            {preview.checks.filter((c) => c.pass).length}/{preview.checks.length}
+                          </span>
+                        </div>
                         <p className="text-sm font-semibold">{s.title}</p>
                         <p className="text-[11px] text-muted-foreground">{s.why}</p>
                         <div className="flex flex-wrap gap-1">
@@ -525,7 +681,8 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
                           {applied.includes(i) ? <><LuCheck className="size-3.5" />Applied</> : <><LuSparkles className="size-3.5" />Apply</>}
                         </Button>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
                 <p className="text-[11px] leading-relaxed text-muted-foreground">The assistant sees the layout&apos;s geometry, the check results and the words on the canvas. Never your logo file or colors. Every suggestion is checked again before you can download.</p>
@@ -534,6 +691,7 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
           </div>
         </aside>
       </div>
+      {palette && <CommandPalette commands={commands} ai={ai} onAsk={(q) => { setTab("ai"); void runAssist("ask", q); }} onClose={() => setPalette(false)} />}
     </div>
   );
 }

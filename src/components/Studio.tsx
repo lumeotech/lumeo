@@ -30,7 +30,7 @@ import { layoutToPng } from "./render";
  * live compute, "New variation" files a real background job instead (access code required).
  */
 
-type Status = { mode: "live" | "mock" };
+type Status = { mode: "live" | "mock"; models: { id: string; nodesOnline: number }[] | null };
 type JobState = { status: string; imageUrl: string | null };
 type Saved = { colors: string[]; useExtra: boolean; logo: { src: string; aspect: number; name: string }; display: FontKey; body: FontKey; text: string; formatId: FormatId };
 
@@ -169,6 +169,7 @@ export default function Studio() {
   const [editing, setEditing] = useState(false);
   const [edited, setEdited] = useState<Layout | null>(null);
   const [consent, setConsent] = useState(false);
+  const [exported, setExported] = useState(false);
   const [aiOn, setAiOn] = useState(false);
   const [mode, setMode] = useState<"ai" | "write">("ai");
   const [idea, setIdea] = useState("");
@@ -185,7 +186,7 @@ export default function Studio() {
     setSaved(load());
     try { setConsent(localStorage.getItem(CONSENT) === "yes"); } catch { /* ignore */ }
     setReady(true);
-    fetch("/api/compute/status").then((r) => r.json()).then((s) => setStatus({ mode: s.mode })).catch(() => setStatus(null));
+    fetch("/api/compute/status").then((r) => r.json()).then((s) => setStatus({ mode: s.mode, models: Array.isArray(s.models) ? s.models : null })).catch(() => setStatus(null));
     fetch("/api/ai/brief").then((r) => r.json()).then((s) => { setAiOn(!!s.configured); if (!s.configured) setMode("write"); }).catch(() => setMode("write"));
     return () => { if (pollRef.current) clearTimeout(pollRef.current); };
   }, []);
@@ -324,7 +325,8 @@ export default function Studio() {
       const res = await fetch("/api/generate", {
         method: "POST",
         headers: { "content-type": "application/json", ...(access ? { "x-lumeo-access": access } : {}) },
-        body: JSON.stringify({ format: format.id, text, palette: paletteOf(kit), model: "sdxl" }),
+        // Use SDXL only when the network has SDXL nodes online; otherwise SD 1.5, which every image node runs.
+        body: JSON.stringify({ format: format.id, text, palette: paletteOf(kit), model: status?.models?.some((m) => m.id === "sdxl" && m.nodesOnline > 0) ? "sdxl" : "sd15" }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error ?? `generate answered ${res.status}`);
@@ -352,6 +354,7 @@ export default function Studio() {
 
   async function downloadOne(l: Layout) {
     await download(l, l.id);
+    setExported(true);
     if (consent && sel) {
       const changes = edited ? editsOf(sel, edited) : [];
       sendEvent({ kind: "download", format: format.id, variants: layouts.map((x) => x.variant), shown: layouts.map(features), chosen: layouts.indexOf(sel), edited: changes.length > 0, edits: changes, fonts: [display, body], colors: kit.colors.length, textLength: text.length, figures: parsed.value?.figures.length ?? 0 });
@@ -386,6 +389,35 @@ export default function Studio() {
         onClose={() => setEditing(false)} onChange={onEdit} onDownload={(l) => void downloadOne(l)} />
     )}
     <div className="overflow-hidden rounded-3xl bg-card shadow-[0_40px_120px_-50px_rgba(255,107,53,0.35)] ring-1 ring-white/10">
+      {/* progress: where the person is in the flow */}
+      {(() => {
+        const steps = [
+          { label: "Brand kit", done: true, note: logo.name === DEFAULTS.logo.name ? "sample" : "yours" },
+          { label: "Format", done: true, note: format.name },
+          { label: "Words", done: !format.text || !!parsed.value, note: format.text ? (parsed.value ? `${text.length} chars` : "needed") : "none" },
+          { label: "Edit", done: !!edited, note: edited ? "edited" : "optional" },
+          { label: "Export", done: exported, note: exported ? "done" : "PNG" },
+        ];
+        const reached = steps.filter((x) => x.done).length;
+        return (
+          <div className="relative border-b border-white/10 bg-white/[0.02] px-5 py-3">
+            <ol className="relative z-10 grid grid-cols-5 gap-2">
+              {steps.map((st, i) => (
+                <li key={st.label} className="flex min-w-0 items-center gap-2.5">
+                  <span className={cn("grid size-6 shrink-0 place-items-center rounded-full font-mono text-[10px] transition", st.done ? "bg-[linear-gradient(135deg,#ffb627,#ff6b35_50%,#e0348c)] text-white shadow-[0_0_16px_-2px_rgba(255,107,53,0.7)]" : "bg-white/[0.06] text-muted-foreground ring-1 ring-white/10")}>
+                    {st.done ? <LuCheck className="size-3" /> : i + 1}
+                  </span>
+                  <span className="min-w-0">
+                    <span className={cn("block truncate text-xs font-medium", st.done ? "text-foreground" : "text-muted-foreground")}>{st.label}</span>
+                    <span className="block truncate font-mono text-[10px] text-muted-foreground">{st.note}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <div className="absolute inset-x-0 bottom-0 h-0.5 bg-white/[0.04]"><div className="h-full bg-[linear-gradient(90deg,#ffb627,#ff6b35,#e0348c,#7b3fe4)] transition-all duration-700" style={{ width: `${(reached / steps.length) * 100}%` }} /></div>
+          </div>
+        );
+      })()}
       <div className="grid lg:grid-cols-[300px_minmax(0,1fr)_320px]">
         {/* 1. brand kit */}
         <aside className="space-y-7 border-b border-white/10 bg-white/[0.02] p-5 lg:border-r lg:border-b-0">
