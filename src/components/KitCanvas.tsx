@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
-import { CheckIcon, FrameIcon, ImageIcon, LayersIcon, SquareIcon, TypeIcon, XIcon } from "lucide-react";
+import { LuCheck, LuFrame, LuImage, LuLayers, LuSquare, LuType, LuX } from "react-icons/lu";
 import { Badge } from "@/components/ui/badge";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { formatById, type FormatId } from "@/lib/formats";
@@ -25,14 +25,14 @@ const FRAMES: { format: FormatId; variant: Variant; label: string }[] = [
 const ROLE_LABEL: Record<string, string> = { ground: "Ground", accent: "Accent", text: "Text", extra: "Extra" };
 
 function layerRows(l: Layout) {
-  const rows: { icon: typeof TypeIcon; name: string }[] = [];
+  const rows: { icon: typeof LuType; name: string }[] = [];
   for (const x of [...l.layers].reverse()) {
-    if (x.type === "text") rows.push({ icon: TypeIcon, name: x.block.role === "headline" ? "Headline" : "Supporting line" });
-    else if (x.type === "logo") rows.push({ icon: SquareIcon, name: "Logo (kit file)" });
-    else if (x.type === "gradient") rows.push({ icon: LayersIcon, name: "Scrim" });
-    else if (x.type === "fill" && x.rect.w > 20 && x.rect.h > 20) rows.push({ icon: LayersIcon, name: "Kit panel" });
-    else if (x.type === "fill") rows.push({ icon: LayersIcon, name: "Accent bar" });
-    else if (x.type === "background") rows.push({ icon: ImageIcon, name: "Background (generated)" });
+    if (x.type === "text") rows.push({ icon: LuType, name: x.block.role === "headline" ? "Headline" : "Supporting line" });
+    else if (x.type === "logo") rows.push({ icon: LuSquare, name: "Logo (kit file)" });
+    else if (x.type === "gradient") rows.push({ icon: LuLayers, name: "Scrim" });
+    else if (x.type === "fill" && x.rect.w > 20 && x.rect.h > 20) rows.push({ icon: LuLayers, name: "Kit panel" });
+    else if (x.type === "fill") rows.push({ icon: LuLayers, name: "Accent bar" });
+    else if (x.type === "background") rows.push({ icon: LuImage, name: "Background (generated)" });
   }
   return rows;
 }
@@ -76,7 +76,7 @@ export default function KitCanvas() {
     return (
       <div className={cn("group flex min-w-0 flex-col gap-1.5 text-left", className)}>
         <button type="button" onClick={() => setSelected(i)} aria-pressed={on} className={cn("flex w-fit items-center gap-1.5 font-mono text-[10px]", on ? "text-brand" : "text-muted-foreground hover:text-foreground")}>
-          <FrameIcon className="size-3" />{fr.label} · {fr.f.width}×{fr.f.height}
+          <LuFrame className="size-3" />{fr.label} · {fr.f.width}×{fr.f.height}
         </button>
         <div onClick={() => setSelected(i)} className={cn("relative block cursor-pointer overflow-hidden rounded-[6px] shadow-sm transition duration-300 hover:-translate-y-0.5", on ? "ring-2 ring-brand ring-offset-2 ring-offset-background" : "ring-1 ring-white/10 group-hover:ring-white/25")}>
           {i === 0 && mounted ? (
@@ -120,7 +120,7 @@ export default function KitCanvas() {
             {frames.map((fr, i) => (
               <li key={fr.format}>
                 <button type="button" onClick={() => setSelected(i)} className={cn("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left", i === selected ? "bg-card font-medium shadow-sm ring-1 ring-white/10" : "text-muted-foreground hover:bg-white/[0.06]")}>
-                  <FrameIcon className="size-3.5" />{fr.label}
+                  <LuFrame className="size-3.5" />{fr.label}
                 </button>
                 {i === selected && (
                   <ul className="mt-0.5 mb-1 ml-4 space-y-0.5">
@@ -179,7 +179,7 @@ export default function KitCanvas() {
                 return (
                   <li key={c.name} className={cn("flex items-center gap-1.5 transition-colors duration-300", shown ? "text-foreground" : "text-muted-foreground/50")}>
                     {!shown ? <span className="grid size-3.5 place-items-center"><span className="size-1.5 rounded-full bg-white/20 motion-safe:animate-pulse" /></span>
-                      : c.pass ? <CheckIcon className="size-3.5 text-emerald-400 motion-safe:animate-in motion-safe:zoom-in-50" /> : <XIcon className="size-3.5 text-red-400" />}
+                      : c.pass ? <LuCheck className="size-3.5 text-emerald-400 motion-safe:animate-in motion-safe:zoom-in-50" /> : <LuX className="size-3.5 text-red-400" />}
                     {c.name}
                   </li>
                 );

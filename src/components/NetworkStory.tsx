@@ -1,10 +1,11 @@
-import { CpuIcon, LayoutTemplateIcon, MegaphoneIcon, MessageSquareTextIcon, RefreshCwIcon, ServerIcon, ShieldCheckIcon, SparklesIcon } from "lucide-react";
+import { LuCoins, LuCpu, LuLayoutTemplate, LuLock, LuMegaphone, LuMessageSquareText, LuRefreshCw, LuServer, LuShieldCheck, LuSparkles, LuTimer } from "react-icons/lu";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { backgroundJob, listedMicroUsdg } from "@/lib/background";
 import { formatById } from "@/lib/formats";
 import { SAMPLE_KIT, palette } from "@/lib/kit";
 import { cn } from "@/lib/utils";
+import { IconChip } from "./IconChip";
 import { Reveal } from "./motion/Reveal";
 import { Flywheel, JobFlow } from "./motion/Scenes";
 
@@ -20,24 +21,24 @@ const JOB = backgroundJob(palette(SAMPLE_KIT), formatById("post-16x9")!, "sdxl",
 const JOB_USDG = (listedMicroUsdg(JOB) / 1e6).toFixed(3);
 
 const PIPELINE = [
-  { step: "parse", icon: MessageSquareTextIcon, where: "Browser", title: "One line in", body: "Headline, support line and figures are split out. Figures are matched, never rewritten." },
-  { step: "plan", icon: LayoutTemplateIcon, where: "Browser", title: "Deterministic layout", body: "Logo, colors, type and safe area come from your kit. Same input, same layout, every time." },
-  { step: "render", icon: CpuIcon, where: "Idle GPU", title: "One background job", body: "SDXL renders an empty scene from your palette. No logo, no text, no kit file in the request." },
-  { step: "verify", icon: ShieldCheckIcon, where: "Network + browser", title: "Verified, then composed", body: "The network verifies the job before it is paid. Six brand checks pass before you can export." },
+  { step: "parse", icon: LuMessageSquareText, where: "Browser", title: "One line in", body: "Headline, support line and figures are split out. Figures are matched, never rewritten." },
+  { step: "plan", icon: LuLayoutTemplate, where: "Browser", title: "Deterministic layout", body: "Logo, colors, type and safe area come from your kit. Same input, same layout, every time." },
+  { step: "render", icon: LuCpu, where: "Idle GPU", title: "One background job", body: "SDXL renders an empty scene from your palette. No logo, no text, no kit file in the request." },
+  { step: "verify", icon: LuShieldCheck, where: "Network + browser", title: "Verified, then composed", body: "The network verifies the job before it is paid. Six brand checks pass before you can export." },
 ];
 
 const SPECS = [
-  ["Logo bytes sent to the GPU", "0"],
-  [`Listed price, SDXL ${JOB.width}×${JOB.height} · ${JOB.steps} steps`, `${JOB_USDG} USDG`],
-  ["Lumeo server time per job", "one short request"],
-  ["Brand checks before export", "6, all must pass"],
+  { icon: LuLock, k: "Logo bytes sent to the GPU", v: "0" },
+  { icon: LuCoins, k: `Listed price, SDXL ${JOB.width}×${JOB.height} · ${JOB.steps} steps`, v: `${JOB_USDG} USDG` },
+  { icon: LuTimer, k: "Lumeo server time per job", v: "one short request" },
+  { icon: LuShieldCheck, k: "Brand checks before export", v: "6, all must pass" },
 ];
 
 const LOOP = [
-  { icon: SparklesIcon, step: "post", title: "A project posts", body: "One line in, on-brand visuals out for every format: X banner, post image, square, DEX header." },
-  { icon: CpuIcon, step: "job", title: "Each visual is a job", body: "Every post files one background render. Small, steady, daily: the exact workload idle GPUs are good at." },
-  { icon: ServerIcon, step: "earn", title: "Idle GPUs earn", body: "A node picks it up, the network verifies it, the owner gets paid. No new hardware, just hours that were going to waste." },
-  { icon: MegaphoneIcon, step: "repeat", title: "The network posts too", body: "Node operators and network projects get ready-made kits: node online, epoch rewards, release notes. Each post is another job." },
+  { icon: LuSparkles, step: "post", title: "A project posts", body: "One line in, on-brand visuals out for every format: X banner, post image, square, DEX header." },
+  { icon: LuCpu, step: "job", title: "Each visual is a job", body: "Every post files one background render. Small, steady, daily: the exact workload idle GPUs are good at." },
+  { icon: LuServer, step: "earn", title: "Idle GPUs earn", body: "A node picks it up, the network verifies it, the owner gets paid. No new hardware, just hours that were going to waste." },
+  { icon: LuMegaphone, step: "repeat", title: "The network posts too", body: "Node operators and network projects get ready-made kits: node online, epoch rewards, release notes. Each post is another job." },
 ];
 
 const eyebrow = "font-mono text-xs tracking-wider uppercase";
@@ -62,17 +63,17 @@ export function PixelsSection() {
   return (
     <section id="compute" className="mx-auto max-w-6xl px-6 pt-24">
       <Reveal className="max-w-2xl">
-        <p className={cn(eyebrow, "text-muted-foreground")}>Compute · in development</p>
+        <p className={cn(eyebrow, "flex items-center gap-2 text-muted-foreground")}><LuCpu aria-hidden="true" className="size-3.5 text-orange-300" />Compute · in development</p>
         <h2 className="mt-3 font-heading text-4xl leading-[0.98] font-extrabold tracking-[-0.035em] sm:text-5xl">Brand in the browser. Pixels on idle GPUs.</h2>
         <p className="mt-4 text-lg text-muted-foreground">A post doesn&apos;t need a data center. It needs one background render: 25 steps of SDXL, under a cent of compute at listed prices. Lumeo ships exactly that job to a decentralized network of idle GPUs. Everything that defines your brand stays on your machine.</p>
       </Reveal>
       <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {PIPELINE.map((s, i) => (
           <Reveal as="li" key={s.step} delay={i * 0.08}>
-            <Card className="spot h-full border-0 transition duration-300 hover:-translate-y-1 hover:ring-white/20 bg-gradient-to-b from-white/[0.07] to-white/[0.02] shadow-sm ring-1 ring-white/10">
+            <Card className="spot group lift h-full border-0 bg-gradient-to-b from-white/[0.07] to-white/[0.02] shadow-sm ring-1 ring-white/10">
               <CardHeader className="gap-3">
                 <div className="flex items-center justify-between">
-                  <span className="grid size-10 place-items-center rounded-xl bg-card shadow-sm ring-1 ring-white/10"><s.icon className="size-5" /></span>
+                  <IconChip icon={s.icon} />
                   <span className="font-mono text-xs text-muted-foreground">0{i + 1} · {s.step}</span>
                 </div>
                 <Badge variant="secondary" className={cn("w-fit font-mono text-[10px] font-normal tracking-wider uppercase ring-1 ring-white/10", s.where === "Idle GPU" ? "bg-sunset text-white ring-0" : "bg-card")}>{s.where}</Badge>
@@ -92,10 +93,12 @@ export function PixelsSection() {
       <Reveal className="mt-4 grid gap-4 lg:grid-cols-[1.25fr_1fr]">
         <JobPayload />
         <dl className="divide-y divide-white/10 rounded-2xl bg-card px-5 shadow-sm ring-1 ring-white/10">
-          {SPECS.map(([k, v]) => (
-            <div key={k} className="flex items-baseline justify-between gap-4 py-4">
-              <dt className="text-sm text-muted-foreground">{k}</dt>
-              <dd className="shrink-0 font-mono text-sm font-medium">{v}</dd>
+          {SPECS.map((sp) => (
+            <div key={sp.k} className="group -mx-2 flex items-center justify-between gap-4 rounded-lg px-2 py-4 transition-colors duration-200 hover:bg-white/[0.03]">
+              <dt className="flex items-center gap-2.5 text-sm text-muted-foreground transition-colors group-hover:text-foreground">
+                <sp.icon aria-hidden="true" className="size-4 shrink-0 transition duration-300 group-hover:text-orange-300 motion-safe:group-hover:scale-110" />{sp.k}
+              </dt>
+              <dd className="shrink-0 font-mono text-sm font-medium">{sp.v}</dd>
             </div>
           ))}
         </dl>
@@ -111,7 +114,7 @@ export function NetworkLoop() {
       <div className="rounded-3xl bg-glow px-6 py-16 text-white ring-1 ring-white/10 sm:px-14 sm:py-20">
         <div className="grid items-center gap-8 lg:grid-cols-[1fr_360px]">
           <Reveal>
-            <p className={cn(eyebrow, "text-white/50")}>The flywheel · planned</p>
+            <p className={cn(eyebrow, "flex items-center gap-2 text-white/50")}><LuRefreshCw aria-hidden="true" className="size-3.5 text-orange-300" />The flywheel · planned</p>
             <h2 className="mt-4 max-w-3xl font-heading text-4xl leading-[0.96] font-extrabold tracking-[-0.04em] sm:text-6xl">Visuals for the network, rendered by the network.</h2>
             <p className="mt-6 max-w-2xl text-lg text-white/70">Every GPU network has a feed to run: node uptime, epoch rewards, releases, listings. Lumeo turns that feed into steady work for the same GPUs that render it.</p>
           </Reveal>
@@ -119,9 +122,9 @@ export function NetworkLoop() {
         </div>
         <ol className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {LOOP.map((s, i) => (
-            <Reveal as="li" key={s.step} delay={i * 0.08} className="spot rounded-2xl bg-white/[0.06] p-5 ring-1 ring-white/10 transition duration-300 hover:-translate-y-1 hover:bg-white/[0.09] hover:ring-white/20">
+            <Reveal as="li" key={s.step} delay={i * 0.08} className="spot group lift rounded-2xl bg-white/[0.06] p-5 ring-1 ring-white/10 hover:bg-white/[0.09]">
               <div className="flex items-center justify-between">
-                <s.icon className="size-5 text-white/80" />
+                <IconChip icon={s.icon} size="sm" className="bg-white/[0.06]" />
                 <span className="font-mono text-xs text-white/40">0{i + 1} · {s.step}</span>
               </div>
               <p className="mt-6 font-heading text-xl font-extrabold tracking-tight">{s.title}</p>
@@ -129,8 +132,8 @@ export function NetworkLoop() {
             </Reveal>
           ))}
         </ol>
-        <p className="mt-6 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-white/60 sm:text-sm">
-          <RefreshCwIcon className="size-4 shrink-0" />more posts → more jobs → more GPUs earning → more posts
+        <p className="group mt-6 flex w-fit flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-white/60 transition-colors hover:text-white/90 sm:text-sm">
+          <LuRefreshCw aria-hidden="true" className="size-4 shrink-0 transition-transform duration-700 group-hover:text-orange-300 motion-safe:group-hover:rotate-180" />more posts → more jobs → more GPUs earning → more posts
         </p>
         <p className="mt-10 max-w-2xl text-xs text-white/40">This is how Lumeo is designed to work, not a live system. No GPU network is connected yet and no partnership has been announced.</p>
       </div>

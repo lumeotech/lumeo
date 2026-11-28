@@ -229,3 +229,22 @@
     animation: lumeo-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }
+/* Hover lift for cards: rises a little, the ring brightens and a warm glow shows underneath. */
+@utility lift {
+  transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 300ms ease, background-color 300ms ease;
+  &:hover {
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 18%), 0 28px 60px -30px rgb(255 107 53 / 55%);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &:hover { transform: translateY(-4px); }
+  }
+}
+/* An underline that sweeps in from the left on hover. */
+@utility link-sweep {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-size: 0% 1px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  transition: background-size 300ms cubic-bezier(0.16, 1, 0.3, 1), color 200ms ease;
+  &:hover { background-size: 100% 1px; }
+}

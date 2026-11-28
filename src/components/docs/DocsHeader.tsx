@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { MenuIcon } from "lucide-react";
+import { LuMenu } from "react-icons/lu";
 import { Wordmark } from "@/components/Chrome";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -16,7 +16,7 @@ export default function DocsHeader({ groups }: { groups: DocNavGroup[] }) {
       <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-4 px-4 sm:px-6">
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open docs menu"><MenuIcon /></Button>
+            <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open docs menu"><LuMenu /></Button>
           </SheetTrigger>
           <SheetContent side="left" className="w-72 overflow-y-auto">
             <SheetHeader><SheetTitle>Docs</SheetTitle></SheetHeader>

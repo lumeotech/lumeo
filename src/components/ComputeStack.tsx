@@ -26,8 +26,8 @@ export default function ComputeStack() {
       <p id="stack-title" className="text-center font-mono text-xs tracking-wider text-muted-foreground uppercase">Models and runtime</p>
       <ul className="mt-8 grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-4">
         {STACK.map((s) => (
-          <li key={s.name} className="group flex flex-col items-center gap-2 text-center">
-            <svg viewBox="0 0 24 24" role="img" aria-label={s.name} className="size-8 fill-white/45 transition-colors group-hover:fill-white">
+          <li key={s.name} className="group flex flex-col items-center gap-2 rounded-2xl p-3 text-center transition duration-300 hover:bg-white/[0.04]">
+            <svg viewBox="0 0 24 24" role="img" aria-label={s.name} className="size-8 fill-white/45 transition duration-300 group-hover:fill-white group-hover:drop-shadow-[0_0_14px_rgba(255,107,53,0.55)] motion-safe:group-hover:-translate-y-1 motion-safe:group-hover:scale-110">
               {s.paths.map((d, i) => <path key={i} d={d} fillRule="evenodd" />)}
             </svg>
             <span className="text-[15px] font-semibold tracking-tight text-muted-foreground transition-colors group-hover:text-white">{s.name}</span>

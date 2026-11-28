@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckIcon, CopyIcon } from "lucide-react";
+import { LuCheck, LuCopy } from "react-icons/lu";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { DOC_ICONS } from "@/lib/doc-icons";
 import { cn } from "@/lib/utils";
 
 export type DocNavGroup = { title: string; items: { id: string; label: string }[] };
@@ -33,16 +34,21 @@ export function DocsSidebar({ groups, onNavigate }: { groups: DocNavGroup[]; onN
       {groups.map((g) => (
         <div key={g.title} className="space-y-1">
           <p className="px-3 pb-1 text-xs font-semibold text-foreground">{g.title}</p>
-          {g.items.map((it) => (
-            <a
-              key={it.id}
-              href={`#${it.id}`}
-              onClick={onNavigate}
-              className={cn("block rounded-md px-3 py-1.5 transition-colors", active === it.id ? "bg-white/[0.06] font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}
-            >
-              {it.label}
-            </a>
-          ))}
+          {g.items.map((it) => {
+            const Icon = DOC_ICONS[it.id];
+            const on = active === it.id;
+            return (
+              <a
+                key={it.id}
+                href={`#${it.id}`}
+                onClick={onNavigate}
+                className={cn("group flex items-center gap-2.5 rounded-md px-3 py-1.5 transition duration-200", on ? "bg-white/[0.06] font-medium text-foreground" : "text-muted-foreground hover:bg-white/[0.03] hover:text-foreground")}
+              >
+                {Icon && <Icon aria-hidden="true" className={cn("size-4 shrink-0 transition duration-200 motion-safe:group-hover:scale-110", on ? "text-orange-300" : "group-hover:text-orange-300")} />}
+                <span className="transition-transform duration-200 motion-safe:group-hover:translate-x-0.5">{it.label}</span>
+              </a>
+            );
+          })}
         </div>
       ))}
     </nav>
@@ -57,7 +63,7 @@ export function DocsToc({ items }: { items: { id: string; label: string }[] }) {
       <ul className="space-y-1.5">
         {items.map((it) => (
           <li key={it.id}>
-            <a href={`#${it.id}`} className={cn("block transition-colors", active === it.id ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}>{it.label}</a>
+            <a href={`#${it.id}`} className={cn("block border-l-2 pl-3 transition duration-200", active === it.id ? "border-orange-400 font-medium text-foreground" : "border-transparent text-muted-foreground hover:border-white/30 hover:text-foreground")}>{it.label}</a>
           </li>
         ))}
       </ul>
@@ -82,7 +88,7 @@ export function CodeBlock({ code, label }: { code: string; label: string }) {
       <div className="flex items-center justify-between px-4 py-2">
         <span className="font-mono text-[11px] text-neutral-400">{label}</span>
         <Button size="icon" variant="ghost" onClick={copy} aria-label={`Copy ${label}`} className="size-7 text-neutral-400 hover:bg-white/10 hover:text-white">
-          {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+          {copied ? <LuCheck className="size-3.5" /> : <LuCopy className="size-3.5" />}
         </Button>
       </div>
       <pre className="scrollbar-thin overflow-x-auto px-4 pb-4 font-mono text-[13px] leading-relaxed text-neutral-100"><code>{code}</code></pre>

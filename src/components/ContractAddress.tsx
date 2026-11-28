@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckIcon, CopyIcon } from "lucide-react";
+import { LuCheck, LuCopy } from "react-icons/lu";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -39,8 +39,8 @@ export default function ContractAddress({ className }: { className?: string }) {
           {/* A span wrapper keeps the tooltip working while the button is disabled. */}
           <span tabIndex={ca ? -1 : 0}>
             <Button size="icon" variant="secondary" className="relative size-8 rounded-full" onClick={copy} disabled={!ca} aria-label={ca ? "Copy contract address" : "Contract address not published yet"}>
-              <CopyIcon className={cn("size-3.5 transition-all", copied ? "scale-0 opacity-0" : "scale-100 opacity-100")} />
-              <CheckIcon className={cn("absolute size-3.5 text-emerald-400 transition-all", copied ? "scale-100 opacity-100" : "scale-0 opacity-0")} />
+              <LuCopy className={cn("size-3.5 transition-all", copied ? "scale-0 opacity-0" : "scale-100 opacity-100")} />
+              <LuCheck className={cn("absolute size-3.5 text-emerald-400 transition-all", copied ? "scale-100 opacity-100" : "scale-0 opacity-0")} />
             </Button>
           </span>
         </TooltipTrigger>

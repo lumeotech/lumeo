@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CheckIcon, CpuIcon, DownloadIcon, FrameIcon, Loader2Icon, PlusIcon, SparklesIcon, UploadIcon, XIcon } from "lucide-react";
+import { LuCheck, LuCpu, LuDownload, LuFrame, LuLoaderCircle, LuPlus, LuSparkles, LuUpload, LuX } from "react-icons/lu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -67,7 +67,7 @@ function ColorRow({ role, value, onChange, onRemove }: { role: ColorRole; value:
         maxLength={7}
       />
       {onRemove && (
-        <Button size="icon" variant="ghost" className="size-7 shrink-0" onClick={onRemove} aria-label="Remove color"><XIcon className="size-3.5" /></Button>
+        <Button size="icon" variant="ghost" className="size-7 shrink-0" onClick={onRemove} aria-label="Remove color"><LuX className="size-3.5" /></Button>
       )}
     </div>
   );
@@ -212,7 +212,7 @@ export default function Studio() {
                 <span className="block truncate text-sm font-medium">{logo.name}</span>
                 <span className="block text-xs text-muted-foreground">SVG or PNG · stays in your browser</span>
               </span>
-              <UploadIcon className="size-4 text-muted-foreground" />
+              <LuUpload className="size-4 text-muted-foreground" />
             </button>
             <input ref={fileRef} type="file" accept="image/svg+xml,image/png" className="sr-only" onChange={(e) => onLogo(e.target.files?.[0])} />
             {notice && <p className="text-xs text-amber-400">{notice}</p>}
@@ -231,7 +231,7 @@ export default function Studio() {
             ))}
             {!useExtra && (
               <Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" onClick={() => setUseExtra(true)}>
-                <PlusIcon className="size-3.5" />Add a fourth color
+                <LuPlus className="size-3.5" />Add a fourth color
               </Button>
             )}
           </div>
@@ -251,7 +251,7 @@ export default function Studio() {
         {/* canvas */}
         <div className="flex min-h-[560px] min-w-0 flex-col bg-dots">
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4">
-            <span className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground"><FrameIcon className="size-3.5" />{format.name} · {format.width}×{format.height} · {draft.layouts.length} layouts</span>
+            <span className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground"><LuFrame className="size-3.5" />{format.name} · {format.width}×{format.height} · {draft.layouts.length} layouts</span>
             <div className="flex items-center gap-2">
               <Checkbox id="guides" checked={guides} onCheckedChange={(v) => setGuides(v === true)} />
               <Label htmlFor="guides" className="text-xs font-normal text-muted-foreground">Safe area and clear space</Label>
@@ -267,7 +267,7 @@ export default function Studio() {
                 {draft.layouts.map((l, i) => (
                   <button key={l.id} type="button" onClick={() => setSelected(i)} className="group flex min-w-0 flex-col gap-1.5 text-left" aria-pressed={sel?.id === l.id}>
                     <span className={cn("flex items-center gap-1.5 font-mono text-[10px]", sel?.id === l.id ? "text-brand" : "text-muted-foreground")}>
-                      {l.pass ? <CheckIcon className="size-3 text-emerald-400" /> : <XIcon className="size-3 text-red-400" />}
+                      {l.pass ? <LuCheck className="size-3 text-emerald-400" /> : <LuX className="size-3 text-red-400" />}
                       {l.variant}
                     </span>
                     <span className={cn("block overflow-hidden rounded-[6px] shadow-sm transition", sel?.id === l.id ? "ring-2 ring-brand ring-offset-2 ring-offset-background" : "ring-1 ring-white/10 group-hover:ring-white/25")}>
@@ -319,14 +319,14 @@ export default function Studio() {
             </div>
           )}
           <Button className="h-10 w-full rounded-full" disabled={busy || !!draft.error} onClick={generate}>
-            {busy ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
+            {busy ? <LuLoaderCircle className="animate-spin" /> : <LuSparkles />}
             {busy ? "Working…" : format.text ? "Generate background" : "Make token logos"}
           </Button>
           {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
 
           <div className="space-y-2 rounded-xl bg-card p-3 text-xs shadow-sm ring-1 ring-white/10" role="status">
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 font-medium"><CpuIcon className="size-3.5" />Compute</span>
+              <span className="flex items-center gap-1.5 font-medium"><LuCpu className="size-3.5" />Compute</span>
               <Badge variant="secondary" className={cn("font-mono text-[10px] font-normal", status?.mode === "mock" && "bg-amber-400/15 text-amber-300")}>{status ? (status.mode === "mock" ? "Mock mode" : "Compute live") : "…"}</Badge>
             </div>
             <p className="text-muted-foreground">
@@ -351,13 +351,13 @@ export default function Studio() {
               <ul className="space-y-1.5 text-xs">
                 {sel.checks.map((c) => (
                   <li key={c.name} className="flex gap-1.5">
-                    {c.pass ? <CheckIcon className="mt-0.5 size-3.5 shrink-0 text-emerald-400" /> : <XIcon className="mt-0.5 size-3.5 shrink-0 text-red-400" />}
+                    {c.pass ? <LuCheck className="mt-0.5 size-3.5 shrink-0 text-emerald-400" /> : <LuX className="mt-0.5 size-3.5 shrink-0 text-red-400" />}
                     <span><span className="font-medium">{c.name}</span> <span className="text-muted-foreground">{c.detail}</span></span>
                   </li>
                 ))}
               </ul>
               <Button variant="secondary" className="w-full rounded-full bg-card shadow-sm ring-1 ring-white/10" disabled={!canDownload(sel)} onClick={() => download(sel)}>
-                <DownloadIcon />Download PNG
+                <LuDownload />Download PNG
               </Button>
               {!sel.pass && <p className="text-[11px] text-muted-foreground">Layouts that fail the brand check can't be downloaded.</p>}
             </div>

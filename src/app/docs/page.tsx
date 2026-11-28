@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ChevronRightIcon } from "lucide-react";
+import { LuChevronRight } from "react-icons/lu";
 import { SiteFooter } from "@/components/Chrome";
 import DocsHeader from "@/components/docs/DocsHeader";
 import { CodeBlock, DocsSidebar, DocsToc, type DocNavGroup } from "@/components/docs/DocsParts";
+import { IconChip } from "@/components/IconChip";
 import { Badge } from "@/components/ui/badge";
+import { DOC_ICONS } from "@/lib/doc-icons";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export const metadata: Metadata = {
@@ -28,11 +30,16 @@ function StateBadge({ state }: { state: State }) {
 }
 
 function Section({ id, title, state, children }: { id: string; title: string; state?: State; children: ReactNode }) {
+  const Icon = DOC_ICONS[id];
   return (
     <section id={id} className="scroll-mt-24 space-y-4 border-b border-white/10 pb-12 last:border-0">
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="font-heading text-3xl font-extrabold tracking-[-0.03em]">
-          <a href={`#${id}`} className="hover:underline hover:decoration-white/30 hover:underline-offset-4">{title}</a>
+          <a href={`#${id}`} className="group inline-flex items-center gap-3">
+            {Icon && <IconChip icon={Icon} size="sm" />}
+            <span className="link-sweep">{title}</span>
+            <span aria-hidden="true" className="font-mono text-xl text-white/0 transition-colors group-hover:text-white/30">#</span>
+          </a>
         </h2>
         {state && <StateBadge state={state} />}
       </div>
@@ -100,7 +107,7 @@ export default function Docs() {
             <header className="space-y-4">
               <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-sm text-muted-foreground">
                 <Link href="/" className="hover:text-foreground">Lumeo</Link>
-                <ChevronRightIcon className="size-3.5" />
+                <LuChevronRight className="size-3.5" />
                 <span className="text-foreground">Docs</span>
               </nav>
               <h1 className="font-heading text-5xl leading-[0.95] font-extrabold tracking-[-0.04em] sm:text-6xl">Technical docs</h1>

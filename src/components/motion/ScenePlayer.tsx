@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { PauseIcon, PlayIcon } from "lucide-react";
+import { LuPause, LuPlay } from "react-icons/lu";
 import { Player, type PlayerRef } from "@remotion/player";
 import { cn } from "@/lib/utils";
 
@@ -120,7 +120,7 @@ export default function ScenePlayer<P extends Record<string, unknown>>({ compone
             playing ? "opacity-0 group-hover/player:opacity-100 focus-visible:opacity-100" : "opacity-100",
           )}
         >
-          {playing ? <PauseIcon className="size-3" /> : <PlayIcon className="size-3" />}
+          {playing ? <LuPause className="size-3" /> : <LuPlay className="size-3" />}
           {playing ? "Pause" : "Play"}
         </button>
       )}

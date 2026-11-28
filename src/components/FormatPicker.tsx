@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, lazy, useMemo, useState } from "react";
-import { CheckIcon, LoaderIcon } from "lucide-react";
+import { LuCheck, LuLoader } from "react-icons/lu";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -69,12 +69,12 @@ export default function FormatPicker() {
             </div>
             <ul className="flex flex-wrap justify-center gap-1.5" aria-label="Brand checks">
               <li className={cn("flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[10px] tracking-wider uppercase transition-colors", done ? "bg-emerald-400/15 text-emerald-300" : "bg-white/[0.06] text-muted-foreground")}>
-                {done ? <CheckIcon className="size-3" /> : <LoaderIcon className="size-3 motion-safe:animate-spin" />}
+                {done ? <LuCheck className="size-3" /> : <LuLoader className="size-3 motion-safe:animate-spin" />}
                 {done ? `${layout.checks.length}/${layout.checks.length} checks pass` : "Adjusting"}
               </li>
               {layout.checks.map((c, i) => (
                 <li key={c.name} className={cn("flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] ring-1 transition-all duration-300", i < passed ? "bg-white/[0.06] text-foreground ring-emerald-400/30" : "text-muted-foreground/50 ring-white/5")}>
-                  <CheckIcon className={cn("size-3 transition-all duration-300", i < passed ? "scale-100 text-emerald-400 opacity-100" : "scale-50 opacity-0")} />
+                  <LuCheck className={cn("size-3 transition-all duration-300", i < passed ? "scale-100 text-emerald-400 opacity-100" : "scale-50 opacity-0")} />
                   {c.name}
                 </li>
               ))}
