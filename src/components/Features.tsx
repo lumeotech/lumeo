@@ -2,9 +2,14 @@ import type { ReactNode } from "react";
 import type { IconType } from "react-icons";
 import {
   LuActivity, LuClock, LuCpu, LuFrame, LuHammer, LuImage, LuLayoutTemplate, LuLock, LuPaintbrush, LuPalette, LuRocket,
-  LuShuffle, LuSparkles, LuTextCursorInput, LuType, LuWorkflow, LuCheck, LuLayoutGrid,
+  LuShuffle, LuSparkles, LuTextCursorInput, LuType, LuWorkflow, LuCheck, LuLayoutGrid, LuCalendar, LuMegaphone, LuUsers,
 } from "react-icons/lu";
 import { IconChip } from "@/components/IconChip";
+import LayoutSvg from "@/components/LayoutSvg";
+import { formatById, type FormatId } from "@/lib/formats";
+import { SAMPLE_KIT, palette } from "@/lib/kit";
+import { planLayouts } from "@/lib/layout";
+import { parseAnnouncement } from "@/lib/parse";
 import { Reveal } from "@/components/motion/Reveal";
 import { cn } from "@/lib/utils";
 
@@ -216,6 +221,52 @@ export function Roadmap() {
                 </li>
               ))}
             </ul>
+          </Reveal>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/* ---------- use cases ---------- */
+
+const CASES: { icon: IconType; title: string; format: FormatId; line: string; note: string; seed: number }[] = [
+  { icon: LuRocket, title: "Launch day", format: "x-banner", line: "Lumeo Studio opens: one brand, every visual", note: "A header that matches every post that follows it.", seed: 3 },
+  { icon: LuCalendar, title: "Weekly updates", format: "post-16x9", line: "Weekly update: three new formats shipped", note: "The same look every week, with new words each time.", seed: 5 },
+  { icon: LuMegaphone, title: "Release notes", format: "square", line: "v2 is live: faster exports", note: "Square posts for feeds that crop everything.", seed: 8 },
+];
+
+/** Real engine output: each preview is planned by the same layout engine the studio uses, with Lumeo's own kit. */
+function CasePreview({ format, line, seed }: { format: FormatId; line: string; seed: number }) {
+  const f = formatById(format)!;
+  const ls = planLayouts(SAMPLE_KIT, f, parseAnnouncement(line), seed);
+  const l = ls.find((x) => x.pass) ?? ls[0];
+  if (!l) return null;
+  return <LayoutSvg layout={l} logoSrc={SAMPLE_KIT.logo.src} bg={{ imageUrl: null, palette: palette(SAMPLE_KIT), seed }} label={`${f.name} example: ${line}`} />;
+}
+
+export function UseCases() {
+  return (
+    <section id="use-cases" className="mx-auto max-w-6xl scroll-mt-24 px-6 pt-24">
+      <SectionHead icon={LuUsers} eyebrow="Use cases" title="Made for teams that post every day." lede="Every example below was laid out by the Lumeo engine from one sentence and the same kit." />
+      <div className="mt-10 grid gap-4 md:grid-cols-3">
+        {CASES.map((c, i) => (
+          <Reveal key={c.title} delay={i * 0.1} className="h-full">
+            <article className="spot group lift flex h-full flex-col rounded-3xl bg-gradient-to-b from-white/[0.07] to-white/[0.02] p-3 ring-1 ring-white/10">
+              <div className="grid min-h-44 place-items-center overflow-hidden rounded-2xl bg-[#0f0d0c] p-4 ring-1 ring-white/[0.06]">
+                <div className={cn("w-full transition duration-500 motion-safe:group-hover:scale-[1.03]", c.format === "square" && "max-w-40")}>
+                  <div className="overflow-hidden rounded-lg ring-1 ring-white/10"><CasePreview format={c.format} line={c.line} seed={c.seed} /></div>
+                </div>
+              </div>
+              <div className="flex flex-1 flex-col px-3 pt-5 pb-4">
+                <div className="flex items-center gap-3">
+                  <IconChip icon={c.icon} size="sm" />
+                  <h3 className="font-heading text-xl font-extrabold tracking-tight">{c.title}</h3>
+                </div>
+                <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">{c.note}</p>
+                <p className="mt-auto pt-4 font-mono text-[11px] text-white/45"><span className="text-orange-300">›</span> {c.line}</p>
+              </div>
+            </article>
           </Reveal>
         ))}
       </div>

@@ -1,26 +1,41 @@
 import type { Metadata } from "next";
+import { LuBookOpen, LuHouse, LuLock, LuMonitor, LuShieldCheck } from "react-icons/lu";
 import { SiteHeader } from "@/components/Chrome";
 import Studio from "@/components/Studio";
-import { Badge } from "@/components/ui/badge";
 
 export const metadata: Metadata = {
-  title: "Lumeo studio preview",
-  description: "Developer preview of the Lumeo layout engine and compute layer. In development, not a live product.",
-  robots: { index: false, follow: false },
+  title: "Lumeo Studio preview",
+  description: "Try the Lumeo layout engine in your browser: set a brand kit, pick a format, write one sentence and download on-brand PNGs.",
 };
+
+const FACTS = [
+  { icon: LuMonitor, text: "Runs in your browser" },
+  { icon: LuLock, text: "Your logo never leaves this device" },
+  { icon: LuShieldCheck, text: "Six brand checks on every layout" },
+];
 
 export default function StudioPage() {
   return (
-    <div className="min-h-screen bg-gradient-to-b from-white/[0.04] via-transparent to-transparent pb-16">
-      <SiteHeader here="studio preview" links={[{ href: "/", label: "Site" }]} cta={{ href: "/docs", label: "Docs" }} />
-      <main className="mx-auto max-w-[1400px] space-y-6 px-4 pt-10 sm:px-6">
-        <div className="max-w-3xl space-y-3">
-          <Badge variant="secondary" className="bg-amber-400/15 font-mono text-[10px] font-normal tracking-wider text-amber-300 uppercase">In development · developer preview</Badge>
-          <h1 className="font-heading text-4xl leading-[0.95] font-extrabold tracking-[-0.04em] sm:text-5xl">Layout engine test bench</h1>
-          <p className="text-muted-foreground">
-            A working preview of the pipeline: parse, plan, generate, compose, check. Not the studio, not open to projects, and nothing here is final.
-            Payments are not wired in.
-          </p>
+    <div className="relative min-h-screen pb-16">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[520px] bg-hero-glow" />
+      <SiteHeader here="studio" links={[{ href: "/", label: "Home", icon: LuHouse }]} cta={{ href: "/docs", label: "Docs", icon: LuBookOpen }} />
+      <main className="mx-auto max-w-[1440px] space-y-8 px-4 pt-12 sm:px-6">
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <div className="max-w-2xl space-y-3">
+            <p className="flex items-center gap-2 font-mono text-xs tracking-wider text-amber-300 uppercase">
+              <span className="relative flex size-2" aria-hidden="true"><span className="absolute inline-flex size-full rounded-full bg-amber-400 opacity-70 motion-safe:animate-ping" /><span className="relative inline-flex size-2 rounded-full bg-amber-500" /></span>
+              Preview · still building
+            </p>
+            <h1 className="font-heading text-4xl leading-[0.95] font-extrabold tracking-[-0.04em] sm:text-6xl">Lumeo <span className="text-sunset-live">Studio</span></h1>
+            <p className="text-lg text-muted-foreground">Set your brand kit, pick a format and write one sentence. Every layout is checked before you can download it.</p>
+          </div>
+          <ul className="flex flex-wrap gap-2">
+            {FACTS.map((f) => (
+              <li key={f.text} className="flex items-center gap-2 rounded-full bg-card px-3 py-1.5 text-xs text-muted-foreground ring-1 ring-white/10">
+                <f.icon aria-hidden="true" className="size-3.5 text-orange-300" />{f.text}
+              </li>
+            ))}
+          </ul>
         </div>
         <Studio />
       </main>

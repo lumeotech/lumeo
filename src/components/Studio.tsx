@@ -1,60 +1,91 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { LuCheck, LuCpu, LuDownload, LuFrame, LuLoaderCircle, LuPlus, LuSparkles, LuUpload, LuX } from "react-icons/lu";
-import { Badge } from "@/components/ui/badge";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import {
+  LuCheck, LuDownload, LuEye, LuEyeOff, LuGrid2X2, LuImage, LuLoaderCircle, LuPlus, LuRotateCcw, LuShuffle, LuSquare, LuUpload, LuX,
+} from "react-icons/lu";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { isHex } from "@/lib/color";
-import { FORMATS, formatById, type FormatId } from "@/lib/formats";
-import { SAMPLE_KIT, palette as paletteOf, type ColorRole, type Kit } from "@/lib/kit";
+import { FORMATS, formatById, type Format, type FormatId } from "@/lib/formats";
+import { SAMPLE_KIT, palette as paletteOf, type ColorRole, type FontKey, type Kit } from "@/lib/kit";
 import { planLayouts, type Layout } from "@/lib/layout";
 import { MAX_TEXT, parseAnnouncement, type Parsed } from "@/lib/parse";
 import { cn } from "@/lib/utils";
 import LayoutSvg from "./LayoutSvg";
 import { layoutToPng } from "./render";
 
-type Status = {
-  mode: "live" | "mock";
-  webhook: string;
-  liveGeneration: string;
-  models: { id: string; listedUsdg: number; unit: string; nodesOnline: number }[] | null;
-};
+/**
+ * Lumeo Studio (preview). Everything runs in the browser: the kit, the layout plans, the brand checks and the PNG
+ * export. Backgrounds are mock gradients from the palette until GPU rendering is connected; when the server reports
+ * live compute, "New variation" files a real background job instead (access code required).
+ */
 
-type Job = {
-  mode: "live" | "mock";
-  id: string | null;
-  status: string;
-  seed: number;
-  job: { model: string; width: number; height: number; steps: number; listedUsdg: number; prompt: string } | null;
-};
-
-type JobState = { status: string; imageUrl: string | null; note?: string | null; priceUsdg?: number | null };
+type Status = { mode: "live" | "mock" };
+type JobState = { status: string; imageUrl: string | null };
+type Saved = { colors: string[]; useExtra: boolean; logo: { src: string; aspect: number; name: string }; display: FontKey; body: FontKey; text: string; formatId: FormatId };
 
 const ROLES: ColorRole[] = ["ground", "accent", "text", "extra"];
-const ROLE_LABEL: Record<ColorRole, string> = { ground: "Ground", accent: "Accent", text: "Text", extra: "Extra" };
+const ROLE_LABEL: Record<ColorRole, string> = { ground: "Background", accent: "Accent", text: "Text", extra: "Extra" };
+const FONTS: { key: FontKey; label: string; cssVar: string }[] = [
+  { key: "display", label: "Bricolage Grotesque", cssVar: "var(--font-display)" },
+  { key: "text", label: "Instrument Sans", cssVar: "var(--font-text)" },
+  { key: "mono", label: "JetBrains Mono", cssVar: "var(--font-jetbrains)" },
+];
+const PRESETS = ["Weekend update: v2 is live", "New release: faster exports for every format", "The docs are live: how Lumeo keeps one brand", "Community call this Friday"];
+const STORE = "lumeo.studio.v1";
 const POLL_MS = 3000;
 const POLL_MAX_MS = 4 * 60_000;
 
-function PanelTitle({ children }: { children: React.ReactNode }) {
-  return <p className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase">{children}</p>;
+const DEFAULTS: Saved = {
+  colors: [...SAMPLE_KIT.colors.map((c) => c.value), "#7B3FE4"],
+  useExtra: false,
+  logo: { ...SAMPLE_KIT.logo, name: "lumeo-icon.svg" },
+  display: "display",
+  body: "text",
+  text: PRESETS[0],
+  formatId: "post-16x9",
+};
+
+function load(): Saved {
+  try {
+    const raw = localStorage.getItem(STORE);
+    if (!raw) return DEFAULTS;
+    const s = JSON.parse(raw) as Partial<Saved>;
+    return { ...DEFAULTS, ...s, colors: Array.isArray(s.colors) && s.colors.every(isHex) ? s.colors : DEFAULTS.colors, formatId: s.formatId && formatById(s.formatId) ? s.formatId : DEFAULTS.formatId };
+  } catch {
+    return DEFAULTS;
+  }
 }
 
-/** One kit color: a swatch that opens the system color picker, and the exact hex value. No borders on the swatch. */
+function Step({ n, title, children, aside }: { n: number; title: string; children: React.ReactNode; aside?: React.ReactNode }) {
+  return (
+    <section className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <span className="grid size-5 place-items-center rounded-full bg-orange-400/15 font-mono text-[10px] text-orange-300">{n}</span>
+          {title}
+        </h2>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** One kit color: a round swatch that opens the system picker, and its exact hex value. */
 function ColorRow({ role, value, onChange, onRemove }: { role: ColorRole; value: string; onChange: (v: string) => void; onRemove?: () => void }) {
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
   return (
-    <div className="flex items-center gap-2.5">
-      <label className="relative size-8 shrink-0 cursor-pointer rounded-full shadow-[inset_0_0_0_1px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.08)]" style={{ background: value }}>
+    <div className="group flex items-center gap-2.5">
+      <label className="relative size-9 shrink-0 cursor-pointer rounded-full ring-1 ring-white/15 transition duration-200 group-hover:ring-white/40 motion-safe:hover:scale-110" style={{ background: value }}>
         <span className="sr-only">{ROLE_LABEL[role]} color</span>
         <input type="color" value={value} onChange={(e) => onChange(e.target.value.toUpperCase())} className="absolute inset-0 cursor-pointer opacity-0" />
       </label>
-      <span className="w-14 text-xs text-muted-foreground">{ROLE_LABEL[role]}</span>
+      <span className="w-20 text-xs text-muted-foreground">{ROLE_LABEL[role]}</span>
       <Input
         value={draft}
         onChange={(e) => {
@@ -63,56 +94,97 @@ function ColorRow({ role, value, onChange, onRemove }: { role: ColorRole; value:
           if (isHex(v)) onChange(v);
         }}
         aria-label={`${ROLE_LABEL[role]} hex value`}
-        className="h-8 border-0 bg-white/[0.06] font-mono text-xs shadow-none focus-visible:bg-white/[0.08]"
+        aria-invalid={!isHex(draft)}
+        className="h-8 border-0 bg-white/[0.05] font-mono text-xs shadow-none focus-visible:bg-white/[0.08]"
         maxLength={7}
       />
-      {onRemove && (
-        <Button size="icon" variant="ghost" className="size-7 shrink-0" onClick={onRemove} aria-label="Remove color"><LuX className="size-3.5" /></Button>
-      )}
+      {onRemove && <Button size="icon" variant="ghost" className="size-7 shrink-0" onClick={onRemove} aria-label="Remove color"><LuX className="size-3.5" /></Button>}
     </div>
   );
 }
 
+/** A format as a tile with its real proportions. */
+function FormatTile({ f, active, onClick }: { f: Format; active: boolean; onClick: () => void }) {
+  const r = f.width / f.height;
+  const w = r >= 1 ? 40 : 40 * r, h = r >= 1 ? 40 / r : 40;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={cn("group flex items-center gap-3 rounded-xl p-2.5 text-left ring-1 transition duration-200", active ? "bg-orange-400/10 ring-orange-400/50" : "bg-white/[0.03] ring-white/10 hover:bg-white/[0.06] hover:ring-white/20")}
+    >
+      <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-[#0f0d0c]">
+        <span className={cn("rounded-[3px] transition duration-300", active ? "bg-[linear-gradient(120deg,#ffb627,#ff6b35_34%,#e0348c_68%,#7b3fe4)]" : "bg-white/25 group-hover:bg-white/40")} style={{ width: w, height: h }} />
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate text-sm font-medium">{f.name}</span>
+        <span className="block font-mono text-[10px] text-muted-foreground">{f.size}</span>
+      </span>
+    </button>
+  );
+}
+
 export default function Studio() {
+  const [ready, setReady] = useState(false);
+  const [saved, setSaved] = useState<Saved>(DEFAULTS);
   const [status, setStatus] = useState<Status | null>(null);
-  const [colors, setColors] = useState<string[]>([...SAMPLE_KIT.colors.map((c) => c.value), "#7B3FE4"]);
-  const [useExtra, setUseExtra] = useState(false);
-  const [logo, setLogo] = useState({ ...SAMPLE_KIT.logo, name: "lumeo-icon.svg" });
-  const [formatId, setFormatId] = useState<FormatId>("post-16x9");
-  const [model, setModel] = useState<"sdxl" | "sd15">("sdxl");
-  const [text, setText] = useState("The docs are live: how Lumeo keeps one brand");
-  const [access, setAccess] = useState("");
+  const [view, setView] = useState<"one" | "all">("one");
   const [guides, setGuides] = useState(false);
+  const [seed, setSeed] = useState(1);
+  const [selected, setSelected] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [job, setJob] = useState<Job | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [access, setAccess] = useState("");
   const [jobState, setJobState] = useState<JobState | null>(null);
-  const [selected, setSelected] = useState(0);
   const pollRef = useRef<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  // Restore the last kit from this browser, then keep saving it.
   useEffect(() => {
-    fetch("/api/compute/status").then((r) => r.json()).then(setStatus).catch(() => setStatus(null));
+    setSaved(load());
+    setReady(true);
+    fetch("/api/compute/status").then((r) => r.json()).then((s) => setStatus({ mode: s.mode })).catch(() => setStatus(null));
     return () => { if (pollRef.current) clearTimeout(pollRef.current); };
   }, []);
+  useEffect(() => {
+    if (!ready) return;
+    try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch { /* private mode or full storage: the studio still works */ }
+  }, [saved, ready]);
 
-  const kit: Kit = useMemo(() => {
-    const cs = colors.slice(0, useExtra ? 4 : 3).map((value, i) => ({ role: ROLES[i], value }));
-    return { ...SAMPLE_KIT, logo: { src: logo.src, aspect: logo.aspect }, colors: cs };
-  }, [colors, useExtra, logo]);
+  const set = <K extends keyof Saved>(k: K, v: Saved[K]) => setSaved((s) => ({ ...s, [k]: v }));
+  const { colors, useExtra, logo, display, body, text, formatId } = saved;
+
+  const kit: Kit = useMemo(() => ({
+    ...SAMPLE_KIT,
+    logo: { src: logo.src, aspect: logo.aspect },
+    colors: colors.slice(0, useExtra ? 4 : 3).map((value, i) => ({ role: ROLES[i], value })),
+    type: { display, text: body },
+  }), [colors, useExtra, logo, display, body]);
   const format = formatById(formatId)!;
 
-  // The plan updates live as the kit, format or sentence change; Generate only fetches the background.
-  const draft = useMemo((): { parsed: Parsed | null; layouts: Layout[]; error: string | null } => {
-    try {
-      const parsed = format.text ? parseAnnouncement(text) : null;
-      return { parsed, layouts: planLayouts(kit, format, parsed, job?.seed ?? 1), error: null };
-    } catch (e) {
-      return { parsed: null, layouts: [], error: (e as Error).message };
-    }
-  }, [kit, format, text, job?.seed]);
-  const sel = draft.layouts[Math.min(selected, Math.max(0, draft.layouts.length - 1))];
+  const parsed = useMemo((): { value: Parsed | null; error: string | null } => {
+    try { return { value: parseAnnouncement(text), error: null }; } catch (e) { return { value: null, error: (e as Error).message }; }
+  }, [text]);
+
+  const layouts = useMemo(() => {
+    if (format.text && !parsed.value) return [];
+    return planLayouts(kit, format, format.text ? parsed.value : null, seed);
+  }, [kit, format, parsed.value, seed]);
+  const sel = layouts[Math.min(selected, Math.max(0, layouts.length - 1))];
+
+  const allFormats = useMemo(() => {
+    if (view !== "all") return [];
+    return FORMATS.map((f) => {
+      const ls = f.text && !parsed.value ? [] : planLayouts(kit, f, f.text ? parsed.value : null, seed);
+      return { f, layout: ls.find((l) => l.pass) ?? ls[0] ?? null };
+    });
+  }, [view, kit, parsed.value, seed]);
+
+  const bg = { imageUrl: jobState?.imageUrl ?? null, palette: paletteOf(kit), seed };
+  const live = status?.mode === "live";
 
   function onLogo(file: File | undefined) {
     if (!file) return;
@@ -125,12 +197,18 @@ export default function Studio() {
       img.onload = () => {
         const aspect = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1;
         setError(null);
-        setNotice(file.type === "image/png" && Math.min(img.naturalWidth, img.naturalHeight) < 1024 ? "The kit asks for PNG logos of 1024 px or more on the short side." : null);
-        setLogo({ src, aspect, name: file.name });
+        setNotice(file.type === "image/png" && Math.min(img.naturalWidth, img.naturalHeight) < 1024 ? "For sharp exports, use a PNG of at least 1024 px on its short side, or an SVG." : null);
+        set("logo", { src, aspect, name: file.name });
       };
       img.src = src;
     };
     reader.readAsDataURL(file);
+  }
+
+  function onDrop(e: DragEvent) {
+    e.preventDefault();
+    setDragging(false);
+    onLogo(e.dataTransfer.files?.[0]);
   }
 
   function poll(id: string, started: number) {
@@ -138,50 +216,43 @@ export default function Studio() {
       .then((r) => r.json())
       .then((s) => {
         if (s.error) throw new Error(s.error);
-        setJobState(s);
-        const showable = s.imageUrl || s.done;
-        if (!showable && Date.now() - started < POLL_MAX_MS) pollRef.current = window.setTimeout(() => poll(id, started), POLL_MS);
+        setJobState({ status: s.status, imageUrl: s.imageUrl ?? null });
+        if (!(s.imageUrl || s.done) && Date.now() - started < POLL_MAX_MS) pollRef.current = window.setTimeout(() => poll(id, started), POLL_MS);
         else setBusy(false);
       })
-      .catch((e) => {
-        setError(String(e.message ?? e));
-        setBusy(false);
-      });
+      .catch((e) => { setError(String(e.message ?? e)); setBusy(false); });
   }
 
-  async function generate() {
+  /** A new background variation: a new seed in preview mode, a real GPU job when compute is live. */
+  async function variation() {
     setError(null);
-    setJob(null);
-    setJobState(null);
-    if (pollRef.current) clearTimeout(pollRef.current);
-    if (draft.error) return setError(draft.error);
+    if (!live) { setSeed((s) => s + 1); return; }
+    if (parsed.error && format.text) return setError(parsed.error);
     setBusy(true);
+    setJobState(null);
     try {
       const res = await fetch("/api/generate", {
         method: "POST",
         headers: { "content-type": "application/json", ...(access ? { "x-lumeo-access": access } : {}) },
-        body: JSON.stringify({ format: format.id, text, palette: paletteOf(kit), model }),
+        body: JSON.stringify({ format: format.id, text, palette: paletteOf(kit), model: "sdxl" }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error ?? `generate answered ${res.status}`);
-      setJob(j);
+      setSeed(j.seed ?? seed + 1);
       if (j.mode === "live" && j.id) poll(j.id, Date.now());
-      else {
-        setJobState({ status: j.status, imageUrl: null });
-        setBusy(false);
-      }
+      else setBusy(false);
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
     }
   }
 
-  async function download(l: Layout) {
+  async function download(l: Layout, name: string) {
     try {
-      const blob = await layoutToPng(l, kit.logo.src, { imageUrl: jobState?.imageUrl ?? null, palette: paletteOf(kit), seed: job?.seed ?? 1 });
+      const blob = await layoutToPng(l, kit.logo.src, bg);
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `lumeo-${l.id}.png`;
+      a.download = `lumeo-${name}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     } catch (e) {
@@ -189,165 +260,198 @@ export default function Studio() {
     }
   }
 
-  const live = status?.mode === "live";
-  const waitingForImage = job?.mode === "live" && format.text && !jobState?.imageUrl;
-  const bg = { imageUrl: jobState?.imageUrl ?? null, palette: paletteOf(kit), seed: job?.seed ?? 1 };
-  const modelInfo = status?.models?.find((m) => m.id === model);
-  const canDownload = (l: Layout) => l.pass && !(l.usesBackground && waitingForImage);
+  async function downloadAll() {
+    for (const { f, layout } of allFormats) {
+      if (layout?.pass) {
+        await download(layout, `${f.id}-${layout.variant}`);
+        await new Promise((r) => setTimeout(r, 350));
+      }
+    }
+  }
+
+  function reset() {
+    setSaved(DEFAULTS);
+    setSeed(1);
+    setSelected(0);
+    setNotice(null);
+    setError(null);
+  }
+
+  const passing = layouts.filter((l) => l.pass).length;
+  const tooLong = format.text && text.length > format.maxChars;
 
   return (
-    <div className="overflow-hidden rounded-2xl bg-card shadow-[0_30px_80px_-30px_rgba(0,0,0,0.25)] ring-1 ring-white/10">
-      <div className="grid lg:grid-cols-[272px_minmax(0,1fr)_300px]">
-        {/* kit */}
-        <aside className="space-y-6 bg-white/[0.02] p-5">
-          <div className="space-y-2.5">
-            <PanelTitle>Logo</PanelTitle>
+    <div className="overflow-hidden rounded-3xl bg-card shadow-[0_40px_120px_-50px_rgba(255,107,53,0.35)] ring-1 ring-white/10">
+      <div className="grid lg:grid-cols-[300px_minmax(0,1fr)_320px]">
+        {/* 1. brand kit */}
+        <aside className="space-y-7 border-b border-white/10 bg-white/[0.02] p-5 lg:border-r lg:border-b-0">
+          <Step n={1} title="Brand kit" aside={<span className="flex items-center gap-1 font-mono text-[10px] text-emerald-300"><LuCheck className="size-3" />Saved in this browser</span>}>
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="flex w-full items-center gap-3 rounded-xl bg-card p-3 text-left shadow-sm ring-1 ring-white/10 transition hover:bg-white/[0.08]"
+              onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={onDrop}
+              className={cn("group flex w-full items-center gap-3 rounded-2xl border border-dashed p-3 text-left transition duration-200", dragging ? "border-orange-400 bg-orange-400/10" : "border-white/15 bg-white/[0.02] hover:border-white/30 hover:bg-white/[0.05]")}
             >
-              <img src={logo.src} alt="" className="size-10 rounded-lg object-contain" />
+              <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#0f0d0c]"><img src={logo.src} alt="" className="size-9 object-contain" /></span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">{logo.name}</span>
-                <span className="block text-xs text-muted-foreground">SVG or PNG · stays in your browser</span>
+                <span className="block text-xs text-muted-foreground">Drop or click · SVG or PNG</span>
               </span>
-              <LuUpload className="size-4 text-muted-foreground" />
+              <LuUpload className="size-4 text-muted-foreground transition group-hover:text-orange-300 motion-safe:group-hover:-translate-y-0.5" />
             </button>
             <input ref={fileRef} type="file" accept="image/svg+xml,image/png" className="sr-only" onChange={(e) => onLogo(e.target.files?.[0])} />
-            {notice && <p className="text-xs text-amber-400">{notice}</p>}
-          </div>
+            {notice && <p className="text-xs text-amber-300">{notice}</p>}
+          </Step>
 
           <div className="space-y-2.5">
-            <PanelTitle>Colors</PanelTitle>
+            <p className="text-xs font-medium text-muted-foreground">Colors</p>
             {colors.slice(0, useExtra ? 4 : 3).map((c, i) => (
-              <ColorRow
-                key={i}
-                role={ROLES[i]}
-                value={c}
-                onChange={(v) => setColors((cs) => cs.map((x, j) => (j === i ? v : x)))}
-                onRemove={i === 3 ? () => setUseExtra(false) : undefined}
-              />
+              <ColorRow key={i} role={ROLES[i]} value={c} onChange={(v) => set("colors", colors.map((x, j) => (j === i ? v : x)))} onRemove={i === 3 ? () => set("useExtra", false) : undefined} />
             ))}
             {!useExtra && (
-              <Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" onClick={() => setUseExtra(true)}>
+              <Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" onClick={() => set("useExtra", true)}>
                 <LuPlus className="size-3.5" />Add a fourth color
               </Button>
             )}
           </div>
 
-          <div className="space-y-1.5">
-            <PanelTitle>Type</PanelTitle>
-            <p className="font-heading text-lg leading-none font-extrabold">Bricolage Grotesque 800</p>
-            <p className="text-sm">Instrument Sans 500</p>
+          <div className="space-y-2.5">
+            <p className="text-xs font-medium text-muted-foreground">Typefaces</p>
+            {([["Headline", "display"], ["Body", "body"]] as const).map(([label, key]) => (
+              <div key={key} className="space-y-1.5">
+                <p className="text-[11px] text-muted-foreground">{label}</p>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {FONTS.map((ft) => {
+                    const on = (key === "display" ? display : body) === ft.key;
+                    return (
+                      <button key={ft.key} type="button" onClick={() => set(key, ft.key)} aria-pressed={on} title={ft.label}
+                        className={cn("rounded-lg py-2 text-lg leading-none ring-1 transition duration-200", on ? "bg-orange-400/10 ring-orange-400/50" : "bg-white/[0.03] ring-white/10 hover:bg-white/[0.06]")}
+                        style={{ fontFamily: ft.cssVar, fontWeight: key === "display" ? 800 : 500 }}>
+                        Aa
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
 
-          <div className="space-y-1.5">
-            <PanelTitle>Rules</PanelTitle>
-            <p className="text-xs text-muted-foreground">Logo clear space {kit.rules.logoClearSpace} × height · text contrast {kit.rules.minTextContrast}:1</p>
-          </div>
+          <Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" onClick={reset}><LuRotateCcw className="size-3.5" />Reset to the sample kit</Button>
         </aside>
 
         {/* canvas */}
-        <div className="flex min-h-[560px] min-w-0 flex-col bg-dots">
-          <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4">
-            <span className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground"><LuFrame className="size-3.5" />{format.name} · {format.width}×{format.height} · {draft.layouts.length} layouts</span>
-            <div className="flex items-center gap-2">
-              <Checkbox id="guides" checked={guides} onCheckedChange={(v) => setGuides(v === true)} />
-              <Label htmlFor="guides" className="text-xs font-normal text-muted-foreground">Safe area and clear space</Label>
+        <div className="flex min-h-[600px] min-w-0 flex-col bg-dots">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-3">
+            <div className="flex rounded-full bg-black/30 p-1 ring-1 ring-white/10" role="tablist" aria-label="View">
+              {([["one", "This format", LuSquare], ["all", "All formats", LuGrid2X2]] as const).map(([v, label, Icon]) => (
+                <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)}
+                  className={cn("flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition", view === v ? "bg-white text-black" : "text-muted-foreground hover:text-foreground")}>
+                  <Icon className="size-3.5" />{label}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-1">
+              <Button variant="ghost" size="sm" className="h-8 rounded-full text-xs text-muted-foreground" onClick={() => setGuides((g) => !g)} aria-pressed={guides}>
+                {guides ? <LuEyeOff className="size-3.5" /> : <LuEye className="size-3.5" />}{guides ? "Hide guides" : "Show guides"}
+              </Button>
+              <Button variant="ghost" size="sm" className="h-8 rounded-full text-xs text-muted-foreground" onClick={variation} disabled={busy}>
+                {busy ? <LuLoaderCircle className="size-3.5 animate-spin" /> : <LuShuffle className="size-3.5" />}New variation
+              </Button>
             </div>
           </div>
+
           <div className="flex flex-1 items-center justify-center p-5 sm:p-8">
-            {draft.error ? (
-              <p className="text-sm text-muted-foreground">{draft.error}</p>
-            ) : draft.layouts.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No layout fits this text in this format. Try a shorter sentence.</p>
+            {view === "one" ? (
+              format.text && parsed.error ? (
+                <p className="text-sm text-muted-foreground">{parsed.error}</p>
+              ) : layouts.length === 0 ? (
+                <p className="max-w-sm text-center text-sm text-muted-foreground">No layout fits this sentence in a {format.name.toLowerCase()}. Try a shorter one.</p>
+              ) : (
+                <div className={cn("grid w-full gap-6", format.width / format.height >= 2.5 ? "grid-cols-1" : format.width / format.height > 1.2 ? "grid-cols-1 xl:grid-cols-2" : "grid-cols-1 sm:grid-cols-3")}>
+                  {layouts.map((l, i) => (
+                    <button key={l.id} type="button" onClick={() => setSelected(i)} className="group flex min-w-0 flex-col gap-2 text-left" aria-pressed={sel?.id === l.id}>
+                      <span className={cn("flex items-center gap-1.5 font-mono text-[10px] capitalize", sel?.id === l.id ? "text-orange-300" : "text-muted-foreground")}>
+                        {l.pass ? <LuCheck className="size-3 text-emerald-400" /> : <LuX className="size-3 text-red-400" />}
+                        {l.variant}
+                      </span>
+                      <span className={cn("block overflow-hidden rounded-lg transition duration-300", sel?.id === l.id ? "ring-2 ring-orange-400 ring-offset-2 ring-offset-[#0f0d0c]" : "ring-1 ring-white/10 group-hover:ring-white/30 motion-safe:group-hover:-translate-y-0.5")}>
+                        <LayoutSvg layout={l} logoSrc={kit.logo.src} bg={bg} showGuides={guides} label={`${format.name} layout, ${l.variant}`} />
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )
             ) : (
-              <div className={cn("grid w-full gap-6", format.width / format.height >= 2.5 ? "grid-cols-1" : format.width / format.height > 1.2 ? "grid-cols-1 xl:grid-cols-2" : "grid-cols-1 sm:grid-cols-3")}>
-                {draft.layouts.map((l, i) => (
-                  <button key={l.id} type="button" onClick={() => setSelected(i)} className="group flex min-w-0 flex-col gap-1.5 text-left" aria-pressed={sel?.id === l.id}>
-                    <span className={cn("flex items-center gap-1.5 font-mono text-[10px]", sel?.id === l.id ? "text-brand" : "text-muted-foreground")}>
-                      {l.pass ? <LuCheck className="size-3 text-emerald-400" /> : <LuX className="size-3 text-red-400" />}
-                      {l.variant}
-                    </span>
-                    <span className={cn("block overflow-hidden rounded-[6px] shadow-sm transition", sel?.id === l.id ? "ring-2 ring-brand ring-offset-2 ring-offset-background" : "ring-1 ring-white/10 group-hover:ring-white/25")}>
-                      <LayoutSvg layout={l} logoSrc={kit.logo.src} bg={bg} showGuides={guides} label={`${format.name} layout, ${l.variant}`} />
-                    </span>
-                  </button>
+              <div className="grid w-full gap-6 sm:grid-cols-2">
+                {allFormats.map(({ f, layout }) => (
+                  <div key={f.id} className="group flex min-w-0 flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 font-mono text-[10px] text-muted-foreground">
+                        {layout?.pass ? <LuCheck className="size-3 text-emerald-400" /> : <LuX className="size-3 text-red-400" />}{f.name} · {f.size}
+                      </span>
+                      {layout?.pass && (
+                        <button type="button" onClick={() => download(layout, `${f.id}-${layout.variant}`)} className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-muted-foreground transition hover:bg-white/10 hover:text-foreground">
+                          <LuDownload className="size-3" />PNG
+                        </button>
+                      )}
+                    </div>
+                    {layout ? (
+                      <span className="block overflow-hidden rounded-lg ring-1 ring-white/10 transition duration-300 group-hover:ring-white/30">
+                        <LayoutSvg layout={layout} logoSrc={kit.logo.src} bg={bg} showGuides={guides} label={`${f.name}, ${layout.variant}`} />
+                      </span>
+                    ) : (
+                      <span className="grid aspect-video place-items-center rounded-lg bg-white/[0.03] p-4 text-center text-xs text-muted-foreground ring-1 ring-white/10">Too long for this format ({text.length}/{f.maxChars} characters)</span>
+                    )}
+                  </div>
                 ))}
               </div>
             )}
           </div>
-          <p className="px-5 pb-4 text-[11px] text-muted-foreground">
-            {jobState?.imageUrl ? "Background: generated on GPU compute." : job?.mode === "live" ? "Background: waiting for the GPU job." : "Background: mock scene from your palette (no GPU job)."}
+          <p className="border-t border-white/10 px-5 py-3 text-[11px] text-muted-foreground">
+            {jobState?.imageUrl ? "Background rendered on GPU." : "Preview: backgrounds are gradients from your palette. Logo and text are placed by the layout engine, exactly as in export."}
           </p>
         </div>
 
-        {/* generate */}
-        <aside className="space-y-5 bg-white/[0.02] p-5">
-          <div className="space-y-2">
-            <Label className="text-xs">Format</Label>
-            <Select value={formatId} onValueChange={(v) => { setFormatId(v as FormatId); setSelected(0); }}>
-              <SelectTrigger className="w-full border-0 bg-card shadow-sm ring-1 ring-white/10"><SelectValue /></SelectTrigger>
-              <SelectContent>{FORMATS.map((f) => <SelectItem key={f.id} value={f.id}>{f.name} · {f.size}</SelectItem>)}</SelectContent>
-            </Select>
-          </div>
-          {format.text && (
-            <>
-              <div className="space-y-2">
-                <div className="flex items-center justify-between"><Label htmlFor="sentence" className="text-xs">One sentence</Label><span className="font-mono text-[10px] text-muted-foreground">{text.length}/{MAX_TEXT}</span></div>
-                <Textarea id="sentence" value={text} maxLength={MAX_TEXT} onChange={(e) => setText(e.target.value)} className="min-h-20 border-0 bg-card shadow-sm ring-1 ring-white/10" />
-                {draft.parsed && <p className="text-[11px] text-muted-foreground">Headline “{draft.parsed.headline}”{draft.parsed.figures.length ? ` · figures kept as typed: ${draft.parsed.figures.join(", ")}` : ""}</p>}
-              </div>
-              <div className="space-y-2">
-                <Label className="text-xs">Background model</Label>
-                <Select value={model} onValueChange={(v) => setModel(v as "sdxl" | "sd15")}>
-                  <SelectTrigger className="w-full border-0 bg-card shadow-sm ring-1 ring-white/10"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="sdxl">SDXL · listed 0.012 USDG / 1024²</SelectItem>
-                    <SelectItem value="sd15">SD 1.5 · listed 0.004 USDG / 512²</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </>
-          )}
+        {/* 2. format, 3. sentence, export */}
+        <aside className="space-y-7 border-t border-white/10 bg-white/[0.02] p-5 lg:border-t-0 lg:border-l">
+          <Step n={2} title="Format">
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-1">
+              {FORMATS.map((f) => <FormatTile key={f.id} f={f} active={f.id === formatId} onClick={() => { set("formatId", f.id); setSelected(0); setView("one"); }} />)}
+            </div>
+          </Step>
+
+          <Step n={3} title="One sentence" aside={<span className={cn("font-mono text-[10px]", tooLong ? "text-amber-300" : "text-muted-foreground")}>{text.length}/{format.text ? format.maxChars : MAX_TEXT}</span>}>
+            <Textarea id="sentence" value={text} maxLength={MAX_TEXT} onChange={(e) => set("text", e.target.value)} placeholder="What are you announcing?" className="min-h-24 border-0 bg-white/[0.05] shadow-none ring-1 ring-white/10 focus-visible:ring-orange-400/50" />
+            <div className="flex flex-wrap gap-1.5">
+              {PRESETS.map((p) => (
+                <button key={p} type="button" onClick={() => set("text", p)} className="rounded-full bg-white/[0.04] px-2.5 py-1 text-[11px] text-muted-foreground ring-1 ring-white/10 transition hover:bg-white/[0.08] hover:text-foreground">
+                  {p.split(":")[0]}
+                </button>
+              ))}
+            </div>
+            {parsed.value && format.text && (
+              <p className="text-[11px] text-muted-foreground">Headline “{parsed.value.headline}”{parsed.value.figures.length ? ` · numbers kept exactly: ${parsed.value.figures.join(", ")}` : ""}</p>
+            )}
+            {!format.text && <p className="text-[11px] text-muted-foreground">The logo mark has no text: it is your logo on a solid kit color.</p>}
+          </Step>
+
           {live && (
             <div className="space-y-2">
               <Label htmlFor="access" className="text-xs">Access code</Label>
-              <Input id="access" type="password" autoComplete="off" value={access} onChange={(e) => setAccess(e.target.value)} className="border-0 bg-card shadow-sm ring-1 ring-white/10" />
-              <p className="text-[11px] text-muted-foreground">Live generation spends the Compute Pass.</p>
+              <Input id="access" type="password" autoComplete="off" value={access} onChange={(e) => setAccess(e.target.value)} className="border-0 bg-white/[0.05] ring-1 ring-white/10" />
             </div>
           )}
-          <Button className="h-10 w-full rounded-full" disabled={busy || !!draft.error} onClick={generate}>
-            {busy ? <LuLoaderCircle className="animate-spin" /> : <LuSparkles />}
-            {busy ? "Working…" : format.text ? "Generate background" : "Make token logos"}
-          </Button>
-          {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
 
-          <div className="space-y-2 rounded-xl bg-card p-3 text-xs shadow-sm ring-1 ring-white/10" role="status">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 font-medium"><LuCpu className="size-3.5" />Compute</span>
-              <Badge variant="secondary" className={cn("font-mono text-[10px] font-normal", status?.mode === "mock" && "bg-amber-400/15 text-amber-300")}>{status ? (status.mode === "mock" ? "Mock mode" : "Compute live") : "…"}</Badge>
-            </div>
-            <p className="text-muted-foreground">
-              {status?.mode === "mock" && "No compute key is set: no GPU job is filed and nothing is charged."}
-              {status?.mode === "live" && `Compute is connected. ${status.liveGeneration}.`}
-              {status?.models && ` ${model.toUpperCase()} nodes online: ${modelInfo?.nodesOnline ?? 0}.`}
-            </p>
-            {job?.job && (
-              <p className="font-mono text-[10px] text-muted-foreground">
-                {job.mode === "mock" ? "Would file" : "Filed"} {job.job.model.toUpperCase()} {job.job.width}×{job.job.height}, {job.job.steps} steps, listed {job.job.listedUsdg} USDG{job.mode === "mock" ? ". Not sent." : "."}
-              </p>
-            )}
-            {job?.mode === "live" && job.id && (
-              <p className="font-mono text-[10px]">Job {job.id.slice(0, 10)}… {jobState?.status ?? job.status}{jobState?.note ? ` (${jobState.note})` : ""}</p>
-            )}
-            {waitingForImage && !busy && <p className="text-muted-foreground">No image yet. The job keeps running.</p>}
-          </div>
-
-          {sel && (
-            <div className="space-y-2">
-              <PanelTitle>Brand check · {sel.variant}</PanelTitle>
+          {view === "one" && sel && (
+            <section className="space-y-3 rounded-2xl bg-white/[0.03] p-4 ring-1 ring-white/10">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-semibold capitalize">{sel.variant} layout</p>
+                <span className={cn("rounded-full px-2 py-0.5 font-mono text-[10px]", sel.pass ? "bg-emerald-400/10 text-emerald-300" : "bg-red-400/10 text-red-300")}>
+                  {sel.checks.filter((c) => c.pass).length}/{sel.checks.length} checks
+                </span>
+              </div>
               <ul className="space-y-1.5 text-xs">
                 {sel.checks.map((c) => (
                   <li key={c.name} className="flex gap-1.5">
@@ -356,12 +460,25 @@ export default function Studio() {
                   </li>
                 ))}
               </ul>
-              <Button variant="secondary" className="w-full rounded-full bg-card shadow-sm ring-1 ring-white/10" disabled={!canDownload(sel)} onClick={() => download(sel)}>
+              <Button className="h-10 w-full rounded-full" disabled={!sel.pass} onClick={() => download(sel, sel.id)}>
                 <LuDownload />Download PNG
               </Button>
-              {!sel.pass && <p className="text-[11px] text-muted-foreground">Layouts that fail the brand check can't be downloaded.</p>}
-            </div>
+              {!sel.pass && <p className="text-[11px] text-muted-foreground">Only layouts that pass every check can be downloaded.</p>}
+              {sel.pass && <p className="text-center text-[11px] text-muted-foreground">{format.width} × {format.height} px · {passing} of {layouts.length} layouts pass</p>}
+            </section>
           )}
+
+          {view === "all" && (
+            <section className="space-y-3 rounded-2xl bg-white/[0.03] p-4 ring-1 ring-white/10">
+              <p className="flex items-center gap-2 text-sm font-semibold"><LuImage className="size-4 text-orange-300" />Every format at once</p>
+              <p className="text-xs text-muted-foreground">The best passing layout for each format, from the same sentence and kit.</p>
+              <Button className="h-10 w-full rounded-full" onClick={downloadAll} disabled={!allFormats.some((x) => x.layout?.pass)}>
+                <LuDownload />Download all ({allFormats.filter((x) => x.layout?.pass).length})
+              </Button>
+            </section>
+          )}
+
+          {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
         </aside>
       </div>
     </div>

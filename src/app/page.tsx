@@ -1,11 +1,10 @@
 import Link from "next/link";
-import { LuActivity, LuArrowRight, LuBookOpen, LuClapperboard, LuLayoutGrid, LuPlay, LuScanEye, LuWorkflow } from "react-icons/lu";
+import { LuBookOpen, LuActivity, LuArrowRight, LuClapperboard, LuLayoutGrid, LuPlay, LuScanEye, LuWandSparkles, LuWorkflow } from "react-icons/lu";
 import ComputeStack from "@/components/ComputeStack";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
-import { BrandLock, HowItWorks, Roadmap, SectionHead } from "@/components/Features";
+import { BrandLock, HowItWorks, Roadmap, SectionHead, UseCases } from "@/components/Features";
 import FormatPicker from "@/components/FormatPicker";
 import KitCanvas from "@/components/KitCanvas";
-import { NetworkLoop } from "@/components/NetworkStory";
 import Trailer from "@/components/Trailer";
 import { Button } from "@/components/ui/button";
 import { Enter, Reveal } from "@/components/motion/Reveal";
@@ -23,8 +22,9 @@ export default function Home() {
           { href: "#how", label: "How it works", icon: LuWorkflow },
           { href: "#formats", label: "Formats", icon: LuLayoutGrid },
           { href: "#status", label: "Status", icon: LuActivity },
+          { href: "/docs", label: "Docs", icon: LuBookOpen },
         ]}
-        cta={{ href: "/docs", label: "Docs", icon: LuBookOpen }}
+        cta={{ href: "/studio", label: "Try the studio", icon: LuWandSparkles }}
       />
 
       {/* hero */}
@@ -42,11 +42,11 @@ export default function Home() {
           One brand.<br /><span className="text-sunset-live">Every visual.</span>
         </h1></Enter>
         <Enter delay={0.16}><p className="mx-auto mt-6 max-w-xl text-lg text-muted-foreground sm:text-xl">
-          Lock your logo, colors and type once. Type one sentence, get banners, post images and headers that look like the same team made them. Your brand stays in the browser; the backgrounds are built to render on idle GPUs.
+          Lock your logo, colors and type once. Type one sentence, get banners, post images and headers that look like the same team made them. Your brand stays in your browser.
         </p></Enter>
         <Enter delay={0.24} className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <Button size="lg" className="h-11 rounded-full px-6" asChild>
-            <Link href="/docs"><LuBookOpen />Read the docs <LuArrowRight className={arrow} /></Link>
+            <Link href="/studio"><LuWandSparkles />Try the studio <LuArrowRight className={arrow} /></Link>
           </Button>
           <Button size="lg" variant="secondary" className="h-11 rounded-full bg-card px-6 shadow-sm ring-1 ring-white/10 hover:bg-white/[0.08]" asChild>
             <a href="#trailer"><LuPlay className="fill-current" />Watch the trailer</a>
@@ -86,7 +86,7 @@ export default function Home() {
 
       <BrandLock />
 
-      <NetworkLoop />
+      <UseCases />
 
       <Roadmap />
 
