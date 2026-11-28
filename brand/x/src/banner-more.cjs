@@ -37,7 +37,7 @@ function blueprint() {
     <g stroke="#F4F1EA" stroke-width="1.5" fill="none">${crop(sx + 40, sy + 40, 1, 1)}${crop(sx + sw - 40, sy + 40, -1, 1)}${crop(sx + 40, sy + sh - 40, 1, -1)}${crop(sx + sw - 40, sy + sh - 40, -1, -1)}</g>
   </svg>
   <div style="position:absolute;left:${sx + (sw - 560) / 2}px;top:132px;width:560px;height:199px">${wordmark}</div>
-  <div class="mono" style="position:absolute;left:${sx}px;width:${sw}px;top:336px;text-align:center;font-size:15px;letter-spacing:.16em;color:#A29D95">VISUAL STUDIO FOR TOKEN PROJECTS</div>
+  <div class="mono" style="position:absolute;left:${sx}px;width:${sw}px;top:336px;text-align:center;font-size:15px;letter-spacing:.16em;color:#A29D95">ON-BRAND VISUALS, RENDERED ON IDLE GPUS</div>
   <div class="mono" style="position:absolute;right:${W - sx - sw}px;top:${sy + sh + 14}px;font-size:12.5px;letter-spacing:.08em;color:#3DDC97">✓ x-banner · 1500×500 · 6/6 checks</div>`);
 }
 

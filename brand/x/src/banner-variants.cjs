@@ -66,7 +66,7 @@ function pipeline() {
   const xr = X0 + 2 * STEP;
   return page(INK, `<div class="dots" style="-webkit-mask-image:radial-gradient(55% 90% at 66% 50%,#000,transparent)"></div>
   <div style="position:absolute;left:84px;top:118px;width:330px;height:117px">${wordmark}</div>
-  <div class="mono" style="position:absolute;left:142px;top:238px;font-size:15px;letter-spacing:.12em;text-transform:uppercase;color:#A29D95">Visual studio for token projects</div>
+  <div class="mono" style="position:absolute;left:142px;top:238px;font-size:15px;letter-spacing:.12em;text-transform:uppercase;color:#A29D95">On-brand visuals, rendered on idle GPUs</div>
   <svg style="position:absolute;left:640px;top:132px" width="760" height="240" viewBox="0 0 860 240" overflow="visible"><defs>${SUN}
     <radialGradient id="halo"><stop offset="0" stop-color="#FF6B35" stop-opacity=".45"/><stop offset="1" stop-color="#FF6B35" stop-opacity="0"/></radialGradient>
     <linearGradient id="done" x1="0" x2="1"><stop offset="0" stop-color="#FFB627"/><stop offset="1" stop-color="#FF6B35"/></linearGradient></defs>
@@ -89,7 +89,7 @@ function sunset() {
     <rect width="1500" height="500" fill="url(#np)" mask="url(#m)"/>
     ${icon("#F4F1EA", 1000, -70, 640, 0.95)}
   </svg>
-  <div style="position:absolute;left:96px;top:100px"><div class="label" style="color:rgba(255,255,255,.88)">Visual studio for token projects</div><h1 style="color:#fff">One brand.<br>Every visual.</h1></div>`,
+  <div style="position:absolute;left:96px;top:100px"><div class="label" style="color:rgba(255,255,255,.88)">On-brand visuals, rendered on idle GPUs</div><h1 style="color:#fff">One brand.<br>Every visual.</h1></div>`,
   "h1{text-shadow:0 2px 30px rgba(80,20,60,.18)}");
 }
 
