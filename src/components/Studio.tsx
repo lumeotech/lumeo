@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import {
-  LuCheck, LuDownload, LuEye, LuEyeOff, LuGrid2X2, LuImage, LuLoaderCircle, LuPlus, LuRotateCcw, LuShuffle, LuSquare, LuUpload, LuX,
+  LuArrowLeft, LuCheck, LuDownload, LuEye, LuEyeOff, LuGrid2X2, LuImage, LuLoaderCircle, LuPenTool, LuPlus, LuRotateCcw, LuShuffle, LuSparkles, LuSquare, LuUpload, LuX,
 } from "react-icons/lu";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,9 +13,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { isHex } from "@/lib/color";
 import { FORMATS, formatById, type Format, type FormatId } from "@/lib/formats";
 import { SAMPLE_KIT, palette as paletteOf, type ColorRole, type FontKey, type Kit } from "@/lib/kit";
+import { editables } from "@/lib/edit";
 import { planLayouts, type Layout } from "@/lib/layout";
+import { features, rank } from "@/lib/ranker";
 import { MAX_TEXT, parseAnnouncement, type Parsed } from "@/lib/parse";
 import { cn } from "@/lib/utils";
+import Editor from "./Editor";
 import LayoutSvg from "./LayoutSvg";
 import { layoutToPng } from "./render";
 
@@ -36,6 +41,26 @@ const FONTS: { key: FontKey; label: string; cssVar: string }[] = [
 ];
 const PRESETS = ["Weekend update: v2 is live", "New release: faster exports for every format", "The docs are live: how Lumeo keeps one brand", "Community call this Friday"];
 const STORE = "lumeo.studio.v1";
+const CONSENT = "lumeo.consent.v1";
+
+/** How an edited layout differs from its plan: per layer, offsets as a share of the format and a scale factor. */
+function editsOf(planned: Layout, edited: Layout) {
+  const a = editables(planned);
+  return editables(edited).flatMap((e) => {
+    const o = a.find((x) => x.index === e.index);
+    if (!o) return [];
+    const d = { kind: e.kind, dx: (e.rect.x - o.rect.x) / planned.width, dy: (e.rect.y - o.rect.y) / planned.height, k: e.rect.w / o.rect.w };
+    return Math.abs(d.dx) > 1e-3 || Math.abs(d.dy) > 1e-3 || Math.abs(d.k - 1) > 1e-3 ? [d] : [];
+  });
+}
+
+/** Opt-in only: anonymous layout choices, never the logo, the colors or the sentence itself. */
+function sendEvent(payload: Record<string, unknown>) {
+  try {
+    const body = new Blob([JSON.stringify({ v: 1, ...payload })], { type: "application/json" });
+    if (!navigator.sendBeacon?.("/api/events", body)) void fetch("/api/events", { method: "POST", body, keepalive: true });
+  } catch { /* telemetry must never break the studio */ }
+}
 const POLL_MS = 3000;
 const POLL_MAX_MS = 4 * 60_000;
 
@@ -139,12 +164,16 @@ export default function Studio() {
   const [dragging, setDragging] = useState(false);
   const [access, setAccess] = useState("");
   const [jobState, setJobState] = useState<JobState | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [edited, setEdited] = useState<Layout | null>(null);
+  const [consent, setConsent] = useState(false);
   const pollRef = useRef<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   // Restore the last kit from this browser, then keep saving it.
   useEffect(() => {
     setSaved(load());
+    try { setConsent(localStorage.getItem(CONSENT) === "yes"); } catch { /* ignore */ }
     setReady(true);
     fetch("/api/compute/status").then((r) => r.json()).then((s) => setStatus({ mode: s.mode })).catch(() => setStatus(null));
     return () => { if (pollRef.current) clearTimeout(pollRef.current); };
@@ -171,15 +200,24 @@ export default function Studio() {
 
   const layouts = useMemo(() => {
     if (format.text && !parsed.value) return [];
-    return planLayouts(kit, format, format.text ? parsed.value : null, seed);
+    return rank(planLayouts(kit, format, format.text ? parsed.value : null, seed));
   }, [kit, format, parsed.value, seed]);
   const sel = layouts[Math.min(selected, Math.max(0, layouts.length - 1))];
+  // Leaving the plan (new kit, format, sentence or variation) ends an edit.
+  useEffect(() => { setEditing(false); setEdited(null); }, [sel?.id, view]);
+  const active = editing && edited ? edited : sel;
+  const onEdit = useCallback((l: Layout) => setEdited(l), []);
+  function toggleConsent(on: boolean) {
+    setConsent(on);
+    try { localStorage.setItem(CONSENT, on ? "yes" : "no"); } catch { /* ignore */ }
+  }
 
   const allFormats = useMemo(() => {
     if (view !== "all") return [];
     return FORMATS.map((f) => {
       const ls = f.text && !parsed.value ? [] : planLayouts(kit, f, f.text ? parsed.value : null, seed);
-      return { f, layout: ls.find((l) => l.pass) ?? ls[0] ?? null };
+      const ranked = rank(ls);
+      return { f, layout: ranked[0] ?? null };
     });
   }, [view, kit, parsed.value, seed]);
 
@@ -260,7 +298,16 @@ export default function Studio() {
     }
   }
 
+  async function downloadOne(l: Layout) {
+    await download(l, l.id);
+    if (consent && sel) {
+      const changes = editing && edited ? editsOf(sel, edited) : [];
+      sendEvent({ kind: "download", format: format.id, variants: layouts.map((x) => x.variant), shown: layouts.map(features), chosen: layouts.indexOf(sel), edited: changes.length > 0, edits: changes, fonts: [display, body], colors: kit.colors.length, textLength: text.length, figures: parsed.value?.figures.length ?? 0 });
+    }
+  }
+
   async function downloadAll() {
+    if (consent) sendEvent({ kind: "download-all", formats: allFormats.filter((x) => x.layout?.pass).map((x) => x.f.id), fonts: [display, body], colors: kit.colors.length, textLength: text.length });
     for (const { f, layout } of allFormats) {
       if (layout?.pass) {
         await download(layout, `${f.id}-${layout.variant}`);
@@ -363,7 +410,9 @@ export default function Studio() {
           </div>
 
           <div className="flex flex-1 items-center justify-center p-5 sm:p-8">
-            {view === "one" ? (
+            {view === "one" && editing && sel ? (
+              <Editor key={sel.id} planned={sel} kit={kit} format={format} parsed={format.text ? parsed.value : null} bg={bg} onChange={onEdit} />
+            ) : view === "one" ? (
               format.text && parsed.error ? (
                 <p className="text-sm text-muted-foreground">{parsed.error}</p>
               ) : layouts.length === 0 ? (
@@ -375,6 +424,7 @@ export default function Studio() {
                       <span className={cn("flex items-center gap-1.5 font-mono text-[10px] capitalize", sel?.id === l.id ? "text-orange-300" : "text-muted-foreground")}>
                         {l.pass ? <LuCheck className="size-3 text-emerald-400" /> : <LuX className="size-3 text-red-400" />}
                         {l.variant}
+                        {i === 0 && l.pass && <span className="ml-1 flex items-center gap-1 rounded-full bg-orange-400/15 px-1.5 py-0.5 text-[9px] tracking-wider text-orange-300 uppercase"><LuSparkles className="size-2.5" />Recommended</span>}
                       </span>
                       <span className={cn("block overflow-hidden rounded-lg transition duration-300", sel?.id === l.id ? "ring-2 ring-orange-400 ring-offset-2 ring-offset-[#0f0d0c]" : "ring-1 ring-white/10 group-hover:ring-white/30 motion-safe:group-hover:-translate-y-0.5")}>
                         <LayoutSvg layout={l} logoSrc={kit.logo.src} bg={bg} showGuides={guides} label={`${format.name} layout, ${l.variant}`} />
@@ -444,27 +494,30 @@ export default function Studio() {
             </div>
           )}
 
-          {view === "one" && sel && (
+          {view === "one" && sel && active && (
             <section className="space-y-3 rounded-2xl bg-white/[0.03] p-4 ring-1 ring-white/10">
               <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold capitalize">{sel.variant} layout</p>
-                <span className={cn("rounded-full px-2 py-0.5 font-mono text-[10px]", sel.pass ? "bg-emerald-400/10 text-emerald-300" : "bg-red-400/10 text-red-300")}>
-                  {sel.checks.filter((c) => c.pass).length}/{sel.checks.length} checks
+                <p className="text-sm font-semibold capitalize">{sel.variant} layout{editing ? " · edited" : ""}</p>
+                <span className={cn("rounded-full px-2 py-0.5 font-mono text-[10px]", active.pass ? "bg-emerald-400/10 text-emerald-300" : "bg-red-400/10 text-red-300")}>
+                  {active.checks.filter((c) => c.pass).length}/{active.checks.length} checks
                 </span>
               </div>
               <ul className="space-y-1.5 text-xs">
-                {sel.checks.map((c) => (
+                {active.checks.map((c) => (
                   <li key={c.name} className="flex gap-1.5">
                     {c.pass ? <LuCheck className="mt-0.5 size-3.5 shrink-0 text-emerald-400" /> : <LuX className="mt-0.5 size-3.5 shrink-0 text-red-400" />}
                     <span><span className="font-medium">{c.name}</span> <span className="text-muted-foreground">{c.detail}</span></span>
                   </li>
                 ))}
               </ul>
-              <Button className="h-10 w-full rounded-full" disabled={!sel.pass} onClick={() => download(sel, sel.id)}>
+              <Button className="h-10 w-full rounded-full" disabled={!active.pass} onClick={() => downloadOne(active)}>
                 <LuDownload />Download PNG
               </Button>
-              {!sel.pass && <p className="text-[11px] text-muted-foreground">Only layouts that pass every check can be downloaded.</p>}
-              {sel.pass && <p className="text-center text-[11px] text-muted-foreground">{format.width} × {format.height} px · {passing} of {layouts.length} layouts pass</p>}
+              <Button variant="secondary" className="h-9 w-full rounded-full bg-white/[0.05] ring-1 ring-white/10" onClick={() => setEditing((e) => !e)}>
+                {editing ? <><LuArrowLeft />Back to layouts</> : <><LuPenTool />Edit this layout</>}
+              </Button>
+              {!active.pass && <p className="text-[11px] text-muted-foreground">Only layouts that pass every check can be downloaded.</p>}
+              {active.pass && !editing && <p className="text-center text-[11px] text-muted-foreground">{format.width} × {format.height} px · {passing} of {layouts.length} layouts pass</p>}
             </section>
           )}
 
@@ -479,6 +532,13 @@ export default function Studio() {
           )}
 
           {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
+
+          <div className="flex items-start gap-2.5 rounded-2xl bg-white/[0.02] p-3 ring-1 ring-white/10">
+            <Checkbox id="consent" checked={consent} onCheckedChange={(v) => toggleConsent(v === true)} className="mt-0.5" />
+            <label htmlFor="consent" className="text-[11px] leading-relaxed text-muted-foreground">
+              <span className="font-medium text-foreground">Help improve Lumeo.</span> Share which layouts you keep and how you edit them. Never your logo, colors or text. <Link href="/privacy" className="underline underline-offset-2 hover:text-foreground">Privacy</Link>
+            </label>
+          </div>
         </aside>
       </div>
     </div>

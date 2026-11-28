@@ -210,13 +210,15 @@ export default function Docs() {
               <p>The reward contract is drafted and tested, not audited and not deployed. Ranges, caps, the minimum holding and the pool size are not decided; they will be published here before rewards start.</p>
             </Section>
 
-            <Section id="data" title="Data and privacy" state="Planned">
+            <Section id="data" title="Data and privacy" state="In development">
               <ul>
-                <li>A kit is private to the wallet that created it.</li>
-                <li>Outputs belong to the project that generated them.</li>
-                <li>Kits and outputs can be deleted from the studio. Deletion removes the stored files.</li>
-                <li>Uploaded logos are used only to compose that project&apos;s outputs. They are not used to train models.</li>
+                <li>The logo file never leaves the browser. The kit is saved in the browser&apos;s local storage and can be cleared there.</li>
+                <li>Outputs are drawn and downloaded in the browser and belong to whoever made them.</li>
+                <li>A background job carries only size, seed and a palette prompt: never the logo, the sentence or the kit file.</li>
+                <li><strong>Opt-in only:</strong> with &quot;Help improve Lumeo&quot; ticked, each download sends an anonymous record of the layouts shown, the one kept and any edits, to train the layout ranker. Never logos, colors or text.</li>
+                <li>No model is trained on uploaded logos.</li>
               </ul>
+              <p>Full details: <a href="/privacy" className="underline underline-offset-4">Privacy</a>.</p>
             </Section>
 
             <Section id="status" title="Status">

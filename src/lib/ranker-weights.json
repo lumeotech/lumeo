@@ -1,0 +1,5 @@
+{
+  "version": 0,
+  "note": "Hand-set starting weights (no training data yet): favour breathing room and a confident headline. Replaced by scripts/train-ranker.mjs once opt-in events exist.",
+  "weights": [0, 0.1, 0.05, 0, -0.4, -0.2, 1.2, 0, 0, 0.8, -0.3, 0]
+}

@@ -1,0 +1,67 @@
+import type { Metadata } from "next";
+import { LuBookOpen, LuHouse } from "react-icons/lu";
+import { SiteFooter, SiteHeader } from "@/components/Chrome";
+import { SITE } from "@/lib/site";
+
+export const metadata: Metadata = {
+  title: "Privacy · Lumeo",
+  description: "What Lumeo Studio keeps, what it never collects, and how the opt-in that improves the layout model works.",
+};
+
+const UPDATED = "28 November 2026";
+
+function Block({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-3 border-b border-white/10 pb-8 last:border-0">
+      <h2 className="font-heading text-2xl font-extrabold tracking-tight">{title}</h2>
+      <div className="space-y-3 text-[15.5px] leading-7 text-foreground/75 [&_li]:pl-1 [&_strong]:font-semibold [&_strong]:text-foreground [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">{children}</div>
+    </section>
+  );
+}
+
+export default function PrivacyPage() {
+  return (
+    <div className="relative">
+      <SiteHeader here="privacy" links={[{ href: "/", label: "Home", icon: LuHouse }]} cta={{ href: "/docs", label: "Docs", icon: LuBookOpen }} />
+      <main className="mx-auto max-w-3xl space-y-8 px-6 pt-16">
+        <div className="space-y-3">
+          <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">Last updated {UPDATED}</p>
+          <h1 className="font-heading text-5xl leading-[0.95] font-extrabold tracking-[-0.04em]">Privacy</h1>
+          <p className="text-lg text-muted-foreground">Lumeo Studio is built so that your brand stays on your device. This page says what that means in practice.</p>
+        </div>
+
+        <Block title="What stays on your device">
+          <ul>
+            <li><strong>Your logo file</strong> never leaves your browser. It is placed by the layout engine on your device and is not uploaded to Lumeo.</li>
+            <li><strong>Your brand kit</strong> (colors, typefaces, the last sentence you typed) is saved in your browser&apos;s local storage so it is there when you come back. Clearing your browser data removes it.</li>
+            <li><strong>Your exports</strong> are drawn and downloaded in your browser.</li>
+          </ul>
+        </Block>
+
+        <Block title="Background rendering">
+          <p>When GPU rendering is turned on, a background job is sent for each new variation. The job carries only what a renderer needs: the size, a seed and a prompt built from your palette. It never carries your logo, your sentence or your kit file.</p>
+        </Block>
+
+        <Block title="Help improve Lumeo (opt-in)">
+          <p>The studio has a box labelled <strong>Help improve Lumeo</strong>. It is off until you tick it. If you tick it, each download sends an anonymous record that we use to train the model that orders layouts:</p>
+          <ul>
+            <li>the format, which layouts were shown (as layout measurements) and which one you downloaded;</li>
+            <li>whether you edited it, and by how much each layer moved or was resized;</li>
+            <li>how many kit colors and which of the built-in typefaces you used, the length of your sentence and how many figures it held.</li>
+          </ul>
+          <p>These records <strong>never include</strong> your logo, your color values, the words you typed, your name or your wallet. They are not linked to an account. You can untick the box at any time; nothing is sent after that.</p>
+          <p>Records are kept for at most twelve months and are used only to improve Lumeo&apos;s own models. They are not sold or shared for advertising.</p>
+        </Block>
+
+        <Block title="Logos and model training">
+          <p>Lumeo does not train any model on uploaded logos. Logos belong to their owners, and a model trained on them could learn to reproduce them.</p>
+        </Block>
+
+        <Block title="Contact">
+          <p>Questions or requests about your data: {SITE.email}. Lumeo is operated by Lumeo Technology Global.</p>
+        </Block>
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}
