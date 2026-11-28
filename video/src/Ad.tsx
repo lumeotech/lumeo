@@ -11,14 +11,14 @@ import { loadFont as loadMono } from "@remotion/google-fonts/JetBrainsMono";
 export const AD_FPS = 30;
 export const AD_FRAMES = 750;
 
-const DISPLAY = loadDisplay("normal", { weights: ["700", "800"], subsets: ["latin"] }).fontFamily;
-const TEXT = loadText("normal", { weights: ["500", "600"], subsets: ["latin"] }).fontFamily;
-const MONO = loadMono("normal", { weights: ["400", "500"], subsets: ["latin"] }).fontFamily;
+export const DISPLAY = loadDisplay("normal", { weights: ["700", "800"], subsets: ["latin"] }).fontFamily;
+export const TEXT = loadText("normal", { weights: ["500", "600"], subsets: ["latin"] }).fontFamily;
+export const MONO = loadMono("normal", { weights: ["400", "500"], subsets: ["latin"] }).fontFamily;
 
-const C = { ink: "#0B0A0A", card: "#141211", cream: "#F4F1EA", muted: "#8F8A83", amber: "#FFB627", ember: "#FF6B35", rose: "#E0348C", violet: "#7B3FE4", green: "#3DDC97" };
+export const C = { ink: "#0B0A0A", card: "#141211", cream: "#F4F1EA", muted: "#8F8A83", amber: "#FFB627", ember: "#FF6B35", rose: "#E0348C", violet: "#7B3FE4", green: "#3DDC97" };
 const SUNSET = `linear-gradient(120deg, ${C.amber}, ${C.ember} 34%, ${C.rose} 68%, ${C.violet})`;
-const EASE = Easing.bezier(0.16, 1, 0.3, 1);
-const io = (f: number, a: number, b: number, from = 0, to = 1) => interpolate(f, [a, b], [from, to], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: EASE });
+export const EASE = Easing.bezier(0.16, 1, 0.3, 1);
+export const io = (f: number, a: number, b: number, from = 0, to = 1) => interpolate(f, [a, b], [from, to], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: EASE });
 
 // Scene timing (frames). Each scene overlaps the next by a short crossfade.
 const S = {
@@ -38,7 +38,7 @@ const S = {
  * the bottom. Each is a single horizontal gradient faded by an eased mask, so colors blend with no separate blobs. A
  * faint dither keeps the video encoder from banding the dark falloff. The faint dot grid matches the site.
  */
-const Backdrop: React.FC = () => {
+export const Backdrop: React.FC = () => {
   const frame = useCurrentFrame();
   const { height } = useVideoConfig();
   const d = (1 - Math.cos((frame / AD_FPS) * ((2 * Math.PI) / 12))) / 2;
@@ -80,13 +80,13 @@ const Dither: React.FC = () => {
 };
 
 /** The site's moving sunset text (text-sunset-live). */
-const sunsetText = (frame: number): React.CSSProperties => ({
+export const sunsetText = (frame: number): React.CSSProperties => ({
   backgroundImage: `linear-gradient(90deg, ${C.amber}, ${C.ember} 17%, ${C.rose} 34%, ${C.violet} 50%, ${C.rose} 66%, ${C.ember} 83%, ${C.amber})`,
   backgroundSize: "200% 100%", backgroundPosition: `${(frame * 0.5) % 200}% 50%`, WebkitBackgroundClip: "text", backgroundClip: "text", WebkitTextFillColor: "transparent", color: "transparent",
 });
 
 /** The Lumeo mark: twelve rays. `grow` draws the rays out from the centre, one after another. */
-const Burst: React.FC<{ size: number; grow?: number; color?: string; spin?: number }> = ({ size, grow = 1, color, spin = 0 }) => {
+export const Burst: React.FC<{ size: number; grow?: number; color?: string; spin?: number }> = ({ size, grow = 1, color, spin = 0 }) => {
   const id = React.useId().replace(/:/g, "");
   return (
     <svg width={size} height={size} viewBox="0 0 1024 1024" style={{ overflow: "visible", transform: `rotate(${spin}deg)` }}>
@@ -107,7 +107,7 @@ const Burst: React.FC<{ size: number; grow?: number; color?: string; spin?: numb
   );
 };
 
-const Wordmark: React.FC<{ size: number; style?: React.CSSProperties }> = ({ size, style }) => (
+export const Wordmark: React.FC<{ size: number; style?: React.CSSProperties }> = ({ size, style }) => (
   <span style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: size, letterSpacing: "-0.045em", color: C.cream, lineHeight: 1, ...style }}>lumeo</span>
 );
 

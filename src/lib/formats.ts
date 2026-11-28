@@ -41,13 +41,13 @@ export const FORMATS: Format[] = [
     width: 1080, height: 1080, safe: { top: 0.08, right: 0.08, bottom: 0.08, left: 0.08 }, maxChars: 48, text: true,
   },
   {
-    id: "dex-header", name: "DEX page header", size: "3:1", ratio: "3 / 1", frameW: "100%",
-    sample: "Lumeo · visual studio", use: "Wide header for a token page on a DEX tracker.",
+    id: "dex-header", name: "Page header", size: "3:1", ratio: "3 / 1", frameW: "100%",
+    sample: "Lumeo · visual studio", use: "Wide header for a profile, a listing page or a newsletter.",
     width: 1500, height: 500, safe: { top: 0.12, right: 0.08, bottom: 0.12, left: 0.08 }, maxChars: 32, text: true,
   },
   {
-    id: "token-logo", name: "Token logo", size: "1:1", ratio: "1 / 1", frameW: "38%",
-    sample: "Lumeo mark", use: "Square mark for token lists and trackers, exported on a solid ground.",
+    id: "token-logo", name: "Logo mark", size: "1:1", ratio: "1 / 1", frameW: "38%",
+    sample: "Lumeo mark", use: "Your mark alone, centered on a solid kit color, for avatars and app icons.",
     width: 1024, height: 1024, safe: { top: 0.16, right: 0.16, bottom: 0.16, left: 0.16 }, maxChars: 0, text: false,
   },
 ];

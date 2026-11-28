@@ -174,8 +174,8 @@ export default function Docs() {
                 ["X banner", "1500 × 500", "Profile header"],
                 ["Post image", "16:9", "Announcements in the feed"],
                 ["Square post", "1:1", "Square crops and quote cards"],
-                ["DEX page header", "3:1", "Token page on a DEX tracker"],
-                ["Token logo", "1:1", "Token lists and trackers"],
+                ["Page header", "3:1", "Profiles, listing pages and newsletters"],
+                ["Logo mark", "1:1", "Avatars and app icons"],
                 ["Short video", "16:9 and 9:16", "Planned"],
               ]} />
             </Section>
