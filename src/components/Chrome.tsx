@@ -18,6 +18,15 @@ export function Wordmark({ className, here }: { className?: string; here?: strin
   );
 }
 
+/** The X logo, linking to Lumeo's account. */
+function XLink({ className }: { className?: string }) {
+  return (
+    <a href={SITE.xUrl} target="_blank" rel="noopener noreferrer" aria-label={`Lumeo on X (${SITE.xHandle})`} className={cn("grid size-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground", className)}>
+      <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" /></svg>
+    </a>
+  );
+}
+
 type NavLink = { href: string; label: string };
 
 /** Floating island navbar (after Watermelon UI navigation-5), with a sheet menu on small screens. */
@@ -32,10 +41,13 @@ export function SiteHeader({ here, links, cta }: { here?: string; links: NavLink
               <Link href={l.href}>{l.label}</Link>
             </Button>
           ))}
+          <XLink />
           <Button size="sm" className="ml-1 rounded-full px-4" asChild>
             <Link href={cta.href}>{cta.label}</Link>
           </Button>
         </nav>
+        <div className="flex items-center gap-1 md:hidden">
+        <XLink />
         <Sheet>
           <SheetTrigger asChild>
             <Button variant="ghost" size="icon" className="rounded-full md:hidden" aria-label="Open menu">
@@ -58,6 +70,7 @@ export function SiteHeader({ here, links, cta }: { here?: string; links: NavLink
             </nav>
           </SheetContent>
         </Sheet>
+        </div>
       </div>
     </header>
   );
@@ -68,7 +81,7 @@ export function SiteFooter() {
   const cols: { title: string; items: { href?: string; label: string }[] }[] = [
     { title: "Product", items: [{ href: "/#how", label: "How it works" }, { href: "/#formats", label: "Formats" }, { href: "/#status", label: "Status" }] },
     { title: "Docs", items: [{ href: "/docs#overview", label: "Overview" }, { href: "/docs#pipeline", label: "Generation pipeline" }, { href: "/docs#credits", label: "Credits and $LUMEO" }] },
-    { title: "Contact", items: [{ label: `X: ${SITE.xHandle}` }, { label: `Contact: ${SITE.email}` }] },
+    { title: "Contact", items: [{ href: SITE.xUrl, label: `X: ${SITE.xHandle}` }, { label: `Contact: ${SITE.email}` }] },
   ];
   return (
     <footer className="mt-24 overflow-hidden bg-gradient-to-b from-transparent to-white/[0.03]">
@@ -85,7 +98,9 @@ export function SiteFooter() {
                 <ul className="space-y-2 text-sm">
                   {c.items.map((it) => (
                     <li key={it.label}>
-                      {it.href ? <Link href={it.href} className="text-foreground/80 transition-colors hover:text-foreground">{it.label}</Link> : <span className="text-foreground/80">{it.label}</span>}
+                      {it.href?.startsWith("http") ? (
+                        <a href={it.href} target="_blank" rel="noopener noreferrer" className="text-foreground/80 transition-colors hover:text-foreground">{it.label}</a>
+                      ) : it.href ? <Link href={it.href} className="text-foreground/80 transition-colors hover:text-foreground">{it.label}</Link> : <span className="text-foreground/80">{it.label}</span>}
                     </li>
                   ))}
                 </ul>

@@ -8,7 +8,8 @@ export const SITE = {
   ticker: "$LUMEO",
   launchpad: "Pons",
   contractAddress: (process.env.NEXT_PUBLIC_LUMEO_CA ?? "").trim() || null,
-  xHandle: "[YOUR X HANDLE]",
+  xHandle: "@lumeotechnology",
+  xUrl: "https://x.com/lumeotechnology",
   email: "[YOUR EMAIL]",
 };
 
