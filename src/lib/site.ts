@@ -4,6 +4,7 @@
  */
 export const SITE = {
   name: "Lumeo",
+  url: "https://lumeo.technology",
   ticker: "$LUMEO",
   launchpad: "Pons",
   contractAddress: (process.env.NEXT_PUBLIC_LUMEO_CA ?? "").trim() || null,

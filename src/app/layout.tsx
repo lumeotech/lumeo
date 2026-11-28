@@ -3,6 +3,7 @@ import { Bricolage_Grotesque, Instrument_Sans, JetBrains_Mono } from "next/font/
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import SpotlightTracker from "@/components/motion/SpotlightTracker";
+import { SITE } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import "./globals.css";
 
@@ -12,6 +13,7 @@ const text = Instrument_Sans({ subsets: ["latin"], weight: ["400", "500", "600"]
 const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-jetbrains", display: "swap" });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE.url),
   title: "Lumeo",
   description: "Lumeo is a visual studio for token projects. Set your brand once and every visual comes out on-brand.",
   icons: { icon: { url: "/lumeo-icon.svg", type: "image/svg+xml" } },
