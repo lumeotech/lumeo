@@ -1,4 +1,4 @@
-// Builds the 1500x500 X banner page: headline left, a five-step denoise strip right (idle GPU render -> verified).
+// Builds the 1500x500 X banner page: headline left, a five-step denoise strip right (GPU render -> verified).
 const fs = require("fs");
 const [iconPath, out] = process.argv.slice(2);
 const lines = fs.readFileSync(iconPath, "utf8").match(/<g stroke[\s\S]*?<\/g>/)[0].replace('stroke="url(#g)"', 'stroke="#F4F1EA"');
@@ -43,13 +43,13 @@ h1 span{background:linear-gradient(90deg,#FFB627,#FF6B35 34%,#E0348C 68%,#7B3FE4
 .cap.ok{fill:#3DDC97;font-weight:500}
 .head{font:500 13px 'JetBrains Mono',monospace;fill:#6F6A63;letter-spacing:.16em}
 </style></head><body><div class="dots"></div>
-<div class="copy"><div class="label">On-brand visuals, rendered on idle GPUs</div><h1>One brand.<br><span>Every visual.</span></h1></div>
+<div class="copy"><div class="label">On-brand visuals, rendered on shared GPUs</div><h1>One brand.<br><span>Every visual.</span></h1></div>
 <svg class="strip" width="${stripW + 16}" height="${T + 92}" viewBox="0 -44 ${stripW + 16} ${T + 92}" overflow="visible">
   <defs>
     <linearGradient id="sun" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFB627"/><stop offset=".34" stop-color="#FF6B35"/><stop offset=".68" stop-color="#E0348C"/><stop offset="1" stop-color="#7B3FE4"/></linearGradient>
     <filter id="n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="7"/><feColorMatrix values="1.6 0 0 0 -0.3  0 1.6 0 0 -0.3  0 0 1.6 0 -0.3  0 0 0 0 1"/></filter>
   </defs>
-  <text x="0" y="-26" class="head">IDLE GPU · DENOISE → BRAND CHECK</text>
+  <text x="0" y="-26" class="head">GPU · DENOISE → BRAND CHECK</text>
   <line x1="${T}" y1="${T / 2}" x2="${stripW - T}" y2="${T / 2}" stroke="rgba(255,255,255,0.08)"/>
   ${tiles}
 </svg>

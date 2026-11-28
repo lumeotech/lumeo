@@ -72,7 +72,7 @@ function horizon() {
     ${reflect}
   </svg>
   <div style="position:absolute;left:92px;top:104px;width:250px;height:89px">${wordmark}</div>
-  <div class="mono" style="position:absolute;left:134px;top:198px;font-size:14px;letter-spacing:.14em;color:#A29D95">ON-BRAND VISUALS, RENDERED ON IDLE GPUS</div>`);
+  <div class="mono" style="position:absolute;left:134px;top:198px;font-size:14px;letter-spacing:.14em;color:#A29D95">ON-BRAND VISUALS, RENDERED ON SHARED GPUS</div>`);
 }
 
 // J. Prompt: one line in, the job's progress out.
@@ -80,7 +80,7 @@ function prompt() {
   const rows = [
     { t: "brand kit loaded", done: true },
     { t: "layout planned · x-banner 3:1", done: true },
-    { t: "rendering on an idle GPU · step 16/25", done: false },
+    { t: "rendering on a GPU · step 16/25", done: false },
   ];
   const list = rows.map((r, i) => `<g transform="translate(28,${150 + i * 34})">
       ${r.done ? tick(9, -5) : `<circle cx="9" cy="-5" r="8" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="2"/><path d="M9 -13 A8 8 0 0 1 17 -5" fill="none" stroke="#FF6B35" stroke-width="2" stroke-linecap="round"/>`}
