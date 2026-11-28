@@ -67,3 +67,34 @@ export function acceptOps(ops: EditOp[]): EditOp[] {
     return o.align !== null;
   });
 }
+
+export const ROLES = ["ground", "accent", "text", "extra"] as const;
+
+export const AssistSchema = z.object({
+  reply: z.string().describe("Two short sentences at most, addressed to the designer"),
+  score: z.number().nullable().describe("Review only: 0-100 for how strong and on-brand the visual is, or null"),
+  suggestions: z.array(z.object({
+    title: z.string().describe("A short imperative, e.g. 'Give the headline more room'"),
+    why: z.string().describe("One sentence on why it helps"),
+    ops: z.array(EditSchema.shape.ops.element).describe("Layout operations, or an empty list"),
+    headline: z.string().nullable().describe("A rewritten headline, or null to keep it"),
+    support: z.string().nullable().describe("A rewritten supporting line, or null to keep it"),
+    headlineColor: z.enum(ROLES).nullable().describe("A kit color role for the headline, or null to keep it"),
+  })),
+});
+export type Assist = z.infer<typeof AssistSchema>;
+export type Suggestion = Assist["suggestions"][number];
+
+/** Keeps suggestions whose rewrites keep the figures and fit the format, and whose operations are in bounds. */
+export function acceptSuggestions(source: string, f: Format, ss: Suggestion[], roles: readonly string[]): Suggestion[] {
+  return ss.slice(0, 4).flatMap((s) => {
+    const headline = s.headline?.trim().replace(/[.:]$/, "") || null;
+    const support = s.support?.trim() || null;
+    if (headline && (headline.length > f.maxChars || !keepsFigures(source, headline))) return [];
+    if (support && (support.length > 120 || !keepsFigures(source, support))) return [];
+    const headlineColor = s.headlineColor && roles.includes(s.headlineColor) ? s.headlineColor : null;
+    const ops = acceptOps(s.ops);
+    if (!ops.length && !headline && !support && !headlineColor) return [];
+    return [{ ...s, headline, support, headlineColor, ops }];
+  });
+}

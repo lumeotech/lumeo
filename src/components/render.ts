@@ -82,6 +82,7 @@ export async function layoutToPng(l: Layout, logoSrc: string, bg: Background): P
 
   const logo = await loadImage(logoSrc);
   for (const layer of l.layers) {
+    if ("hidden" in layer && layer.hidden) continue;
     if (layer.type === "fill" || layer.type === "gradient") paint(layer);
     else if (layer.type === "logo") ctx.drawImage(logo, layer.rect.x, layer.rect.y, layer.rect.w, layer.rect.h);
     else if (layer.type === "text") {

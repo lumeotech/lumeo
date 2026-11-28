@@ -58,3 +58,15 @@ test("logo colors: dominant clusters and a readable starting kit", async () => {
   assert.equal(kit.length, 3);
   assert.ok(contrast(kit[2], kit[0]) >= 4.5);
 });
+
+test("assistant suggestions: rewrites keep numbers and fit, colors must be kit roles", async () => {
+  const { acceptSuggestions } = await import("../src/lib/ai-guard.ts");
+  const base = { why: "x", ops: [], headline: null, support: null, headlineColor: null };
+  const out = acceptSuggestions(src, f, [
+    { ...base, title: "ok", headline: "Version 2.0, 40% faster" },
+    { ...base, title: "bad number", headline: "Version 3.0 is out" },
+    { ...base, title: "color", headlineColor: "accent" },
+    { ...base, title: "empty" },
+  ], ["ground", "accent", "text"]);
+  assert.deepEqual(out.map((s) => s.title), ["ok", "color"]);
+});

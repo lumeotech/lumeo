@@ -45,6 +45,7 @@ export default function LayoutSvg({ layout: l, logoSrc, bg, showGuides = false, 
       <defs>{all.map((x, i) => x.type === "gradient" && <Grad key={i} x={x} id={gid(i)} />)}</defs>
       {back === "image" && <image href={bg.imageUrl!} x={0} y={0} width={l.width} height={l.height} preserveAspectRatio="xMidYMid slice" />}
       {all.map((layer, i) => {
+        if ("hidden" in layer && layer.hidden) return null;
         if (layer.type === "fill" || layer.type === "gradient") return <Paint key={i} x={layer} id={gid(i)} />;
         if (layer.type === "logo") {
           const r = layer.rect;

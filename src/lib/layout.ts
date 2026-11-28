@@ -30,10 +30,10 @@ export type TextBlock = {
 export type GradientLayer = { type: "gradient"; rect: Rect; color: string; dir: "x" | "y" | "r"; stops: [number, number][] };
 export type Layer =
   | { type: "background" }
-  | { type: "fill"; shape: "rect" | "circle"; rect: Rect; color: string; opacity: number; radius: number }
+  | { type: "fill"; shape: "rect" | "circle"; rect: Rect; color: string; opacity: number; radius: number; user?: boolean; hidden?: boolean }
   | GradientLayer
   | { type: "logo"; rect: Rect }
-  | { type: "text"; block: TextBlock };
+  | { type: "text"; block: TextBlock; hidden?: boolean };
 export type Check = { name: string; pass: boolean; detail: string; onFail: "discard" | "re-plan" | "scrim" };
 export type Variant = "stack" | "center" | "panel" | "mark";
 export type Layout = {

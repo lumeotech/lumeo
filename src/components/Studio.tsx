@@ -20,7 +20,7 @@ import { planLayouts, type Layout } from "@/lib/layout";
 import { features, rank } from "@/lib/ranker";
 import { MAX_TEXT, parseAnnouncement, type Parsed } from "@/lib/parse";
 import { cn } from "@/lib/utils";
-import Editor from "./Editor";
+import Workspace from "./Workspace";
 import LayoutSvg from "./LayoutSvg";
 import { layoutToPng } from "./render";
 
@@ -216,7 +216,7 @@ export default function Studio() {
   const sel = layouts[Math.min(selected, Math.max(0, layouts.length - 1))];
   // Leaving the plan (new kit, format, sentence or variation) ends an edit.
   useEffect(() => { setEditing(false); setEdited(null); }, [sel?.id, view]);
-  const active = editing && edited ? edited : sel;
+  const active = edited ?? sel;
   // After an AI direction is applied, select the layout variant the art director asked for.
   useEffect(() => {
     if (!wantVariant) return;
@@ -353,7 +353,7 @@ export default function Studio() {
   async function downloadOne(l: Layout) {
     await download(l, l.id);
     if (consent && sel) {
-      const changes = editing && edited ? editsOf(sel, edited) : [];
+      const changes = edited ? editsOf(sel, edited) : [];
       sendEvent({ kind: "download", format: format.id, variants: layouts.map((x) => x.variant), shown: layouts.map(features), chosen: layouts.indexOf(sel), edited: changes.length > 0, edits: changes, fonts: [display, body], colors: kit.colors.length, textLength: text.length, figures: parsed.value?.figures.length ?? 0 });
     }
   }
@@ -380,6 +380,11 @@ export default function Studio() {
   const tooLong = format.text && text.length > format.maxChars;
 
   return (
+    <>
+    {editing && sel && (
+      <Workspace key={sel.id} planned={sel} initial={edited ?? undefined} kit={kit} format={format} parsed={format.text ? parsed.value : null} bg={bg} source={text} ai={aiOn}
+        onClose={() => setEditing(false)} onChange={onEdit} onDownload={(l) => void downloadOne(l)} />
+    )}
     <div className="overflow-hidden rounded-3xl bg-card shadow-[0_40px_120px_-50px_rgba(255,107,53,0.35)] ring-1 ring-white/10">
       <div className="grid lg:grid-cols-[300px_minmax(0,1fr)_320px]">
         {/* 1. brand kit */}
@@ -472,9 +477,7 @@ export default function Studio() {
           </div>
 
           <div className="flex flex-1 items-start justify-center p-5 sm:p-8">
-            {view === "one" && editing && sel ? (
-              <Editor key={sel.id} planned={sel} kit={kit} format={format} parsed={format.text ? parsed.value : null} bg={bg} onChange={onEdit} ai={aiOn} />
-            ) : view === "one" ? (
+            {view === "one" ? (
               format.text && parsed.error ? (
                 <p className="text-sm text-muted-foreground">{parsed.error}</p>
               ) : layouts.length === 0 ? (
@@ -592,7 +595,7 @@ export default function Studio() {
           {view === "one" && sel && active && (
             <section className="space-y-3 rounded-2xl bg-white/[0.03] p-4 ring-1 ring-white/10">
               <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold capitalize">{sel.variant} layout{editing ? " · edited" : ""}</p>
+                <p className="text-sm font-semibold capitalize">{sel.variant} layout{edited ? " · edited" : ""}</p>
                 <span className={cn("rounded-full px-2 py-0.5 font-mono text-[10px]", active.pass ? "bg-emerald-400/10 text-emerald-300" : "bg-red-400/10 text-red-300")}>
                   {active.checks.filter((c) => c.pass).length}/{active.checks.length} checks
                 </span>
@@ -608,11 +611,12 @@ export default function Studio() {
               <Button className="h-10 w-full rounded-full" disabled={!active.pass} onClick={() => downloadOne(active)}>
                 <LuDownload />Download PNG
               </Button>
-              <Button variant="secondary" className="h-9 w-full rounded-full bg-white/[0.05] ring-1 ring-white/10" onClick={() => { setEditing((e) => !e); requestAnimationFrame(() => document.getElementById("studio-canvas")?.scrollIntoView({ block: "start", behavior: "smooth" })); }}>
-                {editing ? <><LuArrowLeft />Back to layouts</> : <><LuPenTool />Edit this layout</>}
+              <Button variant="secondary" className="h-9 w-full rounded-full bg-white/[0.05] ring-1 ring-white/10" onClick={() => setEditing(true)}>
+                <LuPenTool />{edited ? "Continue editing" : "Open in editor"}
               </Button>
               {!active.pass && <p className="text-[11px] text-muted-foreground">Only layouts that pass every check can be downloaded.</p>}
-              {active.pass && !editing && <p className="text-center text-[11px] text-muted-foreground">{format.width} × {format.height} px · {passing} of {layouts.length} layouts pass</p>}
+              {edited && <button type="button" onClick={() => setEdited(null)} className="flex w-full items-center justify-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground"><LuArrowLeft className="size-3" />Discard edits</button>}
+              {active.pass && !edited && <p className="text-center text-[11px] text-muted-foreground">{format.width} × {format.height} px · {passing} of {layouts.length} layouts pass</p>}
             </section>
           )}
 
@@ -637,5 +641,6 @@ export default function Studio() {
         </aside>
       </div>
     </div>
+    </>
   );
 }

@@ -1,7 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { BriefSchema, EditSchema, type Brief, type EditPlan } from "./ai-guard";
+import { AssistSchema, BriefSchema, EditSchema, type Assist, type Brief, type EditPlan } from "./ai-guard";
 
 /**
  * Server-side calls to Claude for the studio's AI features. The key comes from the environment (ANTHROPIC_API_KEY)
@@ -69,4 +69,31 @@ export type LayoutSummary = { format: string; width: number; height: number; saf
 export async function editPlan(instruction: string, layout: LayoutSummary): Promise<EditPlan> {
   const user = `Layout: ${JSON.stringify(layout)}\nInstruction: ${instruction}`;
   return ask<EditPlan>(EDIT_SYSTEM, user, EditSchema);
+}
+
+const ASSIST_SYSTEM = [
+  "You are the design assistant inside Lumeo's canvas editor, working on one social visual for a brand.",
+  "You see the frame, the safe area, where each layer sits, the brand checks with their results, and the words on the canvas.",
+  "Each suggestion may combine: layout operations (move, scale, align for logo, headline, support), a rewritten headline or supporting line, and a kit color role for the headline (ground, accent, text, extra).",
+  "Rules:",
+  "- Colors other than kit roles, typefaces and the logo file are locked. Never suggest changing them.",
+  "- Keep every number, version, date, amount and ticker exactly as written. Never invent one.",
+  "- Rewrites: plain, confident English. No emoji, no hashtags, no exclamation marks. Respect the headline limit.",
+  "- Fix failing checks first, then hierarchy, breathing room and balance.",
+  "- When reviewing: give an honest score from 0 to 100 and up to four concrete suggestions, best first.",
+  "- When asked to do something: return one suggestion that does it; if it is impossible, return none and say why in reply.",
+  "Operations: move dx/dy are shares of the frame (0.1 = a tenth); scale k is 0.5 to 2; align snaps to the safe area.",
+].join("\n");
+
+export type AssistInput = { intent: "review" | "ask"; instruction?: string; layout: LayoutSummary; checks: { name: string; pass: boolean; detail: string }[]; copy: { headline: string; support: string | null }; maxChars: number; roles: string[] };
+
+export async function assist(input: AssistInput): Promise<Assist> {
+  const user = [
+    input.intent === "review" ? "Review this visual." : "Request: " + input.instruction,
+    "Headline limit: " + input.maxChars + " characters. Kit color roles available: " + input.roles.join(", ") + ".",
+    "Words on the canvas: " + JSON.stringify(input.copy),
+    "Brand checks: " + JSON.stringify(input.checks),
+    "Layout: " + JSON.stringify(input.layout),
+  ].join("\n");
+  return ask<Assist>(ASSIST_SYSTEM, user, AssistSchema);
 }
