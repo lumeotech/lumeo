@@ -10,10 +10,8 @@ import { cn } from "@/lib/utils";
 
 export function Wordmark({ className, here }: { className?: string; here?: string }) {
   return (
-    <Link href="/" className={cn("group flex items-center gap-2.5 text-foreground", className)} aria-label="Lumeo home">
-      <span className="grid size-9 place-items-center rounded-xl bg-card shadow-sm ring-1 ring-white/10 transition duration-300 group-hover:shadow-[0_0_24px_-6px_rgba(255,107,53,0.6)] group-hover:ring-orange-400/40">
-        <img src="/lumeo-icon.svg" alt="" className="size-6 transition-transform duration-500 motion-safe:group-hover:rotate-90" />
-      </span>
+    <Link href="/" className={cn("group flex items-center gap-2 text-foreground", className)} aria-label="Lumeo home">
+      <img src="/lumeo-icon.svg" alt="" className="size-7 transition duration-500 group-hover:drop-shadow-[0_0_10px_rgba(255,107,53,0.6)] motion-safe:group-hover:rotate-90" />
       <span className="font-heading text-[22px] font-extrabold tracking-[-0.04em]">lumeo</span>
       {here && <span className="hidden font-mono text-xs text-muted-foreground sm:inline">/ {here}</span>}
     </Link>

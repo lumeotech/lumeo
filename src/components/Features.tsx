@@ -1,0 +1,224 @@
+import type { ReactNode } from "react";
+import type { IconType } from "react-icons";
+import {
+  LuActivity, LuClock, LuCpu, LuFrame, LuHammer, LuImage, LuLayoutTemplate, LuLock, LuPaintbrush, LuPalette, LuRocket,
+  LuShuffle, LuSparkles, LuTextCursorInput, LuType, LuWorkflow, LuCheck, LuLayoutGrid,
+} from "react-icons/lu";
+import { IconChip } from "@/components/IconChip";
+import { Reveal } from "@/components/motion/Reveal";
+import { cn } from "@/lib/utils";
+
+/**
+ * The feature sections of the landing page: how it works (three steps, each with a small live-looking preview), what
+ * the kit locks versus what changes per post, and the roadmap. Server components; hover states are pure CSS.
+ */
+
+export function SectionHead({ eyebrow, title, lede, center, icon: Icon }: { eyebrow: string; title: ReactNode; lede?: string; center?: boolean; icon?: IconType }) {
+  return (
+    <Reveal className={center ? "mx-auto max-w-2xl text-center" : "max-w-2xl"}>
+      <p className={cn("flex items-center gap-2 font-mono text-xs tracking-wider text-muted-foreground uppercase", center && "justify-center")}>
+        {Icon && <Icon aria-hidden="true" className="size-3.5 text-orange-300" />}
+        {eyebrow}
+      </p>
+      <h2 className="mt-3 font-heading text-4xl leading-[0.98] font-extrabold tracking-[-0.035em] sm:text-5xl">{title}</h2>
+      {lede && <p className="mt-4 text-lg text-muted-foreground">{lede}</p>}
+    </Reveal>
+  );
+}
+
+const SUNSET = "bg-[linear-gradient(120deg,#ffb627,#ff6b35_34%,#e0348c_68%,#7b3fe4)]";
+const stage = "relative h-44 overflow-hidden rounded-2xl bg-[#0f0d0c] bg-[radial-gradient(rgb(244_241_234/7%)_1px,transparent_1px)] bg-[length:14px_14px] ring-1 ring-white/[0.06]";
+
+/* ---------- how it works ---------- */
+
+function KitPreview() {
+  const colors = ["#0B0A0A", "#FF6B35", "#F4F1EA", "#7B3FE4"];
+  return (
+    <div className={cn(stage, "grid place-items-center")}>
+      <div className="flex items-center gap-4">
+        <span className="grid size-16 place-items-center rounded-2xl bg-[#141211] ring-1 ring-white/10 transition duration-500 motion-safe:group-hover:-rotate-6">
+          <img src="/lumeo-icon.svg" alt="" className="size-10" />
+        </span>
+        <div className="space-y-3">
+          <div className="flex -space-x-2 transition-all duration-500 group-hover:space-x-1">
+            {colors.map((c) => <span key={c} className="size-7 rounded-full ring-2 ring-[#0f0d0c]" style={{ background: c }} />)}
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="font-heading text-3xl leading-none font-extrabold tracking-tight">Aa</span>
+            <span className="font-mono text-[10px] text-muted-foreground">Bricolage · Instrument</span>
+          </div>
+        </div>
+      </div>
+      <span className="absolute top-3 right-3 flex items-center gap-1 rounded-full bg-emerald-400/10 px-2 py-0.5 font-mono text-[10px] text-emerald-300"><LuLock aria-hidden="true" className="size-3" />kit saved</span>
+    </div>
+  );
+}
+
+function FormatPreview() {
+  return (
+    <div className={cn(stage, "grid place-items-center")}>
+      <div className="relative h-28 w-56">
+        <span className={cn("absolute top-0 left-0 h-12 w-36 rounded-lg shadow-lg ring-1 ring-white/20 transition duration-500 motion-safe:group-hover:-translate-x-3 motion-safe:group-hover:-rotate-6", SUNSET)} />
+        <span className={cn("absolute top-5 left-16 h-[72px] w-32 rounded-lg shadow-lg ring-1 ring-white/20 transition duration-500 motion-safe:group-hover:translate-y-1", SUNSET)} />
+        <span className="absolute top-12 right-0 grid size-16 place-items-center rounded-lg bg-[#141211] shadow-lg ring-1 ring-white/20 transition duration-500 motion-safe:group-hover:translate-x-3 motion-safe:group-hover:rotate-6">
+          <img src="/lumeo-icon.svg" alt="" className="size-9" />
+        </span>
+        <span className="absolute top-6 left-[72px] h-[60px] w-[116px] rounded-md border border-dashed border-white/70" />
+      </div>
+      <span className="absolute bottom-3 left-3 font-mono text-[10px] text-muted-foreground">3:1 · 16:9 · 1:1</span>
+    </div>
+  );
+}
+
+function SentencePreview() {
+  return (
+    <div className={cn(stage, "flex flex-col justify-center gap-4 px-5")}>
+      <div className="flex items-center gap-2 rounded-xl bg-[#141211] px-3 py-2.5 ring-1 ring-white/10 transition duration-300 group-hover:ring-orange-400/40">
+        <LuTextCursorInput aria-hidden="true" className="size-4 shrink-0 text-orange-300" />
+        <span className="truncate text-sm">Weekend update: v2 is live</span>
+        <span aria-hidden="true" className="h-4 w-0.5 shrink-0 bg-orange-400 motion-safe:animate-pulse" />
+      </div>
+      <div className="flex gap-2">
+        {[0, 1, 2].map((i) => (
+          <span key={i} className={cn("relative h-12 flex-1 rounded-lg ring-1 ring-white/15 transition duration-500 motion-safe:group-hover:-translate-y-1", SUNSET)} style={{ transitionDelay: `${i * 60}ms` }}>
+            <span className="absolute -top-1.5 -right-1.5 grid size-4 place-items-center rounded-full bg-emerald-400 text-[#0b0a0a]"><LuCheck aria-hidden="true" className="size-3" /></span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const STEPS = [
+  { n: "01", icon: LuPalette, tag: "Once per project", title: "Build your brand kit", body: "Upload the logo as SVG or PNG. Choose up to four colors and one or two typefaces.", preview: KitPreview },
+  { n: "02", icon: LuLayoutTemplate, tag: "Per placement", title: "Pick a format", body: "Lumeo sets the size, the safe area and the text limits for where the visual is going.", preview: FormatPreview },
+  { n: "03", icon: LuType, tag: "Every post", title: "Write one sentence", body: "Type what you are announcing. Get several layouts in your brand, ready to download.", preview: SentencePreview },
+];
+
+export function HowItWorks() {
+  return (
+    <section id="how" className="mx-auto max-w-6xl scroll-mt-24 px-6 pt-24">
+      <SectionHead eyebrow="How it works" title="Three steps, one brand." lede="Set the brand once. After that, every post is one sentence." center icon={LuWorkflow} />
+      <ol className="relative mt-14 grid gap-5 md:grid-cols-3">
+        <span aria-hidden="true" className="absolute top-4 right-[16%] left-[16%] hidden h-px bg-gradient-to-r from-orange-400/0 via-orange-400/40 to-violet-500/0 md:block" />
+        {STEPS.map((s, i) => (
+          <Reveal as="li" key={s.n} delay={i * 0.1} className="group relative flex flex-col items-center">
+            <span className="relative z-10 mb-4 grid h-8 place-items-center rounded-full bg-[#141211] px-3 font-mono text-xs text-muted-foreground ring-1 ring-white/10 transition duration-300 group-hover:text-orange-300 group-hover:ring-orange-400/50">
+              Step {s.n}
+            </span>
+            <div className="spot lift w-full flex-1 rounded-3xl bg-gradient-to-b from-white/[0.07] to-white/[0.02] p-3 ring-1 ring-white/10">
+              <s.preview />
+              <div className="px-3 pt-5 pb-4">
+                <div className="flex items-center gap-3">
+                  <IconChip icon={s.icon} size="sm" />
+                  <span className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase">{s.tag}</span>
+                </div>
+                <h3 className="mt-4 font-heading text-2xl font-extrabold tracking-tight">{s.title}</h3>
+                <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{s.body}</p>
+              </div>
+            </div>
+          </Reveal>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/* ---------- brand lock ---------- */
+
+const LOCKED: { icon: IconType; title: string; note: string }[] = [
+  { icon: LuImage, title: "Logo file", note: "Your file, its proportions and clear space" },
+  { icon: LuPalette, title: "Exact colors", note: "Hex values straight from the kit" },
+  { icon: LuType, title: "Typography", note: "Typeface, weights and casing" },
+  { icon: LuFrame, title: "Format frame", note: "Size and safe area of the placement" },
+];
+const CHANGING: { icon: IconType; title: string; note: string }[] = [
+  { icon: LuTextCursorInput, title: "Your words", note: "The headline and numbers you typed" },
+  { icon: LuLayoutGrid, title: "Layout", note: "Composition, picked from several variants" },
+  { icon: LuSparkles, title: "Background", note: "A generated scene in your palette" },
+  { icon: LuPaintbrush, title: "Lead color", note: "Which kit color takes the lead" },
+];
+
+function LockColumn({ title, badge, tone, icon, items }: { title: string; badge: string; tone: "lock" | "change"; icon: IconType; items: typeof LOCKED }) {
+  const lock = tone === "lock";
+  return (
+    <div className={cn("spot group lift h-full rounded-3xl p-6 ring-1 ring-white/10 sm:p-8", lock ? "bg-gradient-to-b from-emerald-400/[0.07] to-white/[0.02]" : "bg-gradient-to-b from-orange-400/[0.08] to-white/[0.02]")}>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <IconChip icon={icon} size="sm" className={lock ? "text-emerald-300" : "text-orange-300"} />
+          <h3 className="font-heading text-xl font-extrabold tracking-tight">{title}</h3>
+        </div>
+        <span className={cn("rounded-full px-2.5 py-1 font-mono text-[10px] tracking-wider uppercase", lock ? "bg-emerald-400/10 text-emerald-300" : "bg-orange-400/10 text-orange-300")}>{badge}</span>
+      </div>
+      <ul className="mt-6 grid gap-2">
+        {items.map((it) => (
+          <li key={it.title} className="group/row flex items-center gap-4 rounded-2xl bg-white/[0.03] p-3 ring-1 ring-white/[0.06] transition duration-200 hover:bg-white/[0.06] hover:ring-white/15">
+            <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl ring-1 transition duration-300 motion-safe:group-hover/row:scale-110", lock ? "bg-emerald-400/10 text-emerald-300 ring-emerald-400/20" : "bg-orange-400/10 text-orange-300 ring-orange-400/20")}>
+              <it.icon aria-hidden="true" className="size-5" />
+            </span>
+            <span>
+              <span className="block font-semibold">{it.title}</span>
+              <span className="block text-sm text-muted-foreground">{it.note}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function BrandLock() {
+  return (
+    <section className="mx-auto max-w-6xl px-6 pt-24">
+      <SectionHead icon={LuLock} eyebrow="Brand lock" title="The model never draws your logo." lede="Logo, color and type are placed by the layout engine from the kit you saved. They are not generated, so they cannot drift." />
+      <div className="mt-10 grid gap-4 md:grid-cols-2">
+        <Reveal className="h-full"><LockColumn title="Locked by your kit" badge="Never generated" tone="lock" icon={LuLock} items={LOCKED} /></Reveal>
+        <Reveal delay={0.1} className="h-full"><LockColumn title="Changes every post" badge="Per post" tone="change" icon={LuShuffle} items={CHANGING} /></Reveal>
+      </div>
+    </section>
+  );
+}
+
+/* ---------- roadmap ---------- */
+
+const ROADMAP: { stage: string; tone: "now" | "next" | "later"; icon: IconType; items: { icon: IconType; title: string; body: string }[] }[] = [
+  {
+    stage: "Building now", tone: "now", icon: LuHammer, items: [
+      { icon: LuPalette, title: "Brand kit and static images", body: "Kit editor, built-in formats, PNG download." },
+      { icon: LuCpu, title: "Background renders", body: "Async jobs with results back by signed webhook. Mock backgrounds until it is connected." },
+    ],
+  },
+  { stage: "Planned next", tone: "next", icon: LuClock, items: [{ icon: LuSparkles, title: "Short announcement video", body: "The same kit applied to clips of a few seconds." }] },
+  { stage: "Planned later", tone: "later", icon: LuRocket, items: [{ icon: LuWorkflow, title: "API and ready-made kits", body: "One endpoint for your own tools and bots, plus kits for communities that post every day." }] },
+];
+
+export function Roadmap() {
+  return (
+    <section id="status" className="mx-auto max-w-6xl scroll-mt-24 px-6 pt-24">
+      <SectionHead icon={LuActivity} eyebrow="Status" title="Where Lumeo stands" lede="Nothing on this list is live yet. This page changes as each part ships." />
+      <div className="relative mt-12 grid gap-8 md:grid-cols-3 md:gap-5">
+        <span aria-hidden="true" className="absolute top-[15px] right-0 left-0 hidden h-px bg-gradient-to-r from-amber-400/60 via-white/15 to-white/5 md:block" />
+        {ROADMAP.map((col, i) => (
+          <Reveal key={col.stage} delay={i * 0.1} className="relative">
+            <div className="relative z-10 flex w-fit items-center gap-3 bg-background pr-3">
+              <span className="relative grid size-8 place-items-center rounded-full bg-[#141211] ring-1 ring-white/10">
+                {col.tone === "now" && <span aria-hidden="true" className="absolute inset-0 rounded-full ring-1 ring-amber-400/50 motion-safe:animate-ping" />}
+                <col.icon aria-hidden="true" className={cn("size-4", col.tone === "now" ? "text-amber-300" : "text-muted-foreground")} />
+              </span>
+              <span className={cn("font-mono text-xs tracking-wider uppercase", col.tone === "now" ? "text-amber-300" : "text-muted-foreground")}>{col.stage}</span>
+            </div>
+            <ul className="mt-5 grid gap-3">
+              {col.items.map((it) => (
+                <li key={it.title} className={cn("group lift rounded-2xl p-5 ring-1", col.tone === "now" ? "bg-gradient-to-b from-amber-400/[0.08] to-white/[0.02] ring-amber-400/20" : "bg-gradient-to-b from-white/[0.06] to-white/[0.02] ring-white/10")}>
+                  <IconChip icon={it.icon} size="sm" />
+                  <p className="mt-4 font-semibold">{it.title}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{it.body}</p>
+                </li>
+              ))}
+            </ul>
+          </Reveal>
+        ))}
+      </div>
+    </section>
+  );
+}
