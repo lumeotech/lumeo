@@ -2,7 +2,7 @@ import React from "react";
 import { AbsoluteFill, Sequence, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { Backdrop, C, DISPLAY, MONO, TEXT, io } from "./Ad";
 import { Chip, Floor, Scene, Tick, Words } from "./Teaser";
-import { DraftStamp, EndCard, Glyph, GlyphTile, Label, Panel, Para, Slot, Ticker, type GlyphName } from "./LaunchKit";
+import { DraftStamp, EndCard, GlyphTile, Label, Panel, Para, Slot, Ticker, type GlyphName } from "./LaunchKit";
 
 /**
  * "The $LUMEO holder vault", for X, 36 s at 30 fps, 16:9. Mechanism only: what goes in, how it is swapped, who
@@ -10,13 +10,13 @@ import { DraftStamp, EndCard, Glyph, GlyphTile, Label, Panel, Para, Slot, Ticker
  * contract's POLICY text. The vault is not deployed yet, so every live figure is `null` and renders as a dashed slot
  * with its name, plus a DRAFT stamp, until the owner fills it in. The whitelist weight is always on screen.
  *
- *   npx remotion render src/index.ts LaunchVault out/lumeo-launch-vault.mp4 --props='{"payout":"NVDA","vaultLive":true,…}'
+ *   npx remotion render src/index.ts LaunchVault out/lumeo-launch-vault.mp4 --props='{"vaultLive":true,…}'
  */
 
 /* ---------- edit here (null = not known yet) ---------- */
 
-/** "NVDA" or "AMD", chosen once at deploy. null shows "NVDA or AMD". */
-export const PAYOUT: "NVDA" | "AMD" | null = null;
+/** The payout token, fixed at deploy: tokenized AMD (owner decision, see contracts/VAULT.md). */
+export const PAYOUT = "AMD";
 /** false until LumeoVault is deployed: shows "Not deployed yet". */
 export const VAULT_LIVE = false;
 /** Payout token held by the vault, as text, e.g. from the explorer. */
@@ -33,11 +33,11 @@ export const MAX_PAYOUT_PERCENT = "20";
 /* ------------------------------------------------------ */
 
 export type VaultProps = {
-  payout: "NVDA" | "AMD" | null; vaultLive: boolean; vaultBalance: string | null; totalPaid: string | null;
+  vaultLive: boolean; vaultBalance: string | null; totalPaid: string | null;
   minLumeo: string | null; whitelistMultiplier: string | null; maxPayoutPercent: string;
 };
 export const VAULT_DEFAULTS: VaultProps = {
-  payout: PAYOUT, vaultLive: VAULT_LIVE, vaultBalance: VAULT_BALANCE, totalPaid: TOTAL_PAID, minLumeo: MIN_LUMEO,
+  vaultLive: VAULT_LIVE, vaultBalance: VAULT_BALANCE, totalPaid: TOTAL_PAID, minLumeo: MIN_LUMEO,
   whitelistMultiplier: WHITELIST_MULTIPLIER, maxPayoutPercent: MAX_PAYOUT_PERCENT,
 };
 
@@ -45,7 +45,7 @@ export const VAULT_FPS = 30;
 export const VAULT_FRAMES = 1090;
 const S = { title: [0, 112], flow: [102, 228], who: [320, 260], contents: [570, 240], rules: [800, 170], end: [960, 130] } as const;
 
-const stock = (p: VaultProps) => (p.payout ? `tokenized ${p.payout}` : "tokenized NVDA or AMD");
+const stock = (_p?: VaultProps) => `tokenized ${PAYOUT}`;
 
 const Status: React.FC<{ p: VaultProps; t: number }> = ({ p, t }) =>
   p.vaultLive
@@ -76,7 +76,7 @@ const Title: React.FC<{ p: VaultProps }> = ({ p }) => {
 
 const NODES: { icon: GlyphName; head: string; body: (p: VaultProps) => string }[] = [
   { icon: "coin", head: "In", body: () => "USDG and $LUMEO arrive, from Studio revenue or team buys" },
-  { icon: "swap", head: "Swap", body: (p) => `Uniswap turns them into ${p.payout ?? "NVDA or AMD"}, straight back into the vault` },
+  { icon: "swap", head: "Swap", body: (p) => `Uniswap turns them into ${PAYOUT}, straight back into the vault` },
   { icon: "vault", head: "Vault", body: (p) => `Holds ${stock(p)}. No withdraw, no migration` },
   { icon: "clock", head: "Every 6 h", body: (p) => `At most ${p.maxPayoutPercent}% of the vault per epoch, never above 50%` },
   { icon: "users", head: "Holders", body: () => "Split by $LUMEO balance × time held, plus the public whitelist" },
@@ -200,7 +200,7 @@ const Contents: React.FC<{ p: VaultProps }> = ({ p }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const s = spring({ frame: frame - 4, fps, config: { damping: 18, stiffness: 80 } });
-  const unit = p.payout ?? "NVDA / AMD";
+  const unit = PAYOUT;
   return (
     <Scene len={S.contents[1]}>
       <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", perspective: 1600 }}>
@@ -244,7 +244,7 @@ const Contents: React.FC<{ p: VaultProps }> = ({ p }) => {
 
 const RULES: { icon: GlyphName; text: (p: VaultProps) => string }[] = [
   { icon: "x", text: () => "No withdraw. No migration. Funds only leave as payouts." },
-  { icon: "lock", text: (p) => (p.payout ? `Pays ${p.payout} only. Fixed at deploy, forever.` : "One payout token, fixed at deploy, forever.") },
+  { icon: "lock", text: () => `Pays ${PAYOUT} only. Fixed at deploy, forever.` },
   { icon: "clock", text: (p) => `At most ${p.maxPayoutPercent}% per epoch. Never above 50%.` },
   { icon: "users", text: () => "At most 500 wallets per epoch." },
   { icon: "eye", text: () => "Every split is published, so anyone can recompute it." },
@@ -277,7 +277,6 @@ const Rules: React.FC<{ p: VaultProps }> = ({ p }) => {
 
 export const LaunchVault: React.FC<VaultProps> = (p) => {
   const missing = [
-    p.payout === null && "PAYOUT",
     p.vaultBalance === null && "VAULT_BALANCE",
     p.totalPaid === null && "TOTAL_PAID",
     p.minLumeo === null && "MIN_LUMEO",

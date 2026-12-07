@@ -56,7 +56,7 @@ before any deployment.
 Post (fits 280 characters once filled in with short values):
 
 ```
-The $LUMEO holder vault: every 6 hours it pays tokenized [NVDA or AMD] to wallets that held at least [MIN_LUMEO] $LUMEO all epoch.
+The $LUMEO holder vault: every 6 hours it pays tokenized AMD to wallets that held at least [MIN_LUMEO] $LUMEO all epoch.
 
 Up to 10 whitelisted wallets each count as [WHITELIST_MULTIPLIER]x one minimum holder, in public.
 
@@ -67,7 +67,7 @@ Thread reply:
 
 ```
 How it works:
-- USDG and $LUMEO come in and are swapped on Uniswap into the payout token, straight back into the vault
+- USDG and $LUMEO come in and are swapped on Uniswap into tokenized AMD, straight back into the vault
 - Epochs end at 00:00, 06:00, 12:00 and 18:00 UTC; each is paid once
 - At most 500 wallets per epoch; pools, contracts and the burn address are left out
 - At most 20% of the vault per epoch, never above 50%
@@ -108,7 +108,7 @@ From `video/`:
 
 ```
 npx remotion render src/index.ts LaunchSupply out/lumeo-launch-supply.mp4 --codec h264 --crf 18 --props="{\"burnedPercent\":\"[N]\",\"burnedAmount\":\"[N] $LUMEO\",\"lpLockedPercent\":\"[N]\",\"lockUntil\":\"[DATE]\",\"locker\":\"[NAME]\",\"showBurn\":true,\"showLock\":true}"
-npx remotion render src/index.ts LaunchVault out/lumeo-launch-vault.mp4 --codec h264 --crf 18 --props="{\"payout\":\"NVDA\",\"vaultLive\":true,\"vaultBalance\":\"[N]\",\"totalPaid\":\"[N]\",\"minLumeo\":\"[N]\",\"whitelistMultiplier\":\"[N]\",\"maxPayoutPercent\":\"20\"}"
+npx remotion render src/index.ts LaunchVault out/lumeo-launch-vault.mp4 --codec h264 --crf 18 --props="{\"vaultLive\":true,\"vaultBalance\":\"[N]\",\"totalPaid\":\"[N]\",\"minLumeo\":\"[N]\",\"whitelistMultiplier\":\"[N]\",\"maxPayoutPercent\":\"20\"}"
 ```
 
 Or set the constants at the top of each file and render without `--props`. Check one still first:
