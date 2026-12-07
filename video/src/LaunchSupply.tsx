@@ -200,7 +200,7 @@ const Verify: React.FC = () => {
           <GlyphTile name="eye" size={96} tone="green" />
           <Words text={"Don't trust it.\nCheck it."} at={6} size={104} align="center" accent={["Check"]} />
           <div style={{ display: "flex", alignItems: "center", gap: 14, fontFamily: MONO, fontSize: 30, color: C.cream, opacity: io(frame, 40, 56) }}>
-            <Glyph name="reply" size={34} />Transaction links in the reply
+            <Glyph name="up" size={34} />Transaction links in the post
           </div>
         </div>
       </AbsoluteFill>

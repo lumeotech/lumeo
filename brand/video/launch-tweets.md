@@ -28,27 +28,24 @@ Only copy it from @lumeotechnology. Any other address is not ours.
 
 ## 2. Burned and locked
 
-Video: `lumeo-launch-supply-DRAFT.mp4`, 24 s. **Draft:** re-render once the burn and the lock are done (see below).
+Video: `lumeo-launch-supply-DRAFT.mp4`, 25 s. **Draft:** re-render once the burn and the lock are done (see below).
+The video says "Transaction links in the post": the links go in the post text, never in the video.
 
-Post:
+Post (X counts each link as 23 characters, so this fits 280 once filled in):
 
 ```
 $LUMEO supply, on-chain:
 
-Burned: [BURNED_PERCENT]% of total supply, sent to the burn address. Those tokens can never move again.
-Liquidity: [LP_LOCKED_PERCENT]% of the LP locked until [LOCK_UNTIL] with [LOCKER].
-
-Don't trust it. Check it. Transaction links in the reply.
-```
-
-Reply:
-
-```
+Burned: [BURNED_PERCENT]% of total supply, sent to the burn address.
 Burn tx: [BURN_TX_LINK]
-Lock: [LOCK_LINK]
+
+Liquidity: [LP_LOCKED_PERCENT]% of the LP locked until [LOCK_UNTIL] with [LOCKER].
+Lock tx: [LOCK_TX_LINK]
+
+Don't trust it. Check it.
 ```
 
-If there is no burn or no lock, drop that line here and render with `"showBurn":false` or `"showLock":false`.
+If there is no burn or no lock, drop those lines here and render with `"showBurn":false` or `"showLock":false`.
 
 ## 3. Holder vault
 
