@@ -3,7 +3,10 @@ import { FORMATS, formatById, type Format } from "../formats.ts";
 import { MAX_COLORS, type ColorRole, type FontKey, type Kit } from "../kit.ts";
 import { BG_STYLES, planLayouts, type BgStyle, type Layout } from "../layout.ts";
 import { parseAnnouncement, type Parsed } from "../parse.ts";
+import { STARTER_KITS } from "../starter-kits.ts";
 import { layoutToSvg } from "../svg.ts";
+
+const SITE_ORIGIN = "https://lumeo.technology";
 
 /**
  * Lumeo API v1: the studio's layout engine over HTTP. Pure request handling (no framework), so it is tested directly
@@ -18,6 +21,8 @@ const FONTS: FontKey[] = ["display", "text", "mono"];
 const MAX_LOGO_CHARS = 200_000;
 
 export type LayoutsRequest = {
+  /** A ready-made kit id; fills colors, fonts and logo unless they are sent too. */
+  kit?: string;
   text?: string;
   format: string;
   colors: string[];
@@ -53,10 +58,26 @@ function cleanLogo(v: unknown): { url: string; aspect: number } | null {
   return { url, aspect: a };
 }
 
+/**
+ * "kit": the id of a ready-made kit fills in colors, fonts and logo (its mark on lumeo.technology). Fields sent
+ * alongside it win, so a request can start from a kit and change one color.
+ */
+function withStarterKit(b: Record<string, unknown>): Record<string, unknown> {
+  if (b.kit === undefined) return b;
+  const s = STARTER_KITS.find((k) => k.id === b.kit);
+  if (!s) throw new ApiError(`kit: one of ${STARTER_KITS.map((k) => k.id).join(", ")}`);
+  return {
+    ...b,
+    colors: b.colors ?? s.colors,
+    fonts: { headline: s.display, body: s.body, ...((b.fonts ?? {}) as object) },
+    logo: b.logo ?? { url: `${SITE_ORIGIN}${s.logo.src}`, aspect: s.logo.aspect },
+  };
+}
+
 /** Validates a request body. Throws ApiError with a message that says what to send instead. */
 export function parseRequest(body: unknown): LayoutsRequest & { formatObj: Format; logoObj: { url: string; aspect: number } | null } {
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new ApiError("body: a JSON object");
-  const b = body as Record<string, unknown>;
+  const b = withStarterKit(body as Record<string, unknown>);
   const formatObj = formatById(String(b.format ?? ""));
   if (!formatObj) throw new ApiError(`format: one of ${FORMATS.map((f) => f.id).join(", ")}`);
   if (!Array.isArray(b.colors) || b.colors.length < 2 || b.colors.length > MAX_COLORS || !b.colors.every(isHex)) {

@@ -192,6 +192,7 @@ const ROADMAP: { stage: string; tone: "live" | "now" | "later"; icon: IconType; 
       { icon: LuPalette, title: "Studio preview", body: "Open now in your browser: brand kits, eight formats, the editor, batch, short video and export. Still changing." },
       { icon: LuSparkles, title: "AI art director", body: "Describe the news in your own words and get three on-brand directions. In the editor, the AI assistant reviews your design and edits it when you ask." },
       { icon: LuWorkflow, title: "API v1", body: "The layout engine over HTTP: a kit and a sentence in, checked layouts and SVGs out. One request from a terminal, no sign-up." },
+      { icon: LuLayoutTemplate, title: "Ready-made kits", body: "Five complete kits, added in one click from the studio or named in an API request. Each passes the six checks in every format." },
     ],
   },
   {
@@ -199,7 +200,7 @@ const ROADMAP: { stage: string; tone: "live" | "now" | "later"; icon: IconType; 
       { icon: LuCpu, title: "Background renders", body: "Async jobs with results back by signed webhook. Mock backgrounds until it is connected." },
     ],
   },
-  { stage: "Planned later", tone: "later", icon: LuRocket, items: [{ icon: LuWorkflow, title: "Ready-made kits", body: "Kits for communities that post every day, ready to use from the studio or the API." }] },
+  { stage: "Planned later", tone: "later", icon: LuRocket, items: [{ icon: LuWorkflow, title: "Automatic posting, opt-in", body: "For projects that ask for it, per format, with an activity log. Until then a person approves every post." }] },
 ];
 
 const TONE_TEXT = { live: "text-emerald-300", now: "text-amber-300", later: "text-muted-foreground" } as const;

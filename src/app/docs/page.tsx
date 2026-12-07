@@ -221,7 +221,8 @@ export default function Docs() {
               <DataTable head={["Field", "What to send"]} rows={[
                 ["text", "One sentence, up to 160 characters. Numbers are kept exactly. Not needed for logo-mark."],
                 ["format", "A format id: GET /api/v1/formats lists them with their sizes."],
-                ["colors", "2 to 4 hex values in role order: ground, accent, text, extra."],
+                ["kit", "Optional. A ready-made kit id (midnight, paper, neon, forest, signal; GET /api/v1/formats lists them). Fills colors, fonts and logo; any of those sent too wins."],
+                ["colors", "2 to 4 hex values in role order: ground, accent, text, extra. Not needed with kit."],
                 ["fonts", "Optional. headline and body: display, text or mono."],
                 ["logo", "Optional. An https link or a base64 SVG/PNG data URL, with its width ÷ height. Placed by reference, never fetched by Lumeo."],
                 ["style", "Optional. glow, mesh, horizon, orbit or calm."],
@@ -255,7 +256,7 @@ export default function Docs() {
                 ["API v1 (layouts over HTTP)", "Preview"],
                 ["Rendered backgrounds", "In development"],
                 ["Background jobs on a GPU network", "In development"],
-                ["Kits for GPU network communities", "Planned"],
+                ["Ready-made kits (five, in the studio and the API)", "Preview"],
               ] as [string, State][]).map(([a, s]) => [a, <StateBadge key={a} state={s} />])} />
             </Section>
           </div>

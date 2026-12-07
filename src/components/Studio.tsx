@@ -21,6 +21,7 @@ import { BG_STYLES, planLayouts, type BgStyle, type Layout } from "@/lib/layout"
 import { dominantColors, suggestKit } from "@/lib/palette-extract";
 import { MAX_TEXT, parseAnnouncement, type Parsed } from "@/lib/parse";
 import { features, rank } from "@/lib/ranker";
+import { STARTER_KITS, type StarterKit } from "@/lib/starter-kits";
 import { decodeShare, encodeShare, kitFile, newId, parseKitFile, readStore, type Doc, type Store, type StoredKit } from "@/lib/studio-store";
 import { cn } from "@/lib/utils";
 import BatchView, { planBatch } from "./BatchView";
@@ -361,6 +362,12 @@ export default function Studio() {
     setLogoColors(null);
   }
   const newKit = () => addKit({ ...SAMPLE, id: newId(), name: `Brand ${store.kits.length + 1}` });
+  function addStarter(s: StarterKit) {
+    if (store.kits.length >= MAX_KITS) return void toast.error(`You can keep up to ${MAX_KITS} kits. Delete one first.`);
+    addKit({ id: newId(), name: s.name, colors: [...s.colors], useExtra: true, logo: { ...s.logo }, display: s.display, body: s.body });
+    setNotice(null);
+    toast.success(`Added the ${s.name} kit`, { description: "Drop your logo on it and change any color: it is your kit now." });
+  }
   const duplicateKit = () => addKit({ ...k, id: newId(), name: `${k.name} copy`.slice(0, 40) });
   function deleteKit() {
     if (store.kits.length < 2) return;
@@ -551,6 +558,22 @@ export default function Studio() {
                 <KitAction label="Delete" onClick={deleteKit} disabled={store.kits.length < 2}><LuTrash2 className="size-3.5" /></KitAction>
               </div>
               <input ref={importRef} type="file" accept="application/json,.json" aria-label="Import a Lumeo kit file" className="sr-only" onChange={(e) => { void importKit(e.target.files?.[0]); e.target.value = ""; }} />
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-[11px] text-muted-foreground">Ready-made kits · one click, then make it yours</p>
+              <div className="grid grid-cols-5 gap-1.5">
+                {STARTER_KITS.map((s) => (
+                  <button key={s.id} type="button" onClick={() => addStarter(s)} title={`${s.name}: ${s.note}`} aria-label={`Add the ${s.name} kit`}
+                    className="group flex flex-col items-center gap-1 rounded-xl bg-white/[0.03] px-1 py-2 ring-1 ring-white/10 transition duration-200 hover:bg-white/[0.07] hover:ring-white/25">
+                    <span className="relative grid size-8 place-items-center rounded-full ring-1 ring-white/15" style={{ background: s.colors[0] }}>
+                      <img src={s.logo.src} alt="" className="size-5 object-contain" />
+                      <span className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-[#141211]" style={{ background: s.colors[1] }} />
+                    </span>
+                    <span className="text-[10px] font-medium text-muted-foreground transition group-hover:text-foreground">{s.name}</span>
+                  </button>
+                ))}
+              </div>
             </div>
 
             <button
