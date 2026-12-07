@@ -11,6 +11,7 @@ import { DEX_FPS, DEX_FRAMES, LaunchDex } from "./LaunchDex";
 import { DEMO_REC_FPS, DEMO_REC_FRAMES, LaunchDemo } from "./LaunchDemo";
 import { AI_FPS, AI_FRAMES, LaunchAI } from "./LaunchAI";
 import { BUILDLOG_FPS, BUILDLOG_TEMPLATE, BuildLog, buildLogMetadata } from "./BuildLog";
+import { BUILDLOG_7, BUILDLOG_8 } from "./BuildLogs";
 
 export const Root: React.FC = () => (
   <>
@@ -29,6 +30,8 @@ export const Root: React.FC = () => (
     <Composition id="LaunchAI" component={LaunchAI} durationInFrames={AI_FRAMES} fps={AI_FPS} width={1920} height={1080} />
     {/* Build log series (tech updates): the template; each update gets its own props. */}
     <Composition id="BuildLog" component={BuildLog} defaultProps={BUILDLOG_TEMPLATE} calculateMetadata={buildLogMetadata} durationInFrames={600} fps={BUILDLOG_FPS} width={1920} height={1080} />
+    <Composition id="BuildLog7" component={BuildLog} defaultProps={BUILDLOG_7} calculateMetadata={buildLogMetadata} durationInFrames={600} fps={BUILDLOG_FPS} width={1920} height={1080} />
+    <Composition id="BuildLog8" component={BuildLog} defaultProps={BUILDLOG_8} calculateMetadata={buildLogMetadata} durationInFrames={600} fps={BUILDLOG_FPS} width={1920} height={1080} />
     <Composition id="LaunchDemo" component={LaunchDemo} durationInFrames={DEMO_REC_FRAMES} fps={DEMO_REC_FPS} width={1920} height={1080} />
     {/* DexScreener paid token profile: icon 1:1, header 3:1. */}
     <Still id="DexIcon" component={DexIcon} width={1024} height={1024} />

@@ -38,3 +38,16 @@ and render as dashed slots with a DRAFT stamp until filled in. Post text and ren
 The video has no sound. Add licensed music or a voice-over in the ad tool or in an editor.
 
 Remotion is free for individuals and companies of up to 3 people. Larger teams need a company license.
+
+## Build log (tech-update series on X)
+
+`src/BuildLog.tsx` is the template (opening card "Build log #N", one to three recorded sections, end card);
+`src/BuildLogs.ts` holds each post's props, registered as `BuildLog7`, `BuildLog8`, ... A post is made only after the
+tech session's `update-N-shipped.md`, from recordings of lumeo.technology made with `scripts/record-buildlog.mjs`
+(it hides the header's contract-address chip; downloads land in `<out>/downloads`). Sources are kept in
+`brand/video/buildlog/`; copy them into `public/rec/` before rendering:
+
+    cp ../brand/video/buildlog/*.mp4 public/rec/ && cp -r ../brand/video/buildlog/b8-zip public/rec/
+    npx remotion render src/index.ts BuildLog7 ../brand/video/lumeo-buildlog-7.mp4 --codec h264 --crf 18
+
+Post texts: `brand/video/buildlog-posts.md`.

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- An invented mark for recordings: not a real brand. -->
+  <rect width="256" height="256" rx="56" fill="#0F2A44"/>
+  <circle cx="128" cy="128" r="72" fill="none" stroke="#18C19B" stroke-width="28"/>
+  <circle cx="176" cy="80" r="22" fill="#FF6F59"/>
+</svg>

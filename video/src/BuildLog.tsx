@@ -16,8 +16,10 @@ export const BUILDLOG_FPS = 30;
 
 /** One media item: a clip in public/rec/, a still in public/, or null for the dashed placeholder. */
 export type Media =
-  | { kind: "clip"; file: string; frames: number; rate?: number; trimStart?: number; trimEnd?: number }
+  | { kind: "clip"; file: string; frames: number; rate?: number; trimStart?: number; trimEnd?: number; zoom?: number; origin?: string }
   | { kind: "still"; file: string }
+  /** Several exported files (in public/rec/), shown as a grid that fills in one by one. */
+  | { kind: "grid"; files: string[] }
   | null;
 
 export type Section = {
@@ -44,6 +46,8 @@ export type BuildLogProps = {
   endAccent: string[];
   endChip: string;
   next: string | null;
+  /** While set, a dashed DRAFT stamp in the corner says what is still missing. */
+  draft?: string | null;
 };
 
 const OPEN = 96;
@@ -118,13 +122,38 @@ const Slot: React.FC<{ todo: string; w: number; h: number }> = ({ todo, w, h }) 
   </div>
 );
 
+/** Rows of 3, then of 2, each tile 16:9, popping in one after another. */
+const Grid: React.FC<{ files: string[]; w: number; h: number }> = ({ files, w, h }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const rows: string[][] = [];
+  for (let i = 0; i < files.length; ) { const n = rows.length === 0 ? 3 : 2; rows.push(files.slice(i, i + n)); i += n; }
+  const gap = 14;
+  const th = Math.min((h - gap * (rows.length + 1)) / rows.length, (((w - gap * 4) / 3) * 9) / 16);
+  const tw = (th * 16) / 9;
+  let k = 0;
+  return (
+    <div style={{ width: w, height: h, borderRadius: 18, background: C.ink, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", gap }}>
+      {rows.map((r, ri) => (
+        <div key={ri} style={{ display: "flex", gap }}>
+          {r.map((file) => {
+            const s = spring({ frame: frame - LEAD - 6 * k++, fps, config: { damping: 16, stiffness: 120 } });
+            return <Img key={file} src={staticFile(`rec/${file}`)} style={{ width: tw, height: th, borderRadius: 10, display: "block", boxShadow: "0 0 0 1px rgba(255,255,255,.12)", opacity: s, transform: `scale(${0.85 + 0.15 * s})` }} />;
+          })}
+        </div>
+      ))}
+    </div>
+  );
+};
+
 const Fill: React.FC<{ m: Media; todo: string; w: number; h: number }> = ({ m, todo, w, h }) => {
   if (!m) return <Slot todo={todo} w={w} h={h} />;
+  if (m.kind === "grid") return <Grid files={m.files} w={w} h={h} />;
   if (m.kind === "still") return <Img src={staticFile(m.file)} style={{ width: w, height: h, objectFit: "cover", objectPosition: "top left", borderRadius: 18, display: "block" }} />;
   return (
     <div style={{ width: w, height: h, borderRadius: 18, overflow: "hidden", background: C.ink }}>
       <Sequence from={LEAD} layout="none">
-        <OffthreadVideo src={staticFile(`rec/${m.file}`)} trimBefore={m.trimStart ?? 12} trimAfter={m.frames - (m.trimEnd ?? 18)} playbackRate={m.rate ?? 1} muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+        <OffthreadVideo src={staticFile(`rec/${m.file}`)} trimBefore={m.trimStart ?? 12} trimAfter={m.frames - (m.trimEnd ?? 18)} playbackRate={m.rate ?? 1} muted style={{ width: "100%", height: "100%", objectFit: "cover", transform: m.zoom ? `scale(${m.zoom})` : undefined, transformOrigin: m.origin ?? "50% 50%" }} />
       </Sequence>
     </div>
   );
@@ -134,7 +163,7 @@ const Fill: React.FC<{ m: Media; todo: string; w: number; h: number }> = ({ m, t
 const Badge: React.FC<{ m: Media; t: number }> = ({ m, t }) => (
   <div style={{ position: "absolute", right: 16, bottom: 16, display: "flex", alignItems: "center", gap: 8, padding: "8px 14px", borderRadius: 999, background: "rgba(11,10,10,.78)", boxShadow: "0 0 0 1px rgba(255,255,255,.14)", fontFamily: MONO, fontSize: 17, letterSpacing: "0.06em", color: m ? C.cream : C.amber, opacity: t }}>
     <span style={{ width: 9, height: 9, borderRadius: 99, background: m ? "#FF4D4D" : C.amber, boxShadow: m ? "0 0 10px rgba(255,77,77,.8)" : "none" }} />
-    {!m ? "Draft · not recorded yet" : m.kind === "clip" ? `Recorded on lumeo.technology${m.rate && m.rate !== 1 ? ` · ${m.rate}×` : ""}` : "Captured on lumeo.technology"}
+    {!m ? "Draft · not recorded yet" : m.kind === "clip" ? `Recorded on lumeo.technology${m.rate && m.rate !== 1 ? ` · ${m.rate}×` : ""}` : m.kind === "grid" ? "Exported from lumeo.technology" : "Captured on lumeo.technology"}
   </div>
 );
 
@@ -193,6 +222,11 @@ export const BuildLog: React.FC<BuildLogProps> = (p) => {
       <Sequence from={end}>
         <EndCard line={p.endLine} accent={p.endAccent} chip={p.endChip} note={p.next ? `Next in the build log: ${p.next}` : "Follow @lumeotechnology for the next build log"} />
       </Sequence>
+      {p.draft ? (
+        <div style={{ position: "absolute", right: 28, top: 24, padding: "10px 16px", borderRadius: 12, border: `2px dashed ${C.amber}`, background: "rgba(11,10,10,.8)", fontFamily: MONO, fontSize: 17, letterSpacing: "0.06em", color: C.amber, maxWidth: 620, lineHeight: 1.35 }}>
+          DRAFT · {p.draft}
+        </div>
+      ) : null}
     </AbsoluteFill>
   );
 };
