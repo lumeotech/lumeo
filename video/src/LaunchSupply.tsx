@@ -26,6 +26,8 @@ export const LOCK_UNTIL: string | null = null;
 /** The locker used (its name), or null. */
 export const LOCKER: string | null = null;
 export const SHOW_BURN = true;
+/** Off: show the burned token amount only, without a % of supply. */
+export const SHOW_PERCENT = false;
 /** Off: the post is about the burn only (owner decision). */
 export const SHOW_LOCK = false;
 
@@ -33,10 +35,10 @@ export const SHOW_LOCK = false;
 
 export type SupplyProps = {
   burnedPercent: string | null; burnedAmount: string | null; lpLockedPercent: string | null; lockUntil: string | null; locker: string | null;
-  showBurn: boolean; showLock: boolean;
+  showBurn: boolean; showLock: boolean; showPercent: boolean;
 };
 export const SUPPLY_DEFAULTS: SupplyProps = {
-  burnedPercent: BURNED_PERCENT, burnedAmount: BURNED_AMOUNT, lpLockedPercent: LP_LOCKED_PERCENT, lockUntil: LOCK_UNTIL, locker: LOCKER, showBurn: SHOW_BURN, showLock: SHOW_LOCK,
+  burnedPercent: BURNED_PERCENT, burnedAmount: BURNED_AMOUNT, lpLockedPercent: LP_LOCKED_PERCENT, lockUntil: LOCK_UNTIL, locker: LOCKER, showBurn: SHOW_BURN, showLock: SHOW_LOCK, showPercent: SHOW_PERCENT,
 };
 
 export const SUPPLY_FPS = 30;
@@ -122,12 +124,18 @@ const Burn: React.FC<{ p: SupplyProps }> = ({ p }) => {
         <div style={{ display: "flex", alignItems: "center", gap: 18, opacity: io(frame, 2, 16) }}><GlyphTile name="flame" size={60} /><Label>Burned supply</Label></div>
         <Words text={"Gone for good."} at={10} size={100} accent={["good"]} />
         <div style={{ display: "flex", alignItems: "center", gap: 18, flexWrap: "wrap", opacity: io(frame, 34, 50) }}>
-          <Slot value={p.burnedAmount} name="BURNED_AMOUNT" size={58} />
+          <Slot value={p.burnedAmount} name="BURNED_AMOUNT" size={p.showPercent ? 58 : 84} />
         </div>
         <Para t={io(frame, 46, 64)} width={700}>Sent to the burn address. No one holds its key, so these tokens can never move again.</Para>
       </div>
       <div style={{ position: "absolute", right: 170, top: "50%", width: 560, height: 560, transform: `translateY(-50%) scale(${0.85 + 0.15 * s})`, opacity: s }}>
         {embers.map((e, i) => <span key={i} style={{ position: "absolute", left: 280 + e.x, top: 280 + e.y, width: e.s, height: e.s, borderRadius: 99, background: i % 3 ? C.ember : C.amber, opacity: e.o * fill, boxShadow: `0 0 12px ${C.ember}` }} />)}
+        {!p.showPercent ? (
+          // Amount only: a flame in a glowing disc, no ring, so nothing reads as a share of supply.
+          <div style={{ position: "absolute", inset: 60, borderRadius: 999, display: "grid", placeItems: "center", background: "radial-gradient(circle, rgba(255,107,53,.28), rgba(224,52,140,.12) 55%, transparent 72%)", boxShadow: "inset 0 0 0 1px rgba(255,182,39,.18)" }}>
+            <div style={{ transform: `scale(${0.9 + 0.06 * Math.sin(frame / 6)})`, filter: "drop-shadow(0 0 40px rgba(255,107,53,.7))" }}><Glyph name="flame" size={250} color={C.amber} stroke={1.4} /></div>
+          </div>
+        ) : (<>
         <div style={{ position: "absolute", inset: 0 }}><Ring value={pct(p.burnedPercent)} t={fill} size={560} /></div>
         <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12 }}>
           {pct(p.burnedPercent) !== null ? (
@@ -139,6 +147,7 @@ const Burn: React.FC<{ p: SupplyProps }> = ({ p }) => {
           )}
           <span style={{ fontFamily: MONO, fontSize: 22, letterSpacing: "0.14em", color: "#A29D95", textTransform: "uppercase" }}>of total supply</span>
         </div>
+        </>)}
       </div>
     </Scene>
   );
@@ -212,7 +221,7 @@ const Verify: React.FC<{ p: SupplyProps }> = ({ p }) => {
 export const LaunchSupply: React.FC<SupplyProps> = (p) => {
   const { parts } = timeline(p);
   const missing = [
-    p.showBurn && p.burnedPercent === null && "BURNED_PERCENT",
+    p.showBurn && p.showPercent && p.burnedPercent === null && "BURNED_PERCENT",
     p.showBurn && p.burnedAmount === null && "BURNED_AMOUNT",
     p.showLock && p.lpLockedPercent === null && "LP_LOCKED_PERCENT",
     p.showLock && p.lockUntil === null && "LOCK_UNTIL",

@@ -36,7 +36,7 @@ Post:
 ```
 $LUMEO supply, on-chain:
 
-Burned: [BURNED_PERCENT]% of total supply, sent to the burn address. Those tokens can never move again.
+Burned: [BURNED_AMOUNT] $LUMEO, sent to the burn address. Those tokens can never move again.
 Burn tx: https://robin.etherscan.io/tx/0x81813c19bbe2cb8bdd8884510f321e531264e5050d02e39adb4f6380f15fbd13
 
 Don't trust it. Check it.
@@ -104,7 +104,7 @@ Chart: [DEXSCREENER_LINK]
 From `video/`:
 
 ```
-npx remotion render src/index.ts LaunchSupply out/lumeo-launch-burn.mp4 --codec h264 --crf 18 --props="{\"burnedPercent\":\"[N]\",\"burnedAmount\":\"[N] $LUMEO\",\"lpLockedPercent\":null,\"lockUntil\":null,\"locker\":null,\"showBurn\":true,\"showLock\":false}"
+npx remotion render src/index.ts LaunchSupply out/lumeo-launch-burn.mp4 --codec h264 --crf 18 --props="{\"burnedPercent\":null,\"burnedAmount\":\"[N] $LUMEO\",\"showPercent\":false,\"lpLockedPercent\":null,\"lockUntil\":null,\"locker\":null,\"showBurn\":true,\"showLock\":false}"
 npx remotion render src/index.ts LaunchVault out/lumeo-launch-vault.mp4 --codec h264 --crf 18 --props="{\"vaultLive\":true,\"vaultBalance\":\"[N]\",\"totalPaid\":\"[N]\",\"minLumeo\":\"[N]\",\"whitelistMultiplier\":\"[N]\",\"maxPayoutPercent\":\"20\"}"
 ```
 
