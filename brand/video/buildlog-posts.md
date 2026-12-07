@@ -119,9 +119,27 @@ In Lumeo Studio, pick Video, a length and an intro, then download. The MP4 is en
 lumeo.technology/studio
 ```
 
-## Drafts: 2 to 6 (not live yet, do not post)
+## 3. API v1 public
 
-These features are not built yet. Each draft video (`lumeo-buildlog-N-DRAFT.mp4`) says "In the works · not live yet",
+Video: `lumeo-buildlog-3.mp4`, 24 s, 16:9. Ready to post. Recorded on lumeo.technology on 2026-12-08, after
+`update-3-shipped.md`. The terminal is drawn as a page on lumeo.technology; the request in it is real: the /docs curl
+block with a true Lumeo sentence in place of the docs' invented sample (200 OK, image/svg+xml, post-16x9-stack-3,
+2.6 KB, 160 ms). The second section is that post.svg, opened as returned. The third is /docs#api with its Copy button.
+No key on screen; keys are given by hand, so the post does not promise self-serve higher limits.
+
+Post:
+
+```
+Lumeo API v1 is public.
+
+One sentence in, an on-brand visual out, over HTTP: the same engine and the same six brand checks as the studio. No sign-up to try it.
+
+Copy-paste request: lumeo.technology/docs
+```
+
+## Drafts: 2, 4, 5 and 6 (not live yet, do not post)
+
+These features are not built yet. 3 has shipped (above). Each draft video (`lumeo-buildlog-N-DRAFT.mp4`) says "In the works · not live yet",
 carries a DRAFT stamp, and shows dashed slots for what to record once the tech session writes `update-N-shipped.md`.
 The only real footage is the "before" half of 2: today's mock backgrounds on lumeo.technology (2026-12-08, sample
 kit, "Every visual, on brand"). Rewrite each post against what actually shipped before posting.
@@ -134,16 +152,6 @@ Backgrounds in Lumeo Studio are now real renders, made on GPU nodes.
 Same kit, same sentence: the placeholder gradient on the left, the real render on the right. Every result is signed and checked before it reaches your design.
 
 lumeo.technology/studio
-```
-
-### 3. API v1 public (draft)
-
-```
-Lumeo API v1 is public.
-
-One sentence in, an on-brand visual out, over HTTP. The same engine and the same six brand checks as the studio.
-
-Docs with a copy-paste request: lumeo.technology/docs
 ```
 
 ### 4. Ready-made kits (draft)

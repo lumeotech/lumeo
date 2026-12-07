@@ -207,37 +207,41 @@ export const BUILDLOG_2: BuildLogProps = {
   draft: DRAFT_NOTE,
 };
 
-/** #3 API v1 public. */
+/** #3 API v1 public. Recorded 2026-12-08 after update-3-shipped.md. The terminal is drawn as a page on lumeo.technology;
+ * the request in it is real (the /docs curl block with a true Lumeo sentence), and post.svg is its answer, opened as is. */
 export const BUILDLOG_3: BuildLogProps = {
   n: 3,
   title: "API v1 is public.",
   accent: ["public"],
-  kicker: "One sentence in, an on-brand visual out, over HTTP. The same engine and the same six checks as the studio.",
+  kicker: "One sentence in, an on-brand visual out, over HTTP. The same engine and the same six checks as the studio. No sign-up to try it.",
   sections: [
     {
       label: "From a terminal",
-      title: "One request. On brand.",
-      accent: ["On", "brand"],
-      chips: ["POST /api/v1", "Checked layouts"],
-      media: null,
-      todo: "A real request from a terminal to lumeo.technology/api/v1 and the visual it returns (no key on screen)",
-      len: 200,
+      title: "One request.",
+      accent: ["request"],
+      chips: ["POST /api/v1/layouts", "accept: image/svg+xml"],
+      media: { kind: "clip", file: "b3-terminal.mp4", frames: 368, trimStart: 10, trimEnd: 210, rate: 1, badge: "Live request to lumeo.technology" },
+    },
+    {
+      label: "post.svg",
+      title: "One on-brand visual.",
+      accent: ["on-brand"],
+      chips: ["Passes all six checks"],
+      media: { kind: "clip", file: "b3-terminal.mp4", frames: 368, trimStart: 185, trimEnd: 20, rate: 1, badge: "post.svg, as the API returned it" },
     },
     {
       label: "In the docs",
-      title: "Copy, paste, ship.",
-      accent: ["ship"],
-      chips: ["Keys", "Rate limits"],
-      media: null,
-      todo: "/docs: the copy-paste request, how keys and rate limits work",
-      len: 150,
+      title: "Copy, paste, run.",
+      accent: ["run"],
+      chips: ["curl or PowerShell", "60 requests an hour"],
+      media: { kind: "clip", file: "b3-docs.mp4", frames: 237, trimStart: 12, trimEnd: 12, rate: 1.2 },
     },
   ],
   endLine: "One sentence in. On brand out.",
   endAccent: ["On", "brand"],
   endChip: "lumeo.technology/docs",
-  next: "short video, made in your browser.",
-  draft: DRAFT_NOTE,
+  next: null,
+  draft: null,
 };
 
 /** #4 Ready-made kits. */

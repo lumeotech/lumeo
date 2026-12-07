@@ -333,4 +333,68 @@ if (want("b10-export")) {
   console.log("downloads:", fs.readdirSync(downloads));
 }
 
+/* ---------- #3 API v1: the docs block, then the same request for real, then post.svg opened directly ---------- */
+// The terminal is drawn as a page on lumeo.technology (same origin as the API), and the request in it is real: the
+// command text is the /docs curl block with a true Lumeo sentence in place of the docs' invented sample brand.
+const API_TEXT = "API v1 is live: one sentence in, a checked visual out";
+if (want("b3-docs")) {
+  await page.goto(base + "/docs", { waitUntil: "load" });
+  await page.evaluate(() => document.fonts.ready);
+  await wait(1200);
+  await glide(800, 450, 1);
+  await record("b3-docs", async () => {
+    const h = await page.evaluateHandle(() => [...document.querySelectorAll("h2")].find((e) => e.textContent.trim().startsWith("API")));
+    await smoothTo(h.asElement(), 90);
+    await wait(1600);
+    const copy = await page.$('button[aria-label="Copy macOS or Linux (curl)"]');
+    await click(copy, 1400);
+    await page.evaluate(() => window.scrollBy({ top: 420, behavior: "smooth" }));
+    await wait(2400);
+  });
+}
+if (want("b3-terminal")) {
+  await page.goto(base + "/docs", { waitUntil: "load" });
+  const curl = await page.$$eval("pre", (es) => es.map((e) => e.innerText).find((t) => t.startsWith("curl ")));
+  const body = JSON.parse(curl.match(/-d '([^']+)'/)[1]);
+  body.text = API_TEXT;
+  const cmd = curl.replace(/-d '[^']+'/, `-d '${JSON.stringify(body)}'`);
+  await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>
+    html,body{margin:0;height:100%;background:#0b0a0a}
+    #t{box-sizing:border-box;height:100%;padding:56px 64px;color:#f4f1ea;font:26px/1.55 "JetBrains Mono",ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+    .p{color:#3ddc97}.ok{color:#3ddc97}.dim{color:#8a847c}.c{display:inline-block;width:.6em;background:#f4f1ea;animation:b 1s steps(1) infinite}@keyframes b{50%{opacity:0}}
+  </style></head><body><div id="t"></div></body></html>`);
+  const show = (html) => page.evaluate((h) => { document.getElementById("t").innerHTML = h; }, html);
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  await glide(1500, 800, 1);
+  await record("b3-terminal", async () => {
+    let shown = "";
+    const prompt = '<span class="p">$</span> ';
+    await show(prompt + '<span class="c">&nbsp;</span>');
+    await wait(500);
+    for (let i = 1; i <= cmd.length; i += 4) { await show(prompt + esc(cmd.slice(0, i)) + '<span class="c">&nbsp;</span>'); await wait(16); }
+    shown = prompt + esc(cmd);
+    await show(shown);
+    await wait(500);
+    const res = await page.evaluate(async (base, body) => {
+      const t0 = performance.now();
+      const r = await fetch(base + "/api/v1/layouts", { method: "POST", headers: { "content-type": "application/json", accept: "image/svg+xml" }, body: JSON.stringify(body) });
+      const svg = await r.text();
+      window.__svg = svg;
+      return { status: r.status, type: r.headers.get("content-type"), layout: r.headers.get("x-lumeo-layout"), ms: Math.round(performance.now() - t0), kb: (svg.length / 1024).toFixed(1) };
+    }, base, body);
+    console.log("api:", JSON.stringify(res));
+    shown += `\n<span class="ok">${res.status} OK</span> <span class="dim">· ${esc(res.type ?? "")} · ${res.layout} · ${res.kb} KB · ${res.ms} ms</span>\n\n${prompt}`;
+    await show(shown + '<span class="c">&nbsp;</span>');
+    await wait(900);
+    for (let i = 1; i <= "open post.svg".length; i++) { await show(shown + esc("open post.svg".slice(0, i)) + '<span class="c">&nbsp;</span>'); await wait(45); }
+    await wait(600);
+    // post.svg opened directly in the browser, full window (its fonts load when opened as a document).
+    await page.evaluate(() => { location.href = URL.createObjectURL(new Blob([window.__svg], { type: "image/svg+xml" })); });
+    await wait(1200);
+    await page.evaluate(() => document.fonts?.ready);
+    await wait(3200);
+    await shot("b3-svg");
+  });
+}
+
 await b.close();
