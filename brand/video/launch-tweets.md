@@ -110,3 +110,31 @@ npx remotion render src/index.ts LaunchVault out/lumeo-launch-vault.mp4 --codec 
 
 Or set the constants at the top of each file and render without `--props`. Check one still first:
 `node scripts/stills.mjs LaunchVault 700`. The DRAFT stamp disappears once every figure is filled in.
+
+## 5. Studio demo
+
+Video: `lumeo-launch-demo.mp4`, 57 s, 16:9. Ready to post. Five chapters of real screen recordings of the live studio
+(sped up, as each panel says), API clip recorded against lumeo.technology. The CA is in the post text only.
+
+Post:
+
+```
+Lumeo Studio, recorded live. No mock-ups.
+
+Set your brand once. Get every format, edit with Auto-fix, export short video, or call the same engine over the API.
+
+Try it: lumeo.technology
+
+$LUMEO CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+Thread reply:
+
+```
+What you see in the video:
+- Brand kit: logo, kit colors, background styles
+- 8 formats, batch from one line each, ZIP export
+- Editor: move anything, six brand checks, Auto-fix
+- Short video export (MP4) made in your browser
+- API v1: POST /api/v1/layouts returns checked layouts as SVG
+```
