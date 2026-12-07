@@ -3,6 +3,9 @@ import { Ad, AD_FPS, AD_FRAMES } from "./Ad";
 import { DEMO_FPS, DEMO_FRAMES, StudioCard, StudioDemo } from "./StudioDemo";
 import { TEASER_FPS, TEASER_FRAMES, Teaser } from "./Teaser";
 import { RUNDOWN_FPS, RUNDOWN_FRAMES, Rundown } from "./Rundown";
+import { CA_FPS, CA_FRAMES, LaunchCA } from "./LaunchCA";
+import { LaunchSupply, SUPPLY_DEFAULTS, SUPPLY_FPS, supplyMetadata } from "./LaunchSupply";
+import { LaunchVault, VAULT_DEFAULTS, VAULT_FPS, VAULT_FRAMES } from "./LaunchVault";
 
 export const Root: React.FC = () => (
   <>
@@ -12,5 +15,10 @@ export const Root: React.FC = () => (
     <Composition id="Teaser" component={Teaser} durationInFrames={TEASER_FRAMES} fps={TEASER_FPS} width={1920} height={1080} />
     <Composition id="Rundown" component={Rundown} durationInFrames={RUNDOWN_FRAMES} fps={RUNDOWN_FPS} width={1920} height={1080} />
     <Still id="StudioCard" component={StudioCard} width={1920} height={1080} />
+    {/* $LUMEO launch posts for X only (never the site). Placeholders live at the top of each file. */}
+    <Composition id="LaunchCA16x9" component={LaunchCA} durationInFrames={CA_FRAMES} fps={CA_FPS} width={1920} height={1080} />
+    <Composition id="LaunchCA1x1" component={LaunchCA} durationInFrames={CA_FRAMES} fps={CA_FPS} width={1080} height={1080} />
+    <Composition id="LaunchSupply" component={LaunchSupply} defaultProps={SUPPLY_DEFAULTS} calculateMetadata={supplyMetadata} durationInFrames={700} fps={SUPPLY_FPS} width={1920} height={1080} />
+    <Composition id="LaunchVault" component={LaunchVault} defaultProps={VAULT_DEFAULTS} durationInFrames={VAULT_FRAMES} fps={VAULT_FPS} width={1920} height={1080} />
   </>
 );

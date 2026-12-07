@@ -28,6 +28,13 @@ npm run render:1x1             # out/lumeo-ad-1x1.mp4
 node scripts/stills.mjs Ad16x9 40,300,620   # review stills in out/stills
 ```
 
+## $LUMEO launch posts (X only)
+
+`LaunchCA16x9` / `LaunchCA1x1` (contract live, 16 s, never shows an address), `LaunchSupply` (burned and locked,
+24 s) and `LaunchVault` (holder vault mechanism, 36 s). Unknown figures are `null` constants at the top of each file
+and render as dashed slots with a DRAFT stamp until filled in. Post text and render commands:
+[../brand/video/launch-tweets.md](../brand/video/launch-tweets.md). None of this goes on the site.
+
 The video has no sound. Add licensed music or a voice-over in the ad tool or in an editor.
 
 Remotion is free for individuals and companies of up to 3 people. Larger teams need a company license.
