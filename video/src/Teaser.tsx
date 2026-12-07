@@ -31,7 +31,7 @@ const lerp = (f: number, a: number, b: number, from: number, to: number, e = eas
 /* ---------- shared pieces ---------- */
 
 /** A receding floor grid that drifts slowly, so every scene sits in a space. */
-const Floor: React.FC = () => {
+export const Floor: React.FC = () => {
   const frame = useCurrentFrame();
   return (
     <AbsoluteFill style={{ perspective: 900, perspectiveOrigin: "50% 30%", overflow: "hidden", opacity: 0.55 }}>
@@ -46,14 +46,14 @@ const Floor: React.FC = () => {
 };
 
 /** Fades a scene in and out with a slight push, so cuts feel like camera moves. */
-const Scene: React.FC<{ len: number; children: React.ReactNode }> = ({ len, children }) => {
+export const Scene: React.FC<{ len: number; children: React.ReactNode }> = ({ len, children }) => {
   const frame = useCurrentFrame();
   const t = Math.min(io(frame, 0, 14), io(frame, len - 12, len, 1, 0));
   return <AbsoluteFill style={{ opacity: t, transform: `scale(${0.97 + 0.03 * t})`, filter: t < 1 ? `blur(${(1 - t) * 8}px)` : undefined }}>{children}</AbsoluteFill>;
 };
 
 /** Words that rise in one by one; `accent` words get the moving sunset. */
-const Words: React.FC<{ text: string; at: number; size: number; accent?: string[]; weight?: number; color?: string; align?: "left" | "center"; lh?: number }> = ({ text, at, size, accent = [], weight = 800, color = C.cream, align = "left", lh = 1.02 }) => {
+export const Words: React.FC<{ text: string; at: number; size: number; accent?: string[]; weight?: number; color?: string; align?: "left" | "center"; lh?: number }> = ({ text, at, size, accent = [], weight = 800, color = C.cream, align = "left", lh = 1.02 }) => {
   const frame = useCurrentFrame();
   const lines = text.split("\n");
   let n = 0;
@@ -73,7 +73,7 @@ const Words: React.FC<{ text: string; at: number; size: number; accent?: string[
   );
 };
 
-const Eyebrow: React.FC<{ n: string; label: string; at?: number }> = ({ n, label, at = 0 }) => {
+export const Eyebrow: React.FC<{ n: string; label: string; at?: number }> = ({ n, label, at = 0 }) => {
   const frame = useCurrentFrame();
   const t = io(frame, at, at + 14);
   return (
@@ -83,7 +83,7 @@ const Eyebrow: React.FC<{ n: string; label: string; at?: number }> = ({ n, label
   );
 };
 
-const Body: React.FC<{ text: string; at: number }> = ({ text, at }) => {
+export const Body: React.FC<{ text: string; at: number }> = ({ text, at }) => {
   const frame = useCurrentFrame();
   const t = io(frame, at, at + 18);
   return <div style={{ fontFamily: TEXT, fontWeight: 500, fontSize: 30, lineHeight: 1.4, color: "#A29D95", maxWidth: 620, opacity: t, transform: `translateY(${(1 - t) * 14}px)` }}>{text}</div>;
@@ -99,13 +99,13 @@ const Copy: React.FC<{ n: string; label: string; title: string; accent: string[]
 );
 
 /** A 3D stage: children are positioned around the centre point (x, y in px, z toward the camera). */
-const Stage: React.FC<{ children: React.ReactNode; perspective?: number; origin?: string; style?: React.CSSProperties }> = ({ children, perspective = 1700, origin = "50% 45%", style }) => (
+export const Stage: React.FC<{ children: React.ReactNode; perspective?: number; origin?: string; style?: React.CSSProperties }> = ({ children, perspective = 1700, origin = "50% 45%", style }) => (
   <AbsoluteFill style={{ perspective, perspectiveOrigin: origin, ...style }}>
     <div style={{ position: "absolute", left: "50%", top: "50%", width: 0, height: 0, transformStyle: "preserve-3d" }}>{children}</div>
   </AbsoluteFill>
 );
 
-const Card: React.FC<{ x?: number; y?: number; z?: number; rx?: number; ry?: number; rz?: number; w: number; opacity?: number; glow?: boolean; children: React.ReactNode; style?: React.CSSProperties }> = ({ x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, w, opacity = 1, glow, children, style }) => (
+export const Card: React.FC<{ x?: number; y?: number; z?: number; rx?: number; ry?: number; rz?: number; w: number; opacity?: number; glow?: boolean; children: React.ReactNode; style?: React.CSSProperties }> = ({ x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, w, opacity = 1, glow, children, style }) => (
   <div style={{
     position: "absolute", left: 0, top: 0, width: w, opacity, transformStyle: "preserve-3d", backfaceVisibility: "hidden",
     transform: `translate(-50%, -50%) translate3d(${x}px, ${y}px, ${z}px) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg)`, ...style,
@@ -114,7 +114,7 @@ const Card: React.FC<{ x?: number; y?: number; z?: number; rx?: number; ry?: num
   </div>
 );
 
-const Chip: React.FC<{ children: React.ReactNode; t: number; tone?: "green" | "plain" | "hot"; style?: React.CSSProperties }> = ({ children, t, tone = "plain", style }) => (
+export const Chip: React.FC<{ children: React.ReactNode; t: number; tone?: "green" | "plain" | "hot"; style?: React.CSSProperties }> = ({ children, t, tone = "plain", style }) => (
   <div style={{
     display: "inline-flex", alignItems: "center", gap: 10, whiteSpace: "nowrap", padding: "12px 22px", borderRadius: 999, fontFamily: MONO, fontSize: 22, opacity: t, transform: `translateY(${(1 - t) * 16}px) scale(${0.9 + 0.1 * t})`,
     color: tone === "green" ? C.green : tone === "hot" ? "#fff" : C.cream,
@@ -123,7 +123,7 @@ const Chip: React.FC<{ children: React.ReactNode; t: number; tone?: "green" | "p
   }}>{children}</div>
 );
 
-const Tick: React.FC<{ s: number; size?: number }> = ({ s, size = 34 }) => (
+export const Tick: React.FC<{ s: number; size?: number }> = ({ s, size = 34 }) => (
   <svg width={size} height={size} viewBox="-13 -13 26 26" style={{ transform: `scale(${Math.max(0, s)})`, flexShrink: 0 }}>
     <circle r="12" fill={C.green} />
     <path d="M-5 0.5 L-1.5 4 L5.5 -3.5" fill="none" stroke={C.ink} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
@@ -131,7 +131,7 @@ const Tick: React.FC<{ s: number; size?: number }> = ({ s, size = 34 }) => (
 );
 
 /** A UI capture in a floating glass frame. */
-const Shot: React.FC<{ src: string; w: number; h?: number; fit?: "cover" | "contain"; pos?: string }> = ({ src, w, h, fit = "cover", pos = "top left" }) => (
+export const Shot: React.FC<{ src: string; w: number; h?: number; fit?: "cover" | "contain"; pos?: string }> = ({ src, w, h, fit = "cover", pos = "top left" }) => (
   <div style={{ width: w, height: h, background: "#121010", borderRadius: 18, overflow: "hidden" }}>
     <Img src={staticFile(`teaser/${src}`)} style={{ display: "block", width: "100%", height: h ? "100%" : "auto", objectFit: fit, objectPosition: pos }} />
   </div>
@@ -152,7 +152,7 @@ const COSMOS: { k: TeaserKit; f: FormatId; line: string }[] = [
   { k: KITS.fern, f: "story", line: "Open studio, 10 to 4" },
 ];
 
-const cardW = (f: FormatId, base = 360) => {
+export const cardW = (f: FormatId, base = 360) => {
   const fm = FORMATS.find((x) => x.id === f)!;
   const r = fm.width / fm.height;
   return r >= 1 ? Math.min(base * 1.25, base * Math.sqrt(r)) : base * 0.62;
