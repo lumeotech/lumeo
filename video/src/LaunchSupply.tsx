@@ -26,7 +26,8 @@ export const LOCK_UNTIL: string | null = null;
 /** The locker used (its name), or null. */
 export const LOCKER: string | null = null;
 export const SHOW_BURN = true;
-export const SHOW_LOCK = true;
+/** Off: the post is about the burn only (owner decision). */
+export const SHOW_LOCK = false;
 
 /* ------------------------------------------------------ */
 
@@ -76,7 +77,7 @@ const Title: React.FC<{ p: SupplyProps }> = ({ p }) => {
             <Ticker size={64} />
             <Label t={1} color="#A29D95" size={26}>supply</Label>
           </div>
-          <Words text={line} at={8} size={150} align="center" accent={["Locked"]} lh={0.98} />
+          <Words text={line} at={8} size={150} align="center" accent={[p.showLock ? "Locked" : "Burned"]} lh={0.98} />
           <Para t={io(frame, 40, 58)} align="center" width={900}>On-chain, where anyone can check it.</Para>
         </div>
       </AbsoluteFill>
@@ -191,7 +192,7 @@ const Lock: React.FC<{ p: SupplyProps }> = ({ p }) => {
   );
 };
 
-const Verify: React.FC = () => {
+const Verify: React.FC<{ p: SupplyProps }> = ({ p }) => {
   const frame = useCurrentFrame();
   return (
     <Scene len={LEN.verify}>
@@ -200,7 +201,7 @@ const Verify: React.FC = () => {
           <GlyphTile name="eye" size={96} tone="green" />
           <Words text={"Don't trust it.\nCheck it."} at={6} size={104} align="center" accent={["Check"]} />
           <div style={{ display: "flex", alignItems: "center", gap: 14, fontFamily: MONO, fontSize: 30, color: C.cream, opacity: io(frame, 40, 56) }}>
-            <Glyph name="up" size={34} />Transaction links in the post
+            <Glyph name="up" size={34} />{p.showLock ? "Transaction links in the post" : "Burn transaction in the post"}
           </div>
         </div>
       </AbsoluteFill>
@@ -222,7 +223,7 @@ export const LaunchSupply: React.FC<SupplyProps> = (p) => {
       case "title": return <Title p={p} />;
       case "burn": return <Burn p={p} />;
       case "lock": return <Lock p={p} />;
-      case "verify": return <Verify />;
+      case "verify": return <Verify p={p} />;
       case "end": return <EndCard line={"Supply you can verify."} accent={["verify"]} />;
     }
   };

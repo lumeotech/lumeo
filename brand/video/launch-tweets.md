@@ -26,26 +26,23 @@ CA: [CA]
 Only copy it from @lumeotechnology. Any other address is not ours.
 ```
 
-## 2. Burned and locked
+## 2. Burned
 
-Video: `lumeo-launch-supply-DRAFT.mp4`, 25 s. **Draft:** re-render once the burn and the lock are done (see below).
-The video says "Transaction links in the post": the links go in the post text, never in the video.
+Video: `lumeo-launch-burn-DRAFT.mp4`, 17 s. Burn only, no lock. **Draft:** re-render once the burn is done (see
+below). The video says "Burn transaction in the post": the link goes in the post text, never in the video.
 
-Post (X counts each link as 23 characters, so this fits 280 once filled in):
+Post:
 
 ```
 $LUMEO supply, on-chain:
 
-Burned: [BURNED_PERCENT]% of total supply, sent to the burn address.
+Burned: [BURNED_PERCENT]% of total supply, sent to the burn address. Those tokens can never move again.
 Burn tx: [BURN_TX_LINK]
-
-Liquidity: [LP_LOCKED_PERCENT]% of the LP locked until [LOCK_UNTIL] with [LOCKER].
-Lock tx: [LOCK_TX_LINK]
 
 Don't trust it. Check it.
 ```
 
-If there is no burn or no lock, drop those lines here and render with `"showBurn":false` or `"showLock":false`.
+The lock scene is still in `LaunchSupply.tsx` and is off (`SHOW_LOCK = false`).
 
 ## 3. Holder vault
 
@@ -107,7 +104,7 @@ Chart: [DEXSCREENER_LINK]
 From `video/`:
 
 ```
-npx remotion render src/index.ts LaunchSupply out/lumeo-launch-supply.mp4 --codec h264 --crf 18 --props="{\"burnedPercent\":\"[N]\",\"burnedAmount\":\"[N] $LUMEO\",\"lpLockedPercent\":\"[N]\",\"lockUntil\":\"[DATE]\",\"locker\":\"[NAME]\",\"showBurn\":true,\"showLock\":true}"
+npx remotion render src/index.ts LaunchSupply out/lumeo-launch-burn.mp4 --codec h264 --crf 18 --props="{\"burnedPercent\":\"[N]\",\"burnedAmount\":\"[N] $LUMEO\",\"lpLockedPercent\":null,\"lockUntil\":null,\"locker\":null,\"showBurn\":true,\"showLock\":false}"
 npx remotion render src/index.ts LaunchVault out/lumeo-launch-vault.mp4 --codec h264 --crf 18 --props="{\"vaultLive\":true,\"vaultBalance\":\"[N]\",\"totalPaid\":\"[N]\",\"minLumeo\":\"[N]\",\"whitelistMultiplier\":\"[N]\",\"maxPayoutPercent\":\"20\"}"
 ```
 
