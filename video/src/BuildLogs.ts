@@ -108,3 +108,215 @@ export const BUILDLOG_8: BuildLogProps = {
   next: null,
   draft: null,
 };
+
+/** #9 Six checks and Auto-fix. Recorded 2026-12-08 after update-9-shipped.md. */
+export const BUILDLOG_9: BuildLogProps = {
+  n: 9,
+  title: "Six checks. One Auto-fix.",
+  accent: ["Auto-fix"],
+  kicker: "Every layout is checked: logo, clear space, color, contrast, safe area and text limits. Break a rule, and Auto-fix puts it back.",
+  sections: [
+    {
+      label: "Break a rule",
+      title: "Off the safe area? Flagged.",
+      accent: ["Flagged"],
+      chips: ["2 to fix", "Each with its reason"],
+      media: { kind: "clip", file: "b9-autofix.mp4", frames: 527, trimStart: 30, trimEnd: 227, rate: 1.6, zoom: 1.2, origin: "70% 0%" },
+    },
+    {
+      label: "Auto-fix",
+      title: "One click. On brand again.",
+      accent: ["On", "brand"],
+      chips: ["6/6 checks"],
+      media: { kind: "clip", file: "b9-autofix.mp4", frames: 527, trimStart: 300, trimEnd: 10, rate: 1.2, zoom: 1.2, origin: "70% 0%" },
+    },
+  ],
+  endLine: "Break it. Auto-fix it.",
+  endAccent: ["Auto-fix"],
+  endChip: "lumeo.technology/studio",
+  next: null,
+  draft: null,
+};
+
+/** #10 Short video in the browser. Recorded 2026-12-08 after update-10-shipped.md; the second section is the MP4 it exported. */
+export const BUILDLOG_10: BuildLogProps = {
+  n: 10,
+  title: "Short video, made in your browser.",
+  accent: ["video"],
+  kicker: "Pick Video, a length and an intro. The MP4 is encoded in your browser, frame by frame, and after the intro every frame is the checked layout.",
+  sections: [
+    {
+      label: "Two clicks",
+      title: "Video. Download.",
+      accent: ["Download"],
+      chips: ["5 s or 8 s", "Rise · Reveal · Zoom"],
+      media: { kind: "clip", file: "b10-export.mp4", frames: 495, trimStart: 15, trimEnd: 25, rate: 2, zoom: 1.5, origin: "100% 100%" },
+    },
+    {
+      label: "The MP4 itself",
+      title: "Straight from the browser.",
+      accent: ["browser"],
+      chips: ["1600 × 900", "5 s · 30 fps"],
+      media: { kind: "clip", file: "b10-output.mp4", frames: 150, trimStart: 0, trimEnd: 0, rate: 1, badge: "Exported from lumeo.technology" },
+    },
+  ],
+  endLine: "Made in your browser.",
+  endAccent: ["browser"],
+  endChip: "lumeo.technology/studio",
+  next: null,
+  draft: null,
+};
+
+/* ---------- 2 to 6: drafts. Not built yet: every slot says what to record once update-N-shipped.md exists. ---------- */
+
+const DRAFT_NOTE = "not live yet; record on lumeo.technology after the shipped note";
+
+/** #2 Real backgrounds on GPU nodes. The "before" half is today's mock background, recorded 2026-12-08. */
+export const BUILDLOG_2: BuildLogProps = {
+  n: 2,
+  title: "Real backgrounds, rendered on GPU nodes.",
+  accent: ["GPU", "nodes"],
+  kicker: "Backgrounds stop being placeholders: each one is rendered on a GPU network, then checked before it reaches your design.",
+  sections: [
+    {
+      label: "Before and after",
+      title: "Same kit. Same sentence.",
+      accent: ["Same"],
+      compare: {
+        left: { kind: "clip", file: "b2-before.mp4", frames: 512, trimStart: 60, trimEnd: 12, rate: 2, zoom: 2, origin: "38% 40%" },
+        right: null,
+        leftLabel: "Before · mock",
+        rightLabel: "After · GPU render",
+      },
+      todo: "The real render: Lumeo sample kit, \"Every visual, on brand\"",
+    },
+    {
+      label: "Job to canvas",
+      title: "Rendered, signed, verified.",
+      accent: ["verified"],
+      chips: ["GPU nodes", "Signed result"],
+      media: null,
+      todo: "The render job going out and the verified result landing on the canvas (no provider name, no dashboard, no keys)",
+      len: 170,
+    },
+  ],
+  endLine: "Real renders, same brand.",
+  endAccent: ["Real"],
+  endChip: "lumeo.technology/studio",
+  next: "six checks and Auto-fix.",
+  draft: DRAFT_NOTE,
+};
+
+/** #3 API v1 public. */
+export const BUILDLOG_3: BuildLogProps = {
+  n: 3,
+  title: "API v1 is public.",
+  accent: ["public"],
+  kicker: "One sentence in, an on-brand visual out, over HTTP. The same engine and the same six checks as the studio.",
+  sections: [
+    {
+      label: "From a terminal",
+      title: "One request. On brand.",
+      accent: ["On", "brand"],
+      chips: ["POST /api/v1", "Checked layouts"],
+      media: null,
+      todo: "A real request from a terminal to lumeo.technology/api/v1 and the visual it returns (no key on screen)",
+      len: 200,
+    },
+    {
+      label: "In the docs",
+      title: "Copy, paste, ship.",
+      accent: ["ship"],
+      chips: ["Keys", "Rate limits"],
+      media: null,
+      todo: "/docs: the copy-paste request, how keys and rate limits work",
+      len: 150,
+    },
+  ],
+  endLine: "One sentence in. On brand out.",
+  endAccent: ["On", "brand"],
+  endChip: "lumeo.technology/docs",
+  next: "short video, made in your browser.",
+  draft: DRAFT_NOTE,
+};
+
+/** #4 Ready-made kits. */
+export const BUILDLOG_4: BuildLogProps = {
+  n: 4,
+  title: "Ready-made kits.",
+  accent: ["kits"],
+  kicker: "Start from a kit in one click. Every starter kit passes the six brand checks.",
+  sections: [
+    {
+      label: "One sentence, five kits",
+      title: "Pick a kit. Done.",
+      accent: ["Done"],
+      chips: ["One click", "6/6 checks"],
+      media: null,
+      todo: "The same sentence through five starter kits, one click each, every preview passing its checks",
+      len: 240,
+    },
+  ],
+  endLine: "Start from a kit.",
+  endAccent: ["kit"],
+  endChip: "lumeo.technology/studio",
+  next: "an agent that drafts, and a person who approves.",
+  draft: DRAFT_NOTE,
+};
+
+/** #5 Agent v0: on-chain trigger. Never posts by itself. */
+export const BUILDLOG_5: BuildLogProps = {
+  n: 5,
+  title: "The agent drafts. You approve.",
+  accent: ["You", "approve"],
+  kicker: "An on-chain event becomes a brief, and an on-brand draft lands in your approval queue. It never posts by itself.",
+  sections: [
+    {
+      label: "The trigger",
+      title: "An event becomes a brief.",
+      accent: ["brief"],
+      chips: ["On-chain event", "Exact figures"],
+      media: null,
+      todo: "The event arriving and the brief it becomes (figures exact, no contract address on screen)",
+      len: 170,
+    },
+    {
+      label: "The queue",
+      title: "A person says yes.",
+      accent: ["yes"],
+      chips: ["Six checks", "Approval queue"],
+      media: null,
+      todo: "The draft in the studio's approval queue, its checks, and a person clicking Approve",
+      len: 170,
+    },
+  ],
+  endLine: "Drafted by the agent. Approved by you.",
+  endAccent: ["you"],
+  endChip: "lumeo.technology/studio",
+  next: "render receipts.",
+  draft: DRAFT_NOTE,
+};
+
+/** #6 Render receipts. */
+export const BUILDLOG_6: BuildLogProps = {
+  n: 6,
+  title: "Render receipts.",
+  accent: ["receipts"],
+  kicker: "Every accepted render shows its output hash in the studio, so what was made can be checked.",
+  sections: [
+    {
+      label: "The receipt",
+      title: "Every render, a hash.",
+      accent: ["hash"],
+      chips: ["Output hash", "In the studio"],
+      media: null,
+      todo: "An accepted render and its output hash shown in the studio",
+      len: 200,
+    },
+  ],
+  endLine: "Every render, a receipt.",
+  endAccent: ["receipt"],
+  endChip: "lumeo.technology/studio",
+  next: null,
+  draft: DRAFT_NOTE,
+};

@@ -16,7 +16,7 @@ export const BUILDLOG_FPS = 30;
 
 /** One media item: a clip in public/rec/, a still in public/, or null for the dashed placeholder. */
 export type Media =
-  | { kind: "clip"; file: string; frames: number; rate?: number; trimStart?: number; trimEnd?: number; zoom?: number; origin?: string }
+  | { kind: "clip"; file: string; frames: number; rate?: number; trimStart?: number; trimEnd?: number; zoom?: number; origin?: string; badge?: string }
   | { kind: "still"; file: string }
   /** Several exported files (in public/rec/), shown as a grid that fills in one by one. */
   | { kind: "grid"; files: string[] }
@@ -87,8 +87,8 @@ const Open: React.FC<{ p: BuildLogProps }> = ({ p }) => {
         </div>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 26, perspective: 900 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 18, opacity: io(frame, 0, 14) }}>
-            <span style={{ width: 14, height: 14, borderRadius: 99, background: C.green, opacity: dot, boxShadow: `0 0 16px ${C.green}` }} />
-            <Label t={1} color={C.green}>Shipped · live on lumeo.technology</Label>
+            <span style={{ width: 14, height: 14, borderRadius: 99, background: p.draft ? C.amber : C.green, opacity: dot, boxShadow: `0 0 16px ${p.draft ? C.amber : C.green}` }} />
+            <Label t={1} color={p.draft ? C.amber : C.green}>{p.draft ? "In the works · not live yet" : "Shipped · live on lumeo.technology"}</Label>
           </div>
           <Words text={p.title} at={8} size={124} align="center" accent={p.accent} />
           <Para t={io(frame, 40, 58)} align="center" width={1200} size={30}>{p.kicker}</Para>
@@ -153,7 +153,7 @@ const Fill: React.FC<{ m: Media; todo: string; w: number; h: number }> = ({ m, t
 const Badge: React.FC<{ m: Media; t: number }> = ({ m, t }) => (
   <div style={{ position: "absolute", right: 16, bottom: 16, display: "flex", alignItems: "center", gap: 8, padding: "8px 14px", borderRadius: 999, background: "rgba(11,10,10,.78)", boxShadow: "0 0 0 1px rgba(255,255,255,.14)", fontFamily: MONO, fontSize: 17, letterSpacing: "0.06em", color: m ? C.cream : C.amber, opacity: t }}>
     <span style={{ width: 9, height: 9, borderRadius: 99, background: m ? "#FF4D4D" : C.amber, boxShadow: m ? "0 0 10px rgba(255,77,77,.8)" : "none" }} />
-    {!m ? "Draft · not recorded yet" : m.kind === "clip" ? `Recorded on lumeo.technology${m.rate && m.rate !== 1 ? ` · ${m.rate}×` : ""}` : m.kind === "grid" ? "Exported from lumeo.technology" : "Captured on lumeo.technology"}
+    {!m ? "Draft · not recorded yet" : m.kind === "clip" && m.badge ? m.badge : m.kind === "clip" ? `Recorded on lumeo.technology${m.rate && m.rate !== 1 ? ` · ${m.rate}×` : ""}` : m.kind === "grid" ? "Exported from lumeo.technology" : "Captured on lumeo.technology"}
   </div>
 );
 

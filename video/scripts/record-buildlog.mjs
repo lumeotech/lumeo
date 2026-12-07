@@ -267,4 +267,70 @@ if (want("b1-director") || want("b1-assist") || want("b1-ask")) {
   });
 }
 
+/* ---------- #2 before: today's mock backgrounds (same kit and sentence as the later GPU render) ---------- */
+const SENTENCE_2 = "Every visual, on brand";
+if (want("b2-before")) {
+  await fresh();
+  await record("b2-before", async () => {
+    await clickText("Write it myself", 400);
+    await typeInto("#sentence", SENTENCE_2, 45);
+    await page.keyboard.press("Tab");
+    await wait(1200);
+    for (const s of ["Glow", "Mesh", "Horizon", "Orbit", "Calm", "Glow"]) await clickText(s, 1300, "[role=radio]");
+    await wait(600);
+  });
+}
+
+/* ---------- #9 six checks and Auto-fix: break a rule on purpose, the check flags it, Auto-fix repairs it ---------- */
+if (want("b9-autofix")) {
+  await fresh();
+  await clickText("Write it myself", 300);
+  await typeInto("#sentence", "Six brand checks on every layout", 0);
+  await page.keyboard.press("Tab");
+  await wait(1200);
+  await record("b9-autofix", async () => {
+    await clickText("Open in editor", 1400);
+    await page.waitForSelector("[role=dialog]");
+    await clickText("Headline", 700, "[role=dialog] button");
+    const sel = await page.waitForSelector('[role=dialog] svg.touch-none rect[fill="transparent"][stroke="#ff6b35"]');
+    const t = (await box(sel)).bb;
+    await glide(t.x + t.width * 0.4, t.y + t.height * 0.5);
+    await page.mouse.down();
+    // Far enough to cross the safe area while the headline stays visible on the canvas.
+    await glide(t.x + t.width * 0.4 + 150, t.y + t.height * 0.5 + 95, 45);
+    await page.mouse.up();
+    await wait(1400);
+    console.log("after drag:", (await dialogText()).match(/\d+ to fix|On brand/)?.[0]);
+    await click('[role=dialog] button[aria-label="Brand checks"]', 2800);
+    await shot("b9-checks");
+    await clickText("Auto-fix", 2400, "[role=dialog] button");
+    console.log("after auto-fix:", (await dialogText()).match(/\d+ to fix|On brand/)?.[0]);
+    await shot("b9-fixed");
+  });
+}
+
+/* ---------- #10 short video in the browser: Video, 5 s, Rise, Download video ---------- */
+if (want("b10-export")) {
+  await fresh();
+  await clickText("Write it myself", 300);
+  await typeInto("#sentence", "Short video, made in your browser", 0);
+  await page.keyboard.press("Tab");
+  await wait(1200);
+  const png = await byText("PNG", "[role=radio]");
+  await smoothTo(png, 470);
+  await glide(1000, 450, 1);
+  await record("b10-export", async () => {
+    await clickText("Video", 1400, "[role=radio]");
+    await clickText("5 s", 900, "[role=radio],button");
+    await clickText("Rise", 1400, "[role=radio],button");
+    const t0 = Date.now();
+    await clickText("Download video", 300);
+    const ok = await until(/Downloaded/, 60000);
+    console.log("video downloaded:", ok, ((Date.now() - t0) / 1000).toFixed(1), "s");
+    await wait(2200);
+    await shot("b10-done");
+  });
+  console.log("downloads:", fs.readdirSync(downloads));
+}
+
 await b.close();

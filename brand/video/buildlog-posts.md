@@ -85,3 +85,93 @@ In the video: seven lines in, seven visuals out, 7 of 7 pass every check, one do
 
 Same brand kit on every visual. PNG or JPG, at 1x or 2x.
 ```
+
+## 9. Six checks and Auto-fix
+
+Video: `lumeo-buildlog-9.mp4`, 19 s, 16:9. Ready to post. Recorded on lumeo.technology on 2026-12-08, after
+`update-9-shipped.md`: sample kit, Post image, "Six brand checks on every layout"; the headline dragged across the safe
+area ("2 to fix": Text contrast and Safe area, each with its reason), then Auto-fix ("Fixed: every check passes", 6/6).
+
+Post:
+
+```
+Six brand checks on every layout in Lumeo Studio: logo, clear space, color, contrast, safe area, text limits.
+
+Break a rule and the editor tells you which one, and why. One click on Auto-fix puts it back on brand.
+
+lumeo.technology/studio
+```
+
+## 10. Short video in the browser
+
+Video: `lumeo-buildlog-10.mp4`, 20 s, 16:9. Ready to post. Recorded on lumeo.technology on 2026-12-08, after
+`update-10-shipped.md`: Video, 5 s, Rise, Download video (about 7 s, "Downloaded 1600 × 900 MP4 · 5 s"); the second
+section plays that exported MP4. The claim is only that the video is encoded in the browser, not that the site has no
+server.
+
+Post:
+
+```
+Short video, made in your browser.
+
+In Lumeo Studio, pick Video, a length and an intro, then download. The MP4 is encoded in your browser, frame by frame, and every frame after the intro is the checked layout.
+
+lumeo.technology/studio
+```
+
+## Drafts: 2 to 6 (not live yet, do not post)
+
+These features are not built yet. Each draft video (`lumeo-buildlog-N-DRAFT.mp4`) says "In the works · not live yet",
+carries a DRAFT stamp, and shows dashed slots for what to record once the tech session writes `update-N-shipped.md`.
+The only real footage is the "before" half of 2: today's mock backgrounds on lumeo.technology (2026-12-08, sample
+kit, "Every visual, on brand"). Rewrite each post against what actually shipped before posting.
+
+### 2. Real backgrounds on GPU nodes (draft)
+
+```
+Backgrounds in Lumeo Studio are now real renders, made on GPU nodes.
+
+Same kit, same sentence: the placeholder gradient on the left, the real render on the right. Every result is signed and checked before it reaches your design.
+
+lumeo.technology/studio
+```
+
+### 3. API v1 public (draft)
+
+```
+Lumeo API v1 is public.
+
+One sentence in, an on-brand visual out, over HTTP. The same engine and the same six brand checks as the studio.
+
+Docs with a copy-paste request: lumeo.technology/docs
+```
+
+### 4. Ready-made kits (draft)
+
+```
+Ready-made kits in Lumeo Studio.
+
+Pick a starter kit in one click and write one sentence. Every kit passes the six brand checks.
+
+lumeo.technology/studio
+```
+
+### 5. Agent v0: the agent drafts, you approve (draft)
+
+```
+The Lumeo agent drafts. You approve.
+
+An on-chain event becomes a brief, and an on-brand draft lands in your approval queue, figures exact. It never posts by itself.
+
+lumeo.technology/studio
+```
+
+### 6. Render receipts (draft)
+
+```
+Every render in Lumeo Studio now comes with a receipt.
+
+Each accepted render shows its output hash, so what was made can be checked.
+
+lumeo.technology/studio
+```
