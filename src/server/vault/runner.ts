@@ -9,7 +9,7 @@
  *                Saved chunk by chunk together with the block cursor, so a tick can stop half way.
  *   3. close     the epoch's signed rule (minimum, multiplier) closes the epoch: the qualifying rows are stored on the
  *                epoch and every wallet starts the next epoch from its current balance.
- *   4. swap      the vault's USDG and $LUMEO are swapped to the payout token (NVDA or AMD), before the budget is read.
+ *   4. swap      the vault's USDG and $LUMEO are swapped to the payout token (tokenized AMD), before the budget is read.
  *   5. split     whitelist, contract check, budget = LumeoVault.epochBudget(); the split is saved BEFORE anything is
  *                sent, so a retry sends exactly the same amounts.
  *   6. pay       LumeoVault.distribute(epoch, holders, amounts), unless the split is empty or the epoch is already paid.
