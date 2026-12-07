@@ -135,6 +135,6 @@ What you see in the video:
 - Brand kit: logo, kit colors, background styles
 - 8 formats, batch from one line each, ZIP export
 - Editor: move anything, six brand checks, Auto-fix
-- Short video export (MP4) made in your browser
-- API v1: POST /api/v1/layouts returns checked layouts as SVG
+- Short MP4 video, made in your browser
+- API v1: POST /api/v1/layouts returns checked SVG layouts
 ```
