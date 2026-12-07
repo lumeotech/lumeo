@@ -1,6 +1,6 @@
 /**
- * Public site facts. The contract address is not published yet: set NEXT_PUBLIC_LUMEO_CA once $LUMEO is live on
- * Pons and the hero shows it with a copy button. Until then the hero says "Incoming" and nothing can be copied.
+ * Public site facts. The contract address is not published yet: set NEXT_PUBLIC_LUMEO_CA in wrangler.jsonc "vars" and
+ * deploy, and the hero, navbar and footer show it with a copy button. Until then they read "Incoming".
  */
 export const SITE = {
   name: "Lumeo",

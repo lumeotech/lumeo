@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LuSparkles, LuBookOpen, LuArrowRight, LuClapperboard, LuLayoutGrid, LuPlay, LuScanEye, LuWandSparkles, LuWorkflow } from "react-icons/lu";
 import ComputeStack from "@/components/ComputeStack";
+import ContractAddress from "@/components/ContractAddress";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import { AiFeatures, BrandLock, HowItWorks, Roadmap, SectionHead, StudioFeatures, UseCases } from "@/components/Features";
 import FormatPicker from "@/components/FormatPicker";
@@ -52,6 +53,7 @@ export default function Home() {
             <a href="#trailer"><LuPlay className="fill-current" />Watch the trailer</a>
           </Button>
         </Enter>
+        <Enter delay={0.32} className="mt-6 flex justify-center"><ContractAddress variant="hero" /></Enter>
       </section>
 
       <Enter delay={0.4} className="mx-auto max-w-6xl px-4 sm:px-6">

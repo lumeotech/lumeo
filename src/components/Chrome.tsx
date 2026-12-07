@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { IconType } from "react-icons";
 import { FaXTwitter } from "react-icons/fa6";
 import { LuActivity, LuArrowRight, LuArrowUpRight, LuBookOpen, LuLayoutGrid, LuLock, LuMenu, LuShieldCheck, LuSparkles, LuWorkflow } from "react-icons/lu";
+import ContractAddress from "@/components/ContractAddress";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -45,12 +46,14 @@ export function SiteHeader({ here, links, cta }: { here?: string; links: NavLink
               </Link>
             </Button>
           ))}
+          <ContractAddress variant="nav" className="ml-1" />
           <XLink />
           <Button size="sm" className="ml-1 rounded-full px-4" asChild>
             <Link href={cta.href}><CtaIcon aria-hidden="true" />{cta.label}</Link>
           </Button>
         </nav>
         <div className="flex items-center gap-1 md:hidden">
+          <ContractAddress variant="nav" />
           <XLink />
           <Sheet>
             <SheetTrigger asChild>
@@ -75,6 +78,7 @@ export function SiteHeader({ here, links, cta }: { here?: string; links: NavLink
                   <FaXTwitter aria-hidden="true" className="size-4 text-muted-foreground transition-colors group-hover:text-foreground" />
                   {SITE.xHandle}
                 </a>
+                <ContractAddress variant="menu" className="mt-2" />
                 <Button className="mt-2" asChild>
                   <Link href={cta.href}><CtaIcon aria-hidden="true" />{cta.label}</Link>
                 </Button>
@@ -105,6 +109,7 @@ export function SiteFooter() {
           <div className="max-w-xs space-y-3">
             <Wordmark />
             <p className="text-sm text-muted-foreground">One brand. Every visual. A visual studio for brands that post every day, in development.</p>
+            <ContractAddress variant="footer" />
           </div>
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
             {cols.map((c) => (
