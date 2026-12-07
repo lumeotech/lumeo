@@ -74,7 +74,7 @@ export default function Home() {
         <Reveal className="spot rounded-3xl bg-glow px-6 py-16 text-white ring-1 ring-white/10 sm:px-14 sm:py-20">
           <p className="flex items-center gap-2 font-mono text-xs tracking-wider text-white/50 uppercase"><LuScanEye aria-hidden="true" className="size-3.5 text-orange-300" />The problem</p>
           <h2 className="mt-4 max-w-4xl font-heading text-4xl leading-[0.96] font-extrabold tracking-[-0.04em] sm:text-6xl">General generators forget your logo by the second image.</h2>
-          <p className="mt-6 max-w-2xl text-lg text-white/70">A token project posts a new visual almost every day: a burn, a listing, a release. Each one has to look like the last. Lumeo keeps the logo, colors and type fixed and changes only what the announcement needs.</p>
+          <p className="mt-6 max-w-2xl text-lg text-white/70">A busy project posts a new visual almost every day: a release, an update, an event. Each one has to look like the last. Lumeo keeps the logo, colors and type fixed and changes only what the announcement needs.</p>
         </Reveal>
       </section>
 

@@ -15,7 +15,7 @@ const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], variab
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
   title: "Lumeo",
-  description: "Lumeo is a visual studio for token projects. Set your brand once and every visual comes out on-brand.",
+  description: "Lumeo is a visual studio for brands that post every day. Set your brand once and every visual comes out on-brand.",
   icons: { icon: { url: "/lumeo-icon.svg", type: "image/svg+xml" } },
 };
 

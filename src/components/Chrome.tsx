@@ -104,7 +104,7 @@ export function SiteFooter() {
         <div className="flex flex-col gap-10 md:flex-row md:justify-between">
           <div className="max-w-xs space-y-3">
             <Wordmark />
-            <p className="text-sm text-muted-foreground">One brand. Every visual. A visual studio for token projects, in development.</p>
+            <p className="text-sm text-muted-foreground">One brand. Every visual. A visual studio for brands that post every day, in development.</p>
           </div>
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
             {cols.map((c) => (
@@ -134,7 +134,7 @@ export function SiteFooter() {
           </div>
         </div>
         <Separator className="my-10" />
-        <p className="text-xs text-muted-foreground">Lumeo is in development. Nothing on this site is financial advice or an offer to sell tokens.</p>
+        <p className="text-xs text-muted-foreground">Lumeo is in development. Features and dates on this site may change.</p>
       </div>
       <div aria-hidden="true" className="pointer-events-none mt-6 text-center font-heading text-[30vw] leading-[0.72] font-extrabold tracking-[-0.06em] text-white/[0.04] select-none lg:text-[22rem]">
         lumeo

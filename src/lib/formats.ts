@@ -57,7 +57,7 @@ export const FORMATS: Format[] = [
   },
   {
     id: "dex-header", name: "Page header", size: "3:1", ratio: "3 / 1", frameW: "100%",
-    sample: "Lumeo · visual studio", use: "Wide header for a profile, a listing page or a newsletter.",
+    sample: "Lumeo · visual studio", use: "Wide header for a profile, a project page or a newsletter.",
     width: 1500, height: 500, safe: { top: 0.12, right: 0.08, bottom: 0.12, left: 0.08 }, maxChars: 32, text: true,
   },
   {

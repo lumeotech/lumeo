@@ -58,7 +58,7 @@ export default function PrivacyPage() {
             <li>whether you edited it, and by how much each layer moved or was resized;</li>
             <li>how many kit colors and which of the built-in typefaces you used, the length of your sentence and how many figures it held.</li>
           </ul>
-          <p>These records <strong>never include</strong> your logo, your color values, the words you typed, your name or your wallet. They are not linked to an account. You can untick the box at any time; nothing is sent after that.</p>
+          <p>These records <strong>never include</strong> your logo, your color values, the words you typed or your name. They are not linked to an account. You can untick the box at any time; nothing is sent after that.</p>
           <p>Records are kept for at most twelve months and are used only to improve Lumeo&apos;s own models. They are not sold or shared for advertising.</p>
         </Block>
 
