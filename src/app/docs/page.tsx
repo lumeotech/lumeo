@@ -220,7 +220,7 @@ export default function Docs() {
                 <li>Outputs are drawn and downloaded in the browser and belong to whoever made them.</li>
                 <li>A background job carries only size, seed and a palette prompt: never the logo, the sentence or the kit file.</li>
                 <li><strong>Opt-in only:</strong> with &quot;Help improve Lumeo&quot; ticked, each download sends an anonymous record of the layouts shown, the one kept and any edits, to train the layout ranker. Never logos, colors or text.</li>
-                <li>The AI art director sends your description; the editor&apos;s AI assistant sends your request, the layout&apos;s geometry, the check results and the words on the canvas, to the AI provider (Anthropic). Never the logo file or color values.</li>
+                <li>The AI art director sends your description; the editor&apos;s AI assistant sends your request, the layout&apos;s geometry, the check results and the words on the canvas, to the AI provider (Anthropic&apos;s Claude, directly or through OpenRouter). Never the logo file or color values.</li>
                 <li>No model is trained on uploaded logos.</li>
               </ul>
               <p>Full details: <a href="/privacy" className="underline underline-offset-4">Privacy</a>.</p>

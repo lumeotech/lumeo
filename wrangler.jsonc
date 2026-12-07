@@ -1,6 +1,6 @@
 {
   // Lumeo on Cloudflare Workers (OpenNext). Build and deploy: node scripts/cloudflare.mjs deploy
-  // Secrets are never in this file: npx wrangler secret put NAME (ANTHROPIC_API_KEY, DATABASE_URL, GPUNODE_API_KEY,
+  // Secrets are never in this file: npx wrangler secret put NAME (ANTHROPIC_API_KEY or OPENROUTER_API_KEY, DATABASE_URL, GPUNODE_API_KEY,
   // GPUNODE_WEBHOOK_SECRET, LUMEO_ACCESS_CODE; for the vault job: CRON_SECRET, DISTRIBUTOR_KEY). A secret takes effect
   // at once, without a redeploy.
   "$schema": "node_modules/wrangler/config-schema.json",

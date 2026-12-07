@@ -1,17 +1,28 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { z } from "zod";
 import { AssistSchema, BriefSchema, EditSchema, type Assist, type Brief, type EditPlan } from "./ai-guard";
 
 /**
- * Server-side calls to Claude for the studio's AI features. The key comes from the environment (ANTHROPIC_API_KEY)
- * and never reaches the browser. Requests carry only the words and measurements the feature needs: never the logo
- * file. Effort is low because both tasks are short and structured; refusals fall back to another model server-side.
+ * Server-side calls to Claude for the studio's AI features. Keys come from the environment and never reach the
+ * browser. Requests carry only the words and measurements the feature needs: never the logo file.
+ *
+ * Two routes to the same model family:
+ * - ANTHROPIC_API_KEY: the Anthropic API directly (claude-opus-5-5, low effort, server-side fallback on refusal).
+ * - OPENROUTER_API_KEY: OpenRouter, for now (OPENROUTER_MODEL, default anthropic/claude-opus-5.5), with a strict JSON
+ *   schema and only providers that support it.
+ * When both are set, the Anthropic API is used. Either way the answer is validated against the same zod schema.
  */
 
 const MODEL = "claude-opus-5-5";
+const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+const OPENROUTER_DEFAULT_MODEL = "anthropic/claude-opus-5.5";
 
-export const aiConfigured = () => !!process.env.ANTHROPIC_API_KEY?.trim();
+type Provider = "anthropic" | "openrouter";
+export const aiProvider = (): Provider | null =>
+  process.env.ANTHROPIC_API_KEY?.trim() ? "anthropic" : process.env.OPENROUTER_API_KEY?.trim() ? "openrouter" : null;
+export const aiConfigured = () => aiProvider() !== null;
 
 let client: Anthropic | null = null;
 const getClient = () => (client ??= new Anthropic({ timeout: 25_000, maxRetries: 1 }));
@@ -22,7 +33,13 @@ export class AiError extends Error {
   }
 }
 
-async function ask<T>(system: string, user: string, schema: Parameters<typeof betaZodOutputFormat>[0]): Promise<T> {
+type Schema = Parameters<typeof betaZodOutputFormat>[0];
+
+async function ask<T>(system: string, user: string, schema: Schema): Promise<T> {
+  return aiProvider() === "openrouter" ? askOpenRouter<T>(system, user, schema) : askAnthropic<T>(system, user, schema);
+}
+
+async function askAnthropic<T>(system: string, user: string, schema: Schema): Promise<T> {
   const response = await getClient().beta.messages.parse({
     model: MODEL,
     max_tokens: 4000,
@@ -35,6 +52,56 @@ async function ask<T>(system: string, user: string, schema: Parameters<typeof be
   if (response.stop_reason === "refusal") throw new AiError(422, "The request was declined.");
   if (!response.parsed_output) throw new AiError(502, "The AI answer could not be read. Try again.");
   return response.parsed_output as T;
+}
+
+/** OpenRouter's chat completions API with a strict JSON schema; the answer is checked against the zod schema. */
+async function askOpenRouter<T>(system: string, user: string, schema: Schema): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(OPENROUTER_URL, {
+      method: "POST",
+      signal: AbortSignal.timeout(25_000),
+      headers: {
+        authorization: `Bearer ${process.env.OPENROUTER_API_KEY?.trim()}`,
+        "content-type": "application/json",
+        "HTTP-Referer": "https://lumeo.technology",
+        "X-Title": "Lumeo",
+      },
+      body: JSON.stringify({
+        model: process.env.OPENROUTER_MODEL?.trim() || OPENROUTER_DEFAULT_MODEL,
+        max_tokens: 4000,
+        messages: [
+          { role: "system", content: `${system}
+
+Answer with one JSON object that matches the given schema, and nothing else.` },
+          { role: "user", content: user },
+        ],
+        response_format: { type: "json_schema", json_schema: { name: "answer", strict: true, schema: z.toJSONSchema(schema as z.ZodType) } },
+        // Only route to providers that honour the schema.
+        provider: { require_parameters: true },
+      }),
+    });
+  } catch {
+    throw new AiError(504, "The AI took too long. Try again.");
+  }
+  if (!res.ok) {
+    if (res.status === 429) throw new AiError(429, "The AI is busy. Try again in a minute.");
+    if (res.status === 402) throw new AiError(503, "The AI is paused on this deployment. Try again later.");
+    throw new AiError(502, "The AI service is unavailable right now.");
+  }
+  const body = (await res.json().catch(() => null)) as { choices?: { finish_reason?: string; message?: { content?: string | null; refusal?: string | null } }[] } | null;
+  const choice = body?.choices?.[0];
+  if (choice?.finish_reason === "content_filter" || choice?.message?.refusal) throw new AiError(422, "The request was declined.");
+  const text = (choice?.message?.content ?? "").trim().replace(/^```(?:json)?s*|s*```$/g, "");
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new AiError(502, "The AI answer could not be read. Try again.");
+  }
+  const parsed = (schema as z.ZodType).safeParse(data);
+  if (!parsed.success) throw new AiError(502, "The AI answer could not be read. Try again.");
+  return parsed.data as T;
 }
 
 const BRIEF_SYSTEM = `You are the art director inside Lumeo, a studio that turns one announcement into on-brand visuals.
