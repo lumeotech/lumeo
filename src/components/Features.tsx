@@ -193,6 +193,7 @@ const ROADMAP: { stage: string; tone: "live" | "now" | "later"; icon: IconType; 
       { icon: LuSparkles, title: "AI art director", body: "Describe the news in your own words and get three on-brand directions. In the editor, the AI assistant reviews your design and edits it when you ask." },
       { icon: LuWorkflow, title: "API v1", body: "The layout engine over HTTP: a kit and a sentence in, checked layouts and SVGs out. One request from a terminal, no sign-up." },
       { icon: LuLayoutTemplate, title: "Ready-made kits", body: "Five complete kits, added in one click from the studio or named in an API request. Each passes the six checks in every format." },
+      { icon: LuCheck, title: "Render receipts", body: "Every download comes with its SHA-256, its layout and the checks it passed. Anyone can check the file against it." },
     ],
   },
   {

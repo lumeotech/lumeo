@@ -21,6 +21,7 @@ import { BG_STYLES, planLayouts, type BgStyle, type Layout } from "@/lib/layout"
 import { dominantColors, suggestKit } from "@/lib/palette-extract";
 import { MAX_TEXT, parseAnnouncement, type Parsed } from "@/lib/parse";
 import { features, rank } from "@/lib/ranker";
+import { makeReceipt, receiptJson, sha256Hex, type Receipt } from "@/lib/receipt";
 import { STARTER_KITS, type StarterKit } from "@/lib/starter-kits";
 import { decodeShare, encodeShare, kitFile, newId, parseKitFile, readStore, type Doc, type Store, type StoredKit } from "@/lib/studio-store";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,7 @@ import LayoutSvg from "./LayoutSvg";
 import { layoutToBlob } from "./render";
 import { canMakeVideo, layoutToVideo } from "./video";
 import MotionPreview from "./MotionPreview";
+import ReceiptCard from "./ReceiptCard";
 import { MOTION_LABEL, MOTION_PRESETS, VIDEO_SECONDS, type MotionPreset, type VideoSeconds } from "@/lib/motion";
 import Workspace from "./Workspace";
 
@@ -208,6 +210,8 @@ export default function Studio() {
   const [wantVariant, setWantVariant] = useState<string | null>(null);
   const [logoColors, setLogoColors] = useState<string[] | null>(null);
   const pollRef = useRef<number | null>(null);
+  const jobIdRef = useRef<string | null>(null);
+  const [receipts, setReceipts] = useState<{ items: Receipt[]; zip: string | null } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const warnedStorage = useRef(false);
@@ -420,6 +424,7 @@ export default function Studio() {
       const j = await res.json();
       if (!res.ok) throw new Error(j.error ?? `generate answered ${res.status}`);
       setSeed(j.seed ?? seed + 1);
+      jobIdRef.current = j.mode === "live" && j.id ? j.id : null;
       if (j.mode === "live" && j.id) poll(j.id, Date.now());
       else setBusy(false);
     } catch (e) {
@@ -438,12 +443,25 @@ export default function Studio() {
     return layoutToVideo(l, kit.logo.src, b, { preset: motion.preset, seconds: motion.seconds, onProgress: progress });
   }
 
+  /** A receipt for one exported file: its SHA-256, its layout and checks, the kit's colors and the background's source. */
+  async function receiptFor(l: Layout, file: string, blob: Blob, b = bg): Promise<Receipt> {
+    let background: Receipt["background"] = { source: "drawn", style: b.style, seed: b.seed };
+    if (b.imageUrl) {
+      let h: string | null = null;
+      try { h = await sha256Hex(await (await fetch(b.imageUrl)).blob()); } catch { /* the hash stays empty */ }
+      background = { source: "gpu", job: jobIdRef.current, sha256: h };
+    }
+    return makeReceipt({ file, blob, layout: l, kit: { name: k.name, colors: paletteOf(kit), logoSrc: kit.logo.src || null }, background });
+  }
+
   async function downloadOne(l: Layout, name = l.id) {
     try {
       const id = isVideo ? toast.loading("Rendering video…") : undefined;
       let last = 0;
       const file = await renderFile(l, bg, (p) => { if (id !== undefined && p - last > 0.05) { last = p; toast.loading(`Rendering video ${Math.round(p * 100)}%`, { id }); } });
-      saveBlob(file.blob, fileName(name, file.ext));
+      const fname = fileName(name, file.ext);
+      saveBlob(file.blob, fname);
+      setReceipts({ items: [await receiptFor(l, fname, file.blob)], zip: null });
       setExported(true);
       toast.success("Downloaded", { id, description: isVideo ? `${l.width} × ${l.height} ${file.ext.toUpperCase()} · ${motion.seconds} s` : `${l.width * exportOpts.scale} × ${l.height * exportOpts.scale} ${ext.toUpperCase()}` });
       if (consent && sel && l.format === format.id) {
@@ -470,11 +488,17 @@ export default function Studio() {
     const id = toast.loading(`Rendering ${items.length} ${noun}…`);
     try {
       const files = [];
+      const receiptList: Receipt[] = [];
       for (const [n, it] of items.entries()) {
-        const file = await renderFile(it.layout, it.seed === undefined ? bg : { ...bg, seed: it.seed }, isVideo ? (p) => toast.loading(`Rendering video ${n + 1} of ${items.length} · ${Math.round(p * 100)}%`, { id }) : undefined);
-        files.push({ name: fileName(it.name, file.ext), blob: file.blob });
+        const b = it.seed === undefined ? bg : { ...bg, seed: it.seed };
+        const file = await renderFile(it.layout, b, isVideo ? (p) => toast.loading(`Rendering video ${n + 1} of ${items.length} · ${Math.round(p * 100)}%`, { id }) : undefined);
+        const fname = fileName(it.name, file.ext);
+        files.push({ name: fname, blob: file.blob });
+        receiptList.push(await receiptFor(it.layout, fname, file.blob, b));
       }
-      saveBlob(await zipBlobs(files), `${slug(k.name)}-${zipName}.zip`);
+      const zipFile = `${slug(k.name)}-${zipName}.zip`;
+      saveBlob(await zipBlobs([...files, { name: "receipts.json", blob: new Blob([receiptJson(receiptList)], { type: "application/json" }) }]), zipFile);
+      setReceipts({ items: receiptList, zip: zipFile });
       setExported(true);
       toast.success(`Downloaded ${files.length} ${noun} as one ZIP`, { id });
     } catch (e) {
@@ -880,6 +904,7 @@ export default function Studio() {
                 <LuDownload />Download ZIP ({batchItems.filter((x) => x.layout).length})
               </Button>
             )}
+            {receipts && <ReceiptCard items={receipts.items} zip={receipts.zip} />}
             <button type="button" onClick={() => void shareLink()} className="flex w-full items-center justify-center gap-1.5 rounded-full py-1.5 text-[11px] text-muted-foreground transition hover:bg-white/[0.05] hover:text-foreground">
               <LuLink className="size-3" />Copy a link to this design
             </button>
