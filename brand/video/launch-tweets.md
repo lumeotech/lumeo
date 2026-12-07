@@ -138,3 +138,31 @@ What you see in the video:
 - Short MP4 video, made in your browser
 - API v1: POST /api/v1/layouts returns checked SVG layouts
 ```
+
+## 6. Live AI
+
+Video: `lumeo-live-ai-16x9.mp4`, 28 s, 16:9. Product only, no token. The AI art director and the editor's AI assistant
+now run on Claude through OpenRouter (`src/lib/ai.ts`). The three directions in the video are drawn by the site's own
+layout engine from an example line; the editor shot is a real capture.
+
+Post:
+
+```
+Live AI is on in Lumeo Studio.
+
+AI art director: one rough line in, three directions out. Every number stays as you wrote it.
+
+AI assistant: reviews your design, suggests fixes, moves layers on request.
+
+Claude, through OpenRouter.
+
+lumeo.technology/studio
+```
+
+Thread reply:
+
+```
+What the AI sees: your words and the layout's geometry. Never your logo file or your color values.
+
+Colors, type and the logo stay locked to your brand kit, and every suggestion is checked again before you apply it.
+```

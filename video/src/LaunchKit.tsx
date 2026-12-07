@@ -89,7 +89,7 @@ export const GlyphTile: React.FC<{ name: GlyphName; size?: number; tone?: "ember
 };
 
 /** The closing card: the mark, the ticker, a line, and the handle. */
-export const EndCard: React.FC<{ line: string; accent?: string[]; note?: string }> = ({ line, accent = [], note }) => {
+export const EndCard: React.FC<{ line: string; accent?: string[]; note?: string; chip?: string }> = ({ line, accent = [], note, chip = "$LUMEO · Robinhood Chain" }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const s = spring({ frame: frame - 4, fps, config: { damping: 200 } });
@@ -103,7 +103,7 @@ export const EndCard: React.FC<{ line: string; accent?: string[]; note?: string 
         <div style={{ textAlign: "center", perspective: 800 }}>
           <Words text={line} at={10} size={72} align="center" accent={accent} />
         </div>
-        <Chip t={io(frame, 26, 40)} tone="hot" style={{ fontSize: 26, padding: "14px 30px" }}>$LUMEO · Robinhood Chain</Chip>
+        <Chip t={io(frame, 26, 40)} tone="hot" style={{ fontSize: 26, padding: "14px 30px" }}>{chip}</Chip>
         <div style={{ fontFamily: MONO, fontSize: 21, letterSpacing: "0.08em", color: "#A29D95", opacity: io(frame, 40, 54), textAlign: "center", maxWidth: 1200 }}>
           {note ?? "Official links only from @lumeotechnology"}
         </div>
