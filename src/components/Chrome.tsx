@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { IconType } from "react-icons";
 import { FaXTwitter } from "react-icons/fa6";
-import { LuActivity, LuArrowRight, LuArrowUpRight, LuBookOpen, LuLayoutGrid, LuLock, LuMail, LuMenu, LuShieldCheck, LuSparkles, LuWorkflow } from "react-icons/lu";
+import { LuActivity, LuArrowRight, LuArrowUpRight, LuBookOpen, LuLayoutGrid, LuLock, LuMenu, LuShieldCheck, LuSparkles, LuWorkflow } from "react-icons/lu";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -94,7 +94,7 @@ export function SiteFooter() {
   const cols: { title: string; items: FooterItem[] }[] = [
     { title: "Product", items: [{ href: "/#how", label: "How it works", icon: LuWorkflow }, { href: "/#formats", label: "Formats", icon: LuLayoutGrid }, { href: "/#status", label: "Status", icon: LuActivity }] },
     { title: "Docs", items: [{ href: "/docs#overview", label: "Overview", icon: LuBookOpen }, { href: "/docs#pipeline", label: "Generation pipeline", icon: LuSparkles }, { href: "/docs#brand-lock", label: "Brand lock checks", icon: LuShieldCheck }] },
-    { title: "Contact", items: [{ href: SITE.xUrl, label: SITE.xHandle, icon: FaXTwitter }, { label: SITE.email, icon: LuMail }, { href: "/privacy", label: "Privacy", icon: LuLock }] },
+    { title: "Contact", items: [{ href: SITE.xUrl, label: SITE.xHandle, icon: FaXTwitter }, { href: "/privacy", label: "Privacy", icon: LuLock }] },
   ];
   const row = "group inline-flex items-center gap-2 text-foreground/80 transition-colors hover:text-foreground";
   const icon = "size-4 shrink-0 text-muted-foreground transition duration-200 group-hover:text-orange-300 motion-safe:group-hover:-translate-y-px";

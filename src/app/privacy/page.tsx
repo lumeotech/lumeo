@@ -67,7 +67,7 @@ export default function PrivacyPage() {
         </Block>
 
         <Block title="Contact">
-          <p>Questions or requests about your data: {SITE.email}. Lumeo is operated by Lumeo Technology Global.</p>
+          <p>Questions or requests about your data: message <a href={SITE.xUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">{SITE.xHandle}</a> on X. Lumeo is operated by Lumeo Technology Global.</p>
         </Block>
       </main>
       <SiteFooter />
