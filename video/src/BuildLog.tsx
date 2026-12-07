@@ -5,7 +5,7 @@ import { Chip, Eyebrow, Floor, Scene, Words } from "./Teaser";
 import { EndCard, Label, Panel, Para } from "./LaunchKit";
 
 /**
- * "Build log #N": the template for Lumeo's tech-update series on X, 16:9, about 30 s or less. One update per video:
+ * The template for Lumeo's tech-update series on X (no "Build log #N" on screen: the title carries it), 16:9, about 30 s or less. One update per video:
  * an opening card, one to three sections that each play a production recording (or show a still, or a before/after
  * pair), and an end card. Recordings go in public/rec/ (made against lumeo.technology, never mock). Until a recording
  * exists, a section shows a dashed slot saying what to record, so a draft cannot pass for the real thing.
@@ -78,8 +78,6 @@ export const buildLogMetadata: CalculateMetadataFunction<BuildLogProps> = ({ pro
 
 const Open: React.FC<{ p: BuildLogProps }> = ({ p }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const s = spring({ frame: frame - 4, fps, config: { damping: 14, stiffness: 110 } });
   const dot = 0.55 + 0.45 * Math.abs(Math.sin(frame / 9));
   return (
     <Scene len={OPEN}>
@@ -92,15 +90,7 @@ const Open: React.FC<{ p: BuildLogProps }> = ({ p }) => {
             <span style={{ width: 14, height: 14, borderRadius: 99, background: C.green, opacity: dot, boxShadow: `0 0 16px ${C.green}` }} />
             <Label t={1} color={C.green}>Shipped · live on lumeo.technology</Label>
           </div>
-          <div style={{ display: "flex", alignItems: "baseline", gap: 26, transform: `scale(${0.9 + 0.1 * s})`, opacity: s }}>
-            <span style={{ fontFamily: MONO, fontWeight: 500, fontSize: 44, letterSpacing: "0.14em", color: "#A29D95", textTransform: "uppercase" }}>Build log</span>
-            {p.n !== null ? (
-              <span style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: 120, letterSpacing: "-0.04em", color: C.cream, lineHeight: 1 }}>#{p.n}</span>
-            ) : (
-              <span style={{ fontFamily: MONO, fontSize: 44, color: C.amber, padding: "6px 18px", borderRadius: 14, border: `3px dashed ${C.amber}` }}>#N</span>
-            )}
-          </div>
-          <Words text={p.title} at={14} size={112} align="center" accent={p.accent} />
+          <Words text={p.title} at={8} size={124} align="center" accent={p.accent} />
           <Para t={io(frame, 40, 58)} align="center" width={1200} size={30}>{p.kicker}</Para>
         </div>
       </AbsoluteFill>
@@ -220,7 +210,7 @@ export const BuildLog: React.FC<BuildLogProps> = (p) => {
       <Sequence durationInFrames={OPEN}><Open p={p} /></Sequence>
       {p.sections.map((s, i) => <Sequence key={i} from={starts[i]} durationInFrames={sectionLen(s)}><SectionScene s={s} i={i} /></Sequence>)}
       <Sequence from={end}>
-        <EndCard line={p.endLine} accent={p.endAccent} chip={p.endChip} note={p.next ? `Next in the build log: ${p.next}` : "Follow @lumeotechnology for the next build log"} />
+        <EndCard line={p.endLine} accent={p.endAccent} chip={p.endChip} note={p.next ? `Next: ${p.next}` : "Follow @lumeotechnology for what ships next"} />
       </Sequence>
       {p.draft ? (
         <div style={{ position: "absolute", right: 28, top: 24, padding: "10px 16px", borderRadius: 12, border: `2px dashed ${C.amber}`, background: "rgba(11,10,10,.8)", fontFamily: MONO, fontSize: 17, letterSpacing: "0.06em", color: C.amber, maxWidth: 620, lineHeight: 1.35 }}>

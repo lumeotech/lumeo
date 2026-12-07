@@ -8,6 +8,42 @@ import type { BuildLogProps } from "./BuildLog";
  * keeps a DRAFT stamp on the video.
  */
 
+/** #1 The AI art director is live. Recorded 2026-12-08 after update-1-shipped.md; the AI's answers vary per run. */
+export const BUILDLOG_1: BuildLogProps = {
+  n: 1,
+  title: "The AI art director is live.",
+  accent: ["live"],
+  kicker: "One rough line in, three directions out, every number kept. Then the AI assistant reviews your design, inside your brand kit.",
+  sections: [
+    {
+      label: "AI art director",
+      title: "One line in. Three directions out.",
+      accent: ["Three", "directions"],
+      chips: ["\"2.0\" and \"40%\" kept"],
+      media: { kind: "clip", file: "b1-director.mp4", frames: 601, trimStart: 60, trimEnd: 21, rate: 2.5, zoom: 2, origin: "98% 36%" },
+    },
+    {
+      label: "AI assistant",
+      title: "Review. Suggest. Apply.",
+      accent: ["Apply"],
+      chips: ["Each suggestion checked", "On brand"],
+      media: { kind: "clip", file: "b1-assist.mp4", frames: 856, trimStart: 60, trimEnd: 56, rate: 3.5, zoom: 1.25, origin: "100% 60%" },
+    },
+    {
+      label: "Brand lock",
+      title: "Off-brand? It says no.",
+      accent: ["no"],
+      chips: ["Kit colors only"],
+      media: { kind: "clip", file: "b1-neon.mp4", frames: 420, trimStart: 50, trimEnd: 60, rate: 1.5, zoom: 2, origin: "100% 40%" },
+    },
+  ],
+  endLine: "Try it in the studio.",
+  endAccent: ["studio"],
+  endChip: "lumeo.technology/studio",
+  next: "colors from your logo.",
+  draft: null,
+};
+
 /** #7 Colors from your logo. Recorded 2026-12-08: an invented test mark, never a real brand's logo. */
 export const BUILDLOG_7: BuildLogProps = {
   n: 7,

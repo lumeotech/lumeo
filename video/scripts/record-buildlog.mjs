@@ -204,4 +204,67 @@ if (want("b8-batch")) {
   console.log("downloads:", fs.readdirSync(downloads));
 }
 
+/* ---------- #1 AI art director and AI assistant (answers vary per run) ---------- */
+const BRIEF = "Version 2.0 is out: exports are 40% faster and there is a new dark theme";
+async function smoothTo(handle, offset) {
+  await handle.evaluate((e, offset) => window.scrollTo({ top: e.getBoundingClientRect().top + scrollY - offset, behavior: "smooth" }), offset);
+  await wait(800);
+}
+const dialogText = () => page.evaluate(() => document.querySelector("[role=dialog]")?.innerText ?? "");
+async function dialogUntil(test, ms) {
+  const t = Date.now();
+  while (Date.now() - t < ms) { if (test(await dialogText())) return true; await wait(250); }
+  return false;
+}
+const shot = (n) => page.screenshot({ path: path.join(out, `${n}.png`) });
+if (want("b1-director") || want("b1-assist") || want("b1-ask")) {
+  await fresh();
+  await smoothTo(await page.$('textarea[aria-label="Describe your announcement for the AI"]'), 330);
+  await glide(1300, 500, 1);
+  await record("b1-director", async () => {
+    await typeInto('textarea[aria-label="Describe your announcement for the AI"]', BRIEF, 32);
+    await wait(400);
+    const t0 = Date.now();
+    await clickText("Get 3 directions", 300);
+    const ok = await until(/Use this direction/, 45000);
+    console.log("directions:", ok, ((Date.now() - t0) / 1000).toFixed(1), "s");
+    await wait(600);
+    const cards = [];
+    for (const h of await page.$$("button")) if (await h.evaluate((e) => e.getBoundingClientRect().width && e.textContent.includes("Use this direction"))) cards.push(h);
+    console.log("cards:", cards.length, await Promise.all(cards.map((c) => c.evaluate((e) => e.innerText.split("\n").slice(0, 2).join(" · ")))));
+    await smoothTo(cards[0], 140);
+    for (const c of cards) { const { bb } = await box(c); await glide(bb.x + bb.width * 0.5, bb.y + bb.height * 0.4, 18); await wait(900); }
+    await click(cards[0], 2200);
+    await shot("b1-after-direction");
+  });
+  await record("b1-assist", async () => {
+    await clickText("Open in editor", 1400);
+    await page.waitForSelector("[role=dialog]");
+    await clickText("AI assistant", 500, "[role=dialog] button,[role=dialog] [role=tab]");
+    const t0 = Date.now();
+    await clickText("Review my design", 300, "[role=dialog] button");
+    const ok = await dialogUntil((t) => /\bApply\b/.test(t), 45000);
+    console.log("review:", ok, ((Date.now() - t0) / 1000).toFixed(1), "s");
+    await wait(2400);
+    await shot("b1-review");
+    await clickText("Apply", 2600, "[role=dialog] button");
+    await shot("b1-applied");
+    console.log("header after apply:", (await dialogText()).match(/\d\s*(On brand|Off brand|[A-Za-z ]+brand)/)?.[0]);
+  });
+  await record("b1-ask", async () => {
+    const ask = '[role=dialog] input[placeholder="Ask for a change…"]';
+    for (const [n, q] of [["b1-ask-move", "Make the headline bigger and move the logo to the top right"], ["b1-ask-neon", "Make the headline bright neon green #39FF14"]]) {
+      const before = (await dialogText()).length;
+      await typeInto(ask, q, 30);
+      await page.keyboard.press("Enter");
+      const t0 = Date.now();
+      await wait(1500);
+      await dialogUntil((t) => t.length > before + 60 && !/Thinking|Working|…$/.test(t.slice(-40)), 40000);
+      console.log(n, ((Date.now() - t0) / 1000).toFixed(1), "s");
+      await wait(3000);
+      await shot(n);
+    }
+  });
+}
+
 await b.close();

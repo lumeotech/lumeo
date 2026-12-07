@@ -1,4 +1,6 @@
-# Build log posts for X (tech-update series)
+# Tech-update posts for X
+
+No "Build log #N" anywhere: not in the videos, not in the posts. The title of the update carries the post.
 
 Product only: no token, no ticker, no contract address, no tokenomics. No emoji. "GPU nodes" with no provider name.
 Never GpuNode. Nothing here is posted by a session; the owner posts.
@@ -13,6 +15,35 @@ exists and the missing parts are recorded on lumeo.technology.
 
 Posting order: 1, 7, 8, 2, 9, 3, 10, 4, 5, 6.
 
+## 1. The AI art director is live
+
+Video: `lumeo-buildlog-1.mp4`, 29 s, 16:9. Ready to post. Recorded on lumeo.technology on 2026-12-08, after
+`update-1-shipped.md` (deploy b732211b): the brief from the note, three directions back in about 6 s ("2.0" and "40%"
+kept), "Use this direction", the editor's "Review my design" (score 78, suggestions 6/6), Apply (header stays
+"On brand"), and a request for neon green #39FF14 that the assistant turns down. Waits are sped up and the badge says
+by how much. The AI's answers vary per run; the video shows this run. Replaces the Live AI video
+(`lumeo-live-ai-16x9.mp4`), which was not recorded in production.
+
+Post:
+
+```
+The AI art director is live in Lumeo Studio.
+
+Write one rough line. Get three directions back, every number kept exactly as you wrote it.
+
+Then the AI assistant reviews your design, suggests fixes, and stays inside your brand kit.
+
+lumeo.technology/studio
+```
+
+Thread reply:
+
+```
+Recorded on lumeo.technology: one brief in, three directions out, a review whose suggestions each pass the brand checks, and a neon color the assistant turns down because it is not in the kit.
+
+Answers vary per run.
+```
+
 ## 7. Colors from your logo
 
 Video: `lumeo-buildlog-7.mp4`, 19 s, 16:9. Ready to post. Recorded on lumeo.technology on 2026-12-08, after
@@ -22,9 +53,9 @@ Video: `lumeo-buildlog-7.mp4`, 19 s, 16:9. Ready to post. Recorded on lumeo.tech
 Post:
 
 ```
-Build log #7: colors from your logo.
+New in Lumeo Studio: colors from your logo.
 
-Drop your logo into Lumeo Studio. It proposes a brand kit from the logo's own colors, worked out on your device, and keeps the text readable.
+Drop your logo in. It proposes a brand kit from the logo's own colors, worked out on your device, and keeps the text readable.
 
 One click to apply. Your first visual is already in your palette.
 
@@ -40,7 +71,7 @@ one ZIP downloaded. The last section shows the seven PNGs from that ZIP (resized
 Post:
 
 ```
-Build log #8: a week in one ZIP.
+A week of posts, one ZIP.
 
 Paste one announcement per line. Lumeo Studio turns each line into an on-brand visual, runs the brand checks on every one, and gives you the whole week as one ZIP.
 

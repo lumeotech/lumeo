@@ -141,6 +141,8 @@ What you see in the video:
 
 ## 6. Live AI
 
+**Superseded** by `lumeo-buildlog-1.mp4` (recorded in production, post text in `buildlog-posts.md` section 1).
+
 Video: `lumeo-live-ai-16x9.mp4`, 28 s, 16:9. Product only, no token. The AI art director and the editor's AI assistant
 now run on Claude through OpenRouter (`src/lib/ai.ts`). The three directions in the video are drawn by the site's own
 layout engine from an example line; the editor shot is a real capture.
