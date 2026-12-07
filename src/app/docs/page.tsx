@@ -73,6 +73,19 @@ function DataTable({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
 
 const json = (v: unknown) => JSON.stringify(v, null, 2);
 
+/** The terminal examples in the API section: one request that saves the best passing layout as post.svg. */
+const TRY_BODY = JSON.stringify({ text: "Orbit 2.0 is live: sync is 40% faster", format: "post-16x9", colors: ["#0E1B3D", "#3DDC97", "#F2F5FA"], style: "mesh" });
+const CURL_EXAMPLE = `curl https://lumeo.technology/api/v1/layouts \\
+  -H "content-type: application/json" \\
+  -H "accept: image/svg+xml" \\
+  -d '${TRY_BODY}' \\
+  -o post.svg`;
+const POWERSHELL_EXAMPLE = `Invoke-WebRequest https://lumeo.technology/api/v1/layouts \`
+  -Method Post -ContentType "application/json" \`
+  -Headers @{ accept = "image/svg+xml" } \`
+  -Body '${TRY_BODY}' \`
+  -OutFile post.svg`;
+
 const KIT_EXAMPLE = {
   version: 3,
   name: "Sample Project",
@@ -199,6 +212,10 @@ export default function Docs() {
 
             <Section id="api" title="API" state="Preview">
               <p>The layout engine is open over HTTP for scripts and bots. Send a kit and one sentence; get every layout for the format, best first, each with its six brand checks and a standalone SVG. Nothing in the request is stored.</p>
+              <p><strong>Try it from a terminal.</strong> No key or sign-up needed. This asks for the image itself (<code>accept: image/svg+xml</code>): the best layout that passes every check, saved as <code>post.svg</code>. Open it in a browser.</p>
+              <CodeBlock label="macOS or Linux (curl)" code={CURL_EXAMPLE} />
+              <CodeBlock label="Windows (PowerShell)" code={POWERSHELL_EXAMPLE} />
+              <p>Leave out the <code>accept</code> header to get JSON with every layout, its checks and its SVG, as below.</p>
               <CodeBlock label="POST https://lumeo.technology/api/v1/layouts" code={json({ text: "Orbit 2.0 is live: sync is 40% faster", format: "post-16x9", colors: ["#0E1B3D", "#3DDC97", "#F2F5FA"], fonts: { headline: "display", body: "text" }, logo: { url: "https://example.com/logo.svg", aspect: 1 }, style: "mesh", seed: 3 })} />
               <CodeBlock label="Response (shortened)" code={json({ version: "2026-12-01", format: { id: "post-16x9", name: "Post image", width: 1600, height: 900 }, parsed: { headline: "Orbit 2.0 is live", support: "sync is 40% faster", figures: ["2.0", "40%"] }, layouts: [{ id: "post-16x9-stack-3", variant: "stack", pass: true, checks: [{ name: "Text contrast", pass: true, detail: "…" }], svg: "<svg …>" }] })} />
               <DataTable head={["Field", "What to send"]} rows={[
@@ -211,7 +228,8 @@ export default function Docs() {
                 ["include", "Optional. [\"svg\"] (default), [\"plan\"] for the raw layer plan, or both."],
               ]} />
               <p><strong>Fonts in the SVG.</strong> The SVG names the kit typefaces and imports them from Google Fonts. Browsers do not load fonts inside an SVG shown as an image, so for exact type put the SVG inline in a page, or render it where the fonts are installed.</p>
-              <p><strong>Limits and keys.</strong> Without a key: 60 requests an hour per address. With a key, sent as <code>Authorization: Bearer lk_…</code>: 1,200 an hour. Keys are checked against hashes; the keys themselves are never stored.</p>
+              <p><strong>Limits and keys.</strong> Without a key: 60 requests an hour per address, enough to try it and to run a small bot. Past the limit the answer is <code>429</code> with a <code>retry-after</code> header; every answer carries <code>x-ratelimit-limit</code>. With a key, sent as <code>Authorization: Bearer lk_…</code>: 1,200 an hour. Keys are handed out by hand for now: message <a href="https://x.com/lumeotechnology" className="underline underline-offset-4">@lumeotechnology</a> on X. They are checked against hashes; the keys themselves are never stored.</p>
+              <p><strong>Errors.</strong> A bad request answers <code>400</code> with <code>{"{ \"error\": \"…\" }"}</code> naming the field to fix. With <code>accept: image/svg+xml</code>, a request where no layout passes every check answers <code>422</code>; ask for JSON to see which check failed.</p>
             </Section>
 
             <Section id="data" title="Data and privacy" state="In development">
@@ -227,7 +245,7 @@ export default function Docs() {
             </Section>
 
             <Section id="status" title="Status">
-              <p>The studio preview, the AI art director and the layouts API are open. The rest is being built. This table is updated as parts ship.</p>
+              <p>The studio preview, the AI art director and the layouts API (API v1) are open. The rest is being built. This table is updated as parts ship.</p>
               <DataTable head={["Area", "State"]} rows={([
                 ["Studio preview (kits, formats, editor, export, short video)", "Preview"],
                 ["AI art director and editor assistant", "Preview"],

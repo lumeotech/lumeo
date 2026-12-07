@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
-import { ApiError, keyAllowed, keyHash, parseRequest, planRequest } from "../src/lib/api/v1.ts";
+import { ApiError, bestSvg, keyAllowed, keyHash, parseRequest, planRequest, wantsSvg } from "../src/lib/api/v1.ts";
 import { FORMATS } from "../src/lib/formats.ts";
 
 const base = { text: "Orbit 2.0 is live: sync is 40% faster", format: "post-16x9", colors: ["#0E1B3D", "#3DDC97", "#F2F5FA"] };
@@ -81,4 +81,16 @@ test("API keys are checked against SHA-256 hashes only", async () => {
   assert.equal(await keyAllowed("lk_other", h), false);
   assert.equal(await keyAllowed(key, undefined), false);
   assert.equal(await keyAllowed(null, h), false);
+});
+
+test("Accept: image/svg+xml gets the best passing layout as one SVG", () => {
+  assert.equal(wantsSvg("image/svg+xml"), true);
+  assert.equal(wantsSvg("application/json"), false);
+  assert.equal(wantsSvg(null), false);
+  const r = parseRequest({ ...base, include: ["plan"] });
+  const best = bestSvg(r)!;
+  const first = planRequest({ ...r, include: ["svg"] }).layouts.find((l) => l.pass)!;
+  assert.equal(best.id, first.id);
+  assert.match(best.svg, /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox="0 0 1600 900"/);
+  assert.ok(best.svg.includes("40%"));
 });

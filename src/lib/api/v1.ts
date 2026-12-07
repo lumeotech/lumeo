@@ -108,6 +108,15 @@ export function planRequest(r: ReturnType<typeof parseRequest>): LayoutsResponse
   };
 }
 
+/** True when the client asked for the image itself (Accept: image/svg+xml) rather than JSON. */
+export const wantsSvg = (accept: string | null) => /\bimage\/svg\+xml\b/i.test(accept ?? "");
+
+/** The best layout that passes every check, as a standalone SVG; null when none passes. */
+export function bestSvg(r: ReturnType<typeof parseRequest>): { id: string; svg: string } | null {
+  const best = planRequest({ ...r, include: ["svg"] }).layouts.find((l) => l.pass && l.svg);
+  return best ? { id: best.id, svg: best.svg! } : null;
+}
+
 /** SHA-256 of an API key as hex, so only hashes are kept in configuration. */
 export async function keyHash(key: string) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));

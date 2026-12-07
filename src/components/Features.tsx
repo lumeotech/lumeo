@@ -191,11 +191,11 @@ const ROADMAP: { stage: string; tone: "live" | "now" | "later"; icon: IconType; 
     stage: "Live", tone: "live", icon: LuCircleCheck, items: [
       { icon: LuPalette, title: "Studio preview", body: "Open now in your browser: brand kits, eight formats, the editor, batch, short video and export. Still changing." },
       { icon: LuSparkles, title: "AI art director", body: "Describe the news in your own words and get three on-brand directions. In the editor, the AI assistant reviews your design and edits it when you ask." },
+      { icon: LuWorkflow, title: "API v1", body: "The layout engine over HTTP: a kit and a sentence in, checked layouts and SVGs out. One request from a terminal, no sign-up." },
     ],
   },
   {
     stage: "Building now", tone: "now", icon: LuHammer, items: [
-      { icon: LuWorkflow, title: "API v1", body: "The layout engine over HTTP: a kit and a sentence in, checked layouts and SVGs out." },
       { icon: LuCpu, title: "Background renders", body: "Async jobs with results back by signed webhook. Mock backgrounds until it is connected." },
     ],
   },
@@ -212,7 +212,7 @@ const TONE_CARD = {
 export function Roadmap() {
   return (
     <section id="status" className="mx-auto max-w-6xl scroll-mt-24 px-6 pt-24">
-      <SectionHead icon={LuActivity} eyebrow="Status" title="Where Lumeo stands" lede="The studio preview and the AI art director are live. Everything else here is still being built, and this page changes as each part ships." />
+      <SectionHead icon={LuActivity} eyebrow="Status" title="Where Lumeo stands" lede="The studio preview, the AI art director and API v1 are live. Everything else here is still being built, and this page changes as each part ships." />
       <div className="relative mt-12 grid gap-8 md:grid-cols-3 md:gap-5">
         <span aria-hidden="true" className="absolute top-[15px] right-0 left-0 hidden h-px bg-gradient-to-r from-emerald-400/60 via-amber-400/40 to-white/5 md:block" />
         {ROADMAP.map((col, i) => (
