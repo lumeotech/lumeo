@@ -1,0 +1,16 @@
+{
+  // Lumeo on Cloudflare Workers (OpenNext). Build and deploy: node scripts/cloudflare.mjs deploy
+  // Secrets are never in this file: npx wrangler secret put NAME (ANTHROPIC_API_KEY, DATABASE_URL, GPUNODE_API_KEY,
+  // GPUNODE_WEBHOOK_SECRET, LUMEO_ACCESS_CODE). A secret takes effect at once, without a redeploy.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lumeo",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public", "no_handle_cross_request_promise_resolution"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "lumeo" }],
+  "workers_dev": true,
+  "vars": {},
+  "minify": true,
+  "observability": { "enabled": true }
+}

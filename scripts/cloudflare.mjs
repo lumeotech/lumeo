@@ -1,0 +1,26 @@
+// Build and deploy Lumeo to Cloudflare Workers (OpenNext):
+//   node scripts/cloudflare.mjs build    -> .open-next/
+//   node scripts/cloudflare.mjs deploy   -> build, then `wrangler deploy`
+//   node scripts/cloudflare.mjs preview  -> build, then run it locally in workerd (wrangler dev)
+// NEXT_PUBLIC_* values are inlined at build time, so they are read from wrangler.jsonc "vars" and passed to the build.
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+
+const config = JSON.parse(readFileSync("wrangler.jsonc", "utf8").replace(/^\s*\/\/.*$/gm, "").replace(/,(\s*[}\]])/g, "$1"));
+const publicVars = Object.fromEntries(Object.entries(config.vars ?? {}).filter(([k]) => k.startsWith("NEXT_PUBLIC_")));
+const env = { ...process.env, ...publicVars, CF_BUILD: "1", NEXT_TELEMETRY_DISABLED: "1" };
+
+function run(cmd) {
+  console.log(`\n> ${cmd}`);
+  const r = spawnSync(cmd, { stdio: "inherit", shell: true, env });
+  if (r.status !== 0) process.exit(r.status ?? 1);
+}
+
+const task = process.argv[2];
+if (!["build", "deploy", "preview"].includes(task)) {
+  console.error("Use: node scripts/cloudflare.mjs <build|deploy|preview>");
+  process.exit(1);
+}
+run("npx opennextjs-cloudflare build");
+if (task === "deploy") run("npx wrangler deploy");
+if (task === "preview") run("npx wrangler dev --port 8787");
