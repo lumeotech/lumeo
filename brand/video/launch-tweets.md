@@ -37,7 +37,7 @@ Post:
 $LUMEO supply, on-chain:
 
 Burned: [BURNED_PERCENT]% of total supply, sent to the burn address. Those tokens can never move again.
-Burn tx: [BURN_TX_LINK]
+Burn tx: https://robin.etherscan.io/tx/0x81813c19bbe2cb8bdd8884510f321e531264e5050d02e39adb4f6380f15fbd13
 
 Don't trust it. Check it.
 ```
