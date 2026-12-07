@@ -227,9 +227,10 @@ export default function Docs() {
             </Section>
 
             <Section id="status" title="Status">
-              <p>The studio preview and the layouts API are open. The rest is being built. This table is updated as parts ship.</p>
+              <p>The studio preview, the AI art director and the layouts API are open. The rest is being built. This table is updated as parts ship.</p>
               <DataTable head={["Area", "State"]} rows={([
                 ["Studio preview (kits, formats, editor, export, short video)", "Preview"],
+                ["AI art director and editor assistant", "Preview"],
                 ["Layout engine and formats", "In development"],
                 ["Static image generation", "In development"],
                 ["Brand check", "In development"],

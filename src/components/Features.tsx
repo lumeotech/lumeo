@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { IconType } from "react-icons";
 import {
-  LuActivity, LuClock, LuCpu, LuFrame, LuHammer, LuImage, LuLayoutTemplate, LuLock, LuPaintbrush, LuPalette, LuRocket,
+  LuActivity, LuCircleCheck, LuCpu, LuFrame, LuHammer, LuImage, LuLayoutTemplate, LuLock, LuPaintbrush, LuPalette, LuRocket,
   LuShuffle, LuSparkles, LuTextCursorInput, LuType, LuWorkflow, LuCheck, LuLayoutGrid, LuCalendar, LuMegaphone, LuUsers,
 } from "react-icons/lu";
 import { IconChip } from "@/components/IconChip";
@@ -186,36 +186,47 @@ export function BrandLock() {
 
 /* ---------- roadmap ---------- */
 
-const ROADMAP: { stage: string; tone: "now" | "next" | "later"; icon: IconType; items: { icon: IconType; title: string; body: string }[] }[] = [
+const ROADMAP: { stage: string; tone: "live" | "now" | "later"; icon: IconType; items: { icon: IconType; title: string; body: string }[] }[] = [
+  {
+    stage: "Live", tone: "live", icon: LuCircleCheck, items: [
+      { icon: LuPalette, title: "Studio preview", body: "Open now in your browser: brand kits, eight formats, the editor, batch, short video and export. Still changing." },
+      { icon: LuSparkles, title: "AI art director", body: "Describe the news in your own words and get three on-brand directions. In the editor, the AI assistant reviews your design and edits it when you ask." },
+    ],
+  },
   {
     stage: "Building now", tone: "now", icon: LuHammer, items: [
-      { icon: LuPalette, title: "Studio preview", body: "Open now in your browser: brand kits, eight formats, the editor, batch, short video and export. Still changing." },
       { icon: LuWorkflow, title: "API v1", body: "The layout engine over HTTP: a kit and a sentence in, checked layouts and SVGs out." },
       { icon: LuCpu, title: "Background renders", body: "Async jobs with results back by signed webhook. Mock backgrounds until it is connected." },
     ],
   },
-  { stage: "Planned next", tone: "next", icon: LuClock, items: [{ icon: LuSparkles, title: "AI art director, live", body: "Describe the news in your own words and get three on-brand directions." }] },
   { stage: "Planned later", tone: "later", icon: LuRocket, items: [{ icon: LuWorkflow, title: "Ready-made kits", body: "Kits for communities that post every day, ready to use from the studio or the API." }] },
 ];
+
+const TONE_TEXT = { live: "text-emerald-300", now: "text-amber-300", later: "text-muted-foreground" } as const;
+const TONE_CARD = {
+  live: "bg-gradient-to-b from-emerald-400/[0.08] to-white/[0.02] ring-emerald-400/20",
+  now: "bg-gradient-to-b from-amber-400/[0.08] to-white/[0.02] ring-amber-400/20",
+  later: "bg-gradient-to-b from-white/[0.06] to-white/[0.02] ring-white/10",
+} as const;
 
 export function Roadmap() {
   return (
     <section id="status" className="mx-auto max-w-6xl scroll-mt-24 px-6 pt-24">
-      <SectionHead icon={LuActivity} eyebrow="Status" title="Where Lumeo stands" lede="The studio preview is open. Everything else here is still being built, and this page changes as each part ships." />
+      <SectionHead icon={LuActivity} eyebrow="Status" title="Where Lumeo stands" lede="The studio preview and the AI art director are live. Everything else here is still being built, and this page changes as each part ships." />
       <div className="relative mt-12 grid gap-8 md:grid-cols-3 md:gap-5">
-        <span aria-hidden="true" className="absolute top-[15px] right-0 left-0 hidden h-px bg-gradient-to-r from-amber-400/60 via-white/15 to-white/5 md:block" />
+        <span aria-hidden="true" className="absolute top-[15px] right-0 left-0 hidden h-px bg-gradient-to-r from-emerald-400/60 via-amber-400/40 to-white/5 md:block" />
         {ROADMAP.map((col, i) => (
           <Reveal key={col.stage} delay={i * 0.1} className="relative">
             <div className="relative z-10 flex w-fit items-center gap-3 bg-background pr-3">
               <span className="relative grid size-8 place-items-center rounded-full bg-[#141211] ring-1 ring-white/10">
                 {col.tone === "now" && <span aria-hidden="true" className="absolute inset-0 rounded-full ring-1 ring-amber-400/50 motion-safe:animate-ping" />}
-                <col.icon aria-hidden="true" className={cn("size-4", col.tone === "now" ? "text-amber-300" : "text-muted-foreground")} />
+                <col.icon aria-hidden="true" className={cn("size-4", TONE_TEXT[col.tone])} />
               </span>
-              <span className={cn("font-mono text-xs tracking-wider uppercase", col.tone === "now" ? "text-amber-300" : "text-muted-foreground")}>{col.stage}</span>
+              <span className={cn("font-mono text-xs tracking-wider uppercase", TONE_TEXT[col.tone])}>{col.stage}</span>
             </div>
             <ul className="mt-5 grid gap-3">
               {col.items.map((it) => (
-                <li key={it.title} className={cn("group lift rounded-2xl p-5 ring-1", col.tone === "now" ? "bg-gradient-to-b from-amber-400/[0.08] to-white/[0.02] ring-amber-400/20" : "bg-gradient-to-b from-white/[0.06] to-white/[0.02] ring-white/10")}>
+                <li key={it.title} className={cn("group lift rounded-2xl p-5 ring-1", TONE_CARD[col.tone])}>
                   <IconChip icon={it.icon} size="sm" />
                   <p className="mt-4 font-semibold">{it.title}</p>
                   <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{it.body}</p>
