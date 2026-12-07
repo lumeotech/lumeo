@@ -10,6 +10,29 @@ import { cn } from "@/lib/utils";
 
 type Variant = "hero" | "nav" | "menu" | "footer";
 
+/** Clipboard API first; in-app browsers (X, Telegram) and some webviews refuse it, so fall back to a hidden textarea. */
+async function writeClipboard(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    try {
+      const t = document.createElement("textarea");
+      t.value = text;
+      t.setAttribute("readonly", "");
+      Object.assign(t.style, { position: "fixed", top: "0", left: "0", opacity: "0" });
+      document.body.appendChild(t);
+      t.select();
+      t.setSelectionRange(0, text.length);
+      const ok = document.execCommand("copy");
+      t.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+}
+
 /**
  * The contract address with a copy button, in the hero, the navbar (and its mobile menu) and the footer. The address
  * comes from NEXT_PUBLIC_LUMEO_CA at build time (wrangler.jsonc "vars"). Until it is set every placement reads
@@ -21,13 +44,13 @@ export default function ContractAddress({ variant = "hero", className }: { varia
 
   async function copy() {
     if (!ca) return;
-    try {
-      await navigator.clipboard.writeText(ca);
+    if (await writeClipboard(ca)) {
       setCopied(true);
       toast.success("Contract address copied", { description: ca });
       setTimeout(() => setCopied(false), 1800);
-    } catch {
-      toast.error("Could not copy. Select the address and copy it by hand.");
+    } else {
+      // Show the full address so it can still be copied by hand.
+      toast.error("Could not copy automatically", { description: ca, duration: 12000 });
     }
   }
 
