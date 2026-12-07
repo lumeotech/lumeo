@@ -1,8 +1,17 @@
 # Lumeo Agent (concept)
 
-Status: **concept**. Nothing in this document is built beyond the pipeline that exists today (see "Today"). No prices, limits or dates are decided. Public copy should say "GPU nodes" or "a GPU network" and not name a compute provider.
+Status: **v0 built** (2026-12-08): on-chain triggers and the approval queue (see "v0, built"). The rest of this document is still a concept. No prices, limits or dates are decided. Public copy should say "GPU nodes" or "a GPU network" and not name a compute provider.
 
 > Give it your brand kit. It plans, renders on GPU nodes, checks every visual, and only ships what passes.
+
+## v0, built
+
+- **Trigger:** the studio's Agent tab watches one ERC-20 token on Robinhood Chain while the page is open (POST /api/agent/events with a token and a block cursor), or reads one past transaction. Burns (transfers to the zero or dead address) and mints (from zero) count. Read-only RPC, no keys.
+- **Brief:** a fixed sentence per event kind. The figure is the on-chain amount cut to two decimals (never rounded up); the exact amount is shown beside the draft. A figure guard refuses any draft with a number that is not the event's.
+- **Approval queue:** drafts wait in the studio (kept in the browser). "Approve and use" puts the sentence in the studio; a person checks and downloads it. Nothing is posted or exported by the agent.
+- **Not yet:** a model in the brief, server-side watching (the watch runs only while the studio is open), other triggers, budgets.
+
+Code: [src/lib/agent.ts](../src/lib/agent.ts), [src/server/agent/chain.ts](../src/server/agent/chain.ts), [api/agent/events](../src/app/api/agent/events/route.ts), [AgentPanel](../src/components/AgentPanel.tsx).
 
 ## Today: the loop already exists
 
@@ -95,7 +104,7 @@ Posts the agent drafts and the project approves count like any other post: they 
 2. **Nodes and budget.** Retries, output-hash receipts, credits and spend caps.
 3. **Opt-in posting.** Automatic posting per format for projects that ask for it, with the activity log.
 
-Until phase 1 ships, public copy should call it the pipeline, not the agent.
+Phase 1 has started with v0 (triggers and the approval queue, no model yet). Public copy calls it "Agent v0" and says it never posts.
 
 ## Open decisions (owner)
 

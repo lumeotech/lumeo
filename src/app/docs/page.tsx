@@ -206,7 +206,8 @@ export default function Docs() {
                 ["Auto-fix", "Repairs a failing layout without AI: pulls layers into the safe area, clears the logo's space, restores readable colors."],
                 ["Export", "PNG or JPG, at 1× or 2×, or copied to the clipboard. Only layouts that pass every check can be exported."],
                 ["Short video", "Any passing layout as a 5 or 8 second clip (MP4, 30 fps) with a Rise, Reveal or Zoom intro. Made in the browser, frame by frame; after the intro every frame is the checked layout. Works in every format, for one visual, all formats or a batch."],
-                ["Receipts", "Every download gets a receipt: the SHA-256 of the file's exact bytes, its layout, the six checks it passed, the kit's colors (the logo only as a hash) and where the background came from. Check a file with sha256sum, shasum -a 256 or Get-FileHash, or with \"Check a file\" in the studio. Every ZIP carries receipts.json."],
+                ["Agent (v0)", "Watches one token on Robinhood Chain while the studio is open, or reads one past transaction. Every burn or mint becomes a draft in an approval queue, with the figure copied from the chain (cut to two decimals, never rounded up; the exact amount is shown next to it). It never posts and never exports by itself: a person approves a draft into the studio and downloads it. The queue stays in the browser."],
+                ["Receipts","Every download gets a receipt: the SHA-256 of the file's exact bytes, its layout, the six checks it passed, the kit's colors (the logo only as a hash) and where the background came from. Check a file with sha256sum, shasum -a 256 or Get-FileHash, or with \"Check a file\" in the studio. Every ZIP carries receipts.json."],
                 ["Share link","Copies a link that reopens the design. The link itself carries colors, typefaces and words; the logo is never included."],
               ]} />
             </Section>

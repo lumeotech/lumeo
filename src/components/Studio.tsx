@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import {
-  LuArrowLeft, LuCheck, LuClipboardCopy, LuCopy, LuDownload, LuEye, LuEyeOff, LuFileDown, LuFileUp, LuGrid2X2, LuImage, LuLayers, LuLink, LuLoaderCircle, LuPenTool, LuPlus,
+  LuArrowLeft, LuBot, LuCheck, LuClipboardCopy, LuCopy, LuDownload, LuEye, LuEyeOff, LuFileDown, LuFileUp, LuGrid2X2, LuImage, LuLayers, LuLink, LuLoaderCircle, LuPenTool, LuPlus,
   LuRotateCcw, LuRows3, LuShuffle, LuSparkles, LuSquare, LuTrash2, LuTriangleAlert, LuUpload, LuX,
 } from "react-icons/lu";
 import { toast } from "sonner";
@@ -32,6 +32,7 @@ import { layoutToBlob } from "./render";
 import { canMakeVideo, layoutToVideo } from "./video";
 import MotionPreview from "./MotionPreview";
 import ReceiptCard from "./ReceiptCard";
+import AgentPanel from "./AgentPanel";
 import { MOTION_LABEL, MOTION_PRESETS, VIDEO_SECONDS, type MotionPreset, type VideoSeconds } from "@/lib/motion";
 import Workspace from "./Workspace";
 
@@ -202,7 +203,7 @@ export default function Studio() {
   useEffect(() => setVideoOk(canMakeVideo()), []);
   const [batch, setBatch] = useState("Weekend update: v2 is live\nCommunity call this Friday\nNew release: faster exports for every format");
   const [aiOn, setAiOn] = useState(false);
-  const [mode, setMode] = useState<"ai" | "write">("ai");
+  const [mode, setMode] = useState<"ai" | "write" | "agent">("ai");
   const [idea, setIdea] = useState("");
   const [thinking, setThinking] = useState(false);
   const [directions, setDirections] = useState<Direction[]>([]);
@@ -771,16 +772,15 @@ export default function Studio() {
 
           {view !== "batch" && (
             <Step n={3} title="One sentence" aside={format.text ? <span className={cn("font-mono text-[10px]", tooLong ? "text-amber-300" : "text-muted-foreground")} title="Headline length and its limit in this format">headline {headLen}/{format.maxChars}</span> : null}>
-              {aiOn && (
-                <div className="flex rounded-full bg-black/30 p-1 ring-1 ring-white/10" role="tablist" aria-label="How to write">
-                  {([["ai", "AI art director"], ["write", "Write it myself"]] as const).map(([m, label]) => (
-                    <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
-                      className={cn("flex flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-1.5 text-[11px] transition", mode === m ? "bg-white text-black" : "text-muted-foreground hover:text-foreground")}>
-                      {m === "ai" && <LuSparkles className="size-3" />}{label}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <div className="flex rounded-full bg-black/30 p-1 ring-1 ring-white/10" role="tablist" aria-label="How to write">
+                {([...(aiOn ? [["ai", "AI art director"]] : []), ["write", "Write it myself"], ["agent", "Agent"]] as [typeof mode, string][]).map(([m, label]) => (
+                  <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
+                    className={cn("flex flex-1 items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-[11px] whitespace-nowrap transition", mode === m ? "bg-white text-black" : "text-muted-foreground hover:text-foreground")}>
+                    {m === "ai" && <LuSparkles className="size-3" />}{m === "agent" && <LuBot className="size-3" />}{label}
+                  </button>
+                ))}
+              </div>
+              {mode === "agent" && <AgentPanel onUse={(t) => setDoc({ text: t })} />}
               {aiOn && mode === "ai" && (
                 <div className="space-y-2.5">
                   <Textarea value={idea} maxLength={600} onChange={(e) => setIdea(e.target.value)} aria-label="Describe your announcement for the AI" placeholder="Tell the AI what you're announcing, in your own words. Numbers are kept exactly." className="min-h-24 border-0 bg-white/[0.05] shadow-none ring-1 ring-white/10 focus-visible:ring-orange-400/50" />
