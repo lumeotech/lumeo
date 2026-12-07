@@ -1,10 +1,12 @@
 {
   // Lumeo on Cloudflare Workers (OpenNext). Build and deploy: node scripts/cloudflare.mjs deploy
   // Secrets are never in this file: npx wrangler secret put NAME (ANTHROPIC_API_KEY, DATABASE_URL, GPUNODE_API_KEY,
-  // GPUNODE_WEBHOOK_SECRET, LUMEO_ACCESS_CODE). A secret takes effect at once, without a redeploy.
+  // GPUNODE_WEBHOOK_SECRET, LUMEO_ACCESS_CODE; for the vault job: CRON_SECRET, DISTRIBUTOR_KEY). A secret takes effect
+  // at once, without a redeploy.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "lumeo",
-  "main": ".open-next/worker.js",
+  // The OpenNext worker plus the Cron Trigger for the LumeoVault distributor (cloudflare/worker.ts).
+  "main": "cloudflare/worker.ts",
   "compatibility_date": "2026-09-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public", "no_handle_cross_request_promise_resolution"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
@@ -14,6 +16,10 @@
     { "pattern": "www.lumeo.technology", "custom_domain": true }
   ],
   "workers_dev": true,
+  // Every 5 minutes: one LumeoVault distributor tick (does nothing until VAULT_ADDRESS is set).
+  "triggers": { "crons": ["*/5 * * * *"] },
+  // Vault job, once a LumeoVault is deployed: VAULT_ADDRESS, LUMEO_START_BLOCK, QUOTER_V2, optional CHAIN_RPC_URL,
+  // USDG_PAYOUT_FEE, LUMEO_USDG_FEE, SWAP_SLIPPAGE_BPS, VAULT_EXCLUDE (contracts/VAULT.md).
   "vars": {},
   "minify": true,
   "observability": { "enabled": true }

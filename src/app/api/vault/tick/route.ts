@@ -1,0 +1,45 @@
+import { timingSafeEqual } from "node:crypto";
+import { NextResponse, type NextRequest } from "next/server";
+import { VAULT_ENV, vaultChain } from "@/server/vault/chain";
+import { Meter, runTick } from "@/server/vault/runner";
+import { vaultStore } from "@/server/vault/store";
+
+/**
+ * GET or POST /api/vault/tick with "Authorization: Bearer <CRON_SECRET>": one tick of the LumeoVault distributor
+ * (src/server/vault/runner.ts). Called by the Cron Trigger (cloudflare/worker.ts) every 5 minutes. Does nothing until
+ * VAULT_ADDRESS is set. `more: true` means calls ran out and the next tick carries on.
+ */
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+/** Workers Free allows 50 outgoing calls per request; keep a few for the response and logging. */
+const CALL_LIMIT = Number(process.env.VAULT_CALL_LIMIT || "45");
+
+const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "cache-control": "no-store" } });
+
+function authorized(req: NextRequest) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return false;
+  const got = Buffer.from(req.headers.get("authorization") ?? "");
+  const want = Buffer.from(`Bearer ${secret}`);
+  return got.length === want.length && timingSafeEqual(got, want);
+}
+
+async function tick(req: NextRequest) {
+  if (!authorized(req)) return json({ error: "unauthorized" }, 401);
+  if (!VAULT_ENV.vault) return json({ skipped: "VAULT_ADDRESS not set" });
+  if (!process.env.LUMEO_START_BLOCK) return json({ error: "LUMEO_START_BLOCK not set" }, 500);
+  const meter = new Meter(CALL_LIMIT);
+  const result = await runTick({
+    chain: vaultChain(meter),
+    store: vaultStore(meter),
+    meter,
+    now: Math.floor(Date.now() / 1000),
+    startBlock: BigInt(process.env.LUMEO_START_BLOCK),
+  });
+  if (result.error) console.error(`[vault] epoch ${result.epoch}: ${result.error}`);
+  return json({ ...result, calls: meter.used }, result.error ? 500 : 200);
+}
+
+export const GET = tick;
+export const POST = tick;
