@@ -85,6 +85,23 @@ Vault: [VAULT_ADDRESS]
 Before the vault is deployed, say "coming, not deployed yet" in place of the vault address, and do not post the video
 as if the vault were live.
 
+## 4. Dex paid
+
+Video: `lumeo-launch-dexpaid-16x9.mp4`, 14 s, 16:9. Ready to post once the DexScreener profile is live. It shows the
+profile images from `brand/dexscreener/` in a card of our own (not DexScreener's interface or logo) and says
+"CA and chart link in the post".
+
+Post:
+
+```
+Dex paid.
+
+The $LUMEO profile on DexScreener is live: icon, header, socials and description.
+
+CA: [CA]
+Chart: [DEXSCREENER_LINK]
+```
+
 ## Re-rendering with real figures
 
 From `video/`:

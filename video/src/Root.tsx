@@ -7,6 +7,7 @@ import { CA_FPS, CA_FRAMES, LaunchCA } from "./LaunchCA";
 import { LaunchSupply, SUPPLY_DEFAULTS, SUPPLY_FPS, supplyMetadata } from "./LaunchSupply";
 import { LaunchVault, VAULT_DEFAULTS, VAULT_FPS, VAULT_FRAMES } from "./LaunchVault";
 import { DexHeader, DexIcon, DexIconSunset } from "./Dex";
+import { DEX_FPS, DEX_FRAMES, LaunchDex } from "./LaunchDex";
 
 export const Root: React.FC = () => (
   <>
@@ -21,6 +22,7 @@ export const Root: React.FC = () => (
     <Composition id="LaunchCA1x1" component={LaunchCA} durationInFrames={CA_FRAMES} fps={CA_FPS} width={1080} height={1080} />
     <Composition id="LaunchSupply" component={LaunchSupply} defaultProps={SUPPLY_DEFAULTS} calculateMetadata={supplyMetadata} durationInFrames={700} fps={SUPPLY_FPS} width={1920} height={1080} />
     <Composition id="LaunchVault" component={LaunchVault} defaultProps={VAULT_DEFAULTS} durationInFrames={VAULT_FRAMES} fps={VAULT_FPS} width={1920} height={1080} />
+    <Composition id="LaunchDex" component={LaunchDex} durationInFrames={DEX_FRAMES} fps={DEX_FPS} width={1920} height={1080} />
     {/* DexScreener paid token profile: icon 1:1, header 3:1. */}
     <Still id="DexIcon" component={DexIcon} width={1024} height={1024} />
     <Still id="DexIconSunset" component={DexIconSunset} width={1024} height={1024} />
