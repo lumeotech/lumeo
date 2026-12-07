@@ -22,10 +22,10 @@ const GROUPS: DocNavGroup[] = [
   { title: "Project", items: [{ id: "status", label: "Status" }] },
 ];
 
-type State = "In development" | "Planned" | "Not final";
+type State = "Preview" | "In development" | "Planned" | "Not final";
 
 function StateBadge({ state }: { state: State }) {
-  const tone = state === "In development" ? "bg-amber-400/15 text-amber-300" : "bg-white/[0.06] text-foreground/75";
+  const tone = state === "Preview" ? "bg-emerald-400/15 text-emerald-300" : state === "In development" ? "bg-amber-400/15 text-amber-300" : "bg-white/[0.06] text-foreground/75";
   return <Badge variant="secondary" className={`font-mono text-[10px] font-normal tracking-wider uppercase ${tone}`}>{state}</Badge>;
 }
 
@@ -178,7 +178,6 @@ export default function Docs() {
                 ["LinkedIn banner", "1584 × 396", "Company page header; lower left kept clear"],
                 ["Page header", "3:1", "Profiles, listing pages and newsletters"],
                 ["Logo mark", "1:1", "Avatars and app icons"],
-                ["Short video", "16:9 and 9:16", "Planned"],
               ]} />
             </Section>
 
@@ -193,15 +192,26 @@ export default function Docs() {
                 ["Editor", "Layers, move, resize, align, retype, text alignment, shapes in kit colors, guides, zoom, undo, keyboard shortcuts and a command palette."],
                 ["Auto-fix", "Repairs a failing layout without AI: pulls layers into the safe area, clears the logo's space, restores readable colors."],
                 ["Export", "PNG or JPG, at 1× or 2×, or copied to the clipboard. Only layouts that pass every check can be exported."],
+                ["Short video", "Any passing layout as a 5 or 8 second clip (MP4, 30 fps) with a Rise, Reveal or Zoom intro. Made in the browser, frame by frame; after the intro every frame is the checked layout. Works in every format, for one visual, all formats or a batch."],
                 ["Share link", "Copies a link that reopens the design. The link itself carries colors, typefaces and words; the logo is never included."],
               ]} />
             </Section>
 
-            <Section id="api" title="API" state="Planned">
-              <p>An HTTP API will expose the same pipeline to scripts and bots. The shape below is a draft and will change.</p>
-              <CodeBlock label="POST /v1/generations" code={json({ kit: "kit_sample", format: "post-16x9", text: "Release 2.0 is live: exports are 40% faster", variants: 4 })} />
-              <p>The response returns a job id. Results are fetched when the job completes.</p>
-              <CodeBlock label="Response" code={json({ id: "gen_example", status: "queued", kitVersion: 3, format: "post-16x9" })} />
+            <Section id="api" title="API" state="Preview">
+              <p>The layout engine is open over HTTP for scripts and bots. Send a kit and one sentence; get every layout for the format, best first, each with its six brand checks and a standalone SVG. Nothing in the request is stored.</p>
+              <CodeBlock label="POST https://lumeo.technology/api/v1/layouts" code={json({ text: "Orbit 2.0 is live: sync is 40% faster", format: "post-16x9", colors: ["#0E1B3D", "#3DDC97", "#F2F5FA"], fonts: { headline: "display", body: "text" }, logo: { url: "https://example.com/logo.svg", aspect: 1 }, style: "mesh", seed: 3 })} />
+              <CodeBlock label="Response (shortened)" code={json({ version: "2026-12-01", format: { id: "post-16x9", name: "Post image", width: 1600, height: 900 }, parsed: { headline: "Orbit 2.0 is live", support: "sync is 40% faster", figures: ["2.0", "40%"] }, layouts: [{ id: "post-16x9-stack-3", variant: "stack", pass: true, checks: [{ name: "Text contrast", pass: true, detail: "…" }], svg: "<svg …>" }] })} />
+              <DataTable head={["Field", "What to send"]} rows={[
+                ["text", "One sentence, up to 160 characters. Numbers are kept exactly. Not needed for logo-mark."],
+                ["format", "A format id: GET /api/v1/formats lists them with their sizes."],
+                ["colors", "2 to 4 hex values in role order: ground, accent, text, extra."],
+                ["fonts", "Optional. headline and body: display, text or mono."],
+                ["logo", "Optional. An https link or a base64 SVG/PNG data URL, with its width ÷ height. Placed by reference, never fetched by Lumeo."],
+                ["style", "Optional. glow, mesh, horizon, orbit or calm."],
+                ["include", "Optional. [\"svg\"] (default), [\"plan\"] for the raw layer plan, or both."],
+              ]} />
+              <p><strong>Fonts in the SVG.</strong> The SVG names the kit typefaces and imports them from Google Fonts. Browsers do not load fonts inside an SVG shown as an image, so for exact type put the SVG inline in a page, or render it where the fonts are installed.</p>
+              <p><strong>Limits and keys.</strong> Without a key: 60 requests an hour per address. With a key, sent as <code>Authorization: Bearer lk_…</code>: 1,200 an hour. Keys are checked against hashes; the keys themselves are never stored.</p>
             </Section>
 
 
@@ -240,15 +250,15 @@ export default function Docs() {
             </Section>
 
             <Section id="status" title="Status">
-              <p>The studio preview is open in the browser. Nothing else below is live yet. This table is updated as parts ship.</p>
+              <p>The studio preview and the layouts API are open. The rest is being built. This table is updated as parts ship.</p>
               <DataTable head={["Area", "State"]} rows={([
-                ["Studio preview (kits, formats, editor, export)", "In development"],
+                ["Studio preview (kits, formats, editor, export, short video)", "Preview"],
                 ["Layout engine and formats", "In development"],
                 ["Static image generation", "In development"],
                 ["Brand check", "In development"],
                 ["Creator rewards (hourly, claim any time)", "Planned"],
-                ["Short video", "Planned"],
-                ["API", "Planned"],
+                ["API v1 (layouts over HTTP)", "Preview"],
+                ["Rendered backgrounds", "In development"],
                 ["Background jobs on a GPU network", "In development"],
                 ["Kits for GPU network communities", "Planned"],
               ] as [string, State][]).map(([a, s]) => [a, <StateBadge key={a} state={s} />])} />

@@ -189,12 +189,13 @@ export function BrandLock() {
 const ROADMAP: { stage: string; tone: "now" | "next" | "later"; icon: IconType; items: { icon: IconType; title: string; body: string }[] }[] = [
   {
     stage: "Building now", tone: "now", icon: LuHammer, items: [
-      { icon: LuPalette, title: "Studio preview", body: "Open now in your browser: brand kits, eight formats, the editor, batch and export. Still changing." },
+      { icon: LuPalette, title: "Studio preview", body: "Open now in your browser: brand kits, eight formats, the editor, batch, short video and export. Still changing." },
+      { icon: LuWorkflow, title: "API v1", body: "The layout engine over HTTP: a kit and a sentence in, checked layouts and SVGs out." },
       { icon: LuCpu, title: "Background renders", body: "Async jobs with results back by signed webhook. Mock backgrounds until it is connected." },
     ],
   },
-  { stage: "Planned next", tone: "next", icon: LuClock, items: [{ icon: LuSparkles, title: "Short announcement video", body: "The same kit applied to clips of a few seconds." }] },
-  { stage: "Planned later", tone: "later", icon: LuRocket, items: [{ icon: LuWorkflow, title: "API and ready-made kits", body: "One endpoint for your own tools and bots, plus kits for communities that post every day." }] },
+  { stage: "Planned next", tone: "next", icon: LuClock, items: [{ icon: LuSparkles, title: "AI art director, live", body: "Describe the news in your own words and get three on-brand directions." }] },
+  { stage: "Planned later", tone: "later", icon: LuRocket, items: [{ icon: LuWorkflow, title: "Ready-made kits", body: "Kits for communities that post every day, ready to use from the studio or the API." }] },
 ];
 
 export function Roadmap() {
@@ -385,7 +386,7 @@ const STUDIO: { icon: IconType; title: string; body: string }[] = [
   { icon: LuLayoutGrid, title: "Eight formats", body: "X banner, post, square, story, link preview, LinkedIn banner, page header and logo mark." },
   { icon: LuWorkflow, title: "Batch", body: "Paste a week of announcements, one per line, and download every visual in one ZIP." },
   { icon: LuFrame, title: "A real editor", body: "Layers, alignment, shapes, guides and shortcuts. Auto-fix repairs anything that breaks a rule." },
-  { icon: LuImage, title: "Export your way", body: "PNG or JPG, at 1× or 2×, or copied straight to the clipboard." },
+  { icon: LuImage, title: "Images and short video", body: "PNG or JPG at 1× or 2×, or a 5 to 8 second MP4 with a clean intro. Made in your browser." },
   { icon: LuLock, title: "Private by design", body: "Kits live in your browser. Share links carry colors and words, never your logo." },
 ];
 

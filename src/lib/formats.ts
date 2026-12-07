@@ -32,7 +32,7 @@ export const FORMATS: Format[] = [
   },
   {
     id: "post-16x9", name: "Post image", size: "16:9", ratio: "16 / 9", frameW: "82%",
-    sample: "The docs are live: how Lumeo keeps one brand", use: "Announcements in the feed: burns, releases, listings, recaps.",
+    sample: "The docs are live: how Lumeo keeps one brand", use: "Announcements in the feed: releases, updates, events, recaps.",
     width: 1600, height: 900, safe: { top: 0.08, right: 0.06, bottom: 0.08, left: 0.06 }, maxChars: 64, text: true,
   },
   {

@@ -2,6 +2,7 @@
 
 import type { FontKey } from "@/lib/kit";
 import { mockBackground, type BgStyle, type GradientLayer, type Layer, type Layout } from "@/lib/layout";
+import type { Frame, LayerPose } from "@/lib/motion";
 
 /** CSS variable that holds each kit font (set by next/font in the root layout). */
 export const FONT_VAR: Record<FontKey, string> = { display: "--font-display", text: "--font-text", mono: "--font-jetbrains" };
@@ -37,25 +38,31 @@ export type ExportOptions = { type?: "png" | "jpeg"; scale?: 1 | 2 };
 
 export const layoutToPng = (l: Layout, logoSrc: string, bg: Background) => layoutToBlob(l, logoSrc, bg);
 
-/** Draws the layout at its full size (or twice it) and encodes it as PNG or JPEG. */
-export async function layoutToBlob(l: Layout, logoSrc: string, bg: Background, opts: ExportOptions = {}): Promise<Blob> {
-  const scale = opts.scale ?? 1;
-  const canvas = document.createElement("canvas");
-  canvas.width = l.width * scale;
-  canvas.height = l.height * scale;
-  const ctx = canvas.getContext("2d")!;
-  ctx.scale(scale, scale);
+/** Images and fonts a layout needs, loaded once and reused for every frame. */
+export type Assets = { logo: HTMLImageElement; bgImage: HTMLImageElement | null; family: (f: FontKey) => string };
+
+export async function loadAssets(l: Layout, logoSrc: string, bg: Background): Promise<Assets> {
   const css = getComputedStyle(document.documentElement);
   const family = (f: FontKey) => css.getPropertyValue(FONT_VAR[f]).trim() || "sans-serif";
+  const [logo, bgImage] = await Promise.all([loadImage(logoSrc), l.usesBackground && bg.imageUrl ? loadImage(bg.imageUrl) : Promise.resolve(null)]);
+  for (const x of l.layers) if (x.type === "text") await document.fonts.load(`${x.block.weight} ${x.block.size}px ${family(x.block.font)}`).catch(() => null);
+  return { logo, bgImage, family };
+}
 
+const centre = (r: { x: number; y: number; w: number; h: number }) => [r.x + r.w / 2, r.y + r.h / 2] as const;
+
+/**
+ * Draws one layout on a canvas context in layout pixels (the caller scales the context). With a motion frame, each
+ * layer is drawn at its pose; without one, the still layout is drawn exactly as planned.
+ */
+export function drawLayout(ctx: CanvasRenderingContext2D, l: Layout, a: Assets, bg: Background, frame?: Frame) {
   const fill = (x: Extract<Layer, { type: "fill" }>) => {
-    ctx.globalAlpha = x.opacity;
+    ctx.globalAlpha *= x.opacity;
     ctx.fillStyle = x.color;
     ctx.beginPath();
     if (x.shape === "circle") ctx.ellipse(x.rect.x + x.rect.w / 2, x.rect.y + x.rect.h / 2, x.rect.w / 2, x.rect.h / 2, 0, 0, Math.PI * 2);
     else ctx.roundRect(x.rect.x, x.rect.y, x.rect.w, x.rect.h, x.radius);
     ctx.fill();
-    ctx.globalAlpha = 1;
   };
   const gradient = (x: GradientLayer) => {
     const r = x.rect;
@@ -65,44 +72,88 @@ export async function layoutToBlob(l: Layout, logoSrc: string, bg: Background, o
       ctx.translate(r.x + r.w / 2, r.y + r.h / 2);
       ctx.scale(r.w / 2, r.h / 2);
       const rg = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-      for (const [o, a] of x.stops) rg.addColorStop(o, rgba(x.color, a));
+      for (const [o, al] of x.stops) rg.addColorStop(o, rgba(x.color, al));
       ctx.fillStyle = rg;
       ctx.fillRect(-1, -1, 2, 2);
       ctx.restore();
       return;
     }
     const g = x.dir === "x" ? ctx.createLinearGradient(r.x, 0, r.x + r.w, 0) : ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
-    for (const [o, a] of x.stops) g.addColorStop(o, rgba(x.color, a));
+    for (const [o, al] of x.stops) g.addColorStop(o, rgba(x.color, al));
     ctx.fillStyle = g;
     ctx.fillRect(r.x, r.y, r.w, r.h);
   };
   const paint = (x: Layer) => (x.type === "fill" ? fill(x) : x.type === "gradient" ? gradient(x) : null);
+  /** Runs draw() with a pose applied: alpha, offset, scale about (cx, cy), and a wipe across [x0, x0 + w]. */
+  const posed = (p: LayerPose | undefined, cx: number, cy: number, wipe: [number, number] | null, draw: () => void) => {
+    if (!p) return draw();
+    if (p.alpha <= 0 || p.wipe <= 0) return;
+    ctx.save();
+    ctx.globalAlpha = p.alpha;
+    ctx.translate(p.dx + cx, p.dy + cy);
+    ctx.scale(p.scale, p.scale);
+    ctx.translate(-cx, -cy);
+    if (wipe && p.wipe < 1) {
+      ctx.beginPath();
+      ctx.rect(wipe[0], 0, wipe[1] * p.wipe, l.height);
+      ctx.clip();
+    }
+    draw();
+    ctx.restore();
+  };
 
+  // Background, with the slow drift of a motion frame.
+  ctx.save();
+  if (frame) {
+    ctx.translate(l.width / 2 + frame.bg.dx, l.height / 2 + frame.bg.dy);
+    ctx.scale(frame.bg.scale, frame.bg.scale);
+    ctx.translate(-l.width / 2, -l.height / 2);
+  }
   const back = backgroundLayers(l, bg);
-  if (back === "image") {
-    const img = await loadImage(bg.imageUrl!);
+  if (back === "image" && a.bgImage) {
     // object-fit: cover, centred, as the SVG preview's xMidYMid slice.
+    const img = a.bgImage;
     const s = Math.max(l.width / img.naturalWidth, l.height / img.naturalHeight);
     const w = img.naturalWidth * s, h = img.naturalHeight * s;
     ctx.drawImage(img, (l.width - w) / 2, (l.height - h) / 2, w, h);
-  } else back.forEach(paint);
+  } else if (back !== "image") back.forEach((x) => { ctx.save(); paint(x); ctx.restore(); });
+  ctx.restore();
 
-  const logo = await loadImage(logoSrc);
-  for (const layer of l.layers) {
-    if ("hidden" in layer && layer.hidden) continue;
-    if (layer.type === "fill" || layer.type === "gradient") paint(layer);
-    else if (layer.type === "logo") ctx.drawImage(logo, layer.rect.x, layer.rect.y, layer.rect.w, layer.rect.h);
-    else if (layer.type === "text") {
+  l.layers.forEach((layer, i) => {
+    if ("hidden" in layer && layer.hidden) return;
+    const p = frame?.layers[i];
+    if (layer.type === "fill" || layer.type === "gradient") {
+      const [cx, cy] = centre(layer.rect);
+      posed(p, cx, cy, null, () => { ctx.save(); paint(layer); ctx.restore(); });
+    } else if (layer.type === "logo") {
+      const [cx, cy] = centre(layer.rect);
+      posed(p, cx, cy, null, () => ctx.drawImage(a.logo, layer.rect.x, layer.rect.y, layer.rect.w, layer.rect.h));
+    } else if (layer.type === "text") {
       const b = layer.block;
-      const font = `${b.weight} ${b.size}px ${family(b.font)}`;
-      await document.fonts.load(font).catch(() => null);
-      ctx.font = font;
+      ctx.save();
+      ctx.font = `${b.weight} ${b.size}px ${a.family(b.font)}`;
       ctx.fillStyle = b.color;
       ctx.textAlign = b.anchor === "middle" ? "center" : "left";
       ctx.textBaseline = "alphabetic";
       if ("letterSpacing" in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${b.letterSpacing * b.size}px`;
-      for (const line of b.lines) ctx.fillText(line.text, line.x, line.y);
+      b.lines.forEach((line, j) => {
+        const w = ctx.measureText(line.text).width;
+        const x0 = b.anchor === "middle" ? line.x - w / 2 : line.x;
+        posed(frame?.lines[i]?.[j], x0 + w / 2, line.y - b.size * 0.35, [x0 - b.size * 0.1, w + b.size * 0.2], () => ctx.fillText(line.text, line.x, line.y));
+      });
+      ctx.restore();
     }
-  }
+  });
+}
+
+/** Draws the layout at its full size (or twice it) and encodes it as PNG or JPEG. */
+export async function layoutToBlob(l: Layout, logoSrc: string, bg: Background, opts: ExportOptions = {}): Promise<Blob> {
+  const scale = opts.scale ?? 1;
+  const canvas = document.createElement("canvas");
+  canvas.width = l.width * scale;
+  canvas.height = l.height * scale;
+  const ctx = canvas.getContext("2d")!;
+  ctx.scale(scale, scale);
+  drawLayout(ctx, l, await loadAssets(l, logoSrc, bg), bg);
   return new Promise((ok, fail) => canvas.toBlob((blob) => (blob ? ok(blob) : fail(new Error("canvas export failed"))), opts.type === "jpeg" ? "image/jpeg" : "image/png", 0.92));
 }

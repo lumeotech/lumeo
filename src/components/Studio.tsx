@@ -26,7 +26,10 @@ import { cn } from "@/lib/utils";
 import BatchView, { planBatch } from "./BatchView";
 import { copyPng, saveBlob, slug, zipBlobs } from "./export";
 import LayoutSvg from "./LayoutSvg";
-import { layoutToBlob, type ExportOptions } from "./render";
+import { layoutToBlob } from "./render";
+import { canMakeVideo, layoutToVideo } from "./video";
+import MotionPreview from "./MotionPreview";
+import { MOTION_LABEL, MOTION_PRESETS, VIDEO_SECONDS, type MotionPreset, type VideoSeconds } from "@/lib/motion";
 import Workspace from "./Workspace";
 
 /**
@@ -190,7 +193,10 @@ export default function Studio() {
   const [edited, setEdited] = useState<Layout | null>(null);
   const [consent, setConsent] = useState(false);
   const [exported, setExported] = useState(false);
-  const [exportOpts, setExportOpts] = useState<Required<ExportOptions>>({ type: "png", scale: 1 });
+  const [exportOpts, setExportOpts] = useState<{ type: "png" | "jpeg" | "mp4"; scale: 1 | 2 }>({ type: "png", scale: 1 });
+  const [motion, setMotion] = useState<{ preset: MotionPreset; seconds: VideoSeconds }>({ preset: "rise", seconds: 5 });
+  const [videoOk, setVideoOk] = useState(true);
+  useEffect(() => setVideoOk(canMakeVideo()), []);
   const [batch, setBatch] = useState("Weekend update: v2 is live\nCommunity call this Friday\nNew release: faster exports for every format");
   const [aiOn, setAiOn] = useState(false);
   const [mode, setMode] = useState<"ai" | "write">("ai");
@@ -279,7 +285,8 @@ export default function Studio() {
 
   const bg = useMemo(() => ({ imageUrl: jobState?.imageUrl ?? null, palette: paletteOf(kit), seed, style }), [jobState, kit, seed, style]);
   const live = status?.mode === "live";
-  const ext = exportOpts.type === "jpeg" ? "jpg" : "png";
+  const isVideo = exportOpts.type === "mp4";
+  const ext = isVideo ? "mp4" : exportOpts.type === "jpeg" ? "jpg" : "png";
 
   /* ---------- AI ---------- */
 
@@ -416,14 +423,22 @@ export default function Studio() {
 
   /* ---------- export ---------- */
 
-  const render = (l: Layout, b = bg, opts: ExportOptions = exportOpts) => layoutToBlob(l, kit.logo.src, b, opts);
-  const fileName = (name: string) => `${slug(k.name)}-${name}${exportOpts.scale === 2 ? "@2x" : ""}.${ext}`;
+  const render = (l: Layout, b = bg, opts: { type: "png" | "jpeg"; scale: 1 | 2 } = { type: exportOpts.type === "jpeg" ? "jpeg" : "png", scale: exportOpts.scale }) => layoutToBlob(l, kit.logo.src, b, opts);
+  const fileName = (name: string, e: string = ext) => `${slug(k.name)}-${name}${!isVideo && exportOpts.scale === 2 ? "@2x" : ""}.${e}`;
+  /** One file in the chosen type: an image, or a short video (with progress shown on the given toast). */
+  async function renderFile(l: Layout, b = bg, progress?: (p: number) => void): Promise<{ blob: Blob; ext: string }> {
+    if (!isVideo) return { blob: await render(l, b), ext };
+    return layoutToVideo(l, kit.logo.src, b, { preset: motion.preset, seconds: motion.seconds, onProgress: progress });
+  }
 
   async function downloadOne(l: Layout, name = l.id) {
     try {
-      saveBlob(await render(l), fileName(name));
+      const id = isVideo ? toast.loading("Rendering video…") : undefined;
+      let last = 0;
+      const file = await renderFile(l, bg, (p) => { if (id !== undefined && p - last > 0.05) { last = p; toast.loading(`Rendering video ${Math.round(p * 100)}%`, { id }); } });
+      saveBlob(file.blob, fileName(name, file.ext));
       setExported(true);
-      toast.success("Downloaded", { description: `${l.width * exportOpts.scale} × ${l.height * exportOpts.scale} ${ext.toUpperCase()}` });
+      toast.success("Downloaded", { id, description: isVideo ? `${l.width} × ${l.height} ${file.ext.toUpperCase()} · ${motion.seconds} s` : `${l.width * exportOpts.scale} × ${l.height * exportOpts.scale} ${ext.toUpperCase()}` });
       if (consent && sel && l.format === format.id) {
         const changes = edited ? editsOf(sel, edited) : [];
         sendEvent({ kind: "download", format: format.id, variants: layouts.map((x) => x.variant), shown: layouts.map(features), chosen: layouts.indexOf(sel), edited: changes.length > 0, edits: changes, fonts: [k.display, k.body], colors: kit.colors.length, textLength: text.length, figures: parsed.value?.figures.length ?? 0 });
@@ -444,13 +459,17 @@ export default function Studio() {
 
   async function downloadZip(items: { name: string; layout: Layout; seed?: number }[], zipName: string) {
     if (!items.length) return;
-    const id = toast.loading(`Rendering ${items.length} images…`);
+    const noun = isVideo ? "videos" : "images";
+    const id = toast.loading(`Rendering ${items.length} ${noun}…`);
     try {
       const files = [];
-      for (const it of items) files.push({ name: fileName(it.name), blob: await render(it.layout, it.seed === undefined ? bg : { ...bg, seed: it.seed }) });
+      for (const [n, it] of items.entries()) {
+        const file = await renderFile(it.layout, it.seed === undefined ? bg : { ...bg, seed: it.seed }, isVideo ? (p) => toast.loading(`Rendering video ${n + 1} of ${items.length} · ${Math.round(p * 100)}%`, { id }) : undefined);
+        files.push({ name: fileName(it.name, file.ext), blob: file.blob });
+      }
       saveBlob(await zipBlobs(files), `${slug(k.name)}-${zipName}.zip`);
       setExported(true);
-      toast.success(`Downloaded ${files.length} images as one ZIP`, { id });
+      toast.success(`Downloaded ${files.length} ${noun} as one ZIP`, { id });
     } catch (e) {
       toast.error(`Export failed: ${(e as Error).message}`, { id });
     }
@@ -797,15 +816,24 @@ export default function Studio() {
             )}
 
             <div className="grid grid-cols-2 gap-1.5">
-              <Segmented label="File type" value={exportOpts.type} options={[["png", "PNG"], ["jpeg", "JPG"]] as const} onChange={(type) => setExportOpts((o) => ({ ...o, type }))} />
-              <Segmented label="Size" value={exportOpts.scale} options={[[1, "1×"], [2, "2×"]] as const} onChange={(scale) => setExportOpts((o) => ({ ...o, scale }))} />
+              <Segmented label="File type" value={exportOpts.type} options={(videoOk ? [["png", "PNG"], ["jpeg", "JPG"], ["mp4", "Video"]] : [["png", "PNG"], ["jpeg", "JPG"]]) as readonly (readonly ["png" | "jpeg" | "mp4", string])[]} onChange={(type) => setExportOpts((o) => ({ ...o, type }))} />
+              {isVideo
+                ? <Segmented label="Length" value={motion.seconds} options={VIDEO_SECONDS.map((x) => [x, `${x} s`] as const)} onChange={(seconds) => setMotion((m) => ({ ...m, seconds }))} />
+                : <Segmented label="Size" value={exportOpts.scale} options={[[1, "1×"], [2, "2×"]] as const} onChange={(scale) => setExportOpts((o) => ({ ...o, scale }))} />}
             </div>
+            {isVideo && (
+              <div className="space-y-2">
+                <Segmented label="Motion" value={motion.preset} options={MOTION_PRESETS.map((x) => [x, MOTION_LABEL[x]] as const)} onChange={(preset) => setMotion((m) => ({ ...m, preset }))} />
+                {view === "one" && active && <MotionPreview layout={active} logoSrc={kit.logo.src} bg={bg} preset={motion.preset} seconds={motion.seconds} />}
+                <p className="text-[11px] leading-relaxed text-muted-foreground">Made in your browser, frame by frame. After the intro, every frame is the checked layout.</p>
+              </div>
+            )}
 
             {view === "one" && sel && active && (
               <>
                 <div className="flex gap-1.5">
                   <Button className="h-10 min-w-0 flex-1 rounded-full" disabled={!active.pass} onClick={() => void downloadOne(active)}>
-                    <LuDownload />Download {ext.toUpperCase()}
+                    <LuDownload />Download {isVideo ? "video" : ext.toUpperCase()}
                   </Button>
                   <Button variant="secondary" size="icon" className="size-10 shrink-0 rounded-full bg-white/[0.05] ring-1 ring-white/10" disabled={!active.pass} onClick={() => void copyOne(active)} aria-label="Copy image to the clipboard" title="Copy image">
                     <LuClipboardCopy />
@@ -816,7 +844,7 @@ export default function Studio() {
                 </Button>
                 {!active.pass && <p className="text-[11px] text-muted-foreground">Only layouts that pass every check can be downloaded. Open the editor and use Auto-fix.</p>}
                 {edited && <button type="button" onClick={() => setEdited(null)} className="flex w-full items-center justify-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground"><LuArrowLeft className="size-3" />Discard edits</button>}
-                {active.pass && !edited && <p className="text-center text-[11px] text-muted-foreground">{format.width * exportOpts.scale} × {format.height * exportOpts.scale} px · {passing} of {layouts.length} layouts pass</p>}
+                {active.pass && !edited && <p className="text-center text-[11px] text-muted-foreground">{isVideo ? `${format.width} × ${format.height} · ${motion.seconds} s · 30 fps` : `${format.width * exportOpts.scale} × ${format.height * exportOpts.scale} px`} · {passing} of {layouts.length} layouts pass</p>}
               </>
             )}
             {view === "all" && (
