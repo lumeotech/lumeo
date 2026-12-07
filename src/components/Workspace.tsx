@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import type { Suggestion } from "@/lib/ai-guard";
 import {
   addShape, alignLayer, applyOps, autoFix, duplicateShape, editables, moveLayer, placeLayer, recheck, removeShape, resizeShape, retext, scaleLayer,
-  setAnchor, setColor, setHidden, setShapeStyle, snap, textOf, type Editable, type EditableKind,
+  setAnchor, setColor, setHidden, setShapeStyle, snap, textOf, textZone, type Editable, type EditableKind,
 } from "@/lib/edit";
 import type { Format } from "@/lib/formats";
 import type { Kit } from "@/lib/kit";
@@ -222,6 +222,7 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
 
   const current = live ?? history[at];
   const checked = useMemo(() => recheck(kit, format, parsed, planned, current), [kit, format, parsed, planned, current]);
+  const zone = useMemo(() => textZone(planned), [planned]);
   const items = editables(current);
   const sel = items.find((e) => e.index === selected) ?? null;
   const selLayer = sel ? current.layers[sel.index] : null;
@@ -325,8 +326,11 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
     setNote(after.pass ? "Fixed: every check passes." : `Fixed what layout can fix. Still failing: ${after.checks.filter((c) => !c.pass).map((c) => c.name).join(", ")}.`);
   };
 
+  /** A suggestion as it lands: applied, then auto-fixed, so it keeps its intent and stays on brand when layout can. */
+  const landed = (s: Suggestion) => autoFix(kit, format, parsed, planned, withSuggestion(current, s, kit));
+
   function applySuggestion(s: Suggestion, i: number) {
-    commit(withSuggestion(current, s, kit));
+    commit(landed(s));
     setApplied((a) => [...a, i]);
   }
 
@@ -339,7 +343,7 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
       const textItem = (k: EditableKind) => { const it = items.find((e) => e.kind === k && !e.hidden); const x = it && current.layers[it.index]; return x?.type === "text" ? textOf(x.block) : null; };
       const body = {
         intent, instruction, source,
-        layout: { format: format.id, width: current.width, height: current.height, safe: current.safe, items: items.filter((e) => !e.hidden).map((e) => ({ kind: e.kind, rect: e.rect })) },
+        layout: { format: format.id, width: current.width, height: current.height, safe: current.safe, textZone: zone, items: items.filter((e) => !e.hidden).map((e) => ({ kind: e.kind, rect: e.rect })) },
         checks: checked.checks.map(({ name, pass, detail }) => ({ name, pass, detail })),
         copy: { headline: textItem("headline") ?? "", support: textItem("support") },
         roles: kit.colors.map((c) => c.role),
@@ -716,7 +720,7 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
                       <p className="text-xs leading-relaxed">{answer.reply}</p>
                     </div>
                     {answer.suggestions.map((s, i) => {
-                      const preview = recheck(kit, format, parsed, planned, withSuggestion(current, s, kit));
+                      const preview = recheck(kit, format, parsed, planned, landed(s));
                       return (
                       <div key={i} className="space-y-2 rounded-xl bg-white/[0.03] p-3 ring-1 ring-white/10 transition hover:ring-orange-400/40">
                         <div className="relative overflow-hidden rounded-lg ring-1 ring-white/10">

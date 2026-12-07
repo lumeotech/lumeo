@@ -167,6 +167,25 @@ export function snap(l: Layout, r: Rect, threshold: number, others: Rect[] = [])
   return { dx, dy, guideX: gx, guideY: gy };
 }
 
+/** The planned scrims (fills and gradients, not user shapes) that a planned text box sits on. */
+function carriersOf(planned: Layout, box: Rect) {
+  return planned.layers.filter((x): x is Extract<Layer, { rect: Rect }> => (x.type === "fill" || x.type === "gradient") && !("user" in x && x.user) && inside(box, x.rect));
+}
+
+const intersect = (a: Rect, b: Rect): Rect => {
+  const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y);
+  return { x, y, w: Math.min(a.x + a.w, b.x + b.w) - x, h: Math.min(a.y + a.h, b.y + b.h) - y };
+};
+
+/** Where the headline can sit with its contrast guaranteed: its planned scrim inside the safe area, or null. */
+export function textZone(planned: Layout): Rect | null {
+  const head = planned.layers.find((x) => x.type === "text" && x.block.role === "headline");
+  if (head?.type !== "text") return null;
+  const c = carriersOf(planned, head.block.box).map((x) => x.rect).sort((a, b) => b.w * b.h - a.w * a.h)[0];
+  const r = c ? intersect(c, planned.safe) : null;
+  return r && r.w > 0 && r.h > 0 ? r : null;
+}
+
 /**
  * Runs the brand checks again on an edited layout. Clear space, safe area and text limits are measured from the
  * edited geometry. Text contrast holds while each text block keeps its planned color and stays over the layers that
@@ -196,7 +215,7 @@ export function recheck(kit: Kit, f: Format, p: Parsed | null, planned: Layout, 
         if (r < kit.rules.minTextContrast) fail = `${now.block.role} color is ${r.toFixed(2)}:1 on the kit ground (minimum ${kit.rules.minTextContrast}:1)`;
         continue;
       }
-      const carriers = planned.layers.filter((x): x is Extract<Layer, { rect: Rect }> => (x.type === "fill" || x.type === "gradient") && !("user" in x && x.user) && inside(before.block.box, x.rect));
+      const carriers = carriersOf(planned, before.block.box);
       if (carriers.length && !carriers.some((c) => inside(t.rect, c.rect))) fail = "text moved off its scrim, so contrast is no longer guaranteed";
     }
     if (shapes.some((s) => texts.some((t) => overlaps(s.rect, t.rect)))) fail = "a shape sits under the text, so contrast is no longer guaranteed";
@@ -241,7 +260,19 @@ export function autoFix(kit: Kit, f: Format, p: Parsed | null, planned: Layout, 
           const before = planned.layers.find((y) => y.type === "text" && y.block.role === x.block.role);
           if (before?.type === "text") {
             if (x.block.color !== before.block.color && contrast(x.block.color, cur.ground) < kit.rules.minTextContrast) cur = setColor(cur, it.index, before.block.color);
-            else cur = moveLayer(cur, it.index, before.block.box.x - x.block.box.x, before.block.box.y - x.block.box.y);
+            else {
+              // Keep the person's size and place where possible: fit the block into its scrim (inside the safe area),
+              // shrinking it only as far as needed. Without a scrim, return it to its planned spot.
+              const carrier = carriersOf(planned, before.block.box).map((c) => c.rect).sort((a, b) => b.w * b.h - a.w * a.h)[0];
+              const region = carrier ? intersect(carrier, s) : null;
+              if (region && region.w > 0 && region.h > 0) {
+                let now = editables(cur).find((e) => e.index === it.index)!.rect;
+                if (now.w > region.w || now.h > region.h) cur = scaleLayer(cur, it.index, Math.min(region.w / now.w, region.h / now.h) * 0.98);
+                now = editables(cur).find((e) => e.index === it.index)!.rect;
+                const nx = Math.min(Math.max(now.x, region.x), region.x + region.w - now.w), ny = Math.min(Math.max(now.y, region.y), region.y + region.h - now.h);
+                cur = moveLayer(cur, it.index, nx - now.x, ny - now.y);
+              } else cur = moveLayer(cur, it.index, before.block.box.x - x.block.box.x, before.block.box.y - x.block.box.y);
+            }
           }
         }
       }

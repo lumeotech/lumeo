@@ -76,3 +76,27 @@ test("a low-contrast text color fails until auto-fix restores the kit color", ()
   assert.equal(recheck(SAMPLE_KIT, f, p, planned, dark).checks.find((c) => c.name === "Text contrast")!.pass, false);
   assert.equal(recheck(SAMPLE_KIT, f, p, planned, autoFix(SAMPLE_KIT, f, p, planned, dark)).pass, true);
 });
+
+test("auto-fix brings a headline that was scaled off its scrim back onto it, in every variant", () => {
+  const sentence = parseAnnouncement("Your exports are now 2x faster: plus a new dark theme in version 3.1");
+  for (const l of planLayouts(SAMPLE_KIT, f, sentence, 1)) {
+    const h = editables(l).find((e) => e.kind === "headline")!;
+    for (const k of [1.3, 1.6, 2]) {
+      const broken = scaleLayer(l, h.index, k);
+      const fixed = autoFix(SAMPLE_KIT, f, sentence, l, broken);
+      const r = recheck(SAMPLE_KIT, f, sentence, l, fixed);
+      assert.equal(r.pass, true, `${l.variant} ×${k}: ${r.checks.filter((c) => !c.pass).map((c) => c.detail).join("; ")}`);
+    }
+  }
+});
+
+test("the text zone is the headline's scrim inside the safe area", async () => {
+  const { textZone } = await import("../src/lib/edit.ts");
+  for (const l of planLayouts(SAMPLE_KIT, f, p, 1)) {
+    const z = textZone(l);
+    const h = editables(l).find((e) => e.kind === "headline")!.rect;
+    if (!z) continue;
+    assert.ok(h.x >= z.x - 0.5 && h.y >= z.y - 0.5 && h.x + h.w <= z.x + z.w + 0.5 && h.y + h.h <= z.y + z.h + 0.5, l.variant);
+    assert.ok(z.x >= l.safe.x - 0.5 && z.x + z.w <= l.safe.x + l.safe.w + 0.5, l.variant);
+  }
+});

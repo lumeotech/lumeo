@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
     const out = await assist({
       intent, instruction, checks, roles, maxChars: f.maxChars,
       copy: { headline, support },
-      layout: { format: f.id, width: l.width!, height: l.height!, safe: l.safe, items: l.items.map((i) => ({ kind: i.kind, rect: i.rect })) },
+      layout: { format: f.id, width: l.width!, height: l.height!, safe: l.safe, textZone: isRect(l.textZone) ? l.textZone : null, items: l.items.map((i) => ({ kind: i.kind, rect: i.rect })) },
     });
     const suggestions = acceptSuggestions(source, f, out.suggestions, roles);
     const score = typeof out.score === "number" ? Math.max(0, Math.min(100, Math.round(out.score))) : null;

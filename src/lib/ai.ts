@@ -129,9 +129,10 @@ Coordinates: the frame is width x height pixels; the safe area is where the logo
 - move: dx and dy are shares of the frame (0.1 = a tenth of the width or height). Positive dx is right, positive dy is down.
 - scale: k between 0.5 and 2 (1.2 = 20 % bigger).
 - align: snap the layer to an edge or the centre of the safe area.
-Use the fewest operations that do what was asked. Keep layers inside the safe area.`;
+Use the fewest operations that do what was asked. Keep layers inside the safe area.
+When textZone is given, the headline and supporting line must stay inside it: it is their scrim, where contrast is guaranteed. Size and move text so it still fits there.`;
 
-export type LayoutSummary = { format: string; width: number; height: number; safe: { x: number; y: number; w: number; h: number }; items: { kind: string; rect: { x: number; y: number; w: number; h: number } }[] };
+export type LayoutSummary = { format: string; width: number; height: number; safe: { x: number; y: number; w: number; h: number }; textZone?: { x: number; y: number; w: number; h: number } | null; items: { kind: string; rect: { x: number; y: number; w: number; h: number } }[] };
 
 export async function editPlan(instruction: string, layout: LayoutSummary): Promise<EditPlan> {
   const user = `Layout: ${JSON.stringify(layout)}\nInstruction: ${instruction}`;
@@ -150,6 +151,7 @@ const ASSIST_SYSTEM = [
   "- When reviewing: give an honest score from 0 to 100 and up to four concrete suggestions, best first.",
   "- When asked to do something: return one suggestion that does it; if it is impossible, return none and say why in reply.",
   "Operations: move dx/dy are shares of the frame (0.1 = a tenth); scale k is 0.5 to 2; align snaps to the safe area.",
+  "- When the layout has a textZone, the headline and supporting line must stay inside it (it is their scrim, where contrast is guaranteed). Make text bigger only as far as it still fits there.",
 ].join("\n");
 
 export type AssistInput = { intent: "review" | "ask"; instruction?: string; layout: LayoutSummary; checks: { name: string; pass: boolean; detail: string }[]; copy: { headline: string; support: string | null }; maxChars: number; roles: string[] };
