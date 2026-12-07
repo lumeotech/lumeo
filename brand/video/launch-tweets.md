@@ -28,15 +28,15 @@ Only copy it from @lumeotechnology. Any other address is not ours.
 
 ## 2. Burned
 
-Video: `lumeo-launch-burn-DRAFT.mp4`, 17 s. Burn only, no lock. **Draft:** re-render once the burn is done (see
-below). The video says "Burn transaction in the post": the link goes in the post text, never in the video.
+Video: `lumeo-launch-burn.mp4`, 17 s, 16:9. Burn only, no lock, token amount only (no % of supply). Ready to post:
+91,435,455.49 $LUMEO, from the owner. The video says "Burn transaction in the post": the link goes in the post text.
 
 Post:
 
 ```
 $LUMEO supply, on-chain:
 
-Burned: [BURNED_AMOUNT] $LUMEO, sent to the burn address. Those tokens can never move again.
+Burned: 91,435,455.49 $LUMEO, sent to the burn address. Those tokens can never move again.
 Burn tx: https://robin.etherscan.io/tx/0x81813c19bbe2cb8bdd8884510f321e531264e5050d02e39adb4f6380f15fbd13
 
 Don't trust it. Check it.

@@ -18,7 +18,7 @@ import { DraftStamp, EndCard, Glyph, GlyphTile, Label, Panel, Para, Slot, Ticker
 /** Share of total supply sent to the burn address, as text without the % sign. */
 export const BURNED_PERCENT: string | null = null;
 /** Amount burned, as text with your own grouping and unit. */
-export const BURNED_AMOUNT: string | null = null;
+export const BURNED_AMOUNT: string | null = "91,435,455.49 $LUMEO";
 /** Share of the liquidity (LP) that is locked, without the % sign. */
 export const LP_LOCKED_PERCENT: string | null = null;
 /** The date the lock ends, as text, in the form it should be shown. */
