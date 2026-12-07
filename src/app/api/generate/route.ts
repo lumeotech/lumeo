@@ -1,6 +1,6 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { backgroundJob, listedMicroUsdg, type ImageModel } from "@/lib/background";
+import { backgroundJob, type ImageModel } from "@/lib/background";
 import { FORMATS, formatById } from "@/lib/formats";
 import { GpuNodeError, gpunodeConfig, submitImageJob } from "@/lib/gpunode";
 import { cleanPalette } from "@/lib/kit";
@@ -48,7 +48,6 @@ export async function POST(req: NextRequest) {
   const params = backgroundJob(palette, format, model, seed);
   const job = {
     model: params.model, width: params.width, height: params.height, steps: params.steps, seed: params.seed, prompt: params.prompt,
-    listedUsdg: listedMicroUsdg(params) / 1e6,
   };
 
   if (cfg.mode === "mock") {
@@ -62,7 +61,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const sub = await submitImageJob(params, `lumeo-${randomUUID()}`);
-    return json({ mode: "live", id: sub.jobId, status: sub.status, parsed, seed, job: { ...job, credits: sub.credits ?? null } }, 202);
+    return json({ mode: "live", id: sub.jobId, status: sub.status, parsed, seed, job }, 202);
   } catch (e) {
     if (e instanceof GpuNodeError) {
       // 402: the Compute Pass is empty or the key's cap is reached. A 401 from GpuNode is our key's problem, not the caller's.

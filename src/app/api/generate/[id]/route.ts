@@ -27,7 +27,6 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
       // "verifying": a node answered and a spot-check is running; the image can already be shown.
       imageUrl: out && showable ? `/api/compute/output?u=${encodeURIComponent(out.toString())}` : null,
       note: j.note,
-      priceUsdg: j.credits ? Number(j.credits) / 1e6 : null,
     });
   } catch (e) {
     if (e instanceof GpuNodeError) return json({ error: `compute: ${e.message}` }, e.status === 404 ? 404 : 502);

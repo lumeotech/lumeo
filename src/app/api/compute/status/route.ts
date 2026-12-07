@@ -16,7 +16,7 @@ export async function GET() {
     const m = await listModels();
     const models = m.data
       .filter((x) => x.gpunode.kind === "image")
-      .map((x) => ({ id: x.id, listedUsdg: x.gpunode.listed_usdg, unit: x.gpunode.unit, nodesOnline: x.gpunode.nodes_online }));
+      .map((x) => ({ id: x.id, unit: x.gpunode.unit, nodesOnline: x.gpunode.nodes_online }));
     return NextResponse.json({ ...base, models }, { headers });
   } catch {
     return NextResponse.json({ ...base, models: null, error: "could not read the model list" }, { headers });
