@@ -9,7 +9,8 @@ import { FADE, OPEN, SKIP, ShippedOpen, len } from "./Update13";
  * the transaction its proof code points to. 16:9, about 26 s. Flat hook over three.js blocks (complete at frame 0), then
  * the recording `b16-check.mp4` made on lumeo.technology/check in a clean browser, no wallet: "Check a doctored one"
  * (one digit changed, the real code kept) gets the red verdict; "Check a real one" gets the green one. Token name and
- * amount come from the chain (owner OK'd, as for 5, 11, 12, 13). No contract address. Render with --gl=angle.
+ * amount come from the chain (owner OK'd, as for 5, 11, 12, 13). The end card shows the contract address as a chip
+ * (owner, 2026-12-09); the recording itself still hides it. Render with --gl=angle.
  * Not said anywhere: that the image is verified or signed on-chain, or that the check can never be wrong.
  */
 
@@ -30,6 +31,7 @@ export const UPDATE16: BuildLogProps = {
   endAccent: ["any"],
   endChip: "lumeo.technology/check",
   next: null,
+  ca: "0x5be717bedbd31be918e7ba830da24b851055454d",
 };
 
 export const UPDATE16_FRAMES = OPEN - FADE + len(UPDATE16) - SKIP;

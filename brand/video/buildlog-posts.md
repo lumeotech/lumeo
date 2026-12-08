@@ -313,7 +313,8 @@ lumeo.technology/check on 2026-12-09 in a clean browser, no wallet, after `updat
 image checks itself.", "Check a doctored one" (the example burn with one digit changed and the real code kept; the
 chain read is sped up 1.8x), the red verdict "The image reads 97,435,455.49, but the chain says 91,435,455.49" with the
 red box on the figure, then "Check a real one" and the green "it matches the chain". Token name and amount from the
-chain: owner OK'd, as for 5, 11, 12, 13. No contract address. The post does not say the image is verified or signed
+chain: owner OK'd, as for 5, 11, 12, 13. The end card shows the contract address as a chip (owner asked on 2026-12-09:
+"tampilkan CA kita juga"); the recording still hides it. The post does not say the image is verified or signed
 on-chain, and does not say the check can never be wrong.
 
 Post:

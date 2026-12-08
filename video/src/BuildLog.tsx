@@ -46,6 +46,8 @@ export type BuildLogProps = {
   endAccent: string[];
   endChip: string;
   next: string | null;
+  /** The contract address, shown as a chip on the end card (owner asked for it from update 16 on). */
+  ca?: string | null;
   /** While set, a dashed DRAFT stamp in the corner says what is still missing. */
   draft?: string | null;
 };
@@ -210,7 +212,7 @@ export const BuildLog: React.FC<BuildLogProps> = (p) => {
       <Sequence durationInFrames={OPEN}><Open p={p} /></Sequence>
       {p.sections.map((s, i) => <Sequence key={i} from={starts[i]} durationInFrames={sectionLen(s)}><SectionScene s={s} i={i} /></Sequence>)}
       <Sequence from={end}>
-        <EndCard line={p.endLine} accent={p.endAccent} chip={p.endChip} note={p.next ? `Next: ${p.next}` : "Follow @lumeotechnology for what ships next"} />
+        <EndCard line={p.endLine} accent={p.endAccent} chip={p.endChip} ca={p.ca} note={p.next ? `Next: ${p.next}` : "Follow @lumeotechnology for what ships next"} />
       </Sequence>
       {p.draft ? (
         <div style={{ position: "absolute", right: 28, top: 24, padding: "10px 16px", borderRadius: 12, border: `2px dashed ${C.amber}`, background: "rgba(11,10,10,.8)", fontFamily: MONO, fontSize: 17, letterSpacing: "0.06em", color: C.amber, maxWidth: 620, lineHeight: 1.35 }}>

@@ -89,7 +89,7 @@ export const GlyphTile: React.FC<{ name: GlyphName; size?: number; tone?: "ember
 };
 
 /** The closing card: the mark, the ticker, a line, and the handle. */
-export const EndCard: React.FC<{ line: string; accent?: string[]; note?: string; chip?: string }> = ({ line, accent = [], note, chip = "$LUMEO · Robinhood Chain" }) => {
+export const EndCard: React.FC<{ line: string; accent?: string[]; note?: string; chip?: string; ca?: string | null }> = ({ line, accent = [], note, chip = "$LUMEO · Robinhood Chain", ca }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const s = spring({ frame: frame - 4, fps, config: { damping: 200 } });
@@ -107,6 +107,12 @@ export const EndCard: React.FC<{ line: string; accent?: string[]; note?: string;
         <div style={{ fontFamily: MONO, fontSize: 21, letterSpacing: "0.08em", color: "#A29D95", opacity: io(frame, 40, 54), textAlign: "center", maxWidth: 1200 }}>
           {note ?? "Official links only from @lumeotechnology"}
         </div>
+        {ca ? (
+          <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "8px 22px 8px 8px", borderRadius: 999, background: "rgba(20,18,17,.9)", boxShadow: "0 0 0 1px rgba(255,255,255,.12)", opacity: io(frame, 30, 44), transform: `translateY(${(1 - io(frame, 30, 46)) * 14}px)` }}>
+            <span style={{ padding: "6px 14px", borderRadius: 999, background: "linear-gradient(90deg,#FFB02E,#FF6B35 40%,#E0338A 75%,#8B3FE0)", fontFamily: MONO, fontWeight: 500, fontSize: 20, letterSpacing: "0.12em", color: "#fff" }}>CA</span>
+            <span style={{ fontFamily: MONO, fontSize: 26, color: C.cream, letterSpacing: "0.02em" }}>{ca}</span>
+          </div>
+        ) : null}
       </div>
     </AbsoluteFill>
   );
