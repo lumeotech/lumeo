@@ -1,5 +1,6 @@
 "use client";
 
+import { mergeLines } from "@/lib/audit";
 import { numericText, type Box, type OcrLine } from "@/lib/figure-read";
 
 /**
@@ -79,6 +80,28 @@ export function readLines(src: CanvasImageSource, width: number, height: number)
 }
 let queue: Promise<unknown> = Promise.resolve();
 
+/** Every line of text on an image (one sparse pass, no figure passes), in the image's own pixels. For the brand audit. */
+export function readText(src: CanvasImageSource, width: number, height: number): Promise<OcrLine[]> {
+  const p = queue.then(async () => {
+    const { w, T } = await worker();
+    const scale = Math.min(2, Math.max(1, 1400 / Math.max(width, height)));
+    const passes: OcrLine[][] = [];
+    const pass = async (sy: number, sh: number) => {
+      const page = await w.recognize(prepare(src, 0, sy, width, sh, scale), {}, { blocks: true, text: false });
+      passes.push(linesOf(page.data.blocks, (b) => ({ x0: b.x0 / scale, y0: sy + b.y0 / scale, x1: b.x1 / scale, y1: sy + b.y1 / scale })).map((l) => ({ words: l.words })));
+    };
+    // The whole page laid out (display type reads best this way), then three overlapping bands of sparse text: a small
+    // line set close under a large headline is otherwise swallowed into the headline's box.
+    await w.setParameters({ tessedit_pageseg_mode: T.PSM.AUTO, tessedit_char_whitelist: "" });
+    await pass(0, height);
+    await w.setParameters({ tessedit_pageseg_mode: T.PSM.SPARSE_TEXT });
+    for (const [t, b] of [[0, 0.4], [0.3, 0.7], [0.6, 1]]) await pass(Math.round(t * height), Math.round((b - t) * height));
+    return mergeLines(passes);
+  });
+  queue = p.catch(() => undefined);
+  return p;
+}
+
 async function read(src: CanvasImageSource, width: number, height: number): Promise<OcrLine[]> {
   const { w, T } = await worker();
   const scale = Math.min(2, Math.max(1, 1400 / Math.max(width, height)));
@@ -115,3 +138,4 @@ async function read(src: CanvasImageSource, width: number, height: number): Prom
   }
   return out;
 }
+

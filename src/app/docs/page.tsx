@@ -203,6 +203,7 @@ export default function Docs() {
               <p>The studio preview runs in the browser. Backgrounds are drawn from the palette until GPU rendering is connected.</p>
               <DataTable head={["Feature", "What it does"]} rows={[
                 ["Brand kits", "Up to 40 kits, saved in the browser. Each holds a logo, three or four colors and two typefaces. A kit can be exported as a file and imported on another device."],
+                ["Brand audit", "At /audit, drop up to 10 posts you already published. Each is scored against a kit with the six checks, measured on its pixels: the kit logo found by its shape, text in its clear space, the share in kit colors (or blends of two), the contrast of every line the OCR reads, the X format it matches and its safe area, and the amount and size of text. Every failed check gives its reason; the overall score and how many posts are on brand sit on top. \"Fix it in /design\" remakes a post with the kit from its own words, in its format, at 6/6. Everything runs in the browser; the images are never uploaded. An audit is an estimate: a recolored or very small logo can be missed."],
                 ["Kit library", "One kit per client, switched in one click in the Studio and in Design: every kit is a card with its logo, colors and a badge for how many of the five X formats a typical post passes all six checks in, with the reason when one fails. Export the whole library as one file and import it on another device or hand it to a teammate (kit, library and .lumeo design files all import; identical kits are skipped). No account and no server: the library stays in the browser."],
                 ["Contrast check", "The kit shows the contrast between its text and background colors and warns below the minimum."],
                 ["Background styles", "Glow, Mesh, Horizon, Orbit and Calm. All use only kit colors."],
@@ -280,6 +281,7 @@ export default function Docs() {
                 ["3D video export (studio and /try)", "Preview"],
                 ["/check reads the figure on the image (catches doctored screenshots)", "Preview"],
                 ["Kit library: many client kits, one-click switch in Studio and Design, library files", "Preview"],
+                ["Brand audit (/audit): existing posts scored against a kit, Fix it in Design", "Preview"],
               ] as [string, State][]).map(([a, s]) => [a, <StateBadge key={a} state={s} />])} />
             </Section>
           </div>

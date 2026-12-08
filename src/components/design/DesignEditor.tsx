@@ -5,8 +5,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } f
 import {
   LuCircle, LuFolderOpen, LuFrame, LuHand, LuImagePlus, LuMinus, LuMousePointer2, LuPlus, LuRedo2, LuSave, LuScan, LuShapes, LuSquare, LuType, LuUndo2,
 } from "react-icons/lu";
+import { decodeRemake } from "@/lib/audit";
 import { planFrame } from "@/lib/design/adapt";
-import { autoFixFrame, checkAll } from "@/lib/design/checks";
+import { autoFixFrame, checkAll, checkFrame } from "@/lib/design/checks";
 import { designFile, parseDesign, validImageSrc } from "@/lib/design/file";
 import { canRedo, canUndo, commit, redo, seal, startHistory, undo, type History } from "@/lib/design/history";
 import { activeKitId, kitChoices, kitFromStored, STUDIO_STORE_KEY, type KitChoice } from "@/lib/design/kits";
@@ -162,7 +163,33 @@ export default function DesignEditor() {
   const didFit = useRef(false);
   useEffect(() => { if (ready && !didFit.current && canvasBox.current) { didFit.current = true; requestAnimationFrame(() => fit()); } }, [ready, fit]);
   const pendingFocus = useRef<string[] | null>(null);
-  useEffect(() => { if (pendingFocus.current) { const ids = pendingFocus.current; pendingFocus.current = null; fit(ids); } }, [doc, fit]);
+  // after a frame, so a fit-all scheduled on load (also a frame later) does not undo it
+  useEffect(() => { if (pendingFocus.current) { const ids = pendingFocus.current; pendingFocus.current = null; requestAnimationFrame(() => fit(ids)); } }, [doc, fit]);
+  // "Fix it in /design" from the brand audit (/audit): the post's words and X format arrive in the URL fragment and
+  // become a new frame laid out with the kit, next to the design that is open.
+  const remade = useRef(false);
+  useEffect(() => {
+    if (!ready || remade.current) return;
+    remade.current = true;
+    const r = decodeRemake(window.location.hash);
+    if (!r) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    // the kit the post was audited against, when this browser has it
+    const audited = r.kitId ? allKits.find((c) => c.id === r.kitId) : null;
+    if (audited) setKitId(audited.id);
+    const k = audited?.kit ?? kit;
+    // The checks measure real type, so plan once the kit's typefaces are in; Auto-fix what the plan's estimate missed.
+    void document.fonts.ready.then(() => {
+      const out = planFrame(doc, k, r.sentence, r.format, { name: `Remade · ${r.sentence.slice(0, 32)}` });
+      if (!out) return flash("The audited post's text could not be laid out; write it in the Lumeo tab.");
+      const d = checkFrame(out.doc, k, out.id).pass ? out.doc : autoFixFrame(out.doc, k, out.id);
+      change(d);
+      setSelection([out.id]);
+      pendingFocus.current = [out.id];
+      flash("Remade on-brand from the audit: the frame is checked against the kit like any other.");
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
   const zoomBy = (k: number) => {
     const el = canvasBox.current;
     if (!el) return;

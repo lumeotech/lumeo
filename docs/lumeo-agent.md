@@ -72,6 +72,21 @@ Code: [src/lib/figure-read.ts](../src/lib/figure-read.ts) (tested), [src/compone
 - /design imports into the same store (`importIntoStore`) and both pages follow changes made in another tab
   (`storage` event), so /studio never drops a kit imported in /design. Nothing runs on the server.
 
+## Brand audit on /audit (update 17)
+
+- Up to 10 existing post images, scored against the kit picked with the kit switcher (src/lib/audit.ts, pure and
+  tested; src/components/audit/). The six check names are reused, measured on pixels: Logo integrity (kit logo found by
+  normalised cross-correlation of its shape at 7 sizes on a 240 px copy, sign ignored, not on top of text), Clear space
+  (no text in the found logo's clear space), Color accuracy (at least 75 % of pixels within 30 RGB of a kit color or of a
+  blend of two kit colors), Text contrast (each OCR line: ink vs ground inside its box; 3:1 for large type, else the
+  kit minimum), Safe area (an X format within ~3 % of the aspect, text and logo inside its safe area), Text limits (at
+  most 160 characters, no line under 1.8 % of the short side).
+- OCR is update 16's tesseract.js, `readText`: the whole page (auto layout) plus three overlapping bands of sparse
+  text, merged (a small line under a huge headline is otherwise lost). About 6 s per image; nothing is uploaded.
+- Switching the kit re-scores at once (only the logo search runs again). "Fix it in /design" links to
+  `/design#remake=<base64 {t, f, k}>` (fragment only): /design plans a frame from the post's words in its X format with
+  that kit, Auto-fixes it if needed, and focuses it.
+
 ## Today: the loop already exists
 
 Every Lumeo job already runs the loop an agent needs: plan, do the work on a GPU node, check the result, and plan again or drop it when a check fails.

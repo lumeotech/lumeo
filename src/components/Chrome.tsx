@@ -96,7 +96,7 @@ type FooterItem = { href?: string; label: string; icon: IconType };
 /** Footer with link columns and an oversized muted wordmark (after Watermelon UI footer-16). */
 export function SiteFooter() {
   const cols: { title: string; items: FooterItem[] }[] = [
-    { title: "Product", items: [{ href: "/#how", label: "How it works", icon: LuWorkflow }, { href: "/#formats", label: "Formats", icon: LuLayoutGrid }, { href: "/#status", label: "Status", icon: LuActivity }, { href: "/try", label: "Try a transaction", icon: LuSparkles }, { href: "/check", label: "Check an image", icon: LuScanLine }] },
+    { title: "Product", items: [{ href: "/#how", label: "How it works", icon: LuWorkflow }, { href: "/#formats", label: "Formats", icon: LuLayoutGrid }, { href: "/#status", label: "Status", icon: LuActivity }, { href: "/try", label: "Try a transaction", icon: LuSparkles }, { href: "/check", label: "Check an image", icon: LuScanLine }, { href: "/audit", label: "Brand audit", icon: LuShieldCheck }] },
     { title: "Docs", items: [{ href: "/docs#overview", label: "Overview", icon: LuBookOpen }, { href: "/docs#pipeline", label: "Generation pipeline", icon: LuSparkles }, { href: "/docs#brand-lock", label: "Brand lock checks", icon: LuShieldCheck }, { href: SITE.releasesUrl, label: "Releases", icon: LuRocket }] },
     { title: "Contact", items: [{ href: SITE.xUrl, label: SITE.xHandle, icon: FaXTwitter }, { href: SITE.githubUrl, label: "GitHub", icon: FaGithub }, { href: "/privacy", label: "Privacy", icon: LuLock }] },
   ];
