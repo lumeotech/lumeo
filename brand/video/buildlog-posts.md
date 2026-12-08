@@ -15,7 +15,7 @@ exists and the missing parts are recorded on lumeo.technology.
 
 Every video is 16:9 (owner, 2026-12-08: never 1:1).
 
-Posting order: 1, 7, 8, 9, 3, 10, 4, 5, 6, 11, 12, 13. Update 2 is paused by the owner: no post.
+Posting order: 1, 7, 8, 9, 3, 10, 4, 5, 6, 11, 12, 13, 16. Update 2 is paused by the owner: no post.
 
 ## 1. The AI art director is live
 
@@ -303,6 +303,29 @@ Every frame is checked against your kit as you work. Drag a headline out of the 
 Export as PNG, SVG, video or a 3D video, made in the browser. No sign-in.
 
 lumeo.technology/design
+```
+
+## 16. /check catches a doctored screenshot
+
+Video: `lumeo-update-16.mp4`, about 26 s, 16:9 (render with `--gl=angle`). Ready to post. Opens on the flat hook
+"Fake the figure. Lumeo catches it." over three.js blocks (frame 0 complete), then the recording `b16-check.mp4` made on
+lumeo.technology/check on 2026-12-09 in a clean browser, no wallet, after `update-16-shipped.md`: the headline "The
+image checks itself.", "Check a doctored one" (the example burn with one digit changed and the real code kept; the
+chain read is sped up 1.8x), the red verdict "The image reads 97,435,455.49, but the chain says 91,435,455.49" with the
+red box on the figure, then "Check a real one" and the green "it matches the chain". Token name and amount from the
+chain: owner OK'd, as for 5, 11, 12, 13. No contract address. The post does not say the image is verified or signed
+on-chain, and does not say the check can never be wrong.
+
+Post:
+
+```
+Someone changes one digit on a burn screenshot. Lumeo now catches it.
+
+Drop any screenshot on lumeo.technology/check. The page finds the proof code, reads that transaction from Robinhood Chain, then reads the figure printed on the image and compares the two. One digit off and it says so, with the figure outlined.
+
+Read in your browser. No account, no wallet.
+
+lumeo.technology/check
 ```
 
 ## Paused: 2 (do not post)

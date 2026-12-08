@@ -834,4 +834,40 @@ if (want("design")) {
   });
 }
 
+/* ---------- update 16: /check reads the figure on the image and catches a doctored one ---------- */
+if (want("b16-check")) {
+  await page.setViewport({ width: 1920, height: 1080, deviceScaleFactor: 1 });
+  await page.evaluateOnNewDocument(() => {
+    const hide = () => { for (const e of document.querySelectorAll("span,a,div,code,p")) if (e.children.length === 0 && /0x5be7/i.test(e.textContent ?? "")) e.style.visibility = "hidden"; };
+    new MutationObserver(hide).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+  const c = await page.createCDPSession();
+  await c.send("Network.clearBrowserCookies");
+  await c.send("Storage.clearDataForOrigin", { origin: base, storageTypes: "all" });
+  await c.detach();
+  await page.goto(base + "/check", { waitUntil: "networkidle2" });
+  await page.evaluate(() => document.fonts.ready);
+  await wait(1500);
+  await glide(1100, 640, 1);
+  await record("b16-check", async () => {
+    const t0 = Date.now();
+    const mark = (s) => console.log("mark", ((Date.now() - t0) / 1000 + 0.4).toFixed(1), "s", s);
+    await wait(2600);
+    mark("headline held");
+    await shot("b16-top");
+    await clickText("Check a doctored one", 200, "button");
+    mark("doctored clicked");
+    console.log("caught:", await until(/but the chain says/, 60000));
+    mark("red verdict");
+    await wait(4500);
+    await shot("b16-red");
+    await clickText("Check a real one", 200, "button");
+    mark("real clicked");
+    console.log("matches:", await until(/it matches the chain/, 60000));
+    mark("green verdict");
+    await wait(3800);
+    await shot("b16-green");
+  });
+}
+
 await b.close();
