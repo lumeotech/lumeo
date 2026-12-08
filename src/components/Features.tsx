@@ -189,13 +189,13 @@ export function BrandLock() {
 const ROADMAP: { stage: string; tone: "live" | "now" | "later"; icon: IconType; items: { icon: IconType; title: string; body: string }[] }[] = [
   {
     stage: "Live", tone: "live", icon: LuCircleCheck, items: [
-      { icon: LuPalette, title: "Studio preview", body: "Open now in your browser: brand kits, eight formats, the editor, batch, short video and export. Still changing." },
-      { icon: LuSparkles, title: "AI art director", body: "Describe the news in your own words and get three on-brand directions. In the editor, the AI assistant reviews your design and edits it when you ask." },
-      { icon: LuWorkflow, title: "API v1", body: "The layout engine over HTTP: a kit and a sentence in, checked layouts and SVGs out. Or send a transaction hash, and its burn or mint becomes the visual. No sign-up." },
-      { icon: LuLayoutTemplate, title: "Ready-made kits", body: "Five complete kits, added in one click from the studio or named in an API request. Each passes the six checks in every format." },
-      { icon: LuCheck, title: "Render receipts", body: "Every download comes with its SHA-256, its layout and the checks it passed. Anyone can check the file against it." },
-      { icon: LuShieldCheck, title: "Proof links", body: "Visuals made from a transaction carry a proof link. Anyone can open it and see the figure read from the chain. Try any transaction at /try, no wallet." },
-      { icon: LuUsers, title: "Agent v1", body: "Reads on-chain burns and mints and drafts the post. The AI writes it three ways with the text for X; any option that changes the figure is dropped. It never posts." },
+      { icon: LuPalette, title: "Studio preview", body: "Brand kits, eight formats, the editor, batch, short video and export." },
+      { icon: LuSparkles, title: "AI art director", body: "Three on-brand directions from your own words, and an assistant in the editor." },
+      { icon: LuWorkflow, title: "API v1", body: "A kit and a sentence, or a transaction hash, in. Checked layouts out." },
+      { icon: LuLayoutTemplate, title: "Ready-made kits", body: "Five complete kits that pass the six checks in every format." },
+      { icon: LuCheck, title: "Render receipts", body: "Every download carries its SHA-256, its layout and its checks." },
+      { icon: LuShieldCheck, title: "Proof links", body: "Anyone can check a figure against the chain. Try any transaction, no wallet." },
+      { icon: LuUsers, title: "Agent v1", body: "Drafts posts from on-chain events, three ways. It never posts." },
     ],
   },
   {
@@ -217,10 +217,10 @@ export function Roadmap() {
   return (
     <section id="status" className="mx-auto max-w-6xl scroll-mt-24 px-6 pt-24">
       <SectionHead icon={LuActivity} eyebrow="Status" title="Where Lumeo stands" lede="The studio, the AI art director, API v1, ready-made kits, receipts, proof links and the agent are live. Background renders on GPU nodes are next, and this page changes as each part ships." />
-      <div className="relative mt-12 grid gap-8 md:grid-cols-3 md:gap-5">
-        <span aria-hidden="true" className="absolute top-[15px] right-0 left-0 hidden h-px bg-gradient-to-r from-emerald-400/60 via-amber-400/40 to-white/5 md:block" />
+      <div className="relative mt-12 grid gap-8 md:grid-cols-2 md:gap-5 lg:grid-cols-4">
+        <span aria-hidden="true" className="absolute top-[15px] right-0 left-0 hidden h-px bg-gradient-to-r from-emerald-400/60 via-amber-400/40 to-white/5 lg:block" />
         {ROADMAP.map((col, i) => (
-          <Reveal key={col.stage} delay={i * 0.1} className="relative">
+          <Reveal key={col.stage} delay={i * 0.1} className={cn("relative", col.tone === "live" && "md:col-span-2")}>
             <div className="relative z-10 flex w-fit items-center gap-3 bg-background pr-3">
               <span className="relative grid size-8 place-items-center rounded-full bg-[#141211] ring-1 ring-white/10">
                 {col.tone === "now" && <span aria-hidden="true" className="absolute inset-0 rounded-full ring-1 ring-amber-400/50 motion-safe:animate-ping" />}
@@ -228,6 +228,20 @@ export function Roadmap() {
               </span>
               <span className={cn("font-mono text-xs tracking-wider uppercase", TONE_TEXT[col.tone])}>{col.stage}</span>
             </div>
+            {col.tone === "live" ? (
+              // Everything live in one panel, two compact columns, so the list never outgrows the other stages.
+              <ul className={cn("mt-5 grid gap-x-6 gap-y-1 rounded-2xl p-3 ring-1 sm:grid-cols-2", TONE_CARD.live)}>
+                {col.items.map((it) => (
+                  <li key={it.title} className="flex gap-3 rounded-xl p-2.5 transition-colors hover:bg-white/[0.03]">
+                    <it.icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-emerald-300" />
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold">{it.title}</p>
+                      <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{it.body}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
             <ul className="mt-5 grid gap-3">
               {col.items.map((it) => (
                 <li key={it.title} className={cn("group lift rounded-2xl p-5 ring-1", TONE_CARD[col.tone])}>
@@ -237,6 +251,7 @@ export function Roadmap() {
                 </li>
               ))}
             </ul>
+            )}
           </Reveal>
         ))}
       </div>
