@@ -17,7 +17,8 @@
  *
  * The holder minimum and the multiplier are one public rule, signed by a LumeoVault admin (`ruleMessage`), that only
  * applies from the epoch after the one running. Until the first rule is signed, the launch rule applies: at least
- * 2,000,000 $LUMEO all epoch, whitelist 1x (`LAUNCH_RULE`, `ruleInForce`).
+ * 2,000,000 $LUMEO all epoch, whitelist 1x (`LAUNCH_RULE`, `ruleInForce`). 2,000,000 is also the floor: a signed rule
+ * can raise the minimum, never lower it (`checkRule`).
  */
 
 export type Address = `0x${string}`;
@@ -26,7 +27,7 @@ export const EPOCH_SECONDS = 6 * 60 * 60;
 export const MAX_HOLDERS = 500;
 export const MAX_WHITELIST = 10;
 export const RULE = { defaultMultiplier: 1, maxMultiplier: 1000, maxMinLumeo: 100_000_000, signatureTtlSeconds: 600 };
-/** The holder minimum at launch (whole $LUMEO), in force until the first signed rule. */
+/** The holder minimum at launch (whole $LUMEO), in force until the first signed rule, and the floor: no rule goes lower. */
 export const LAUNCH_MIN_LUMEO = 2_000_000;
 export const LAUNCH_RULE = { multiplier: RULE.defaultMultiplier, minLumeo: LAUNCH_MIN_LUMEO, fromEpoch: 0 } as const;
 export const ZERO: Address = "0x0000000000000000000000000000000000000000";
@@ -134,7 +135,7 @@ export const ruleMessage = (multiplier: number, fromEpoch: number, issuedAt: str
 export function checkRule(r: { multiplier: unknown; minLumeo: unknown; fromEpoch: unknown }, currentEpoch: number): string | null {
   const whole = (v: unknown, lo: number, hi: number) => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
   if (!whole(r.multiplier, 0, RULE.maxMultiplier)) return `multiplier must be a whole number from 0 to ${RULE.maxMultiplier}`;
-  if (!whole(r.minLumeo, 1, RULE.maxMinLumeo)) return `minLumeo must be a whole number of LUMEO from 1 to ${RULE.maxMinLumeo}`;
+  if (!whole(r.minLumeo, LAUNCH_MIN_LUMEO, RULE.maxMinLumeo)) return `minLumeo must be a whole number of LUMEO from ${LAUNCH_MIN_LUMEO} (the floor) to ${RULE.maxMinLumeo}`;
   if (r.fromEpoch !== currentEpoch + 1) return "a rule only applies from the epoch after the one running";
   return null;
 }

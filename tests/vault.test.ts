@@ -99,10 +99,12 @@ test("signed rule: wording, limits, next epoch only, latest one applies", () => 
     ruleMessage(2, 8, "2026-12-07T10:00:00.000Z", 50_000),
     "Lumeo Holder Vault: from epoch 8, wallets holding at least 50000 LUMEO all epoch qualify, and each whitelisted wallet counts as 2x that minimum (issued 2026-12-07T10:00:00.000Z)",
   );
-  assert.equal(checkRule({ multiplier: 2, minLumeo: 50_000, fromEpoch: 8 }, 7), null);
-  assert.match(checkRule({ multiplier: 1001, minLumeo: 1, fromEpoch: 8 }, 7)!, /multiplier/);
+  assert.equal(checkRule({ multiplier: 2, minLumeo: 2_000_000, fromEpoch: 8 }, 7), null);
+  assert.equal(checkRule({ multiplier: 2, minLumeo: 5_000_000, fromEpoch: 8 }, 7), null);
+  assert.match(checkRule({ multiplier: 1001, minLumeo: 2_000_000, fromEpoch: 8 }, 7)!, /multiplier/);
   assert.match(checkRule({ multiplier: 1, minLumeo: 0, fromEpoch: 8 }, 7)!, /minLumeo/);
-  assert.match(checkRule({ multiplier: 1, minLumeo: 1, fromEpoch: 7 }, 7)!, /after the one running/);
+  assert.match(checkRule({ multiplier: 1, minLumeo: 1_999_999, fromEpoch: 8 }, 7)!, /floor/, "no rule under 2,000,000");
+  assert.match(checkRule({ multiplier: 1, minLumeo: 2_000_000, fromEpoch: 7 }, 7)!, /after the one running/);
   const rules = [{ fromEpoch: 3, m: 1 }, { fromEpoch: 8, m: 2 }];
   assert.equal(ruleFor(rules, 2), null);
   assert.equal(ruleFor(rules, 7)!.m, 1);

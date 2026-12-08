@@ -8,7 +8,7 @@ import { addRule } from "@/server/vault/store";
  * The signed LumeoVault rule: the holder minimum and the whitelist multiplier, applying from the epoch after the one
  * running (src/lib/vault.ts).
  *
- *   GET  /api/vault/rule?multiplier=2&minLumeo=50000  the exact line to sign now (fromEpoch and issuedAt filled in).
+ *   GET  /api/vault/rule?multiplier=2&minLumeo=2000000 the exact line to sign now (fromEpoch and issuedAt filled in).
  *   POST /api/vault/rule  {multiplier, minLumeo, fromEpoch, issuedAt, signature}
  *        accepted only if the line is signed (EIP-191) by a LumeoVault admin within the last 10 minutes.
  */
