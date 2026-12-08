@@ -12,6 +12,7 @@ import { TX_SQUARE_FPS, TX_SQUARE_FRAMES, TxSquare } from "./TxSquare";
 import { PROOF_TEASER_FPS, PROOF_TEASER_FRAMES, ProofTeaser } from "./ProofTeaser";
 import { UPDATE13_FRAMES, Update13 } from "./Update13";
 import { HERO3D_FRAMES, Hero3D } from "./Hero3D";
+import { GithubPublic } from "./GithubPublic";
 import { DexHeader, DexIcon, DexIconSunset } from "./Dex";
 import { DEX_FPS, DEX_FRAMES, LaunchDex } from "./LaunchDex";
 import { DEMO_REC_FPS, DEMO_REC_FRAMES, LaunchDemo } from "./LaunchDemo";
@@ -56,6 +57,7 @@ export const Root: React.FC = () => (
     <Composition id="BuildLog12" component={BuildLog} defaultProps={BUILDLOG_12} calculateMetadata={buildLogMetadata} durationInFrames={600} fps={BUILDLOG_FPS} width={1920} height={1080} />
     <Composition id="LaunchDemo" component={LaunchDemo} durationInFrames={DEMO_REC_FRAMES} fps={DEMO_REC_FPS} width={1920} height={1080} />
     {/* DexScreener paid token profile: icon 1:1, header 3:1. */}
+    <Still id="GithubPublic" component={GithubPublic} width={1920} height={1080} />
     <Still id="DexIcon" component={DexIcon} width={1024} height={1024} />
     <Still id="DexIconSunset" component={DexIconSunset} width={1024} height={1024} />
     <Still id="DexHeader" component={DexHeader} width={1500} height={500} />
