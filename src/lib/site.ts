@@ -10,6 +10,9 @@ export const SITE = {
   contractAddress: (process.env.NEXT_PUBLIC_LUMEO_CA ?? "").trim() || null,
   xHandle: "@lumeotechnology",
   xUrl: "https://x.com/lumeotechnology",
+  // Public source and release feed (linked from the footer so HEY Research reads them as official sources).
+  githubUrl: "https://github.com/lumeotech/lumeo",
+  releasesUrl: "https://github.com/lumeotech/lumeo/releases",
   email: "[YOUR EMAIL]",
 };
 

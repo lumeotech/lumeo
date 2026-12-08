@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { IconType } from "react-icons";
-import { FaXTwitter } from "react-icons/fa6";
-import { LuActivity, LuArrowRight, LuArrowUpRight, LuBookOpen, LuLayoutGrid, LuLock, LuMenu, LuScanLine, LuShieldCheck, LuSparkles, LuWorkflow } from "react-icons/lu";
+import { FaGithub, FaXTwitter } from "react-icons/fa6";
+import { LuActivity, LuArrowRight, LuArrowUpRight, LuBookOpen, LuLayoutGrid, LuLock, LuMenu, LuRocket, LuScanLine, LuShieldCheck, LuSparkles, LuWorkflow } from "react-icons/lu";
 import ContractAddress from "@/components/ContractAddress";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -97,8 +97,8 @@ type FooterItem = { href?: string; label: string; icon: IconType };
 export function SiteFooter() {
   const cols: { title: string; items: FooterItem[] }[] = [
     { title: "Product", items: [{ href: "/#how", label: "How it works", icon: LuWorkflow }, { href: "/#formats", label: "Formats", icon: LuLayoutGrid }, { href: "/#status", label: "Status", icon: LuActivity }, { href: "/try", label: "Try a transaction", icon: LuSparkles }, { href: "/check", label: "Check an image", icon: LuScanLine }] },
-    { title: "Docs", items: [{ href: "/docs#overview", label: "Overview", icon: LuBookOpen }, { href: "/docs#pipeline", label: "Generation pipeline", icon: LuSparkles }, { href: "/docs#brand-lock", label: "Brand lock checks", icon: LuShieldCheck }] },
-    { title: "Contact", items: [{ href: SITE.xUrl, label: SITE.xHandle, icon: FaXTwitter }, { href: "/privacy", label: "Privacy", icon: LuLock }] },
+    { title: "Docs", items: [{ href: "/docs#overview", label: "Overview", icon: LuBookOpen }, { href: "/docs#pipeline", label: "Generation pipeline", icon: LuSparkles }, { href: "/docs#brand-lock", label: "Brand lock checks", icon: LuShieldCheck }, { href: SITE.releasesUrl, label: "Releases", icon: LuRocket }] },
+    { title: "Contact", items: [{ href: SITE.xUrl, label: SITE.xHandle, icon: FaXTwitter }, { href: SITE.githubUrl, label: "GitHub", icon: FaGithub }, { href: "/privacy", label: "Privacy", icon: LuLock }] },
   ];
   const row = "group inline-flex items-center gap-2 text-foreground/80 transition-colors hover:text-foreground";
   const icon = "size-4 shrink-0 text-muted-foreground transition duration-200 group-hover:text-orange-300 motion-safe:group-hover:-translate-y-px";
