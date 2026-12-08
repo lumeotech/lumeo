@@ -397,4 +397,111 @@ if (want("b3-terminal")) {
   });
 }
 
+/** Scrolls the window so page coordinate y sits at the top of the viewport. */
+const scrollPage = async (y) => { await page.evaluate((y) => window.scrollTo({ top: y, behavior: "smooth" }), y); await wait(800); };
+const pageY = (h) => h.evaluate((e) => e.getBoundingClientRect().top + scrollY);
+
+/* ---------- #4 ready-made kits: the same sentence through all five, one click each ---------- */
+if (want("b4-kits")) {
+  await fresh();
+  await clickText("Write it myself", 300);
+  await typeInto("#sentence", "Five ready-made kits, one click each", 0);
+  await page.keyboard.press("Tab");
+  await wait(1200);
+  await scrollPage(200);
+  await glide(700, 600, 1);
+  await record("b4-kits", async () => {
+    await wait(600);
+    for (const k of ["Midnight", "Paper", "Neon", "Forest", "Signal"]) {
+      await click(`button[aria-label="Add the ${k} kit"]`, 1900);
+      console.log(k, (await textOnPage(/3 of 3 layouts pass/)) ? "3 of 3 pass" : "check!");
+    }
+    await shot("b4-signal");
+  });
+}
+
+/* ---------- #5 agent v0: one past burn becomes a draft; a person approves it ---------- */
+const BURN_TX = "0x81813c19bbe2cb8bdd8884510f321e531264e5050d02e39adb4f6380f15fbd13";
+if (want("b5-agent")) {
+  await fresh();
+  await clickText("Agent", 600, "[role=tab],button");
+  const tx = await page.waitForSelector("#agent-tx", { visible: true });
+  await scrollPage((await pageY(tx)) - 560);
+  await glide(1000, 500, 1);
+  await record("b5-agent", async () => {
+    await wait(1400);
+    await typeInto("#agent-tx", BURN_TX, 6);
+    await wait(300);
+    const t0 = Date.now();
+    await clickText("Read", 200);
+    console.log("draft:", await until(/1 waiting/, 20000), ((Date.now() - t0) / 1000).toFixed(1), "s");
+    await wait(2600);
+    await shot("b5-draft");
+    await clickText("Approve and use", 3200);
+    console.log("approved:", (await textOnPage(/3 of 3 layouts pass/)) ? "3 of 3 pass" : "check!");
+    await shot("b5-approved");
+  });
+}
+
+/* ---------- #6 render receipts: download, the receipt card, the same hash from a terminal, Check a file ---------- */
+if (want("b6-receipt") || want("b6-terminal")) {
+  await fresh();
+  await clickText("Write it myself", 300);
+  await typeInto("#sentence", "Every download comes with a receipt", 0);
+  await page.keyboard.press("Tab");
+  await wait(1200);
+  const dl = await byText("Download PNG");
+  await scrollPage((await pageY(dl)) - 330);
+  await glide(1000, 450, 1);
+  // A PNG of the same name left by an earlier run would be overwritten in place and not show up as new.
+  for (const f of fs.readdirSync(downloads)) if (f.endsWith(".png")) fs.rmSync(path.join(downloads, f));
+  const before = new Set(fs.readdirSync(downloads));
+  let file = null;
+  let cardHash = null;
+  await record("b6-receipt", async () => {
+    await wait(500);
+    await clickText("Download PNG", 300);
+    await until(/· 6\/6 checks/, 15000);
+    for (let i = 0; i < 40 && !file; i++) { file = fs.readdirSync(downloads).find((f) => !before.has(f) && f.endsWith(".png")) ?? null; await wait(250); }
+    cardHash = await page.evaluate(() => document.body.innerText.match(/([0-9a-f]{8})…([0-9a-f]{8}) · 6\/6 checks/)?.slice(1, 3).join("…"));
+    await wait(2200);
+    await shot("b6-card");
+    // Check a file: the same PNG, then a copy with one byte changed.
+    const tampered = path.join(out, "changed-one-byte.png");
+    const bytes = fs.readFileSync(path.join(downloads, file));
+    bytes[bytes.length - 20] ^= 1;
+    fs.writeFileSync(tampered, bytes);
+    for (const f of [path.join(downloads, file), tampered]) {
+      const [chooser] = await Promise.all([page.waitForFileChooser(), clickText("Check a file", 0)]);
+      await chooser.accept([path.resolve(f)]);
+      await wait(2600);
+      console.log("check:", path.basename(f), (await page.evaluate(() => document.body.innerText.match(/Matches the receipt|No receipt matches this file/)?.[0])) ?? "?");
+      await shot(`b6-check-${path.basename(f, ".png")}`);
+    }
+  });
+  const hash = (await import("node:crypto")).createHash("sha256").update(fs.readFileSync(path.join(downloads, file))).digest("hex");
+  console.log("file:", file, "sha256:", hash, "card:", cardHash, cardHash === `${hash.slice(0, 8)}…${hash.slice(-8)}` ? "MATCH" : "MISMATCH");
+  // The terminal is drawn as a page; the hash in it is the downloaded file's SHA-256 (what sha256sum prints for it).
+  await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>
+    html,body{margin:0;height:100%;background:#0b0a0a}
+    #t{box-sizing:border-box;height:100%;padding:56px 64px;color:#f4f1ea;font:24px/1.6 "JetBrains Mono",ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+    .p{color:#3ddc97}.hl{color:#3ddc97;font-weight:700}.dim{color:#8a847c}.c{display:inline-block;width:.6em;background:#f4f1ea;animation:b 1s steps(1) infinite}@keyframes b{50%{opacity:0}}
+  </style></head><body><div id="t"></div></body></html>`);
+  const show = (html) => page.evaluate((h) => { document.getElementById("t").innerHTML = h; }, html);
+  await glide(1500, 800, 1);
+  await record("b6-terminal", async () => {
+    const prompt = '<span class="p">$</span> ';
+    const cmd = `sha256sum ${file}`;
+    await show(prompt + '<span class="c">&nbsp;</span>');
+    await wait(500);
+    for (let i = 1; i <= cmd.length; i++) { await show(prompt + cmd.slice(0, i) + '<span class="c">&nbsp;</span>'); await wait(28); }
+    await wait(500);
+    const outLine = `<span class="hl">${hash.slice(0, 8)}</span>${hash.slice(8, -8)}<span class="hl">${hash.slice(-8)}</span>  ${file}`;
+    // The first and last 8 characters are the ones the receipt card shows; they are only colored, not changed.
+    await show(`${prompt}${cmd}\n${outLine}\n\n${prompt}<span class="c">&nbsp;</span>`);
+    await wait(4200);
+    await shot("b6-term");
+  });
+}
+
 await b.close();

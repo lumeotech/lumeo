@@ -137,12 +137,66 @@ One sentence in, an on-brand visual out, over HTTP: the same engine and the same
 Copy-paste request: lumeo.technology/docs
 ```
 
-## Drafts: 2, 4, 5 and 6 (not live yet, do not post)
+## 4. Ready-made kits
 
-These features are not built yet. 3 has shipped (above). Each draft video (`lumeo-buildlog-N-DRAFT.mp4`) says "In the works · not live yet",
-carries a DRAFT stamp, and shows dashed slots for what to record once the tech session writes `update-N-shipped.md`.
-The only real footage is the "before" half of 2: today's mock backgrounds on lumeo.technology (2026-12-08, sample
-kit, "Every visual, on brand"). Rewrite each post against what actually shipped before posting.
+Video: `lumeo-buildlog-4.mp4`, 16:9. Ready to post. Recorded on lumeo.technology on 2026-12-08, after
+`update-4-shipped.md`: one true sentence ("Five ready-made kits, one click each") through Midnight, Paper, Neon, Forest
+and Signal, one click each; every kit showed "3 of 3 layouts pass". The kit marks are invented samples, not anyone's logo.
+
+Post:
+
+```
+Five ready-made kits in Lumeo Studio: Midnight, Paper, Neon, Forest and Signal.
+
+One click adds a kit, then make it yours: drop your logo, change any color. Each kit passes the six brand checks in every format.
+
+lumeo.technology/studio
+```
+
+## 5. Agent v0: the agent drafts, you approve
+
+Video: `lumeo-buildlog-5.mp4`, 16:9. Recorded on lumeo.technology on 2026-12-08, after `update-5-shipped.md`: a real past
+burn transaction pasted into "Or read one past transaction"; the draft appeared in 1.6 s (BURN, block 132,269,773);
+"Approve and use" put it in the studio, 3 of 3 layouts pass. No contract address on screen (the token field stays
+empty); the transaction hash is typed. Owner's call before posting: the draft and the canvas show the token's name and
+the burned amount as read from the chain ("91,435,455.49 LUMEO burned"). The post text names neither.
+The agent has no AI model in v0 (a fixed sentence per event), so neither the video nor the post says a model wrote it.
+
+Post:
+
+```
+Lumeo agent v0: an on-chain event becomes a draft.
+
+A burn or mint of your token on Robinhood Chain lands in the studio's approval queue, with the figure copied from the chain. It never posts: a person approves it.
+
+lumeo.technology/studio
+```
+
+## 6. Render receipts
+
+Video: `lumeo-buildlog-6.mp4`, 16:9. Ready to post. Recorded on lumeo.technology on 2026-12-08, after
+`update-6-shipped.md`: "Download PNG", the receipt card (SHA-256 55a0b63e…e69e536e, 6/6 checks), "Check a file" with the
+same PNG ("Matches the receipt") and with a copy changed by one byte ("No receipt matches this file"). The terminal is
+drawn as a page; the hash in it is the downloaded PNG's own SHA-256, computed from the file (what sha256sum prints), and
+it matches the card. Receipts are hashes made in the browser: not on-chain, not signed.
+
+Post:
+
+```
+Every download from Lumeo Studio now comes with a receipt.
+
+The file's SHA-256, its layout and its six checks. Check a file in the browser or with sha256sum: change one byte and it no longer matches.
+
+lumeo.technology/studio
+```
+
+## Draft: 2 (not live yet, do not post)
+
+Not built yet: it waits on the owner's compute secrets and a team-only or public decision in the tech session. The
+draft video (`lumeo-buildlog-2-DRAFT.mp4`) says "In the works · not live yet", carries a DRAFT stamp, and shows a
+dashed slot for what to record once the tech session writes `update-2-shipped.md`. The only real footage is the
+"before" half: today's drawn backgrounds on lumeo.technology (2026-12-08, sample kit, "Every visual, on brand").
+Rewrite the post against what actually shipped before posting.
 
 ### 2. Real backgrounds on GPU nodes (draft)
 
@@ -150,36 +204,6 @@ kit, "Every visual, on brand"). Rewrite each post against what actually shipped 
 Backgrounds in Lumeo Studio are now real renders, made on GPU nodes.
 
 Same kit, same sentence: the placeholder gradient on the left, the real render on the right. Every result is signed and checked before it reaches your design.
-
-lumeo.technology/studio
-```
-
-### 4. Ready-made kits (draft)
-
-```
-Ready-made kits in Lumeo Studio.
-
-Pick a starter kit in one click and write one sentence. Every kit passes the six brand checks.
-
-lumeo.technology/studio
-```
-
-### 5. Agent v0: the agent drafts, you approve (draft)
-
-```
-The Lumeo agent drafts. You approve.
-
-An on-chain event becomes a brief, and an on-brand draft lands in your approval queue, figures exact. It never posts by itself.
-
-lumeo.technology/studio
-```
-
-### 6. Render receipts (draft)
-
-```
-Every render in Lumeo Studio now comes with a receipt.
-
-Each accepted render shows its output hash, so what was made can be checked.
 
 lumeo.technology/studio
 ```

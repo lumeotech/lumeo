@@ -244,83 +244,89 @@ export const BUILDLOG_3: BuildLogProps = {
   draft: null,
 };
 
-/** #4 Ready-made kits. */
+/** #4 Ready-made kits (update-4-shipped.md): the same sentence through all five kits on lumeo.technology. */
 export const BUILDLOG_4: BuildLogProps = {
   n: 4,
   title: "Ready-made kits.",
   accent: ["kits"],
-  kicker: "Start from a kit in one click. Every starter kit passes the six brand checks.",
+  kicker: "Five kits, one click each, then make it yours. Every kit passes the six brand checks in every format.",
   sections: [
     {
       label: "One sentence, five kits",
       title: "Pick a kit. Done.",
       accent: ["Done"],
-      chips: ["One click", "6/6 checks"],
-      media: null,
-      todo: "The same sentence through five starter kits, one click each, every preview passing its checks",
-      len: 240,
+      chips: ["One click each", "3 of 3 layouts pass"],
+      media: { kind: "clip", file: "b4-kits.mp4", frames: 456, trimStart: 15, trimEnd: 20, rate: 1.25, zoom: 1.3, origin: "0% 30%" },
     },
   ],
   endLine: "Start from a kit.",
   endAccent: ["kit"],
   endChip: "lumeo.technology/studio",
   next: "an agent that drafts, and a person who approves.",
-  draft: DRAFT_NOTE,
+  draft: null,
 };
 
-/** #5 Agent v0: on-chain trigger. Never posts by itself. */
+/** #5 Agent v0 (update-5-shipped.md): a real past burn read from the chain becomes a draft; a person approves it. */
 export const BUILDLOG_5: BuildLogProps = {
   n: 5,
   title: "The agent drafts. You approve.",
   accent: ["You", "approve"],
-  kicker: "An on-chain event becomes a brief, and an on-brand draft lands in your approval queue. It never posts by itself.",
+  kicker: "Agent v0 reads Robinhood Chain: a burn or mint of your token becomes a draft in the studio's approval queue. It never posts.",
   sections: [
     {
       label: "The trigger",
-      title: "An event becomes a brief.",
-      accent: ["brief"],
-      chips: ["On-chain event", "Exact figures"],
-      media: null,
-      todo: "The event arriving and the brief it becomes (figures exact, no contract address on screen)",
-      len: 170,
+      title: "An on-chain event becomes a draft.",
+      accent: ["draft"],
+      chips: ["Robinhood Chain", "Figure copied from the chain"],
+      media: { kind: "clip", file: "b5-agent.mp4", frames: 429, trimStart: 30, trimEnd: 165, rate: 1.3, zoom: 1.7, origin: "100% 80%", badge: "Recorded on lumeo.technology · a real past transaction" },
     },
     {
       label: "The queue",
       title: "A person says yes.",
       accent: ["yes"],
-      chips: ["Six checks", "Approval queue"],
-      media: null,
-      todo: "The draft in the studio's approval queue, its checks, and a person clicking Approve",
-      len: 170,
+      chips: ["Approval queue", "It never posts"],
+      media: { kind: "clip", file: "b5-agent.mp4", frames: 429, trimStart: 255, trimEnd: 10, rate: 1, zoom: 1.15, origin: "60% 60%" },
     },
   ],
   endLine: "Drafted by the agent. Approved by you.",
   endAccent: ["you"],
   endChip: "lumeo.technology/studio",
   next: "render receipts.",
-  draft: DRAFT_NOTE,
+  draft: null,
 };
 
-/** #6 Render receipts. */
+/** #6 Render receipts (update-6-shipped.md): download, the receipt card, the same hash from a terminal, Check a file. */
 export const BUILDLOG_6: BuildLogProps = {
   n: 6,
   title: "Render receipts.",
   accent: ["receipts"],
-  kicker: "Every accepted render shows its output hash in the studio, so what was made can be checked.",
+  kicker: "Every download gets a SHA-256 receipt: the file's hash, its layout and its six checks. Anyone can check a file against it.",
   sections: [
     {
       label: "The receipt",
-      title: "Every render, a hash.",
+      title: "Every download, a hash.",
       accent: ["hash"],
-      chips: ["Output hash", "In the studio"],
-      media: null,
-      todo: "An accepted render and its output hash shown in the studio",
-      len: 200,
+      chips: ["SHA-256", "6/6 checks"],
+      media: { kind: "clip", file: "b6-receipt.mp4", frames: 429, trimStart: 30, trimEnd: 150, rate: 1.3, zoom: 1.5, origin: "100% 100%" },
+    },
+    {
+      label: "Outside Lumeo",
+      title: "The same hash, from a terminal.",
+      accent: ["same", "hash"],
+      chips: ["sha256sum", "Get-FileHash"],
+      media: { kind: "clip", file: "b6-terminal.mp4", frames: 243, trimStart: 10, trimEnd: 20, rate: 1, zoom: 1.45, origin: "0% 0%", badge: "SHA-256 of the downloaded PNG" },
+    },
+    {
+      label: "Check a file",
+      title: "One byte changed. No match.",
+      accent: ["No", "match"],
+      chips: ["Checked in the browser"],
+      media: { kind: "clip", file: "b6-receipt.mp4", frames: 429, trimStart: 272, trimEnd: 15, rate: 1, zoom: 1.5, origin: "100% 100%" },
     },
   ],
-  endLine: "Every render, a receipt.",
+  endLine: "Every download, a receipt.",
   endAccent: ["receipt"],
   endChip: "lumeo.technology/studio",
   next: null,
-  draft: DRAFT_NOTE,
+  draft: null,
 };
