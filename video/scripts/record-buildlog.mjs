@@ -870,4 +870,104 @@ if (want("b16-check")) {
   });
 }
 
+/* ---------- updates 17-19: kit library, brand audit, captions and alt text ---------- */
+// The header and footer carry the contract address; recordings never show it (the end card does), so any element
+// whose own text is that address is hidden (visibility: hidden). Nothing else changes.
+if (want("b18-kits") || want("b17-audit") || want("b19-captions")) {
+  await page.setViewport({ width: 1600, height: 900, deviceScaleFactor: 1.2 });
+  await page.evaluateOnNewDocument(() => {
+    const hide = () => { for (const e of document.querySelectorAll("span,a,div,code,p")) if (e.children.length === 0 && /0x5be7/i.test(e.textContent ?? "")) e.style.visibility = "hidden"; };
+    new MutationObserver(hide).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+}
+const clean = async (route) => {
+  const c = await page.createCDPSession();
+  await c.send("Storage.clearDataForOrigin", { origin: base, storageTypes: "all" });
+  await c.detach();
+  await page.goto(base + route, { waitUntil: "networkidle2" });
+  await page.evaluate(() => document.fonts.ready);
+  await wait(1500);
+};
+/** Opens the kit switcher and picks a kit card by its name (cards read "5/5Neon"). */
+const pickKit = async (name) => {
+  await clickText("Brand kit:", 900, "button");
+  const h = await page.evaluateHandle((k) => [...document.querySelectorAll("button,[role=option]")].filter((e) => /^\S*\d\/\d/.test(e.textContent.trim()) && e.textContent.includes(k) && e.getBoundingClientRect().width > 0).sort((a, b) => a.textContent.length - b.textContent.length)[0], name);
+  await click(h.asElement(), 300);
+};
+const stamp = () => { const t0 = Date.now(); return (s) => console.log("mark", ((Date.now() - t0) / 1000 + 0.4).toFixed(1), "s", s); };
+
+if (want("b18-kits")) {
+  await clean("/studio");
+  await page.evaluate(() => { const e = document.querySelector("button[aria-label^=\"Brand kit:\"]"); window.scrollTo({ top: e.getBoundingClientRect().top + scrollY - 330 }); });
+  await wait(600);
+  await glide(900, 500, 1);
+  await record("b18-kits", async () => {
+    const mark = stamp();
+    await wait(1200);
+    for (const k of ["Midnight", "Neon", "Paper"]) { await clickText(`Add the ${k} kit`, 200, "button"); mark(`added ${k}`); await wait(1500); }
+    await shot("b18-added");
+    await clickText("Brand kit:", 200, "button");
+    mark("library open");
+    await wait(2800);
+    await shot("b18-library");
+    const h = await page.evaluateHandle((k) => [...document.querySelectorAll("button,[role=option]")].filter((e) => /^\S*\d\/\d/.test(e.textContent.trim()) && e.textContent.includes(k) && e.getBoundingClientRect().width > 0).sort((a, b) => a.textContent.length - b.textContent.length)[0], "Neon");
+    await click(h.asElement(), 200);
+    mark("Neon");
+    await wait(2400);
+    await shot("b18-neon");
+    await pickKit("Lumeo sample"); mark("Lumeo sample"); await wait(2400);
+    await shot("b18-sample");
+  });
+}
+
+if (want("b17-audit")) {
+  await clean("/audit");
+  await glide(1000, 300, 1);
+  await record("b17-audit", async () => {
+    const mark = stamp();
+    await wait(1800);
+    await pickKit("Midnight");
+    mark("Midnight");
+    await wait(900);
+    await clickText("Audit two examples", 200, "button");
+    mark("audit clicked");
+    console.log("scored:", await until(/of 2 on brand/, 60000));
+    mark("scored");
+    await wait(1200);
+    await page.evaluate(() => window.scrollBy({ top: 420, behavior: "smooth" }));
+    await wait(3200);
+    await shot("b17-results");
+    await page.evaluate(() => window.scrollBy({ top: 360, behavior: "smooth" }));
+    await wait(3200);
+    await shot("b17-reasons");
+    mark("reasons");
+    await clickText("Fix it in", 200, "a,button");
+    mark("fix clicked");
+    await wait(6000);
+    await shot("b17-fixed");
+    mark("end");
+  });
+}
+
+if (want("b19-captions")) {
+  await clean("/studio");
+  await glide(900, 500, 1);
+  console.log("captions button:", await until(/Write 3 captions/, 30000));
+  await wait(1500);
+  const w = await byText("Write 3 captions", "button");
+  await w.evaluate((e) => window.scrollTo({ top: e.getBoundingClientRect().top + scrollY - 150 }));
+  await wait(800);
+  await record("b19-captions", async () => {
+    const mark = stamp();
+    await wait(1400);
+    await clickText("Write 3 captions", 200, "button");
+    mark("write clicked");
+    console.log("written:", await until(/THE NEWS/, 60000));
+    mark("captions");
+    await wait(4500);
+    await shot("b19-captions");
+    mark("end");
+  });
+}
+
 await b.close();

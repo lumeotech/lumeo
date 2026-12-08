@@ -15,7 +15,7 @@ exists and the missing parts are recorded on lumeo.technology.
 
 Every video is 16:9 (owner, 2026-12-08: never 1:1).
 
-Posting order: 1, 7, 8, 9, 3, 10, 4, 5, 6, 11, 12, 13, 16. Update 2 is paused by the owner: no post.
+Posting order: 1, 7, 8, 9, 3, 10, 4, 5, 6, 11, 12, 13, 16, 17 + 18 + 19. Update 2 is paused by the owner: no post.
 
 ## 1. The AI art director is live
 
@@ -327,6 +327,33 @@ Drop any screenshot on lumeo.technology/check. The page finds the proof code, re
 Read in your browser. No account, no wallet.
 
 lumeo.technology/check
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+## 17 + 18 + 19. Kit library, brand audit, post text
+
+Video: `lumeo-update-kits-audit.mp4`, about 53 s, 16:9 (render with `--gl=angle`, composition `UpdateKits`). Ready to
+post. Opens on the flat hook "Every client's kit. Every post on brand." over three.js blocks (frame 0 complete), then
+three recordings made on lumeo.technology on 2026-12-09 in a clean browser: `b18-kits.mp4` (/studio: Midnight, Neon and
+Paper added in one click each, the kit library opened with the 5/5 badges and Import kits / Export library, Neon
+picked) and `b17-audit.mp4` (/audit against Midnight: "Audit two examples", the kit-made post 6/6, the other 1/5 with
+a reason for each failed check, then "Fix it in /design" opens it remade with the kit, 6/6) and `b19-captions.mp4` (/studio: the alt text is
+there at once, "Write 3 captions" gives the news, why it matters and an invitation, each with Copy). The end card shows the
+contract address as a chip; the recordings hide it. The post does not say the audit is never wrong (the page calls it
+an estimate from the pixels).
+
+Post:
+
+```
+Three updates to Lumeo today.
+
+Kit library: one kit per client, switched in one click in the studio and in Lumeo Design. Each kit shows how many X formats pass all six brand checks, and the whole library exports as one file.
+
+Brand audit: drop the posts you already published. Each one gets the six checks against your kit, a reason for every check it fails, and Fix it remakes it on brand in Lumeo Design. Images are read in your browser and never uploaded.
+
+Post text: every visual that passes the checks now comes with an alt text ready to copy, and three captions for X on request. Every figure in them is copied exactly from the visual.
+
+lumeo.technology/audit
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
 
