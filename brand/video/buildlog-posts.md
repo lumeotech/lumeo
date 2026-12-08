@@ -264,3 +264,26 @@ Try it with one request: lumeo.technology/docs
 
 "Drop it below" only works if someone answers the replies: a person makes each visual with the API (or the studio's
 Agent tab) and replies with it. Nothing replies on its own.
+
+## In the works: proof links and an open playground (teaser, 1:1)
+
+Video: `lumeo-proof-teaser-1x1.mp4`, 14 s, 1080 × 1080. Build-in-public teaser for the update the tech session is
+building now (`update-13-plan.md`). It says "In the works · not live yet" from frame 0 to the end card and draws no UI:
+only what the update is for. No figures, no token, no contract address, no vault. Frame 0 carries the whole hook, so
+the thumbnail reads on its own. When `update-13-shipped.md` exists, the real post is recorded on lumeo.technology and
+ends with a proof link; this teaser does not replace it. If the plan changes before it ships, check the two cards
+(open playground, proof links) still match.
+
+Post:
+
+```
+Anyone can edit a number on a graphic.
+
+Soon, anyone can check it. Building now at Lumeo:
+
+An open playground: paste any Robinhood Chain transaction, get the on-brand visual. No account, no wallet.
+
+Proof links: every visual made from a transaction gets a short link that checks the figure against the chain, live.
+
+Not live yet. Follow for the day it ships.
+```
