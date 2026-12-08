@@ -16,8 +16,8 @@
  *      exactly the same amounts.
  *
  * The holder minimum and the multiplier are one public rule, signed by a LumeoVault admin (`ruleMessage`), that only
- * applies from the epoch after the one running. Without a signed minimum nobody qualifies (Lumeo has no price oracle
- * to fall back on).
+ * applies from the epoch after the one running. Until the first rule is signed, the launch rule applies: at least
+ * 2,000,000 $LUMEO all epoch, whitelist 1x (`LAUNCH_RULE`, `ruleInForce`).
  */
 
 export type Address = `0x${string}`;
@@ -26,6 +26,9 @@ export const EPOCH_SECONDS = 6 * 60 * 60;
 export const MAX_HOLDERS = 500;
 export const MAX_WHITELIST = 10;
 export const RULE = { defaultMultiplier: 1, maxMultiplier: 1000, maxMinLumeo: 100_000_000, signatureTtlSeconds: 600 };
+/** The holder minimum at launch (whole $LUMEO), in force until the first signed rule. */
+export const LAUNCH_MIN_LUMEO = 2_000_000;
+export const LAUNCH_RULE = { multiplier: RULE.defaultMultiplier, minLumeo: LAUNCH_MIN_LUMEO, fromEpoch: 0 } as const;
 export const ZERO: Address = "0x0000000000000000000000000000000000000000";
 export const DEAD: Address = "0x000000000000000000000000000000000000dead";
 
@@ -136,9 +139,15 @@ export function checkRule(r: { multiplier: unknown; minLumeo: unknown; fromEpoch
   return null;
 }
 
-/** The rule for epoch `e`: the latest accepted rule with fromEpoch <= e, or none (nobody qualifies). */
+/** The signed rule for epoch `e`: the latest accepted rule with fromEpoch <= e, or none. */
 export function ruleFor<R extends { fromEpoch: number }>(rules: readonly R[], e: number): R | null {
   let best: R | null = null;
   for (const r of rules) if (r.fromEpoch <= e && (!best || r.fromEpoch >= best.fromEpoch)) best = r;
   return best;
+}
+
+/** The rule that decides epoch `e`: its signed rule, or the launch rule (2,000,000 $LUMEO, 1x) before any is signed. */
+export function ruleInForce(rules: readonly { multiplier: number; minLumeo: number; fromEpoch: number }[], e: number) {
+  const r = ruleFor(rules, e);
+  return r ? { multiplier: r.multiplier, minLumeo: r.minLumeo, fromEpoch: r.fromEpoch } : { ...LAUNCH_RULE };
 }

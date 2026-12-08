@@ -207,15 +207,19 @@ test("a whole epoch: index, close with the signed rule, swap, split with the whi
   assert.deepEqual(new Set(s.chain.paid[1].holders), new Set([A, B, C, W]));
 });
 
-test("no signed rule: the epoch closes and pays nobody", async () => {
+test("no signed rule: the launch rule applies, at least 2,000,000 $LUMEO all epoch", async () => {
   const s = setup();
-  s.chain.send(10, ZERO, A, 100);
+  s.chain.send(10, ZERO, A, 1_999_999);
+  s.chain.send(11, ZERO, B, 2_000_000);
   const r = await tick(s, endOf(0) + 120);
-  assert.equal(r.error, undefined);
+  assert.equal(r.error, undefined, r.error);
   const e0 = s.store.epochs.get(0)!;
-  assert.equal(e0.closed!.rows.length, 0);
-  assert.equal(e0.tx, "none");
-  assert.equal(s.chain.paid.length, 0);
+  assert.equal(e0.closed!.minimum, (2_000_000n * D).toString());
+  assert.equal(e0.closed!.multiplier, 1);
+  assert.deepEqual(e0.closed!.rows.map(([a]) => a), [B], "one token under the minimum does not qualify");
+  assert.equal(s.chain.paid.length, 1);
+  assert.ok(s.chain.paid[0].holders.includes(B));
+  assert.ok(!s.chain.paid[0].holders.includes(A));
 });
 
 test("out of calls: the tick stops between steps and the next ticks finish without redoing any", async () => {

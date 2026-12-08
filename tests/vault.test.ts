@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  DEAD, EPOCH_SECONDS, MAX_HOLDERS, accrue, checkRule, closeEpoch, epochAt, epochEnd, ruleFor, ruleMessage, sharesFrom, splitBudget,
+  DEAD, EPOCH_SECONDS, MAX_HOLDERS, accrue, checkRule, closeEpoch, epochAt, epochEnd, ruleFor, ruleInForce, ruleMessage, sharesFrom, splitBudget,
   type HolderState,
 } from "../src/lib/vault.ts";
 
@@ -107,4 +107,11 @@ test("signed rule: wording, limits, next epoch only, latest one applies", () => 
   assert.equal(ruleFor(rules, 2), null);
   assert.equal(ruleFor(rules, 7)!.m, 1);
   assert.equal(ruleFor(rules, 8)!.m, 2);
+});
+
+test("the launch rule (2,000,000 $LUMEO, 1x) decides every epoch before the first signed rule", () => {
+  assert.deepEqual(ruleInForce([], 0), { multiplier: 1, minLumeo: 2_000_000, fromEpoch: 0 });
+  const signed = [{ fromEpoch: 5, minLumeo: 3_000_000, multiplier: 2 }];
+  assert.deepEqual(ruleInForce(signed, 4), { multiplier: 1, minLumeo: 2_000_000, fromEpoch: 0 });
+  assert.deepEqual(ruleInForce(signed, 5), { multiplier: 2, minLumeo: 3_000_000, fromEpoch: 5 });
 });

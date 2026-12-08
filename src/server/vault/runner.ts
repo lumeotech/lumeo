@@ -7,7 +7,8 @@
  *   1. target    the last block of the epoch (`chain.blockAt(end)`).
  *   2. index     $LUMEO Transfer logs up to that block, applied in chain order to each wallet's balance x seconds.
  *                Saved chunk by chunk together with the block cursor, so a tick can stop half way.
- *   3. close     the epoch's signed rule (minimum, multiplier) closes the epoch: the qualifying rows are stored on the
+ *   3. close     the epoch's rule (minimum, multiplier; the launch rule of 2,000,000 $LUMEO until one is signed) closes
+ *                the epoch: the qualifying rows are stored on the
  *                epoch and every wallet starts the next epoch from its current balance.
  *   4. swap      the vault's USDG and $LUMEO are swapped to the payout token (tokenized AMD), before the budget is read.
  *   5. split     whitelist, contract check, budget = LumeoVault.epochBudget(); the split is saved BEFORE anything is
@@ -23,7 +24,7 @@
  * No I/O of its own: the chain and the store are interfaces (viem + Neon in production, in memory in the tests).
  */
 import {
-  MAX_HOLDERS, RULE, accrue, closeEpoch, epochEnd, ruleFor, sharesFrom, splitBudget, type BalanceChange, type HolderState,
+  MAX_HOLDERS, RULE, accrue, closeEpoch, epochEnd, ruleInForce, sharesFrom, splitBudget, type BalanceChange, type HolderState,
 } from "../../lib/vault.ts";
 
 export type Transfer = { block: bigint; index: number; from: string; to: string; value: bigint };
@@ -145,7 +146,7 @@ export async function runTick(input: { chain: VaultChain; store: VaultStore; met
         const first = cur.anchor ? cur.anchor.block + 1n : input.startBlock;
         await indexTo(input, cur.block ?? first - 1n, target, steps);
         need(NEEDS.close);
-        const rule = e < 0 ? null : ruleFor(await store.rules(), e);
+        const rule = e < 0 ? null : ruleInForce(await store.rules(), e);
         const minimum = rule ? BigInt(rule.minLumeo) * 10n ** BigInt(await chain.lumeoDecimals()) : 0n;
         const multiplier = rule ? rule.multiplier : RULE.defaultMultiplier;
         const { rows, next } = closeEpoch(await store.holders("all"), end, minimum);

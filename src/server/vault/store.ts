@@ -1,6 +1,6 @@
 import "server-only";
 import { neon } from "@neondatabase/serverless";
-import type { HolderState } from "../../lib/vault.ts";
+import { LAUNCH_RULE, type HolderState } from "../../lib/vault.ts";
 import type { BlockRef, EpochState, Meter, Rule, VaultStore } from "./runner.ts";
 
 /**
@@ -138,5 +138,6 @@ export async function vaultRecord(limit = 28) {
     sql.query("select multiplier, min_lumeo::text as min_lumeo, from_epoch, issued_at, signer, message, signature from vault_rules order by id"),
     sql.query("select epoch, state, updated_at from vault_epochs where epoch >= 0 order by epoch desc limit $1", [limit]),
   ]);
-  return { rules, epochs };
+  // The launch rule decides every epoch before the first signed rule's fromEpoch.
+  return { launchRule: { minLumeo: LAUNCH_RULE.minLumeo, multiplier: LAUNCH_RULE.multiplier }, rules, epochs };
 }
