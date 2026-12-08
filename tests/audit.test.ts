@@ -86,6 +86,10 @@ test("an on-brand post passes all six checks; an off-brand one fails with reason
   assert.deepEqual(ok.checks.map((c) => c.status), ["pass", "pass", "pass", "pass", "pass", "pass"], JSON.stringify(ok.checks));
   assert.equal(ok.score, 1);
   assert.ok(ok.onBrand);
+  // OCR reading the logo's mark as letters ("WM") is the logo, not text in its clear space.
+  const mark = auditImage(px, [line("WM", 282, 142, 294, 154), line("Weekend update", 38, 58, 222, 86)], { box: { x0: 280, y0: 140, x1: 296, y1: 156 }, score: 0.8 }, SAMPLE_KIT);
+  assert.deepEqual(mark.checks.map((c) => c.status), ["pass", "pass", "pass", "pass", "pass", "pass"], JSON.stringify(mark.checks));
+  assert.deepEqual(mark.lines.map((l) => l.text), ["Weekend update"]);
 
   const off = auditImage(image(400, 300, "#2F6FDB", strokes(4, 3, 150, 4, "#4A7FE0")), [line("Big sale today only", 2, 3, 156, 7)], null, SAMPLE_KIT);
   const by = Object.fromEntries(off.checks.map((c) => [c.name, c]));

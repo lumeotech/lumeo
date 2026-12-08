@@ -245,7 +245,8 @@ export function auditImage(px: Px, ocr: OcrLine[], logo: LogoHit | null, kit: Ki
   const { width, height } = px;
   const short = Math.min(width, height);
   const { format, off } = matchFormat(width, height);
-  const lines = textLines(ocr);
+  // A "line" that lies mostly inside the found logo is the logo's mark read as letters, not text on the post.
+  const lines = textLines(ocr).filter((l) => !logo || overlap(l.box, logo.box) <= area(l.box) * 0.5);
   const palette = paletteShare(px, kit.colors.map((c) => c.value));
   const checks: AuditCheck[] = [];
 
