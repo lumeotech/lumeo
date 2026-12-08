@@ -1,6 +1,6 @@
 # Lumeo Agent (concept)
 
-Status: **v0 built** (2026-12-08): on-chain triggers and the approval queue (see "v0, built"). The rest of this document is still a concept. No prices, limits or dates are decided. Public copy should say "GPU nodes" or "a GPU network" and not name a compute provider.
+Status: **v1 built** (2026-12-08): on-chain triggers, the approval queue and AI-written drafts with a figure guard (see "v0, built" and "v1, built"). The rest of this document is still a concept. No prices, limits or dates are decided. Public copy should say "GPU nodes" or "a GPU network" and not name a compute provider.
 
 > Give it your brand kit. It plans, renders on GPU nodes, checks every visual, and only ships what passes.
 
@@ -9,9 +9,19 @@ Status: **v0 built** (2026-12-08): on-chain triggers and the approval queue (see
 - **Trigger:** the studio's Agent tab watches one ERC-20 token on Robinhood Chain while the page is open (POST /api/agent/events with a token and a block cursor), or reads one past transaction. Burns (transfers to the zero or dead address) and mints (from zero) count. Read-only RPC, no keys.
 - **Brief:** a fixed sentence per event kind. The figure is the on-chain amount cut to two decimals (never rounded up); the exact amount is shown beside the draft. A figure guard refuses any draft with a number that is not the event's.
 - **Approval queue:** drafts wait in the studio (kept in the browser). "Approve and use" puts the sentence in the studio; a person checks and downloads it. Nothing is posted or exported by the agent.
-- **Not yet:** a model in the brief, server-side watching (the watch runs only while the studio is open), other triggers, budgets.
+- **Not yet (v0):** a model in the brief, server-side watching (the watch runs only while the studio is open), other triggers, budgets.
 
 Code: [src/lib/agent.ts](../src/lib/agent.ts), [src/server/agent/chain.ts](../src/server/agent/chain.ts), [api/agent/events](../src/app/api/agent/events/route.ts), [AgentPanel](../src/components/AgentPanel.tsx).
+
+## v1, built
+
+- **A model in the brief.** "Write it 3 ways" on a queued draft asks the AI (the same provider as the art director) for three angles, each with the studio sentence and a post text for X. The server reads the event from the chain again by tx hash and log id; the browser never supplies the figure.
+- **Guard** (`acceptAgentWrites`): an option is kept only if the headline carries the event's figure and every figure in the sentence and the post is that figure (no rounding, no other number, no "$" ticker), it names the right event (a burn never says "mint"), the headline is what the studio parses back, it fits the format and X (240 characters plus the explorer link), and it has no emoji, hashtags or exclamation marks.
+- **Still a person's call.** "Approve and use" puts the sentence in the studio; "Copy post" copies the text with the explorer link. Nothing is posted.
+- **API.** `POST /api/v1/layouts` takes `tx` instead of `text`: the transaction's first burn or mint becomes the sentence (the v0 rule sentence, no model), and the answer carries the event.
+- **Not yet:** server-side watching, other triggers, budgets.
+
+Code: [api/agent/write](../src/app/api/agent/write/route.ts), [src/lib/api/v1.ts](../src/lib/api/v1.ts) (`txRequest`).
 
 ## Today: the loop already exists
 
@@ -104,7 +114,7 @@ Posts the agent drafts and the project approves count like any other post: they 
 2. **Nodes and budget.** Retries, output-hash receipts, credits and spend caps.
 3. **Opt-in posting.** Automatic posting per format for projects that ask for it, with the activity log.
 
-Phase 1 has started with v0 (triggers and the approval queue, no model yet). Public copy calls it "Agent v0" and says it never posts.
+Phase 1 is under way: v0 (triggers and the approval queue) and v1 (AI-written options with the figure guard). Public copy calls it "Agent v1" and says it never posts.
 
 ## Open decisions (owner)
 

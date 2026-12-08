@@ -94,3 +94,13 @@ test("Accept: image/svg+xml gets the best passing layout as one SVG", () => {
   assert.match(best.svg, /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox="0 0 1600 900"/);
   assert.ok(best.svg.includes("40%"));
 });
+
+test("tx instead of text: checked before the chain is read, never mixed with typed text", async () => {
+  const { txRequest } = await import("../src/lib/api/v1.ts");
+  const tx = "0x81813c19bbe2cb8bdd8884510f321e531264e5050d02e39adb4f6380f15fbd13";
+  assert.equal(txRequest({ text: "hello", format: "square" }), null);
+  assert.deepEqual(txRequest({ tx, format: "square" }), { tx, token: undefined });
+  assert.throws(() => txRequest({ tx: "0x1234" }), ApiError);
+  assert.throws(() => txRequest({ tx, text: "typed words" }), /not both/);
+  assert.throws(() => txRequest({ tx, token: "nope" }), /token/);
+});

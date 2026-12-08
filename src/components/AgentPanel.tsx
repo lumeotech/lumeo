@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LuBot, LuCheck, LuExternalLink, LuEye, LuLoaderCircle, LuPause, LuX } from "react-icons/lu";
+import { LuBot, LuCheck, LuCopy, LuExternalLink, LuEye, LuLoaderCircle, LuPause, LuSparkles, LuX } from "react-icons/lu";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { AGENT_CHAIN, isAddress, isTxHash, mergeQueue, txUrl, type Draft, type TokenInfo } from "@/lib/agent";
+import { AGENT_CHAIN, isAddress, isTxHash, mergeQueue, txUrl, writeSentence, type AgentWrite, type Draft, type TokenInfo } from "@/lib/agent";
 import { cn } from "@/lib/utils";
 
 /**
@@ -37,7 +37,10 @@ async function ask(body: unknown) {
   return j as { drafts: Draft[]; token?: TokenInfo; head?: number; next?: number; caughtUp?: boolean };
 }
 
-export default function AgentPanel({ onUse }: { onUse: (text: string) => void }) {
+type Writes = { busy: boolean; options: AgentWrite[]; link: string | null; error: string | null };
+
+export default function AgentPanel({ onUse, format, ai }: { onUse: (text: string) => void; format: { id: string; name: string }; ai: boolean }) {
+  const [writes, setWrites] = useState<Record<string, Writes>>({});
   const [s, setS] = useState<Saved>(EMPTY);
   const [tx, setTx] = useState("");
   const [busy, setBusy] = useState<"watch" | "tx" | null>(null);
@@ -111,6 +114,29 @@ export default function AgentPanel({ onUse }: { onUse: (text: string) => void })
     }
   }
 
+  async function write(d: Draft) {
+    setWrites((w) => ({ ...w, [d.id]: { busy: true, options: [], link: null, error: null } }));
+    try {
+      const r = await fetch("/api/agent/write", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tx: d.tx, id: d.id, format: format.id }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error ?? `the AI answered ${r.status}`);
+      setWrites((w) => ({ ...w, [d.id]: { busy: false, options: j.options, link: j.link, error: null } }));
+    } catch (e) {
+      setWrites((w) => ({ ...w, [d.id]: { busy: false, options: [], link: null, error: (e as Error).message } }));
+    }
+  }
+
+  async function copyPost(o: AgentWrite, link: string | null) {
+    try {
+      await navigator.clipboard.writeText(link ? `${o.post}
+
+${link}` : o.post);
+      toast.success("Post text copied", { description: "With the explorer link. Nothing was posted: you post it yourself." });
+    } catch {
+      toast.error("Could not copy. Select the text and copy it by hand.");
+    }
+  }
+
   const setStatus = (id: string, status: Draft["status"]) => setS((x) => ({ ...x, drafts: x.drafts.map((d) => (d.id === id ? { ...d, status } : d)) }));
   const waiting = s.drafts.filter((d) => d.status === "waiting");
   const shown = s.drafts.filter((d) => d.status !== "dismissed");
@@ -120,7 +146,7 @@ export default function AgentPanel({ onUse }: { onUse: (text: string) => void })
       <div className="flex items-start gap-2.5 rounded-2xl bg-violet-400/[0.06] p-3 ring-1 ring-violet-400/20">
         <LuBot className="mt-0.5 size-4 shrink-0 text-violet-300" />
         <p className="text-[11px] leading-relaxed text-muted-foreground">
-          <span className="font-medium text-foreground">Agent v0.</span> It reads {AGENT_CHAIN.name}: every burn or mint of your token becomes a draft here, with the figure copied from the chain. <span className="text-foreground">It never posts.</span> You approve a draft, then export it like any design.
+          <span className="font-medium text-foreground">Agent.</span> It reads {AGENT_CHAIN.name}: every burn or mint of your token becomes a draft here, with the figure copied from the chain.{ai ? " The AI can write each draft three ways; any option that changes the figure is dropped." : ""} <span className="text-foreground">It never posts.</span> You approve a draft, then export it like any design.
         </p>
       </div>
 
@@ -173,9 +199,40 @@ export default function AgentPanel({ onUse }: { onUse: (text: string) => void })
             ) : (
               <p className="flex items-center gap-1 text-[11px] text-emerald-300"><LuCheck className="size-3" />Approved · <button type="button" className="underline underline-offset-2" onClick={() => onUse(d.text)}>use again</button></p>
             )}
+            {d.status === "waiting" && ai && <Options d={d} w={writes[d.id]} format={format.name} onWrite={() => void write(d)} onPick={(o) => { const t = writeSentence(o); setS((x) => ({ ...x, drafts: x.drafts.map((y) => (y.id === d.id ? { ...y, status: "approved", text: t } : y)) })); onUse(t); toast.success("Draft approved", { description: "It is in the studio now. Check it, then download." }); }} onCopy={(o) => void copyPost(o, writes[d.id]?.link ?? txUrl(d.tx))} />}
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+function Options({ d, w, format, onWrite, onPick, onCopy }: { d: Draft; w: Writes | undefined; format: string; onWrite: () => void; onPick: (o: AgentWrite) => void; onCopy: (o: AgentWrite) => void }) {
+  if (!w || (!w.busy && !w.options.length)) {
+    return (
+      <div className="space-y-1">
+        <Button variant="secondary" className="h-8 w-full rounded-full bg-violet-400/10 text-xs text-violet-200 ring-1 ring-violet-400/25 hover:bg-violet-400/15" onClick={onWrite} aria-label={`Write the ${d.kind} draft three ways with AI`}>
+          <LuSparkles />Write it 3 ways for {format}
+        </Button>
+        {w?.error && <p className="text-[10px] text-amber-300">{w.error}</p>}
+      </div>
+    );
+  }
+  if (w.busy) return <p className="flex items-center gap-1.5 text-[11px] text-violet-200"><LuLoaderCircle className="size-3 animate-spin" />Writing three options, figure locked to {d.figure}…</p>;
+  return (
+    <div className="space-y-1.5">
+      <p className="text-[10px] text-muted-foreground">AI options · each kept only because it carries {d.figure} exactly</p>
+      {w.options.map((o, i) => (
+        <div key={i} className="space-y-1.5 rounded-xl bg-violet-400/[0.05] p-2.5 ring-1 ring-violet-400/15">
+          <span className="font-mono text-[9px] tracking-wider text-violet-300 uppercase">{o.angle}</span>
+          <p className="text-[12px] leading-snug font-medium">{writeSentence(o)}</p>
+          <p className="rounded-lg bg-black/25 p-2 text-[11px] leading-snug whitespace-pre-line text-muted-foreground"><span className="mb-0.5 block font-mono text-[9px] tracking-wider uppercase">Post text</span>{o.post}</p>
+          <div className="flex gap-1.5">
+            <Button className="h-7 flex-1 rounded-full text-[11px]" onClick={() => onPick(o)}><LuCheck />Approve and use</Button>
+            <Button variant="secondary" className="h-7 rounded-full bg-white/[0.06] px-2.5 text-[11px] ring-1 ring-white/10" onClick={() => onCopy(o)}><LuCopy />Copy post</Button>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

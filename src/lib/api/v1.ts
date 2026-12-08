@@ -23,6 +23,8 @@ const MAX_LOGO_CHARS = 200_000;
 export type LayoutsRequest = {
   /** A ready-made kit id; fills colors, fonts and logo unless they are sent too. */
   kit?: string;
+  /** A Robinhood Chain tx hash instead of text: its burn or mint becomes the sentence (the route resolves it). */
+  tx?: string;
   text?: string;
   format: string;
   colors: string[];
@@ -149,4 +151,22 @@ export async function keyAllowed(key: string | null, hashes: string | undefined)
   if (!key || !hashes) return false;
   const h = await keyHash(key);
   return hashes.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean).includes(h);
+}
+
+/** The event a tx request was drafted from, echoed in the answer (and as x-lumeo-event on SVG answers). */
+export type TxEvent = { kind: "burn" | "mint"; figure: string; exact: string; token: { address: string; name: string; symbol: string }; tx: string; block: number; link: string };
+
+/**
+ * "tx": a transaction hash instead of text. The route reads the transaction's burns and mints (only those of "token",
+ * if sent) and passes the first one's draft here; the agent's figure guard has already run on it. Text and tx
+ * together are refused, so a request never mixes typed words with on-chain figures.
+ */
+export function txRequest(body: unknown): { tx: string; token?: string } | null {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+  const b = body as Record<string, unknown>;
+  if (b.tx === undefined) return null;
+  if (typeof b.tx !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(b.tx)) throw new ApiError("tx: a Robinhood Chain transaction hash, 0x and 64 hex characters");
+  if (b.text !== undefined) throw new ApiError("send text or tx, not both");
+  if (b.token !== undefined && (typeof b.token !== "string" || !/^0x[0-9a-fA-F]{40}$/.test(b.token))) throw new ApiError("token: a contract address, 0x and 40 hex characters");
+  return { tx: b.tx, token: b.token as string | undefined };
 }

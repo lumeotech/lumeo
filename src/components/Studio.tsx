@@ -783,7 +783,7 @@ export default function Studio() {
                   </button>
                 ))}
               </div>
-              {mode === "agent" && <AgentPanel onUse={(t) => setDoc({ text: t })} />}
+              {mode === "agent" && <AgentPanel onUse={(t) => setDoc({ text: t })} format={format} ai={aiOn} />}
               {aiOn && mode === "ai" && (
                 <div className="space-y-2.5">
                   <Textarea value={idea} maxLength={600} onChange={(e) => setIdea(e.target.value)} aria-label="Describe your announcement for the AI" placeholder="Tell the AI what you're announcing, in your own words. Numbers are kept exactly." className="min-h-24 border-0 bg-white/[0.05] shadow-none ring-1 ring-white/10 focus-visible:ring-orange-400/50" />

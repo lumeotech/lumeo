@@ -60,3 +60,30 @@ test("the queue keeps each event once, newest first", () => {
   const q = mergeQueue(mergeQueue([], [a]), [a, b]);
   assert.deepEqual(q.map((d) => d.id), ["x:1", "0x8181:0"]);
 });
+
+test("Agent v1: AI options are kept only with the exact figure, the right event and no other number", async () => {
+  const { acceptAgentWrites, writeSentence } = await import("../src/lib/agent.ts");
+  const post = "91,435,455.49 LUMEO were sent to the burn address. They can never move again. Check it on the explorer.";
+  const good = { angle: "The fact", headline: "91,435,455.49 LUMEO burned", support: "gone for good", post };
+  const kept = acceptAgentWrites(burn, 32, [
+    good,
+    { ...good, angle: "rounded", headline: "91.4M LUMEO burned" },
+    { ...good, angle: "rounded post", post: "Over 91 million LUMEO burned today." },
+    { ...good, angle: "extra number", support: "about 9% of supply" },
+    { ...good, angle: "dollar ticker", post: "91,435,455.49 $LUMEO burned forever." },
+    { ...good, angle: "wrong event", headline: "91,435,455.49 LUMEO minted" },
+    { ...good, angle: "hype", post: "91,435,455.49 LUMEO burned!" },
+    { ...good, angle: "hashtag", post: "91,435,455.49 LUMEO burned #burn" },
+    { ...good, angle: "split headline", headline: "Burned: 91,435,455.49 LUMEO", support: null },
+    { ...good, angle: "too long", headline: "Today the team burned 91,435,455.49 LUMEO tokens for good" },
+  ]);
+  assert.deepEqual(kept.map((k) => k.angle), ["The fact"]);
+  assert.equal(writeSentence(kept[0]), "91,435,455.49 LUMEO burned: gone for good");
+  assert.deepEqual(parseAnnouncement(writeSentence(kept[0])).figures, ["91,435,455.49"]);
+});
+
+test("Agent v1: a figure followed by a comma still counts as the figure", async () => {
+  const { acceptAgentWrites } = await import("../src/lib/agent.ts");
+  const kept = acceptAgentWrites(burn, 48, [{ angle: "a", headline: "Burned 91,435,455.49 LUMEO", support: null, post: "Burned 91,435,455.49, every one sent to the burn address." }]);
+  assert.equal(kept.length, 1);
+});

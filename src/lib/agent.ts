@@ -1,4 +1,4 @@
-import { parseAnnouncement } from "./parse.ts";
+import { FIGURE, parseAnnouncement } from "./parse.ts";
 
 /**
  * Lumeo Agent v0: an on-chain event becomes a brief, and the brief becomes a draft in an approval queue in the studio.
@@ -111,3 +111,46 @@ export function mergeQueue(queue: Draft[], incoming: Draft[], max = 50): Draft[]
 }
 
 export const txUrl = (tx: string) => `${AGENT_CHAIN.explorer}/tx/${tx}`;
+
+/** One AI-written option for a draft: the studio sentence (headline, optional support) and a post text for X. */
+export type AgentWrite = { angle: string; headline: string; support: string | null; post: string };
+
+/** X counts any link as 23 characters; the post leaves room for the explorer link Lumeo appends. */
+export const POST_MAX = 240;
+const BANNED = /#|!|\p{Extended_Pictographic}/u;
+
+/**
+ * Guard for AI-written drafts (Agent v1). The model proposes; this decides. An option is kept only when:
+ * - the headline carries the event's figure, and every figure in the headline, support and post is that figure
+ *   (so no rounded, invented or "$TICKER" figure gets through);
+ * - it says what happened (a burn option never says "mint" and the other way round);
+ * - the headline fits the format and the whole sentence fits the parser; the post fits X with the link;
+ * - no emoji, hashtags or exclamation marks.
+ */
+export function acceptAgentWrites(e: Pick<ChainEvent, "kind" | "exact" | "token">, maxChars: number, options: AgentWrite[]): AgentWrite[] {
+  const { figure } = briefFor(e);
+  const other = e.kind === "burn" ? /\bmint/i : /\bburn/i;
+  const onlyFigure = (s: string) => parseFigures(s).every((f) => f === figure);
+  return options.slice(0, 5).flatMap((o) => {
+    const headline = o.headline.trim().replace(/[.:]$/, "");
+    const support = o.support?.trim().replace(/\.$/, "") || null;
+    const post = o.post.trim();
+    const sentence = support ? `${headline}: ${support}` : headline;
+    if (!headline || headline.length > maxChars || sentence.length > 160 || !post || post.length > POST_MAX) return [];
+    if (parsedHeadline(sentence) !== headline) return [];
+    if (!headline.includes(figure) || !onlyFigure(sentence) || !onlyFigure(post) || !post.includes(figure)) return [];
+    if ([sentence, post].some((s) => other.test(s) || BANNED.test(s))) return [];
+    return [{ angle: o.angle.trim().slice(0, 40), headline, support, post }];
+  }).slice(0, 3);
+}
+
+/** The headline the studio would read from a sentence; null when it does not parse. */
+function parsedHeadline(s: string): string | null {
+  try { return parseAnnouncement(s).headline; } catch { return null; }
+}
+
+/** Every figure in any text (the parser's own pattern), trailing commas dropped. */
+const parseFigures = (s: string) => [...s.matchAll(FIGURE)].map((m) => m[0].trim().replace(/,+$/, "")).filter((f) => /\d|\$/.test(f));
+
+/** The sentence the studio parses back into headline and support. */
+export const writeSentence = (o: Pick<AgentWrite, "headline" | "support">) => (o.support ? `${o.headline}: ${o.support}` : o.headline);

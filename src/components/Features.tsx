@@ -191,10 +191,10 @@ const ROADMAP: { stage: string; tone: "live" | "now" | "later"; icon: IconType; 
     stage: "Live", tone: "live", icon: LuCircleCheck, items: [
       { icon: LuPalette, title: "Studio preview", body: "Open now in your browser: brand kits, eight formats, the editor, batch, short video and export. Still changing." },
       { icon: LuSparkles, title: "AI art director", body: "Describe the news in your own words and get three on-brand directions. In the editor, the AI assistant reviews your design and edits it when you ask." },
-      { icon: LuWorkflow, title: "API v1", body: "The layout engine over HTTP: a kit and a sentence in, checked layouts and SVGs out. One request from a terminal, no sign-up." },
+      { icon: LuWorkflow, title: "API v1", body: "The layout engine over HTTP: a kit and a sentence in, checked layouts and SVGs out. Or send a transaction hash, and its burn or mint becomes the visual. No sign-up." },
       { icon: LuLayoutTemplate, title: "Ready-made kits", body: "Five complete kits, added in one click from the studio or named in an API request. Each passes the six checks in every format." },
       { icon: LuCheck, title: "Render receipts", body: "Every download comes with its SHA-256, its layout and the checks it passed. Anyone can check the file against it." },
-      { icon: LuUsers, title: "Agent v0", body: "Reads on-chain burns and mints and drafts the post, figures copied exactly. It never posts: a person approves every draft." },
+      { icon: LuUsers, title: "Agent v1", body: "Reads on-chain burns and mints and drafts the post. The AI writes it three ways with the text for X; any option that changes the figure is dropped. It never posts." },
     ],
   },
   {
@@ -215,7 +215,7 @@ const TONE_CARD = {
 export function Roadmap() {
   return (
     <section id="status" className="mx-auto max-w-6xl scroll-mt-24 px-6 pt-24">
-      <SectionHead icon={LuActivity} eyebrow="Status" title="Where Lumeo stands" lede="The studio, the AI art director, API v1, ready-made kits, receipts and the agent's first version are live. Background renders on GPU nodes are next, and this page changes as each part ships." />
+      <SectionHead icon={LuActivity} eyebrow="Status" title="Where Lumeo stands" lede="The studio, the AI art director, API v1, ready-made kits, receipts and the agent are live. Background renders on GPU nodes are next, and this page changes as each part ships." />
       <div className="relative mt-12 grid gap-8 md:grid-cols-3 md:gap-5">
         <span aria-hidden="true" className="absolute top-[15px] right-0 left-0 hidden h-px bg-gradient-to-r from-emerald-400/60 via-amber-400/40 to-white/5 md:block" />
         {ROADMAP.map((col, i) => (

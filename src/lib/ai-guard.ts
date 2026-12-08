@@ -98,3 +98,13 @@ export function acceptSuggestions(source: string, f: Format, ss: Suggestion[], r
     return [{ ...s, headline, support, headlineColor, ops }];
   });
 }
+
+/** Agent v1: three ways to announce one on-chain event, each with the studio sentence and a post text for X. */
+export const AgentWriteSchema = z.object({
+  options: z.array(z.object({
+    angle: z.string().describe("Two or three words naming the angle, e.g. 'The fact', 'What it means'"),
+    headline: z.string().describe("The headline for the visual; it must contain the figure exactly as given"),
+    support: z.string().nullable().describe("An optional short supporting line without any other number, or null"),
+    post: z.string().describe("The post text for X, at most 240 characters, containing the figure exactly as given"),
+  })),
+});

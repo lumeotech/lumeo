@@ -2,7 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { AssistSchema, BriefSchema, EditSchema, type Assist, type Brief, type EditPlan } from "./ai-guard";
+import { AgentWriteSchema, AssistSchema, BriefSchema, EditSchema, type Assist, type Brief, type EditPlan } from "./ai-guard";
 
 /**
  * Server-side calls to Claude for the studio's AI features. Keys come from the environment and never reach the
@@ -165,4 +165,27 @@ export async function assist(input: AssistInput): Promise<Assist> {
     "Layout: " + JSON.stringify(input.layout),
   ].join("\n");
   return ask<Assist>(ASSIST_SYSTEM, user, AssistSchema);
+}
+
+const AGENT_SYSTEM = [
+  "You write announcements for a crypto project's own account, inside Lumeo's agent. The input is one on-chain event that really happened.",
+  "Write exactly three options, each a different angle (for example: the plain fact, what it means for holders, a short invitation to verify it on the explorer).",
+  "Each option has a headline for the visual, an optional short supporting line, and a post text for X.",
+  "Rules:",
+  "- The figure is given exactly. Copy it character for character into the headline and the post. Never round it, shorten it (no 91M, no 91.4 million), convert it or add any other number, date, percentage, price or ticker with a $ sign.",
+  "- Say only what the event shows: a burn sent tokens to the burn address so they can never move again; a mint created new supply. No claims about price, value, supply share or future plans. Do not say who sent the tokens (no \"we burned\"): the chain shows what happened, not who decided it.",
+  "- Plain, confident English. No emoji, no hashtags, no exclamation marks, no links (Lumeo adds the explorer link).",
+  "- The headline must fit the character limit given.",
+].join("\n");
+
+export type AgentEventInput = { kind: "burn" | "mint"; figure: string; symbol: string; tokenName: string; chain: string };
+
+export async function agentWrite(e: AgentEventInput, format: { name: string; maxChars: number }) {
+  const user = [
+    `Event: ${e.kind}`,
+    `Figure (copy exactly): ${e.figure}`,
+    `Token: ${e.tokenName} (symbol ${e.symbol}) on ${e.chain}`,
+    `Format: ${format.name}. Headline limit: ${format.maxChars} characters.`,
+  ].join("\n");
+  return ask<z.infer<typeof AgentWriteSchema>>(AGENT_SYSTEM, user, AgentWriteSchema);
 }
