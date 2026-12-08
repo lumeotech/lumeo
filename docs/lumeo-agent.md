@@ -60,6 +60,18 @@ Code: [src/lib/motion3d.ts](../src/lib/motion3d.ts) (pose, fit, stage colors; te
 
 Code: [src/lib/figure-read.ts](../src/lib/figure-read.ts) (tested), [src/components/proof/ocr.ts](../src/components/proof/ocr.ts), [CheckImage](../src/components/proof/CheckImage.tsx).
 
+## Kit library (update 18)
+
+- Agencies keep one kit per client: up to 40 kits in the studio's browser store (`lumeo.kits.v2`), with a size guard
+  that keeps the store under ~4.5 MB so saving never fails silently (src/lib/kit-library.ts).
+- `KitSwitcher` (src/components/KitSwitcher.tsx) is the one-click picker in /studio and /design: cards with logo,
+  colors and a health badge (`kitHealth`: a typical post planned in the five X formats; n/5 formats pass all six checks,
+  the first failing check as the reason). /studio also says it under the kit when the active kit fails.
+- Files: `.lumeo-kits.json` holds the whole library (`{ lumeoKitLibrary: 1, kits }`, logos included, no ids). One
+  import takes a library, kit or .lumeo design file; identical kits are skipped, name clashes become "Name (2)".
+- /design imports into the same store (`importIntoStore`) and both pages follow changes made in another tab
+  (`storage` event), so /studio never drops a kit imported in /design. Nothing runs on the server.
+
 ## Today: the loop already exists
 
 Every Lumeo job already runs the loop an agent needs: plan, do the work on a GPU node, check the result, and plan again or drop it when a check fails.

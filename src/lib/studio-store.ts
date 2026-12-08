@@ -16,6 +16,8 @@ export type Store = { kits: StoredKit[]; activeId: string; doc: Doc };
 
 const FONTS: FontKey[] = ["display", "text", "mono"];
 const isFont = (v: unknown): v is FontKey => FONTS.includes(v as FontKey);
+/** How many kits the library keeps (one per client for an agency). The size guard in kit-library.ts also applies. */
+export const MAX_KITS = 40;
 export const newId = () => `kit_${Math.random().toString(36).slice(2, 10)}`;
 
 /** A logo is a small data: URL (SVG or PNG) or a path under the site's own /public. Anything else is refused. */
@@ -55,7 +57,7 @@ export function readStore(raw: string | null, legacy: string | null, defaults: {
   try {
     if (raw) {
       const s = JSON.parse(raw) as Partial<Store>;
-      const kits = (Array.isArray(s.kits) ? s.kits : []).map((k) => cleanKit(k, defaults.kit.logo)).filter((k): k is StoredKit => !!k).slice(0, 12);
+      const kits = (Array.isArray(s.kits) ? s.kits : []).map((k) => cleanKit(k, defaults.kit.logo)).filter((k): k is StoredKit => !!k).slice(0, MAX_KITS);
       if (kits.length) return { kits, activeId: kits.some((k) => k.id === s.activeId) ? (s.activeId as string) : kits[0].id, doc: cleanDoc(s.doc, defaults.doc) };
     }
     if (legacy) {

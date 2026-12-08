@@ -16,9 +16,11 @@ import {
 } from "@/lib/design/ops";
 import { loadSaved, save } from "@/lib/design/storage";
 import { SAMPLE_KIT, type Kit } from "@/lib/kit";
+import { importIntoStore, libraryFile, parseKitImport, storedKits } from "@/lib/kit-library";
 import { cleanKit } from "@/lib/studio-store";
 import { cn } from "@/lib/utils";
 import { saveBlob, slug } from "../export";
+import { KitSwitcher } from "../KitSwitcher";
 import { FONT_VAR, type Assets } from "../render";
 import { ExportPanel, LumeoPanel } from "./Actions";
 import CanvasView, { type Tool, type View } from "./CanvasView";
@@ -106,6 +108,13 @@ export default function DesignEditor() {
       setHist(startHistory(opened && opened.doc.roots.length ? opened.doc : starterDoc(k)));
       setReady(true);
     })();
+  }, []);
+
+  // ---- kits changed in /studio in another tab show up here without a reload ----
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => { if (e.key === STUDIO_STORE_KEY) setChoices(kitChoices(e.newValue)); };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
 
   // ---- autosave ----
@@ -302,6 +311,21 @@ export default function DesignEditor() {
   }
 
   const kitOwn = allKits.find((c) => c.kit === kit);
+  const studioRaw = () => { try { return localStorage.getItem(STUDIO_STORE_KEY); } catch { return null; } };
+  /** Import a library, kit or design file into the kit library (shared with /studio) and switch to the first new kit. */
+  async function importKits(file: File) {
+    const incoming = file.size < 60_000_000 ? parseKitImport(await file.text(), { src: SAMPLE_KIT.logo.src, aspect: SAMPLE_KIT.logo.aspect, name: "lumeo-icon.svg" }) : null;
+    if (!incoming?.length) return flash("That file has no Lumeo kit in it.");
+    const { raw, merge } = importIntoStore(studioRaw(), incoming);
+    if (merge.added.length) {
+      try { localStorage.setItem(STUDIO_STORE_KEY, raw); } catch { return flash("This browser's storage is full: the kits could not be saved."); }
+      setChoices(kitChoices(raw));
+      setKitId(merge.added[0].id);
+    }
+    flash(merge.added.length ? `Imported ${merge.added.length} kit${merge.added.length > 1 ? "s" : ""}${merge.duplicates ? `, ${merge.duplicates} already here` : ""}${merge.refused ? `, ${merge.refused} not added (${merge.reason === "limit" ? "the library is full" : "storage is full"})` : ""}.`
+      : merge.refused ? `No kits added: ${merge.reason === "limit" ? "the library is full" : "storage is full"}.` : "Those kits are already in the library.");
+  }
+  const exportLibrary = () => { const kits = storedKits(studioRaw()); saveBlob(new Blob([libraryFile(kits)], { type: "application/json" }), `lumeo-kit-library-${kits.length}.lumeo-kits.json`); };
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
       {/* top bar */}
@@ -329,12 +353,8 @@ export default function DesignEditor() {
           <button type="button" onClick={() => fit()} title="Zoom to fit (Ctrl 0)" className="w-12 font-mono text-[11px] text-muted-foreground hover:text-foreground">{Math.round(view.zoom * 100)}%</button>
           <IconBtn label="Zoom in" onClick={() => zoomBy(1.25)}><LuPlus className="size-3.5" /></IconBtn>
         </div>
-        <label className="flex h-8 items-center gap-2 rounded-md bg-white/[0.04] px-2 text-xs" title="Every color and typeface comes from this kit">
-          <span className="flex -space-x-1">{kit.colors.map((c) => <span key={c.role} className="size-3.5 rounded-full ring-1 ring-black/40" style={{ background: c.value }} />)}</span>
-          <select value={kitOwn?.id ?? ""} onChange={(e) => setKitId(e.target.value)} aria-label="Brand kit" className="max-w-36 bg-transparent text-xs outline-none">
-            {allKits.map((c) => <option key={c.id} value={c.id}>{c.own ? c.name : `${c.name}${c.id.startsWith("starter_") ? " (ready-made)" : ""}`}</option>)}
-          </select>
-        </label>
+        <KitSwitcher align="end" className="w-44 shrink-0" activeId={kitOwn?.id ?? null} onPick={setKitId} onImport={(f) => void importKits(f)} onExport={exportLibrary}
+          items={allKits.map((c) => ({ id: c.id, name: c.name, kit: c.kit, group: c.own ? "Your kits" : c.id.startsWith("starter_") ? "Ready-made" : "From the open file" }))} />
         <Link href="/studio" className="hidden text-[11px] text-muted-foreground hover:text-foreground lg:block">Edit kits in Studio</Link>
         <div className="mx-1 h-5 w-px bg-white/10" />
         <IconBtn label="Open a .lumeo file (Ctrl O)" onClick={() => opener.current?.click()}><LuFolderOpen className="size-4" /></IconBtn>

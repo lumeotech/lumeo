@@ -24,7 +24,10 @@ import { features, rank } from "@/lib/ranker";
 import { proofLine, proofPath, proofUrl, shortTx, type ChainSource } from "@/lib/proof";
 import { makeReceipt, receiptJson, sha256Hex, type Receipt } from "@/lib/receipt";
 import { STARTER_KITS, type StarterKit } from "@/lib/starter-kits";
-import { decodeShare, encodeShare, kitFile, newId, parseKitFile, readStore, type Doc, type Store, type StoredKit } from "@/lib/studio-store";
+import { decodeShare, encodeShare, kitFile, MAX_KITS, newId, readStore, type Doc, type Store, type StoredKit } from "@/lib/studio-store";
+import { kitFromStored } from "@/lib/design/kits";
+import { kitHealth, libraryFile, mergeKits, parseKitImport, STORE_BUDGET, storeSize } from "@/lib/kit-library";
+import { KitSwitcher, type KitItem } from "./KitSwitcher";
 import { cn } from "@/lib/utils";
 import BatchView, { planBatch } from "./BatchView";
 import { copyPng, saveBlob, slug, zipBlobs } from "./export";
@@ -60,7 +63,6 @@ const STYLE_LABEL: Record<BgStyle, string> = { glow: "Glow", mesh: "Mesh", horiz
 const STORE_KEY = "lumeo.kits.v2";
 const LEGACY_KEY = "lumeo.studio.v1";
 const CONSENT = "lumeo.consent.v1";
-const MAX_KITS = 12;
 const POLL_MS = 3000;
 const POLL_MAX_MS = 4 * 60_000;
 
@@ -243,6 +245,16 @@ export default function Studio() {
     fetch("/api/ai/brief").then((r) => r.json()).then((x) => { setAiOn(!!x.configured); if (!x.configured) setMode("write"); }).catch(() => setMode("write"));
     return () => { if (pollRef.current) clearTimeout(pollRef.current); };
   }, []);
+  // Kits imported in /design (another tab) join this tab's library, so saving here never drops them.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== STORE_KEY || !e.newValue) return;
+      const next = readStore(e.newValue, null, { kit: SAMPLE, doc: DEFAULT_DOC });
+      setStore((s) => (JSON.stringify(s) === JSON.stringify(next) ? s : next));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
   useEffect(() => {
     if (!ready) return;
     try {
@@ -375,6 +387,7 @@ export default function Studio() {
 
   function addKit(kitToAdd: StoredKit) {
     if (store.kits.length >= MAX_KITS) return void toast.error(`You can keep up to ${MAX_KITS} kits. Delete one first.`);
+    if (storeSize(store) + storeSize(kitToAdd) > STORE_BUDGET) return void toast.error("This browser's storage for kits is full", { description: "Export the library to a file, then delete kits with large PNG logos (an SVG logo is much smaller)." });
     setStore((s) => ({ ...s, kits: [...s.kits, kitToAdd], activeId: kitToAdd.id }));
     setLogoColors(null);
   }
@@ -399,13 +412,26 @@ export default function Studio() {
     setNotice(null);
     toast("Kit reset to the sample", { action: { label: "Undo", onClick: () => setKit(before) } });
   }
-  async function importKit(file: File | undefined) {
+  /** Import a library, kit or design file: identical kits are skipped, the rest join the library. */
+  async function importKits(file: File | undefined) {
     if (!file) return;
-    const kitFromFile = file.size < 2_500_000 ? parseKitFile(await file.text(), SAMPLE.logo) : null;
-    if (!kitFromFile) return void toast.error("That file is not a Lumeo kit.");
-    addKit(kitFromFile);
-    toast.success(`Imported “${kitFromFile.name}”`);
+    const incoming = file.size < 60_000_000 ? parseKitImport(await file.text(), SAMPLE.logo) : null;
+    if (!incoming?.length) return void toast.error("That file has no Lumeo kit in it.", { description: "Use a kit file (.lumeo-kit.json), a library file (.lumeo-kits.json) or a .lumeo design." });
+    const m = mergeKits(store.kits, incoming, { rest: storeSize(store.doc) });
+    if (m.added.length) {
+      setStore((s) => ({ ...s, kits: m.kits, activeId: m.added[0].id }));
+      setLogoColors(null);
+    }
+    const notes = [
+      m.duplicates ? `${m.duplicates} already in the library` : "",
+      m.refused ? `${m.refused} not added: ${m.reason === "limit" ? `the library keeps ${MAX_KITS} kits` : "browser storage is full"}` : "",
+    ].filter(Boolean).join(" · ");
+    if (m.added.length) toast.success(m.added.length === 1 ? `Imported “${m.added[0].name}”` : `Imported ${m.added.length} kits`, notes ? { description: notes } : undefined);
+    else toast(notes ? `No new kits: ${notes}` : "No new kits in that file");
   }
+  const exportLibrary = () => saveBlob(new Blob([libraryFile(store.kits)], { type: "application/json" }), `lumeo-kit-library-${store.kits.length}.lumeo-kits.json`);
+  const health = useMemo(() => kitHealth(kit), [kit]);
+  const kitItems: KitItem[] = useMemo(() => store.kits.map((x) => ({ id: x.id, name: x.name, kit: kitFromStored(x) })), [store.kits]);
 
   /* ---------- background ---------- */
 
@@ -583,11 +609,8 @@ export default function Studio() {
           <Step n={1} title="Brand kit" aside={<span className="flex items-center gap-1 font-mono text-[10px] text-emerald-300"><LuCheck className="size-3" />Saved in this browser</span>}>
             <div className="space-y-2 rounded-2xl bg-white/[0.03] p-2.5 ring-1 ring-white/10">
               <div className="flex items-center gap-1.5">
-                <label className="sr-only" htmlFor="kit-select">Brand kit</label>
-                <select id="kit-select" value={k.id} onChange={(e) => { setStore((s) => ({ ...s, activeId: e.target.value })); setLogoColors(null); }}
-                  className="h-8 min-w-0 flex-1 cursor-pointer rounded-lg bg-white/[0.05] px-2 text-[13px] font-medium outline-none ring-1 ring-white/10 focus:ring-orange-400/50 [&>option]:bg-[#1a1716]">
-                  {store.kits.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                </select>
+                <KitSwitcher items={kitItems} activeId={k.id} onPick={(id) => { setStore((s) => ({ ...s, activeId: id })); setLogoColors(null); }}
+                  onImport={(f) => void importKits(f)} onExport={exportLibrary} className="flex-1" />
                 <ToolButton label="New kit" onClick={newKit}><LuPlus className="size-3.5" /></ToolButton>
               </div>
               <Input value={k.name} maxLength={40} onChange={(e) => setKit({ name: e.target.value })} onBlur={() => { if (!k.name.trim()) setKit({ name: "Untitled kit" }); }} aria-label="Kit name" placeholder="Kit name" className="h-8 border-0 bg-transparent px-2 text-xs shadow-none focus-visible:bg-white/[0.05]" />
@@ -597,7 +620,12 @@ export default function Studio() {
                 <KitAction label="Import" onClick={() => importRef.current?.click()}><LuFileUp className="size-3.5" /></KitAction>
                 <KitAction label="Delete" onClick={deleteKit} disabled={store.kits.length < 2}><LuTrash2 className="size-3.5" /></KitAction>
               </div>
-              <input ref={importRef} type="file" accept="application/json,.json" aria-label="Import a Lumeo kit file" className="sr-only" onChange={(e) => { void importKit(e.target.files?.[0]); e.target.value = ""; }} />
+              {health.passed < health.total && (
+                <p className="px-1 text-[11px] leading-snug text-amber-300">
+                  This kit passes all six checks in {health.passed} of {health.total} X formats. {health.failures[0].format}: {health.failures[0].check}, {health.failures[0].detail.replace(/\.$/, "")}.
+                </p>
+              )}
+              <input ref={importRef} type="file" accept="application/json,.json,.lumeo" aria-label="Import Lumeo kits from a file" className="sr-only" onChange={(e) => { void importKits(e.target.files?.[0]); e.target.value = ""; }} />
             </div>
 
             <div className="space-y-1.5">

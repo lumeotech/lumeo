@@ -202,7 +202,8 @@ export default function Docs() {
             <Section id="studio" title="Studio" state="In development">
               <p>The studio preview runs in the browser. Backgrounds are drawn from the palette until GPU rendering is connected.</p>
               <DataTable head={["Feature", "What it does"]} rows={[
-                ["Brand kits", "Up to 12 kits, saved in the browser. Each holds a logo, three or four colors and two typefaces. A kit can be exported as a file and imported on another device."],
+                ["Brand kits", "Up to 40 kits, saved in the browser. Each holds a logo, three or four colors and two typefaces. A kit can be exported as a file and imported on another device."],
+                ["Kit library", "One kit per client, switched in one click in the Studio and in Design: every kit is a card with its logo, colors and a badge for how many of the five X formats a typical post passes all six checks in, with the reason when one fails. Export the whole library as one file and import it on another device or hand it to a teammate (kit, library and .lumeo design files all import; identical kits are skipped). No account and no server: the library stays in the browser."],
                 ["Contrast check", "The kit shows the contrast between its text and background colors and warns below the minimum."],
                 ["Background styles", "Glow, Mesh, Horizon, Orbit and Calm. All use only kit colors."],
                 ["All formats", "One sentence planned in every format at once, downloaded as a single ZIP."],
@@ -278,6 +279,7 @@ export default function Docs() {
                 ["Proof QR on visuals and /check", "Preview"],
                 ["3D video export (studio and /try)", "Preview"],
                 ["/check reads the figure on the image (catches doctored screenshots)", "Preview"],
+                ["Kit library: many client kits, one-click switch in Studio and Design, library files", "Preview"],
               ] as [string, State][]).map(([a, s]) => [a, <StateBadge key={a} state={s} />])} />
             </Section>
           </div>
