@@ -17,3 +17,8 @@ npm-debug.log*
 .open-next/
 .wrangler/
 .dev.vars
+
+# Kept local only, never pushed (owner decision 2026-12-08): smart contracts and the wallet-signing vault console
+/contracts/
+/tools/vault-console/
+/tests/vault-console.test.ts
