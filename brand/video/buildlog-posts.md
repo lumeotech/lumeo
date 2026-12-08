@@ -155,11 +155,12 @@ lumeo.technology/studio
 
 ## 5. Agent v0: the agent drafts, you approve
 
-Video: `lumeo-buildlog-5.mp4`, 16:9. Recorded on lumeo.technology on 2026-12-08, after `update-5-shipped.md`: a real past
-burn transaction pasted into "Or read one past transaction"; the draft appeared in 1.6 s (BURN, block 132,269,773);
-"Approve and use" put it in the studio, 3 of 3 layouts pass. No contract address on screen (the token field stays
-empty); the transaction hash is typed. Owner's call before posting: the draft and the canvas show the token's name and
-the burned amount as read from the chain ("91,435,455.49 LUMEO burned"). The post text names neither.
+Video: `lumeo-buildlog-5.mp4`, 16:9. Ready to post. Recorded on lumeo.technology on 2026-12-08, after
+`update-5-shipped.md`: a real past burn transaction pasted into "Or read one past transaction"; the draft appeared in
+1.6 s (BURN, block 132,269,773); "Approve and use" put it in the studio, 3 of 3 layouts pass. No contract address on
+screen (the token field stays empty); the transaction hash is typed. The draft and the canvas show the token's name and
+the burned amount as read from the chain ("91,435,455.49 LUMEO burned"); the owner OK'd that on 2026-12-08. The post
+text names neither.
 The agent has no AI model in v0 (a fixed sentence per event), so neither the video nor the post says a model wrote it.
 
 Post:
@@ -197,8 +198,8 @@ Video: `lumeo-buildlog-11.mp4`, 26 s, 16:9. Ready to post. Recorded on lumeo.tec
 for Post image" (about 11 s for the AI, shown at 3x and the badge says so), the options under "AI options · each kept
 only because it carries 91,435,455.49 exactly" (this run kept two; the guard drops some), "Approve and use" on the
 first option, 3 of 3 layouts pass. The options differ per run; the badge says so and the post promises no wording.
-Owner's call before posting, as for 5: the draft, the options and the canvas show the token's name and the burned
-amount as read from the chain. The post text names neither. The AI provider is not named.
+The draft, the options and the canvas show the token's name and the burned amount as read from the chain; the owner
+OK'd that on 2026-12-08, as for 5. The post text names neither. The AI provider is not named.
 
 Post:
 
@@ -218,8 +219,8 @@ Video: `lumeo-buildlog-12.mp4`, 21 s, 16:9. Ready to post. Recorded on lumeo.tec
 `update-12-shipped.md`. The terminal is drawn as a page on lumeo.technology; the request in it is real (the command
 from the tech note, format post-16x9, kit midnight), and the three lines under it are the x-lumeo headers of that
 answer, as `grep -i "^x-lumeo"` prints them (burn 91435455.491427345059578471, layout post-16x9-stack-3). The second
-section is that burn.svg, opened as returned. The tx hash is on screen; no contract address. Same owner's call as 5
-and 11: the visual shows the token's name and the burned amount from the chain.
+section is that burn.svg, opened as returned. The tx hash is on screen; no contract address. The visual shows the
+token's name and the burned amount from the chain; the owner OK'd that on 2026-12-08, as for 5 and 11.
 
 Post:
 
