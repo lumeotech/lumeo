@@ -36,7 +36,10 @@ export type Layer =
   | GradientLayer
   | { type: "logo"; rect: Rect }
   | QrLayer
+  | ImageLayer
   | { type: "text"; block: TextBlock; hidden?: boolean };
+/** A placed picture (the design editor's image layers), drawn to cover its rect like CSS object-fit: cover. */
+export type ImageLayer = { type: "image"; rect: Rect; src: string; radius: number; opacity: number };
 /**
  * The proof QR on visuals made from a transaction: a tile in the kit's own text/ground pair (dark modules on the
  * lighter of the two) whose code opens the proof page. `rect` is the whole tile, quiet zone included; its side is a

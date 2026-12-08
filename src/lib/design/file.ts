@@ -1,0 +1,113 @@
+import { formatById } from "../formats.ts";
+import { BG_STYLES, type BgStyle } from "../layout.ts";
+import { isTxHash } from "../agent.ts";
+import { WEIGHTS, type AutoLayout, type ChainSource, type Doc, type Fade, type Node, type Paint } from "./model.ts";
+
+/**
+ * Saving and opening designs. A `.lumeo` file is JSON: the document and, optionally, the kit it was made with (the
+ * studio's kit file format). Opening checks every field: unknown node types, colors that are not kit roles, fonts that
+ * are not kit faces, broken trees and images that are not data URLs are dropped or refused, so a file cannot carry an
+ * off-brand color, a remote image or a script into the editor.
+ */
+
+export const FILE_VERSION = 1;
+export type DesignFile = { lumeoDesign: number; doc: Doc; kit?: unknown };
+
+export const designFile = (doc: Doc, kit?: unknown) => JSON.stringify({ lumeoDesign: FILE_VERSION, doc, ...(kit ? { kit } : {}) } satisfies DesignFile);
+
+const PAINTS: Paint[] = ["ground", "accent", "text", "extra"];
+const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
+const str = (v: unknown, max: number, d: string) => (typeof v === "string" ? v.slice(0, max) : d);
+const paint = (v: unknown, d: Paint): Paint => (PAINTS.includes(v as Paint) ? (v as Paint) : d);
+const isId = (v: unknown): v is string => typeof v === "string" && /^[\w-]{1,48}$/.test(v);
+/** Pictures live in the file as data URLs (PNG, JPEG, WebP, GIF), never as links to other sites. */
+export const validImageSrc = (v: unknown): v is string => typeof v === "string" && v.length < 12_000_000 && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v);
+const PROOF = /^https:\/\/lumeo\.technology\/p\/0x[0-9a-f]{64}$/;
+
+function fade(v: unknown): Fade | null {
+  const f = v as Fade;
+  if (!f || !["x", "y", "r"].includes(f.dir) || !Array.isArray(f.stops) || f.stops.length < 2 || f.stops.length > 8) return null;
+  const stops = f.stops.map((s) => [num(s?.[0], 0, 1, 0), num(s?.[1], 0, 1, 0)] as [number, number]);
+  return { dir: f.dir, stops };
+}
+
+function autoLayout(v: unknown): AutoLayout | null {
+  const a = v as AutoLayout;
+  if (!a || (a.dir !== "row" && a.dir !== "column")) return null;
+  return { dir: a.dir, gap: num(a.gap, 0, 2000, 24), pad: num(a.pad, 0, 2000, 32), align: ["start", "center", "end"].includes(a.align) ? a.align : "start", hug: a.hug === true };
+}
+
+function source(v: unknown): ChainSource | undefined {
+  const s = v as ChainSource;
+  if (!s || !isTxHash(s.tx) || typeof s.figure !== "string" || typeof s.exact !== "string" || !/^\d+(\.\d+)?$/.test(s.exact)) return undefined;
+  return { tx: s.tx.toLowerCase(), exact: s.exact, figure: s.figure.slice(0, 40), mustRead: str(s.mustRead, 80, s.figure), block: typeof s.block === "number" ? s.block : null, kind: s.kind === "proof" ? "proof" : "figure" };
+}
+
+function cleanNode(id: string, v: unknown): Node | null {
+  const n = v as Record<string, unknown>;
+  if (!n || typeof n !== "object") return null;
+  const base = {
+    id, name: str(n.name, 80, "Layer"), parent: isId(n.parent) ? n.parent : null,
+    x: num(n.x, -1e6, 1e6, 0), y: num(n.y, -1e6, 1e6, 0), w: num(n.w, 1, 20000, 100), h: num(n.h, 1, 20000, 100),
+    opacity: num(n.opacity, 0, 1, 1), ...(n.hidden === true ? { hidden: true } : {}), ...(n.locked === true ? { locked: true } : {}),
+  };
+  switch (n.type) {
+    case "frame":
+      return {
+        ...base, type: "frame", format: typeof n.format === "string" && formatById(n.format) ? formatById(n.format)!.id : null,
+        fill: n.fill === null ? null : paint(n.fill, "ground"), scene: BG_STYLES.includes(n.scene as BgStyle) ? (n.scene as BgStyle) : null,
+        seed: Math.round(num(n.seed, 1, 1e9, 1)), radius: num(n.radius, 0, 5000, 0), layout: autoLayout(n.layout),
+        children: Array.isArray(n.children) ? n.children.filter(isId) : [],
+      };
+    case "text": {
+      const src = source(n.source);
+      return {
+        ...base, type: "text", text: str(n.text, 2000, "Text"), font: n.font === "body" ? "body" : "display", size: num(n.size, 4, 1000, 48),
+        weight: WEIGHTS.includes(n.weight as 400) ? (n.weight as 400) : 700, color: paint(n.color, "text"), align: n.align === "middle" ? "middle" : "start",
+        lineHeight: num(n.lineHeight, 0.7, 3, 1.1), letterSpacing: num(n.letterSpacing, -0.2, 1, 0), role: n.role === "body" ? "body" : "headline",
+        ...(src ? { source: src } : {}),
+      };
+    }
+    case "rect":
+    case "ellipse": {
+      const f = fade(n.fade);
+      return { ...base, type: n.type, fill: paint(n.fill, "accent"), radius: num(n.radius, 0, 5000, 0), ...(f ? { fade: f } : {}) };
+    }
+    case "image":
+      return validImageSrc(n.src) ? { ...base, type: "image", src: n.src, radius: num(n.radius, 0, 5000, 0) } : null;
+    case "logo":
+      return { ...base, type: "logo" };
+    case "qr":
+      return typeof n.data === "string" && PROOF.test(n.data) ? { ...base, type: "qr", data: n.data } : null;
+    default:
+      return null;
+  }
+}
+
+/** Opens a design file (or a stored document). Returns null when it is not a Lumeo design. Never throws. */
+export function parseDesign(text: string): { doc: Doc; kit: unknown } | null {
+  let raw: DesignFile;
+  try { raw = JSON.parse(text); } catch { return null; }
+  if (!raw || typeof raw !== "object" || raw.lumeoDesign !== FILE_VERSION || !raw.doc || typeof raw.doc !== "object") return null;
+  const d = raw.doc as Partial<Doc>;
+  const nodes: Record<string, Node> = {};
+  for (const [id, v] of Object.entries(d.nodes ?? {}).slice(0, 5000)) {
+    if (!isId(id)) continue;
+    const n = cleanNode(id, v);
+    if (n) nodes[id] = n;
+  }
+  // Rebuild the tree from the children lists: each node has exactly one parent, no cycles, no dangling ids.
+  const seen = new Set<string>();
+  const roots = (Array.isArray(d.roots) ? d.roots : []).filter((id): id is string => isId(id) && !!nodes[id]);
+  const fixed: Record<string, Node> = {};
+  const walk = (id: string, parent: string | null) => {
+    if (seen.has(id) || !nodes[id]) return false;
+    seen.add(id);
+    const n = { ...nodes[id], parent } as Node;
+    if (n.type === "frame") n.children = n.children.filter((c) => walk(c, id));
+    fixed[id] = n;
+    return true;
+  };
+  const keptRoots = roots.filter((id) => walk(id, null));
+  return { doc: { version: 1, name: str(d.name, 80, "Untitled design"), nodes: fixed, roots: keptRoots }, kit: raw.kit };
+}

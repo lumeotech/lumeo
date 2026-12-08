@@ -40,14 +40,20 @@ export type ExportOptions = { type?: "png" | "jpeg"; scale?: 1 | 2 };
 export const layoutToPng = (l: Layout, logoSrc: string, bg: Background) => layoutToBlob(l, logoSrc, bg);
 
 /** Images and fonts a layout needs, loaded once and reused for every frame. */
-export type Assets = { logo: HTMLImageElement; bgImage: HTMLImageElement | null; family: (f: FontKey) => string };
+export type Assets = { logo: HTMLImageElement; bgImage: HTMLImageElement | null; family: (f: FontKey) => string; images?: Map<string, HTMLImageElement> };
 
 export async function loadAssets(l: Layout, logoSrc: string, bg: Background): Promise<Assets> {
   const css = getComputedStyle(document.documentElement);
   const family = (f: FontKey) => css.getPropertyValue(FONT_VAR[f]).trim() || "sans-serif";
-  const [logo, bgImage] = await Promise.all([loadImage(logoSrc), l.usesBackground && bg.imageUrl ? loadImage(bg.imageUrl) : Promise.resolve(null)]);
+  const srcs = [...new Set(l.layers.flatMap((x) => (x.type === "image" ? [x.src] : [])))];
+  const [logo, bgImage, pics] = await Promise.all([
+    loadImage(logoSrc),
+    l.usesBackground && bg.imageUrl ? loadImage(bg.imageUrl) : Promise.resolve(null),
+    Promise.all(srcs.map((s) => loadImage(s).then((img) => [s, img] as const).catch(() => null))),
+  ]);
+  const images = new Map(pics.filter((p): p is readonly [string, HTMLImageElement] => !!p));
   for (const x of l.layers) if (x.type === "text") await document.fonts.load(`${x.block.weight} ${x.block.size}px ${family(x.block.font)}`).catch(() => null);
-  return { logo, bgImage, family };
+  return { logo, bgImage, family, images };
 }
 
 const centre = (r: { x: number; y: number; w: number; h: number }) => [r.x + r.w / 2, r.y + r.h / 2] as const;
@@ -126,6 +132,22 @@ export function drawLayout(ctx: CanvasRenderingContext2D, l: Layout, a: Assets, 
     if (layer.type === "fill" || layer.type === "gradient") {
       const [cx, cy] = centre(layer.rect);
       posed(p, cx, cy, null, () => { ctx.save(); paint(layer); ctx.restore(); });
+    } else if (layer.type === "image") {
+      const img = a.images?.get(layer.src);
+      if (!img) return;
+      const [cx, cy] = centre(layer.rect);
+      posed(p, cx, cy, null, () => {
+        // object-fit: cover inside the rect, clipped to its rounded corners.
+        const r = layer.rect, s = Math.max(r.w / img.naturalWidth, r.h / img.naturalHeight);
+        const w = img.naturalWidth * s, h = img.naturalHeight * s;
+        ctx.save();
+        ctx.globalAlpha *= layer.opacity;
+        ctx.beginPath();
+        ctx.roundRect(r.x, r.y, r.w, r.h, layer.radius);
+        ctx.clip();
+        ctx.drawImage(img, r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h);
+        ctx.restore();
+      });
     } else if (layer.type === "logo") {
       const [cx, cy] = centre(layer.rect);
       posed(p, cx, cy, null, () => ctx.drawImage(a.logo, layer.rect.x, layer.rect.y, layer.rect.w, layer.rect.h));

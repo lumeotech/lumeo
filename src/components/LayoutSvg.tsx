@@ -48,6 +48,15 @@ export default function LayoutSvg({ layout: l, logoSrc, bg, showGuides = false, 
       {all.map((layer, i) => {
         if ("hidden" in layer && layer.hidden) return null;
         if (layer.type === "fill" || layer.type === "gradient") return <Paint key={i} x={layer} id={gid(i)} />;
+        if (layer.type === "image") {
+          const r = layer.rect;
+          return (
+            <g key={i}>
+              <clipPath id={`${gid(i)}c`}><rect x={r.x} y={r.y} width={r.w} height={r.h} rx={layer.radius} /></clipPath>
+              <image href={layer.src} x={r.x} y={r.y} width={r.w} height={r.h} opacity={layer.opacity} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${gid(i)}c)`} />
+            </g>
+          );
+        }
         if (layer.type === "logo") {
           const r = layer.rect;
           return <image key={i} href={logoSrc} x={r.x} y={r.y} width={r.w} height={r.h} preserveAspectRatio="xMidYMid meet" />;

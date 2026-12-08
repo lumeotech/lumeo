@@ -37,7 +37,7 @@ function pose(preset: MotionPreset, e: number, h: number): LayerPose {
 export function schedule(l: Layout): { start: number; lines: number[] | null }[] {
   let line = 0.45;
   const out = l.layers.map((x) => {
-    if (x.type === "fill" || x.type === "gradient") return { start: 0.05, lines: null };
+    if (x.type === "fill" || x.type === "gradient" || x.type === "image") return { start: 0.05, lines: null };
     if (x.type === "logo") return { start: 0.25, lines: null };
     if (x.type === "qr") return { start: 0.35, lines: null };
     return { start: 0, lines: null as number[] | null };

@@ -1,0 +1,185 @@
+import { formatById, type FormatId } from "../formats.ts";
+import type { ColorRole, FontKey, Kit } from "../kit.ts";
+import { measure, wrap, type BgStyle, type Rect } from "../layout.ts";
+
+/**
+ * Lumeo Design: the document model of the canvas editor (/design). An infinite canvas holds frames; a frame is one
+ * visual (a Lumeo format or a free size) and holds text, shapes, images, the kit logo, the proof QR and other frames.
+ *
+ * The brand is locked by the model itself, not by the UI: a color is a kit role ("ground", "accent", "text",
+ * "extra"), never a hex value, and a typeface is the kit's display or body face. So an off-brand color or font cannot
+ * be stored, and switching the kit re-colors every design at once. Positions are relative to the parent frame (root
+ * nodes are in canvas coordinates). Every function here is pure; the editor keeps documents immutable.
+ */
+
+export type Paint = ColorRole;
+export type FontRole = "display" | "body";
+export type Weight = 400 | 500 | 600 | 700 | 800;
+export const WEIGHTS: Weight[] = [400, 500, 600, 700, 800];
+
+/** A figure read from a Robinhood Chain transaction: the text that carries it cannot be retyped. */
+export type ChainSource = { tx: string; exact: string; figure: string; mustRead: string; block: number | null; kind: "figure" | "proof" };
+
+export type AutoLayout = { dir: "row" | "column"; gap: number; pad: number; align: "start" | "center" | "end"; hug: boolean };
+
+type Base = {
+  id: string;
+  name: string;
+  parent: string | null;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  opacity: number;
+  hidden?: boolean;
+  locked?: boolean;
+};
+
+export type FrameNode = Base & {
+  type: "frame";
+  /** A Lumeo format (its size, safe area and text limits) or null for a free size. */
+  format: FormatId | null;
+  fill: Paint | null;
+  /** A seeded scene in the kit's colors behind the content (the studio's preview backgrounds). */
+  scene: BgStyle | null;
+  seed: number;
+  radius: number;
+  layout: AutoLayout | null;
+  children: string[];
+};
+export type TextNode = Base & {
+  type: "text";
+  text: string;
+  font: FontRole;
+  size: number;
+  weight: Weight;
+  color: Paint;
+  align: "start" | "middle";
+  lineHeight: number;
+  letterSpacing: number;
+  /** headline: counted against the format's character limit. */
+  role: "headline" | "body";
+  source?: ChainSource;
+};
+/** A fill that fades: one kit color whose opacity changes along x, y or outward (`stops` are [offset, opacity]). */
+export type Fade = { dir: "x" | "y" | "r"; stops: [number, number][] };
+export type ShapeNode = Base & { type: "rect" | "ellipse"; fill: Paint; radius: number; fade?: Fade | null };
+export type ImageNode = Base & { type: "image"; src: string; radius: number };
+/** The kit logo file, always at the kit's own ratio. */
+export type LogoNode = Base & { type: "logo" };
+/** The proof QR: opens a proof page; drawn in the kit's text and ground pair. */
+export type QrNode = Base & { type: "qr"; data: string };
+
+export type Node = FrameNode | TextNode | ShapeNode | ImageNode | LogoNode | QrNode;
+export type NodeType = Node["type"];
+
+export type Doc = { version: 1; name: string; nodes: Record<string, Node>; roots: string[] };
+
+export const emptyDoc = (name = "Untitled design"): Doc => ({ version: 1, name, nodes: {}, roots: [] });
+
+let counter = 0;
+export const newNodeId = () => `n${Date.now().toString(36)}${(counter++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+// ---- tree ------------------------------------------------------------------------------------------------------
+
+export const childrenOf = (d: Doc, id: string | null): string[] => (id === null ? d.roots : (d.nodes[id] as FrameNode | undefined)?.children ?? []);
+
+/** Every node under `id` (not `id` itself), depth first in paint order. */
+export function descendants(d: Doc, id: string): string[] {
+  const out: string[] = [];
+  for (const c of childrenOf(d, id)) out.push(c, ...descendants(d, c));
+  return out;
+}
+
+export function ancestors(d: Doc, id: string): string[] {
+  const out: string[] = [];
+  for (let p = d.nodes[id]?.parent ?? null; p; p = d.nodes[p]?.parent ?? null) out.push(p);
+  return out;
+}
+
+/** The top-level frame a node belongs to (the visual it is part of), or null for a loose node on the canvas. */
+export function rootFrameOf(d: Doc, id: string): string | null {
+  const chain = [id, ...ancestors(d, id)];
+  const top = chain[chain.length - 1];
+  return d.nodes[top]?.type === "frame" ? top : null;
+}
+
+/** A node's rect in canvas coordinates. */
+export function absRect(d: Doc, id: string): Rect {
+  const n = d.nodes[id];
+  let x = n.x, y = n.y;
+  for (const p of ancestors(d, id)) { x += d.nodes[p].x; y += d.nodes[p].y; }
+  return { x, y, w: n.w, h: n.h };
+}
+
+/** The canvas offset of a node's parent (where its own x/y are measured from). */
+export function parentOrigin(d: Doc, id: string): { x: number; y: number } {
+  const p = d.nodes[id]?.parent;
+  if (!p) return { x: 0, y: 0 };
+  const r = absRect(d, p);
+  return { x: r.x, y: r.y };
+}
+
+export const isHiddenDeep = (d: Doc, id: string) => [id, ...ancestors(d, id)].some((x) => d.nodes[x]?.hidden);
+export const isLockedDeep = (d: Doc, id: string) => [id, ...ancestors(d, id)].some((x) => d.nodes[x]?.locked);
+
+// ---- kit -------------------------------------------------------------------------------------------------------
+
+/** The hex value of a kit role; a role the kit lacks falls back to the closest role it has (never a free color). */
+export function paintHex(kit: Kit, p: Paint): string {
+  const order: Record<Paint, Paint[]> = { ground: ["ground"], accent: ["accent", "extra", "text"], text: ["text", "ground"], extra: ["extra", "accent", "text"] };
+  for (const r of order[p]) {
+    const c = kit.colors.find((k) => k.role === r);
+    if (c) return c.value;
+  }
+  return kit.colors[0].value;
+}
+
+export const hasPaint = (kit: Kit, p: Paint) => kit.colors.some((k) => k.role === p);
+export const fontOf = (kit: Kit, f: FontRole): FontKey => (f === "display" ? kit.type.display : kit.type.text);
+
+// ---- text ------------------------------------------------------------------------------------------------------
+
+/** Where the first baseline sits below a text box's top, as a share of the type size. */
+export const ASCENT = 0.92;
+
+/** Lines of a text node at its width, as the layout engine measures them (same numbers on canvas, PNG and SVG). */
+export function textLines(kit: Kit, t: TextNode): string[] {
+  const lines: string[] = [];
+  for (const para of t.text.split("\n")) {
+    const clean = para.replace(/[ \t]+/g, " ").trim();
+    lines.push(...(clean ? wrap(clean, t.size, Math.max(t.size, t.w), fontOf(kit, t.font), t.letterSpacing) : [""]));
+  }
+  return lines;
+}
+
+export const textHeight = (t: TextNode, lines: number) => t.size * (ASCENT + 0.28) + Math.max(0, lines - 1) * t.size * t.lineHeight;
+
+/** The width a text needs on one line per paragraph (for a new text box that hugs its words). */
+export function textNaturalWidth(kit: Kit, t: Pick<TextNode, "text" | "size" | "font" | "letterSpacing">) {
+  return Math.max(...t.text.split("\n").map((p) => measure(p.trim(), t.size, fontOf(kit, t.font), t.letterSpacing)), t.size);
+}
+
+// ---- frames ----------------------------------------------------------------------------------------------------
+
+/** A frame's safe area in its own coordinates: the format's, or 5% inside the edges for a free size. */
+export function safeOf(f: FrameNode): Rect {
+  const fm = f.format ? formatById(f.format) : null;
+  const s = fm?.safe ?? { top: 0.05, right: 0.05, bottom: 0.05, left: 0.05 };
+  return { x: f.w * s.left, y: f.h * s.top, w: f.w * (1 - s.left - s.right), h: f.h * (1 - s.top - s.bottom) };
+}
+
+export const DEFAULT_SIZE: Record<Exclude<NodeType, "frame">, { w: number; h: number }> = {
+  text: { w: 600, h: 80 }, rect: { w: 240, h: 160 }, ellipse: { w: 200, h: 200 }, image: { w: 400, h: 300 }, logo: { w: 120, h: 120 }, qr: { w: 132, h: 132 },
+};
+
+export const LABEL: Record<NodeType, string> = { frame: "Frame", text: "Text", rect: "Rectangle", ellipse: "Ellipse", image: "Image", logo: "Logo", qr: "Proof QR" };
+
+export const unionRect = (rs: Rect[]): Rect | null => {
+  if (!rs.length) return null;
+  const x = Math.min(...rs.map((r) => r.x)), y = Math.min(...rs.map((r) => r.y));
+  return { x, y, w: Math.max(...rs.map((r) => r.x + r.w)) - x, h: Math.max(...rs.map((r) => r.y + r.h)) - y };
+};
+export const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+export const insideRect = (a: Rect, b: Rect, tol = 0.5) => a.x >= b.x - tol && a.y >= b.y - tol && a.x + a.w <= b.x + b.w + tol && a.y + a.h <= b.y + b.h + tol;
+export const containsPoint = (r: Rect, x: number, y: number) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
