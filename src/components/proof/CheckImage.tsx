@@ -76,10 +76,16 @@ export default function CheckImage() {
   const [example, setExample] = useState<{ kind: "real" | "doctored"; busy: boolean; error: string | null } | null>(null);
   const urlRef = useRef<string | null>(null);
   const runRef = useRef(0);
+  /** Bumped by every image the visitor brings: an example still being drawn then gives way. */
+  const ownRef = useRef(0);
 
-  async function check(file: File | Blob | undefined) {
+  /** Checks an image; `fromExample` keeps the demo caption, any other image (dropped, pasted, picked) clears it. */
+  async function check(file: File | Blob | undefined, fromExample = false) {
+    if (!fromExample) { ownRef.current++; setExample(null); }
     if (!file || !file.type.startsWith("image/")) return setState({ step: "none" });
     const run = ++runRef.current;
+    // A newer image may be dropped while this one is still being read: then this check stops changing the page.
+    const live = () => runRef.current === run;
     if (urlRef.current) URL.revokeObjectURL(urlRef.current);
     const url = URL.createObjectURL(file);
     urlRef.current = url;
@@ -89,6 +95,7 @@ export default function CheckImage() {
     try {
       const bmp = await loadBitmap(file);
       const qr = await findQr(bmp);
+      if (!live()) return;
       if (!qr) return setState({ step: "none" });
       setImage({ url, width: qr.width, height: qr.height });
       const tx = proofTxFromQr(qr.data);
@@ -99,16 +106,17 @@ export default function CheckImage() {
       setOcr({ status: "reading", readings: [] });
       void import("./ocr")
         .then(({ readLines }) => readLines(bmp.src, bmp.width, bmp.height))
-        .then((lines) => { if (runRef.current === run) setOcr({ status: "done", readings: readingsOf(lines) }); })
+        .then((lines) => { if (live()) setOcr({ status: "done", readings: readingsOf(lines) }); })
         .catch((e) => {
           console.warn("Lumeo /check: the figure could not be read", e);
-          if (runRef.current === run) setOcr({ status: "failed", readings: [] });
+          if (live()) setOcr({ status: "failed", readings: [] });
         });
       const r = await fetch(`/api/proof/${tx}`);
       const j = await r.json();
+      if (!live()) return;
       setState({ step: "proof", found, proof: r.ok ? (j as Proof) : null, error: r.ok ? null : (j.error ?? `answered ${r.status}`) });
     } catch {
-      setState({ step: "none" });
+      if (live()) setState({ step: "none" });
     }
   }
 
@@ -126,13 +134,15 @@ export default function CheckImage() {
   /** Draws the example burn in this browser, honest or doctored, and checks it like a dropped screenshot. */
   async function tryExample(kind: "real" | "doctored") {
     setExample({ kind, busy: true, error: null });
+    const own = ownRef.current;
     try {
       const { exampleImage } = await import("./checkExample");
       const blob = await exampleImage(kind);
+      if (ownRef.current !== own) return;
       setExample({ kind, busy: false, error: null });
-      await check(blob);
+      await check(blob, true);
     } catch (e) {
-      setExample({ kind, busy: false, error: (e as Error).message });
+      if (ownRef.current === own) setExample({ kind, busy: false, error: (e as Error).message });
     }
   }
 

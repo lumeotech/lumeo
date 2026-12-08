@@ -71,7 +71,15 @@ const LINE_PX = [56, 38];
  * scaled to two sizes the model reads well, as a single line of digits, commas and dots. A large display figure is read far more
  * surely that way, separators included.
  */
-export async function readLines(src: CanvasImageSource, width: number, height: number): Promise<OcrLine[]> {
+export function readLines(src: CanvasImageSource, width: number, height: number): Promise<OcrLine[]> {
+  // One reading at a time: the passes change the shared worker's settings, so two checks must not interleave.
+  const p = queue.then(() => read(src, width, height));
+  queue = p.catch(() => undefined);
+  return p;
+}
+let queue: Promise<unknown> = Promise.resolve();
+
+async function read(src: CanvasImageSource, width: number, height: number): Promise<OcrLine[]> {
   const { w, T } = await worker();
   const scale = Math.min(2, Math.max(1, 1400 / Math.max(width, height)));
   await w.setParameters({ tessedit_pageseg_mode: T.PSM.SPARSE_TEXT, tessedit_char_whitelist: "" });
