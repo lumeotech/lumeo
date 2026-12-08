@@ -76,7 +76,7 @@ export function KitSwitcher({ items, activeId, onPick, onImport, onExport, foote
       </PopoverTrigger>
       <PopoverContent align={align} className="w-[22rem] gap-2 p-2.5">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-semibold">Kit library <span className="font-normal text-muted-foreground">· {items.length} kits, saved in this browser</span></p>
+          <p className="text-xs font-semibold">Kit library <span className="font-normal text-muted-foreground">· {items.length} {items.length === 1 ? "kit" : "kits"}, saved in this browser</span></p>
         </div>
         {items.length > 6 && (
           <label className="flex h-8 items-center gap-2 rounded-lg bg-white/[0.05] px-2 ring-1 ring-white/10 focus-within:ring-orange-400/50">
