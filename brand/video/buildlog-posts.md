@@ -314,7 +314,7 @@ image checks itself.", "Check a doctored one" (the example burn with one digit c
 chain read is sped up 1.8x), the red verdict "The image reads 97,435,455.49, but the chain says 91,435,455.49" with the
 red box on the figure, then "Check a real one" and the green "it matches the chain". Token name and amount from the
 chain: owner OK'd, as for 5, 11, 12, 13. The end card shows the contract address as a chip (owner asked on 2026-12-09:
-"tampilkan CA kita juga"); the recording still hides it. The post does not say the image is verified or signed
+"tampilkan CA kita juga"); the recording still hides it. The post ends with the CA (owner, 2026-12-09). The post does not say the image is verified or signed
 on-chain, and does not say the check can never be wrong.
 
 Post:
@@ -327,6 +327,7 @@ Drop any screenshot on lumeo.technology/check. The page finds the proof code, re
 Read in your browser. No account, no wallet.
 
 lumeo.technology/check
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
 
 ## Paused: 2 (do not post)
