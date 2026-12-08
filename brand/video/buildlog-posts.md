@@ -13,6 +13,8 @@ Each video comes from `video/src/BuildLogs.ts` (template `video/src/BuildLog.tsx
 for what is still to record: do not post it. A post is final only after the tech session's `update-N-shipped.md`
 exists and the missing parts are recorded on lumeo.technology.
 
+Every video is 16:9 (owner, 2026-12-08: never 1:1).
+
 Posting order: 1, 7, 8, 9, 3, 10, 4, 5, 6, 11, 12. Update 2 is paused by the owner: no post.
 
 ## 1. The AI art director is live
@@ -237,37 +239,9 @@ One request: lumeo.technology/docs
 The owner paused update 2 (real backgrounds on GPU nodes) on 2026-12-08: no post for it. The draft video
 (`lumeo-buildlog-2-DRAFT.mp4`) stays as it was, with its DRAFT stamp, in case the update comes back. Do not post it.
 
-## Extra: one transaction hash in, this visual out (1:1)
+## In the works: proof links and an open playground (teaser)
 
-Video: `lumeo-tx-to-visual-1x1.mp4`, 15 s, 1080 × 1080. Ready to post. Made for reach on X: square takes more of the
-feed, and frame 0 is already the finished visual with the hook line, so the thumbnail X shows is the strongest frame.
-Footage: `buildlog/b12-square.mp4`, a real request to lumeo.technology/api/v1/layouts with the same real past burn as 5,
-11 and 12 (format square, kit midnight), recorded 2026-12-08; the lines under the command are that answer's x-lumeo
-headers. The tx hash is on screen; no contract address. The visual shows the token's name and burned amount from the
-chain (OK'd by the owner, as for 5, 11 and 12).
-
-Post (the link goes in the first reply, not the post itself):
-
-```
-One transaction hash in. This visual out.
-
-Paste a burn or mint from Robinhood Chain into the Lumeo API and it comes back on brand, with the figure exact to two decimals. No design tool.
-
-Got a burn tx? Drop it below.
-```
-
-First reply:
-
-```
-Try it with one request: lumeo.technology/docs
-```
-
-"Drop it below" only works if someone answers the replies: a person makes each visual with the API (or the studio's
-Agent tab) and replies with it. Nothing replies on its own.
-
-## In the works: proof links and an open playground (teaser, 1:1)
-
-Video: `lumeo-proof-teaser-1x1.mp4`, 14 s, 1080 × 1080. Build-in-public teaser for the update the tech session is
+Video: `lumeo-proof-teaser.mp4`, 14 s, 16:9. Build-in-public teaser for the update the tech session is
 building now (`update-13-plan.md`). It says "In the works · not live yet" from frame 0 to the end card and draws no UI:
 only what the update is for. No figures, no token, no contract address, no vault. Frame 0 carries the whole hook, so
 the thumbnail reads on its own. When `update-13-shipped.md` exists, the real post is recorded on lumeo.technology and
