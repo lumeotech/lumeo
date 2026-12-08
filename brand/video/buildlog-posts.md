@@ -13,7 +13,7 @@ Each video comes from `video/src/BuildLogs.ts` (template `video/src/BuildLog.tsx
 for what is still to record: do not post it. A post is final only after the tech session's `update-N-shipped.md`
 exists and the missing parts are recorded on lumeo.technology.
 
-Posting order: 1, 7, 8, 2, 9, 3, 10, 4, 5, 6.
+Posting order: 1, 7, 8, 9, 3, 10, 4, 5, 6, 11, 12. Update 2 is paused by the owner: no post.
 
 ## 1. The AI art director is live
 
@@ -190,20 +190,48 @@ The file's SHA-256, its layout and its six checks. Check a file in the browser o
 lumeo.technology/studio
 ```
 
-## Draft: 2 (not live yet, do not post)
+## 11. Agent v1: written three ways, the figure stays
 
-Not built yet: it waits on the owner's compute secrets and a team-only or public decision in the tech session. The
-draft video (`lumeo-buildlog-2-DRAFT.mp4`) says "In the works · not live yet", carries a DRAFT stamp, and shows a
-dashed slot for what to record once the tech session writes `update-2-shipped.md`. The only real footage is the
-"before" half: today's drawn backgrounds on lumeo.technology (2026-12-08, sample kit, "Every visual, on brand").
-Rewrite the post against what actually shipped before posting.
+Video: `lumeo-buildlog-11.mp4`, 26 s, 16:9. Ready to post. Recorded on lumeo.technology on 2026-12-08, after
+`update-11-shipped.md`: the same real past burn as update 5 pasted into "Or read one past transaction", "Write it 3 ways
+for Post image" (about 11 s for the AI, shown at 3x and the badge says so), the options under "AI options · each kept
+only because it carries 91,435,455.49 exactly" (this run kept two; the guard drops some), "Approve and use" on the
+first option, 3 of 3 layouts pass. The options differ per run; the badge says so and the post promises no wording.
+Owner's call before posting, as for 5: the draft, the options and the canvas show the token's name and the burned
+amount as read from the chain. The post text names neither. The AI provider is not named.
 
-### 2. Real backgrounds on GPU nodes (draft)
+Post:
 
 ```
-Backgrounds in Lumeo Studio are now real renders, made on GPU nodes.
+Lumeo agent v1: the AI writes each on-chain draft three ways.
 
-Same kit, same sentence: the placeholder gradient on the left, the real render on the right. Every result is signed and checked before it reaches your design.
+A burn or mint of your token becomes up to three options, each a sentence for the visual and a post for X. The server reads the figure from Robinhood Chain again, and any option that changes it is dropped.
+
+You pick one and approve it. Lumeo never posts.
 
 lumeo.technology/studio
 ```
+
+## 12. API v1: a transaction hash in, a visual out
+
+Video: `lumeo-buildlog-12.mp4`, 21 s, 16:9. Ready to post. Recorded on lumeo.technology on 2026-12-08, after
+`update-12-shipped.md`. The terminal is drawn as a page on lumeo.technology; the request in it is real (the command
+from the tech note, format post-16x9, kit midnight), and the three lines under it are the x-lumeo headers of that
+answer, as `grep -i "^x-lumeo"` prints them (burn 91435455.491427345059578471, layout post-16x9-stack-3). The second
+section is that burn.svg, opened as returned. The tx hash is on screen; no contract address. Same owner's call as 5
+and 11: the visual shows the token's name and the burned amount from the chain.
+
+Post:
+
+```
+Lumeo API v1 now takes a transaction hash.
+
+Send a tx from Robinhood Chain and its burn or mint comes back as an on-brand visual, laid out in your kit. The figure is cut to two decimals, never rounded up.
+
+One request: lumeo.technology/docs
+```
+
+## Paused: 2 (do not post)
+
+The owner paused update 2 (real backgrounds on GPU nodes) on 2026-12-08: no post for it. The draft video
+(`lumeo-buildlog-2-DRAFT.mp4`) stays as it was, with its DRAFT stamp, in case the update comes back. Do not post it.

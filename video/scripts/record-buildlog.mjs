@@ -504,4 +504,94 @@ if (want("b6-receipt") || want("b6-terminal")) {
   });
 }
 
+/* ---------- #11 agent v1: the same past burn, written three ways; every option carries the exact figure ---------- */
+if (want("b11-agent")) {
+  await fresh();
+  await clickText("Agent", 600, "[role=tab],button");
+  const tx = await page.waitForSelector("#agent-tx", { visible: true });
+  await scrollPage((await pageY(tx)) - 330);
+  await glide(1000, 500, 1);
+  await record("b11-agent", async () => {
+    const t0 = Date.now();
+    const mark = (s) => console.log("mark", ((Date.now() - t0) / 1000 + 0.4).toFixed(1), "s", s);
+    await wait(1000);
+    await typeInto("#agent-tx", BURN_TX, 6);
+    await wait(300);
+    await clickText("Read", 200);
+    console.log("draft:", await until(/1 waiting/, 20000));
+    mark("draft");
+    await wait(1800);
+    await clickText("Write it 3 ways for Post image", 100);
+    mark("write clicked");
+    console.log("options:", await until(/each kept only because/, 60000));
+    mark("options");
+    await wait(900);
+    const line = await page.evaluateHandle(() => [...document.querySelectorAll("p,div,span")].find((e) => e.children.length === 0 && /each kept only because/.test(e.textContent)));
+    await scrollPage((await pageY(line.asElement())) - 200);
+    mark("scrolled to options");
+    await wait(3800);
+    await shot("b11-options");
+    const approves = [];
+    for (const h of await page.$$("button")) if ((await h.evaluate((e) => e.textContent.trim())) === "Approve and use") approves.push(h);
+    console.log("approve buttons:", approves.length);
+    await click(approves[1], 600);
+    mark("option approved");
+    console.log("approved:", (await until(/\d of \d layouts pass/, 8000)) ? (await page.evaluate(() => document.body.innerText.match(/\d of \d layouts pass/)[0])) : "check!");
+    await wait(900);
+    await scrollPage(Math.max(0, (await pageY(await page.$("#agent-tx"))) - 560));
+    mark("canvas");
+    await wait(3400);
+    await shot("b11-approved");
+  });
+}
+
+/* ---------- #12 API v1 "tx": one transaction hash in, the burn as an on-brand SVG out ---------- */
+// The terminal is drawn as a page on lumeo.technology; the request in it is real (the command from the tech note, with
+// format post-16x9), and the lines under it are the x-lumeo headers of that real answer, in the order curl prints them.
+if (want("b12-terminal")) {
+  await page.goto(base + "/docs", { waitUntil: "load" });
+  const body = { tx: BURN_TX, format: "post-16x9", kit: "midnight" };
+  const cmd = `curl -s ${base}/api/v1/layouts -H "content-type: application/json" -H "accept: image/svg+xml" -d '${JSON.stringify(body)}' -D - -o burn.svg | grep -i "^x-lumeo"`;
+  await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>
+    html,body{margin:0;height:100%;background:#0b0a0a}
+    #t{box-sizing:border-box;height:100%;padding:56px 64px;color:#f4f1ea;font:26px/1.55 "JetBrains Mono",ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+    .p{color:#3ddc97}.hl{color:#3ddc97;font-weight:700}.dim{color:#8a847c}.c{display:inline-block;width:.6em;background:#f4f1ea;animation:b 1s steps(1) infinite}@keyframes b{50%{opacity:0}}
+  </style></head><body><div id="t"></div></body></html>`);
+  const show = (html) => page.evaluate((h) => { document.getElementById("t").innerHTML = h; }, html);
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  await glide(1500, 800, 1);
+  await record("b12-terminal", async () => {
+    const t0 = Date.now();
+    const mark = (s) => console.log("mark", ((Date.now() - t0) / 1000 + 0.4).toFixed(1), "s", s);
+    const prompt = '<span class="p">$</span> ';
+    await show(prompt + '<span class="c">&nbsp;</span>');
+    await wait(500);
+    for (let i = 1; i <= cmd.length; i += 4) { await show(prompt + esc(cmd.slice(0, i)) + '<span class="c">&nbsp;</span>'); await wait(16); }
+    let shown = prompt + esc(cmd);
+    await show(shown);
+    mark("typed");
+    await wait(500);
+    const res = await page.evaluate(async (base, body) => {
+      const r = await fetch(base + "/api/v1/layouts", { method: "POST", headers: { "content-type": "application/json", accept: "image/svg+xml" }, body: JSON.stringify(body) });
+      window.__svg = await r.text();
+      const h = (n) => r.headers.get(n);
+      return { status: r.status, version: h("x-lumeo-api-version"), event: h("x-lumeo-event"), layout: h("x-lumeo-layout") };
+    }, base, body);
+    console.log("api:", JSON.stringify(res));
+    const [kind, amount, txh] = res.event.split(" ");
+    shown += `\nx-lumeo-api-version: ${esc(res.version)}\nx-lumeo-event: <span class="hl">${esc(kind)} ${esc(amount)}</span> ${esc(txh)}\nx-lumeo-layout: ${esc(res.layout)}\n\n${prompt}`;
+    await show(shown + '<span class="c">&nbsp;</span>');
+    mark("answer");
+    await wait(2600);
+    for (let i = 1; i <= "open burn.svg".length; i++) { await show(shown + esc("open burn.svg".slice(0, i)) + '<span class="c">&nbsp;</span>'); await wait(45); }
+    await wait(600);
+    await page.evaluate(() => { location.href = URL.createObjectURL(new Blob([window.__svg], { type: "image/svg+xml" })); });
+    mark("svg");
+    await wait(1200);
+    await page.evaluate(() => document.fonts?.ready);
+    await wait(3200);
+    await shot("b12-svg");
+  });
+}
+
 await b.close();

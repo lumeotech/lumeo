@@ -330,3 +330,66 @@ export const BUILDLOG_6: BuildLogProps = {
   next: null,
   draft: null,
 };
+
+export const BUILDLOG_11: BuildLogProps = {
+  n: 11,
+  title: "Written three ways. The figure stays.",
+  accent: ["figure"],
+  kicker: "Agent v1: on a queued burn or mint, the AI writes three options, a sentence for the visual and a post for X. Any option that changes the figure is dropped.",
+  sections: [
+    {
+      label: "Write it 3 ways",
+      title: "The AI writes it three ways.",
+      accent: ["three"],
+      chips: ["A person clicks Write", "The figure is read again from the chain"],
+      media: { kind: "clip", file: "b11-agent.mp4", frames: 1016, trimStart: 30, trimEnd: 416, rate: 3, zoom: 2, origin: "100% 45%", badge: "Recorded on lumeo.technology · a real past transaction · 3×" },
+    },
+    {
+      label: "The guard",
+      title: "Only the exact figure stays.",
+      accent: ["figure"],
+      chips: ["Rounded figure: dropped", "Emoji or hashtag: dropped"],
+      media: { kind: "clip", file: "b11-agent.mp4", frames: 1016, trimStart: 630, trimEnd: 176, rate: 1, zoom: 2, origin: "100% 40%", badge: "The AI's options vary per run; this is one run" },
+    },
+    {
+      label: "Approve",
+      title: "Approved into the studio.",
+      accent: ["Approved"],
+      chips: ["3 of 3 layouts pass", "It never posts"],
+      media: { kind: "clip", file: "b11-agent.mp4", frames: 1016, trimStart: 870, trimEnd: 10, rate: 1, zoom: 1.15, origin: "50% 30%" },
+    },
+  ],
+  endLine: "Three ways to say it. One exact figure.",
+  endAccent: ["exact"],
+  endChip: "lumeo.technology/studio",
+  next: "one transaction hash in, one visual out.",
+  draft: null,
+};
+
+export const BUILDLOG_12: BuildLogProps = {
+  n: 12,
+  title: "A transaction in. A visual out.",
+  accent: ["visual"],
+  kicker: "API v1 now takes a transaction hash: its burn or mint on Robinhood Chain becomes the sentence, laid out in your kit. One request.",
+  sections: [
+    {
+      label: "From a terminal",
+      title: "One transaction hash.",
+      accent: ["hash"],
+      chips: ["POST /api/v1/layouts", "\"tx\" instead of \"text\""],
+      media: { kind: "clip", file: "b12-terminal.mp4", frames: 443, trimStart: 10, trimEnd: 218, rate: 1, badge: "Live request to lumeo.technology · a real past transaction" },
+    },
+    {
+      label: "burn.svg",
+      title: "The burn, on brand.",
+      accent: ["on", "brand"],
+      chips: ["Cut to two decimals, never rounded up", "Midnight kit"],
+      media: { kind: "clip", file: "b12-terminal.mp4", frames: 443, trimStart: 245, trimEnd: 20, rate: 1, badge: "burn.svg, as the API returned it" },
+    },
+  ],
+  endLine: "One hash in. On brand out.",
+  endAccent: ["On", "brand"],
+  endChip: "lumeo.technology/docs",
+  next: null,
+  draft: null,
+};
