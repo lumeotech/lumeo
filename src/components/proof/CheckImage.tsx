@@ -3,19 +3,24 @@
 import jsQR from "jsqr";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { LuExternalLink, LuImageUp, LuLoaderCircle, LuScanLine, LuShieldCheck, LuShieldQuestion, LuTriangleAlert } from "react-icons/lu";
+import { LuCircleCheck, LuCircleX, LuExternalLink, LuImageUp, LuLoaderCircle, LuScanLine, LuScanText, LuShieldCheck, LuShieldQuestion, LuTriangleAlert } from "react-icons/lu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AGENT_CHAIN, isTxHash } from "@/lib/agent";
 import { proofTxFromQr, qrHost, regionsFor } from "@/lib/check";
+import { judge, readingsOf, showValue, type Reading, type Verdict } from "@/lib/figure-read";
 import { proofPath, type Proof, type ProofEvent } from "@/lib/proof";
 import { cn } from "@/lib/utils";
 
 /**
  * /check: drop, paste or pick a screenshot of a Lumeo visual (from X, a chat, anywhere). The browser finds the proof
  * QR (jsQR), accepts only a lumeo.technology/p/<tx> link, reads that transaction and shows what the chain says next to
- * the image, so anyone can compare the figure. The image never leaves the browser; only the tx hash is sent.
+ * the image. Then it reads the figure printed on the image (OCR, also in the browser) and says whether the two match.
+ * The image never leaves the browser; only the tx hash is sent.
  */
+
+type Ocr = { status: "off" | "reading" | "done" | "failed"; readings: Reading[] };
+const VERDICT_COLOR: Record<Verdict["kind"], string> = { match: "#34d399", mismatch: "#f87171", unsure: "#fbbf24", none: "#fbbf24" };
 
 type Found = { tx: string; box: { x: number; y: number }[] };
 type State =
@@ -42,8 +47,7 @@ async function loadBitmap(file: Blob): Promise<{ src: CanvasImageSource; width: 
 }
 
 /** Tries the whole image, then the corners, each at a scale where a module is a few pixels; the first code wins. */
-async function findQr(file: Blob): Promise<{ data: string; box: { x: number; y: number }[]; width: number; height: number } | null> {
-  const bmp = await loadBitmap(file);
+async function findQr(bmp: { src: CanvasImageSource; width: number; height: number }): Promise<{ data: string; box: { x: number; y: number }[]; width: number; height: number } | null> {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   for (const [i, r] of regionsFor(bmp.width, bmp.height).entries()) {
@@ -68,23 +72,38 @@ export default function CheckImage() {
   const [image, setImage] = useState<{ url: string; width: number; height: number } | null>(null);
   const [over, setOver] = useState(false);
   const [manual, setManual] = useState("");
+  const [ocr, setOcr] = useState<Ocr>({ status: "off", readings: [] });
+  const [example, setExample] = useState<{ kind: "real" | "doctored"; busy: boolean; error: string | null } | null>(null);
   const urlRef = useRef<string | null>(null);
+  const runRef = useRef(0);
 
   async function check(file: File | Blob | undefined) {
     if (!file || !file.type.startsWith("image/")) return setState({ step: "none" });
+    const run = ++runRef.current;
     if (urlRef.current) URL.revokeObjectURL(urlRef.current);
     const url = URL.createObjectURL(file);
     urlRef.current = url;
     setImage({ url, width: 0, height: 0 });
     setState({ step: "reading" });
+    setOcr({ status: "off", readings: [] });
     try {
-      const qr = await findQr(file);
+      const bmp = await loadBitmap(file);
+      const qr = await findQr(bmp);
       if (!qr) return setState({ step: "none" });
       setImage({ url, width: qr.width, height: qr.height });
       const tx = proofTxFromQr(qr.data);
       if (!tx) return setState({ step: "other", host: qrHost(qr.data) });
       const found = { tx, box: qr.box };
       setState({ step: "proof", found, proof: null, error: null });
+      // Read the figure printed on the image while the chain is read (the OCR is loaded only now).
+      setOcr({ status: "reading", readings: [] });
+      void import("./ocr")
+        .then(({ readLines }) => readLines(bmp.src, bmp.width, bmp.height))
+        .then((lines) => { if (runRef.current === run) setOcr({ status: "done", readings: readingsOf(lines) }); })
+        .catch((e) => {
+          console.warn("Lumeo /check: the figure could not be read", e);
+          if (runRef.current === run) setOcr({ status: "failed", readings: [] });
+        });
       const r = await fetch(`/api/proof/${tx}`);
       const j = await r.json();
       setState({ step: "proof", found, proof: r.ok ? (j as Proof) : null, error: r.ok ? null : (j.error ?? `answered ${r.status}`) });
@@ -104,8 +123,24 @@ export default function CheckImage() {
   }, []);
   useEffect(() => () => { if (urlRef.current) URL.revokeObjectURL(urlRef.current); }, []);
 
+  /** Draws the example burn in this browser, honest or doctored, and checks it like a dropped screenshot. */
+  async function tryExample(kind: "real" | "doctored") {
+    setExample({ kind, busy: true, error: null });
+    try {
+      const { exampleImage } = await import("./checkExample");
+      const blob = await exampleImage(kind);
+      setExample({ kind, busy: false, error: null });
+      await check(blob);
+    } catch (e) {
+      setExample({ kind, busy: false, error: (e as Error).message });
+    }
+  }
+
   const proof = state.step === "proof" ? state.proof : null;
   const box = state.step === "proof" ? state.found.box : null;
+  const verdictFor = (figure: string): Verdict | null => (ocr.status === "done" ? judge(ocr.readings, figure) : ocr.status === "failed" ? { kind: "none" } : null);
+  const shown = proof?.events[0] ? verdictFor(proof.events[0].figure) : null;
+  const readBox = shown && (shown.kind === "match" || shown.kind === "mismatch" || (shown.kind === "unsure" && shown.read)) ? shown.read!.box : null;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_400px]">
@@ -123,6 +158,10 @@ export default function CheckImage() {
               {box && image.width > 0 && (
                 <svg viewBox={`0 0 ${image.width} ${image.height}`} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
                   <polygon points={box.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke="#34d399" strokeWidth={Math.max(3, image.width / 300)} strokeLinejoin="round" />
+                  {readBox && shown && (() => {
+                    const pad = Math.max(6, image.width / 160);
+                    return <rect x={readBox.x0 - pad} y={readBox.y0 - pad} width={readBox.x1 - readBox.x0 + 2 * pad} height={readBox.y1 - readBox.y0 + 2 * pad} rx={pad} fill="none" stroke={VERDICT_COLOR[shown.kind]} strokeWidth={Math.max(3, image.width / 300)} />;
+                  })()}
                 </svg>
               )}
             </span>
@@ -136,6 +175,17 @@ export default function CheckImage() {
           <input type="file" accept="image/*" className="sr-only" aria-label="Pick an image to check" onChange={(e) => void check(e.target.files?.[0])} />
         </label>
         <p className="text-xs text-muted-foreground">Read in your browser: the image is not uploaded. Only the transaction hash in its code is sent, to read the chain.</p>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-muted-foreground">No screenshot at hand?</span>
+          <Button variant="secondary" size="sm" className="h-8 rounded-full bg-white/[0.06] ring-1 ring-white/10" disabled={example?.busy} onClick={() => void tryExample("real")}>
+            {example?.busy && example.kind === "real" ? <LuLoaderCircle className="animate-spin" /> : <LuCircleCheck />}Check a real one
+          </Button>
+          <Button variant="secondary" size="sm" className="h-8 rounded-full bg-white/[0.06] ring-1 ring-white/10" disabled={example?.busy} onClick={() => void tryExample("doctored")}>
+            {example?.busy && example.kind === "doctored" ? <LuLoaderCircle className="animate-spin" /> : <LuCircleX />}Check a doctored one
+          </Button>
+          {example && !example.busy && !example.error && <span className="text-muted-foreground">{example.kind === "real" ? "The example burn, drawn in your browser as Lumeo made it." : "The same image with one digit changed and the real code kept, the way a fake is made."}</span>}
+          {example?.error && <span className="text-amber-300">Could not draw the example: {example.error}</span>}
+        </div>
       </div>
 
       <div className="space-y-4" aria-live="polite">
@@ -143,7 +193,7 @@ export default function CheckImage() {
           <section className="space-y-3 rounded-3xl bg-card p-5 text-sm ring-1 ring-white/10">
             <p className="flex items-center gap-2 font-mono text-xs tracking-wider text-muted-foreground uppercase"><LuScanLine className="size-3.5" />How it works</p>
             <p>Visuals Lumeo makes from a transaction carry a small QR code. It holds the address of the proof page for that transaction.</p>
-            <p>This page finds the code, reads that transaction from {AGENT_CHAIN.name} and shows the figure the image must read. Then you compare.</p>
+            <p>This page finds the code, reads that transaction from {AGENT_CHAIN.name} and shows the figure the image must read. Then it reads the figure printed on the image and tells you whether the two match: a doctored screenshot with the real code is caught.</p>
             <p className="text-muted-foreground">A phone camera can open the same proof page straight from the screen. On a computer, open the image full size before you take the screenshot.</p>
           </section>
         )}
@@ -177,6 +227,7 @@ export default function CheckImage() {
                   <p className="mt-1 font-heading text-3xl font-extrabold tracking-tight">{e.mustRead}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{verb(e)}. If the image shows any other number, the image is wrong.</p>
                 </div>
+                <FigureVerdict ocr={ocr} verdict={verdictFor(e.figure)} figure={e.figure} />
                 <dl className="space-y-1.5 text-xs">
                   <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Exact</dt><dd className="font-mono break-all text-right">{e.exact}</dd></div>
                   <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Token</dt><dd className="truncate text-right">{e.token.name || "Unnamed"} <span className="font-mono text-muted-foreground">{e.token.address.slice(0, 8)}…{e.token.address.slice(-4)}</span></dd></div>
@@ -202,6 +253,38 @@ export default function CheckImage() {
           </div>
         </section>
       </div>
+    </div>
+  );
+}
+
+/** What the OCR read where the figure is, against the chain's figure. A "does not match" needs a confident reading. */
+function FigureVerdict({ ocr, verdict, figure }: { ocr: Ocr; verdict: Verdict | null; figure: string }) {
+  if (ocr.status === "off") return null;
+  if (!verdict) {
+    return <p className="flex items-center gap-2 rounded-2xl bg-white/[0.03] p-3 text-sm ring-1 ring-white/10"><LuLoaderCircle className="size-4 animate-spin" />Reading the figure on the image…</p>;
+  }
+  const note = <p className="mt-1.5 text-[11px] text-muted-foreground">Read in your browser with OCR. Small or blurry images can be misread: the outlined figure on the image is what was read.</p>;
+  if (verdict.kind === "match") {
+    return (
+      <div className="rounded-2xl bg-emerald-400/[0.07] p-3 ring-1 ring-emerald-400/30">
+        <p className="flex items-center gap-2 text-sm font-semibold text-emerald-300"><LuCircleCheck className="size-4" />The image reads {showValue(verdict.read.value)}: it matches the chain.</p>
+        {note}
+      </div>
+    );
+  }
+  if (verdict.kind === "mismatch") {
+    return (
+      <div className="rounded-2xl bg-red-400/[0.08] p-3 ring-1 ring-red-400/40">
+        <p className="flex items-center gap-2 text-sm font-semibold text-red-300"><LuCircleX className="size-4 shrink-0" />The image reads {showValue(verdict.read.value)}, but the chain says {figure}.</p>
+        <p className="mt-1 text-sm">This image does not match the transaction its code points to. Treat the figure on it as wrong.</p>
+        {note}
+      </div>
+    );
+  }
+  return (
+    <div className="rounded-2xl bg-amber-400/[0.06] p-3 ring-1 ring-amber-400/25">
+      <p className="flex items-center gap-2 text-sm font-semibold"><LuScanText className="size-4 text-amber-300" />{verdict.kind === "unsure" && verdict.read ? `The figure could not be read surely (it looks like ${showValue(verdict.read.value)}).` : "The figure on the image could not be read."}</p>
+      <p className="mt-1 text-xs text-muted-foreground">Compare it by eye with the figure above. A larger or sharper screenshot reads better.</p>
     </div>
   );
 }

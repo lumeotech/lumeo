@@ -21,6 +21,7 @@ if (!["build", "deploy", "preview"].includes(task)) {
   console.error("Use: node scripts/cloudflare.mjs <build|deploy|preview>");
   process.exit(1);
 }
+run("node scripts/ocr-assets.mjs");
 run("npx opennextjs-cloudflare build");
 if (task === "deploy") run("npx wrangler deploy");
 if (task === "preview") run("npx wrangler dev --port 8787");

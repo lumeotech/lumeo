@@ -50,6 +50,16 @@ Code: [src/lib/qr.ts](../src/lib/qr.ts), [src/lib/check.ts](../src/lib/check.ts)
 
 Code: [src/lib/motion3d.ts](../src/lib/motion3d.ts) (pose, fit, stage colors; tested), [src/components/stage3d.ts](../src/components/stage3d.ts), `layoutToVideo` in [src/components/video.ts](../src/components/video.ts).
 
+## Catch the fake on /check (update 16)
+
+- **Why.** The proof QR survives reposts, but anyone can paste a real code onto a doctored image. Until now /check showed the figure the image must read and left the comparison to the visitor.
+- **What.** After the code is found and the transaction read, the browser reads the figure printed on the image (tesseract.js, LSTM, English) and judges it: match, does not match, or unsure (compare by eye). The figure is outlined on the image in green, red or amber. "Check a real one" and "Check a doctored one" draw the example burn in the browser (the second with one digit changed and the real code kept) so anyone can see a fake get caught.
+- **How it reads.** One sparse pass over the whole page finds the text; each line holding a number (largest first) is read again on its own at two sizes, as digits, commas and dots only. Readings are compared by value under Lumeo's own format (thousands separators may be dropped by the OCR; the decimal point may not move). The main figure is the tallest number. "Does not match" needs two passes that agree or one reading at 80 % confidence; a single unsure reading never accuses an image.
+- **Cost.** Nothing on the Worker: the OCR (about 15 MB: worker, WebAssembly core, model) loads from lumeo.technology/ocr/ only when an image with a code is checked, copied from node_modules at build (scripts/ocr-assets.mjs), never from a third-party CDN. The image is not uploaded.
+- **Checked.** The example burn: real (PNG, 62 % JPEG, 40 % JPEG) matches; doctored (same three) does not match; Paper square, Neon story and Forest link preview from /try match.
+
+Code: [src/lib/figure-read.ts](../src/lib/figure-read.ts) (tested), [src/components/proof/ocr.ts](../src/components/proof/ocr.ts), [CheckImage](../src/components/proof/CheckImage.tsx).
+
 ## Today: the loop already exists
 
 Every Lumeo job already runs the loop an agent needs: plan, do the work on a GPU node, check the result, and plan again or drop it when a check fails.

@@ -216,6 +216,7 @@ export default function Docs() {
                 ["Receipts","Every download gets a receipt: the SHA-256 of the file's exact bytes, its layout, the six checks it passed, the kit's colors (the logo only as a hash) and where the background came from. Check a file with sha256sum, shasum -a 256 or Get-FileHash, or with \"Check a file\" in the studio. Every ZIP carries receipts.json. When the words came from a transaction, the receipt names it: source {chain, tx, block, token, exact}."],
                 ["Proof links", "A visual made from a transaction (agent drafts, /try, API v1 tx) prints a small proof line, \"Checked on Robinhood Chain: lumeo.technology/p/…\", inside the safe area, and every check still applies to it. Copied post texts end with the full link. /p/<tx> reads the transaction from the chain and shows the figure the image must read; it also checks an original file against its receipt. /try does all of this for any transaction, with the ready-made kits, no account or wallet."],
                 ["Proof QR", "The same visuals carry a small QR code that opens the proof page. The engine places it in a corner of the safe area in the kit's own text and ground colors, clear of the text and the logo's space, at a size a phone can read from a screenshot of the feed; the safe area and clear space checks include it, and the editor keeps it in place. A layout that cannot fit it goes without (the proof line stays). /check reads the code from any screenshot or photo in the browser (the image is not uploaded), opens only lumeo.technology/p/ links and shows what the chain says next to the image. The code is a pointer, not a signature: the proof is the chain read on the page it opens."],
+                ["Catch the fake", "On /check, after the proof code is found, the figure printed on the image is read in the browser (OCR) and compared with the chain: \"it matches the chain\", or \"the image reads 97,435,455.49, but the chain says 91,435,455.49\" with the figure outlined. A \"does not match\" needs two readings that agree or one very sure one; otherwise the page asks you to compare by eye. Nothing is uploaded; the OCR files load from lumeo.technology only when needed. Two buttons draw a real and a doctored example to try it."],
                 ["Share link","Copies a link that reopens the design. The link itself carries colors, typefaces and words; the logo is never included."],
               ]} />
             </Section>
@@ -276,6 +277,7 @@ export default function Docs() {
                 ["Open playground (/try) and proof pages (/p/<tx>)", "Preview"],
                 ["Proof QR on visuals and /check", "Preview"],
                 ["3D video export (studio and /try)", "Preview"],
+                ["/check reads the figure on the image (catches doctored screenshots)", "Preview"],
               ] as [string, State][]).map(([a, s]) => [a, <StateBadge key={a} state={s} />])} />
             </Section>
           </div>

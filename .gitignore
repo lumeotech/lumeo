@@ -22,3 +22,6 @@ npm-debug.log*
 /contracts/
 /tools/vault-console/
 /tests/vault-console.test.ts
+
+# In-browser OCR files for /check, copied from node_modules by scripts/ocr-assets.mjs
+/public/ocr/
