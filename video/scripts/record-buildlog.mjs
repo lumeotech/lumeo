@@ -778,4 +778,60 @@ if (want("hero")) {
   await anim.detach();
 }
 
+/* ---------- Lumeo Design (/design): checks, Auto-fix, kit switch, every format, 3D video export ---------- */
+if (want("design")) {
+  await page.setViewport({ width: 1920, height: 1080, deviceScaleFactor: 1 });
+  await page.goto(base + "/design", { waitUntil: "networkidle2" });
+  await page.evaluate(() => indexedDB.databases?.().then((ds) => ds.forEach((d) => indexedDB.deleteDatabase(d.name))));
+  await page.evaluate(() => localStorage.clear());
+  await page.reload({ waitUntil: "networkidle2" });
+  await page.evaluate(() => document.fonts.ready);
+  await wait(2000);
+  await glide(1000, 560, 1);
+  const kit = async (name) => {
+    const sel = await page.$('select[aria-label="Brand kit"]');
+    const bb = await sel.boundingBox();
+    await glide(bb.x + bb.width / 2, bb.y + bb.height / 2, 26);
+    await page.mouse.down(); await wait(60); await page.mouse.up();
+    const v = await page.evaluate((n) => [...document.querySelector('select[aria-label="Brand kit"]').options].find((o) => o.textContent.startsWith(n)).value, name);
+    await page.select('select[aria-label="Brand kit"]', v);
+  };
+  await record("design", async () => {
+    const t0 = Date.now();
+    const mark = (s) => console.log("mark", ((Date.now() - t0) / 1000 + 0.4).toFixed(1), "s", s);
+    await wait(1200);
+    await glide(330, 200, 30); await page.mouse.down(); await wait(60); await page.mouse.up();
+    mark("frame selected");
+    await wait(1800);
+    await glide(520, 690, 30); await wait(200);
+    await page.mouse.down();
+    for (let i = 1; i <= 45; i++) { await page.mouse.move(520 - i * 2.2, 690); await wait(16); }
+    await page.mouse.up();
+    mark("headline dragged out of the safe area");
+    await wait(2200);
+    await shot("design-fail");
+    await clickText("Auto-fix", 200, "button");
+    mark("auto-fix");
+    await wait(2200);
+    await kit("Neon"); mark("Neon"); await wait(1800);
+    await kit("Paper"); mark("Paper"); await wait(1800);
+    await kit("Lumeo sample"); mark("Lumeo sample"); await wait(1200);
+    await glide(330, 200, 30); await page.mouse.down(); await wait(60); await page.mouse.up();
+    await wait(500);
+    await clickText("Lumeo", 500, "button");
+    await clickText("Make this frame", 200, "button");
+    mark("every format");
+    await wait(3600);
+    await shot("design-every");
+    await glide(366, 381, 30); await page.mouse.down(); await wait(60); await page.mouse.up();
+    await wait(600);
+    await clickText("Export", 600, "button");
+    await clickText("3D video", 200, "button");
+    mark("3D video");
+    await wait(9000);
+    await shot("design-3d");
+    mark("end");
+  });
+}
+
 await b.close();

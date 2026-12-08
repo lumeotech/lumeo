@@ -283,6 +283,28 @@ More 3D is coming to Lumeo. Not live yet.
 lumeo.technology
 ```
 
+## Lumeo Design: a design editor that keeps you on brand
+
+Video: `lumeo-design.mp4`, about 31 s, 16:9 (render with `--gl=angle`). Ready to post. Opens on the flat hook
+"Design freely. Stay on brand." over three.js blocks (frame 0 complete), then the recording `design.mp4` made on
+lumeo.technology/design on 2026-12-09 in a fresh browser with the "Lumeo sample" kit: the starter frame at 6/6, the
+headline dragged out of the safe area (4/6, Auto-fix appears), Auto-fix (6/6), the kit switched to Neon and Paper
+(everything recolors), "Make this frame in every X format" (Square post, Story, X banner, Link preview, all 6/6),
+Export > 3D video; the last section plays that 3D video as it was downloaded. No token figures, no contract address,
+no transaction read ("From a transaction" is not in the video). The post does not say designs are signed on-chain.
+
+Post:
+
+```
+Lumeo Design is live: a design editor that keeps you on brand.
+
+Every frame is checked against your kit as you work. Drag a headline out of the safe area and the check fails; one click on Auto-fix puts it back. Switch the kit and every frame recolors. One frame becomes every X format, each re-checked.
+
+Export as PNG, SVG, video or a 3D video, made in the browser. No sign-in.
+
+lumeo.technology/design
+```
+
 ## Paused: 2 (do not post)
 
 The owner paused update 2 (real backgrounds on GPU nodes) on 2026-12-08: no post for it. The draft video
