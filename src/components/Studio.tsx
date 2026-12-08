@@ -409,9 +409,12 @@ export default function Studio() {
       .catch((e) => { toast.error(String(e.message ?? e)); setBusy(false); });
   }
 
-  /** A new background variation: a new seed in preview mode, a real GPU job when compute is live. */
+  /**
+   * A new background variation: a new drawn seed, or a real GPU job when compute is live and a team access code is
+   * entered. GPU renders are team-only for now, so everyone else keeps drawn backgrounds instead of an error.
+   */
   async function variation() {
-    if (!live) { setSeed((s) => s + 1); return; }
+    if (!live || !access.trim()) { setJobState(null); jobIdRef.current = null; setSeed((s) => s + 1); return; }
     if (parsed.error && format.text) return void toast.error(parsed.error);
     setBusy(true);
     setJobState(null);
@@ -824,9 +827,10 @@ export default function Studio() {
           )}
 
           {live && (
-            <div className="space-y-2">
-              <Label htmlFor="access" className="text-xs">Access code</Label>
-              <Input id="access" type="password" autoComplete="off" value={access} onChange={(e) => setAccess(e.target.value)} className="border-0 bg-white/[0.05] ring-1 ring-white/10" />
+            <div className="space-y-1.5">
+              <Label htmlFor="access" className="text-xs">Team access code <span className="font-normal text-muted-foreground">· GPU backgrounds</span></Label>
+              <Input id="access" type="password" autoComplete="off" value={access} onChange={(e) => setAccess(e.target.value)} placeholder="Leave empty for drawn backgrounds" className="h-9 border-0 bg-white/[0.05] text-xs ring-1 ring-white/10" />
+              <p className="text-[11px] leading-relaxed text-muted-foreground">GPU-rendered backgrounds are open to the team for now. With the code, &quot;New variation&quot; renders one on GPU nodes.</p>
             </div>
           )}
 
