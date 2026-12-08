@@ -6,8 +6,9 @@ import { EndCard, GlyphTile, Label, Panel, Para, Ticker } from "./LaunchKit";
 
 /**
  * "Reward Vault: hold 2,000,000 $LUMEO", for X, 18 s at 30 fps, 16:9. The owner asked for the minimum only: the
- * other vault rules (whitelist, payout ceiling, wallet cap) are left out on purpose. Facts: contracts/VAULT.md and
- * the signed rule published at lumeo.technology/api/vault (minLumeo 2000000 from epoch 1). No returns are promised.
+ * other vault rules (whitelist, payout ceiling, wallet cap) are left out on purpose. Figures only as the owner gave
+ * them: the 2,000,000 minimum and tokenized AMD every 6-hour epoch. The vault is for posts on X only: no site URL
+ * and no contract address on screen. No returns are promised.
  *
  *   npx remotion render src/index.ts VaultMin ../brand/video/lumeo-reward-vault-2m.mp4 --codec h264 --crf 18
  */
