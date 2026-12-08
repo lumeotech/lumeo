@@ -5,16 +5,16 @@ import { VAULT_ENV, isVaultAdmin, publicClient, recoverMessageAddress, VAULT_ABI
 import { addRule } from "@/server/vault/store";
 
 /**
- * The signed LumeoVault rule: the holder minimum and the whitelist multiplier, applying from the epoch after the one
- * running (src/lib/vault.ts).
- *
- *   GET  /api/vault/rule?multiplier=2&minLumeo=2000000 the exact line to sign now (fromEpoch and issuedAt filled in).
+ * Stores a signed LumeoVault rule: the holder minimum and the whitelist multiplier, applying from the epoch after the
+ * one running (src/lib/vault.ts). Not public (owner decision 2026-12-08): GET is always 404, and
  *   POST /api/vault/rule  {multiplier, minLumeo, fromEpoch, issuedAt, signature}
- *        accepted only if the line is signed (EIP-191) by a LumeoVault admin within the last 10 minutes.
+ * answers only when the line is signed (EIP-191) by a LumeoVault admin. Anyone else gets the same 404, before any rule
+ * check runs, so the route says nothing about the vault or its rules. The local vault console builds and signs the line.
  */
 export const dynamic = "force-dynamic";
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "cache-control": "no-store" } });
+const notFound = () => json({ error: "not found" }, 404);
 
 // genesis is immutable: read it once per isolate, not on every request.
 let genesis: Promise<bigint> | null = null;
@@ -28,41 +28,40 @@ async function currentEpoch() {
   return epochAt(Number(await genesis), Math.floor(Date.now() / 1000));
 }
 
-export async function GET(req: NextRequest) {
-  if (!VAULT_ENV.vault) return json({ error: "not found" }, 404);
-  const p = req.nextUrl.searchParams;
-  const r = { multiplier: Number(p.get("multiplier") ?? RULE.defaultMultiplier), minLumeo: Number(p.get("minLumeo")), fromEpoch: (await currentEpoch()) + 1 };
-  const problem = checkRule(r, r.fromEpoch - 1);
-  if (problem) return json({ error: problem }, 400);
-  const issuedAt = new Date().toISOString();
-  return json({ ...r, issuedAt, message: ruleMessage(r.multiplier, r.fromEpoch, issuedAt, r.minLumeo), validForSeconds: RULE.signatureTtlSeconds });
+export function GET() {
+  return notFound();
 }
 
+const whole = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v);
+
 export async function POST(req: NextRequest) {
-  if (!VAULT_ENV.vault) return json({ error: "not found" }, 404);
+  if (!VAULT_ENV.vault) return notFound();
   let body: Record<string, unknown>;
   try {
     body = await req.json();
   } catch {
-    return json({ error: "body must be JSON" }, 400);
+    return notFound();
   }
   const { multiplier, minLumeo, fromEpoch, issuedAt, signature } = body;
-  const problem = checkRule({ multiplier, minLumeo, fromEpoch }, await currentEpoch());
-  if (problem) return json({ error: problem }, 400);
-  if (typeof issuedAt !== "string" || Number.isNaN(Date.parse(issuedAt))) return json({ error: "issuedAt must be an ISO time" }, 400);
-  if (typeof signature !== "string" || !/^0x[0-9a-fA-F]{130}$/.test(signature)) return json({ error: "signature must be a 65-byte hex signature" }, 400);
-  const age = Date.now() / 1000 - Date.parse(issuedAt) / 1000;
-  if (age > RULE.signatureTtlSeconds || age < -60) return json({ error: "this signature has expired: sign again" }, 400);
+  if (!whole(multiplier) || !whole(minLumeo) || !whole(fromEpoch)) return notFound();
+  if (typeof issuedAt !== "string" || Number.isNaN(Date.parse(issuedAt))) return notFound();
+  if (typeof signature !== "string" || !/^0x[0-9a-fA-F]{130}$/.test(signature)) return notFound();
 
-  const rule = { multiplier: multiplier as number, minLumeo: minLumeo as number, fromEpoch: fromEpoch as number };
-  const message = ruleMessage(rule.multiplier, rule.fromEpoch, issuedAt, rule.minLumeo);
+  const message = ruleMessage(multiplier, fromEpoch, issuedAt, minLumeo);
   let signer: Address;
   try {
     signer = await recoverMessageAddress({ message, signature: signature as Hex });
   } catch {
-    return json({ error: "bad signature" }, 400);
+    return notFound();
   }
-  if (!(await isVaultAdmin(signer))) return json({ error: `${signer} is not a LumeoVault admin` }, 403);
+  if (!(await isVaultAdmin(signer))) return notFound();
+
+  // Only the admin gets past this point, so the rule checks may explain themselves.
+  const age = Date.now() / 1000 - Date.parse(issuedAt) / 1000;
+  if (age > RULE.signatureTtlSeconds || age < -60) return json({ error: "this signature has expired: sign again" }, 400);
+  const rule = { multiplier, minLumeo, fromEpoch };
+  const problem = checkRule(rule, await currentEpoch());
+  if (problem) return json({ error: problem }, 400);
   const stored = await addRule({ ...rule, issuedAt, signer, message, signature });
   return json({ ok: true, stored, ...rule, signer, message });
 }

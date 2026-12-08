@@ -128,6 +128,10 @@ export function splitBudget(budget: bigint, shares: readonly Share[]) {
 }
 
 /** The exact one-line text a LumeoVault admin signs to set the holder minimum and the whitelist multiplier. */
+/** The line a LumeoVault admin signs to read the payout record: the record is not public (owner decision 2026-12-08). */
+export const recordMessage = (vault: string, issuedAt: string) =>
+  `Lumeo Holder Vault: read the payout record of ${vault.toLowerCase()} (issued ${issuedAt})`;
+
 export const ruleMessage = (multiplier: number, fromEpoch: number, issuedAt: string, minLumeo: number) =>
   `Lumeo Holder Vault: from epoch ${fromEpoch}, wallets holding at least ${minLumeo} LUMEO all epoch qualify, and each whitelisted wallet counts as ${multiplier}x that minimum (issued ${issuedAt})`;
 
