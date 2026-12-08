@@ -85,7 +85,7 @@ async function scrollTo(sel, offset = 90) {
  * Records a clip over the DevTools screencast: every painted frame arrives with its timestamp, and the clip is then
  * resampled to an exact 30 fps (each output frame shows the latest painted frame at that moment).
  */
-async function record(name, run) {
+async function record(name, run, size = "1920:1080") {
   if (only && !only.split(",").includes(name)) return;
   const cdp = await page.createCDPSession();
   const frames = [];
@@ -113,7 +113,7 @@ async function record(name, run) {
     fs.writeFileSync(path.join(dir, `${String(i).padStart(5, "0")}.jpg`), Buffer.from(frames[j].data, "base64"));
   }
   const mp4 = path.join(out, `${name}.mp4`);
-  execFileSync(ffmpeg, ["-v", "error", "-y", "-framerate", "30", "-i", path.join(dir, "%05d.jpg"), "-vf", "scale=1920:1080:flags=lanczos,format=yuv420p", "-c:v", "libx264", "-crf", "18", "-preset", "slow", "-movflags", "+faststart", mp4]);
+  execFileSync(ffmpeg, ["-v", "error", "-y", "-framerate", "30", "-i", path.join(dir, "%05d.jpg"), "-vf", `scale=${size}:flags=lanczos,format=yuv420p`, "-c:v", "libx264", "-crf", "18", "-preset", "slow", "-movflags", "+faststart", mp4]);
   fs.rmSync(dir, { recursive: true, force: true });
   console.log("clip", mp4, `${(count / 30).toFixed(1)} s from ${frames.length} painted frames`);
 }
@@ -592,6 +592,56 @@ if (want("b12-terminal")) {
     await wait(3200);
     await shot("b12-svg");
   });
+}
+
+/* ---------- #12, square cut for X: the same real request in a 1:1 terminal, then the square visual it returns ---------- */
+if (want("b12-square")) {
+  await page.setViewport({ width: 1080, height: 1080, deviceScaleFactor: 1 });
+  await page.goto(base + "/docs", { waitUntil: "load" });
+  const body = { tx: BURN_TX, format: "square", kit: "midnight" };
+  const cmd = `curl -s ${base}/api/v1/layouts -H "content-type: application/json" -H "accept: image/svg+xml" -d '${JSON.stringify(body)}' -D - -o burn.svg | grep -i "^x-lumeo"`;
+  await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>
+    html,body{margin:0;height:100%;background:#0b0a0a}
+    #t{box-sizing:border-box;height:100%;padding:58px 52px;color:#f4f1ea;font:32px/1.5 "JetBrains Mono",ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+    .p{color:#3ddc97}.hl{color:#3ddc97;font-weight:700}.c{display:inline-block;width:.6em;background:#f4f1ea;animation:b 1s steps(1) infinite}@keyframes b{50%{opacity:0}}
+  </style></head><body><div id="t"></div></body></html>`);
+  const show = (html) => page.evaluate((h) => { document.getElementById("t").innerHTML = h; }, html);
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  await glide(1020, 1020, 1);
+  await record("b12-square", async () => {
+    const t0 = Date.now();
+    const mark = (s) => console.log("mark", ((Date.now() - t0) / 1000 + 0.4).toFixed(1), "s", s);
+    const prompt = '<span class="p">$</span> ';
+    await show(prompt + '<span class="c">&nbsp;</span>');
+    await wait(400);
+    for (let i = 1; i <= cmd.length; i += 4) { await show(prompt + esc(cmd.slice(0, i)) + '<span class="c">&nbsp;</span>'); await wait(16); }
+    let shown = prompt + esc(cmd);
+    await show(shown);
+    mark("typed");
+    await wait(400);
+    const res = await page.evaluate(async (base, body) => {
+      const r = await fetch(base + "/api/v1/layouts", { method: "POST", headers: { "content-type": "application/json", accept: "image/svg+xml" }, body: JSON.stringify(body) });
+      window.__svg = await r.text();
+      const h = (n) => r.headers.get(n);
+      return { status: r.status, version: h("x-lumeo-api-version"), event: h("x-lumeo-event"), layout: h("x-lumeo-layout") };
+    }, base, body);
+    console.log("api:", JSON.stringify(res));
+    const [kind, amount, txh] = res.event.split(" ");
+    shown += `\nx-lumeo-api-version: ${esc(res.version)}\nx-lumeo-event: <span class="hl">${esc(kind)} ${esc(amount)}</span> ${esc(txh)}\nx-lumeo-layout: ${esc(res.layout)}\n\n${prompt}`;
+    await show(shown + '<span class="c">&nbsp;</span>');
+    mark("answer");
+    await wait(2400);
+    for (let i = 1; i <= "open burn.svg".length; i++) { await show(shown + esc("open burn.svg".slice(0, i)) + '<span class="c">&nbsp;</span>'); await wait(45); }
+    await wait(500);
+    // burn.svg opened directly as a document (its logo and fonts load that way); 1080 x 1080, the window's size.
+    await page.evaluate(() => { location.href = URL.createObjectURL(new Blob([window.__svg], { type: "image/svg+xml" })); });
+    mark("svg");
+    await wait(1200);
+    await page.evaluate(() => document.fonts?.ready);
+    await wait(3600);
+    await shot("b12-square-svg");
+  }, "1080:1080");
+  await page.setViewport({ width: 1600, height: 900, deviceScaleFactor: 1.2 });
 }
 
 await b.close();

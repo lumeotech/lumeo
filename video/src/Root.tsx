@@ -8,6 +8,7 @@ import { LaunchSupply, SUPPLY_DEFAULTS, SUPPLY_FPS, supplyMetadata } from "./Lau
 import { LaunchVault, VAULT_DEFAULTS, VAULT_FPS, VAULT_FRAMES } from "./LaunchVault";
 import { VAULT_MIN_FPS, VAULT_MIN_FRAMES, VaultMin } from "./VaultMin";
 import { DEX_PAID_FPS, DEX_PAID_FRAMES, DexPaid } from "./DexPaid";
+import { TX_SQUARE_FPS, TX_SQUARE_FRAMES, TxSquare } from "./TxSquare";
 import { DexHeader, DexIcon, DexIconSunset } from "./Dex";
 import { DEX_FPS, DEX_FRAMES, LaunchDex } from "./LaunchDex";
 import { DEMO_REC_FPS, DEMO_REC_FRAMES, LaunchDemo } from "./LaunchDemo";
@@ -30,6 +31,7 @@ export const Root: React.FC = () => (
     <Composition id="LaunchVault" component={LaunchVault} defaultProps={VAULT_DEFAULTS} durationInFrames={VAULT_FRAMES} fps={VAULT_FPS} width={1920} height={1080} />
     <Composition id="VaultMin" component={VaultMin} durationInFrames={VAULT_MIN_FRAMES} fps={VAULT_MIN_FPS} width={1920} height={1080} />
     <Composition id="DexPaid" component={DexPaid} durationInFrames={DEX_PAID_FRAMES} fps={DEX_PAID_FPS} width={1920} height={1080} />
+    <Composition id="TxSquare" component={TxSquare} durationInFrames={TX_SQUARE_FRAMES} fps={TX_SQUARE_FPS} width={1080} height={1080} />
     <Composition id="LaunchDex" component={LaunchDex} durationInFrames={DEX_FRAMES} fps={DEX_FPS} width={1920} height={1080} />
     <Composition id="LaunchAI" component={LaunchAI} durationInFrames={AI_FRAMES} fps={AI_FPS} width={1920} height={1080} />
     {/* Build log series (tech updates): the template; each update gets its own props. */}

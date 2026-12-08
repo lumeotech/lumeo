@@ -236,3 +236,31 @@ One request: lumeo.technology/docs
 
 The owner paused update 2 (real backgrounds on GPU nodes) on 2026-12-08: no post for it. The draft video
 (`lumeo-buildlog-2-DRAFT.mp4`) stays as it was, with its DRAFT stamp, in case the update comes back. Do not post it.
+
+## Extra: one transaction hash in, this visual out (1:1)
+
+Video: `lumeo-tx-to-visual-1x1.mp4`, 15 s, 1080 × 1080. Ready to post. Made for reach on X: square takes more of the
+feed, and frame 0 is already the finished visual with the hook line, so the thumbnail X shows is the strongest frame.
+Footage: `buildlog/b12-square.mp4`, a real request to lumeo.technology/api/v1/layouts with the same real past burn as 5,
+11 and 12 (format square, kit midnight), recorded 2026-12-08; the lines under the command are that answer's x-lumeo
+headers. The tx hash is on screen; no contract address. The visual shows the token's name and burned amount from the
+chain (OK'd by the owner, as for 5, 11 and 12).
+
+Post (the link goes in the first reply, not the post itself):
+
+```
+One transaction hash in. This visual out.
+
+Paste a burn or mint from Robinhood Chain into the Lumeo API and it comes back on brand, with the figure exact to two decimals. No design tool.
+
+Got a burn tx? Drop it below.
+```
+
+First reply:
+
+```
+Try it with one request: lumeo.technology/docs
+```
+
+"Drop it below" only works if someone answers the replies: a person makes each visual with the API (or the studio's
+Agent tab) and replies with it. Nothing replies on its own.
