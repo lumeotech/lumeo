@@ -7,7 +7,7 @@ import { sentenceOf } from "@/lib/ai-guard";
 import { adaptToAll, planFrame, X_FORMATS } from "@/lib/design/adapt";
 import type { FrameReport } from "@/lib/design/checks";
 import { flattenFrame, kitPalette } from "@/lib/design/flatten";
-import type { ChainSource, Doc, FrameNode } from "@/lib/design/model";
+import { rootFrameOf, type ChainSource, type Doc, type FrameNode, type TextNode } from "@/lib/design/model";
 import { FORMATS, formatById, type FormatId } from "@/lib/formats";
 import type { Kit } from "@/lib/kit";
 import type { Layout } from "@/lib/layout";
@@ -17,6 +17,7 @@ import { layoutToSvg } from "@/lib/svg";
 import { cn } from "@/lib/utils";
 import { saveBlob, slug, zipBlobs } from "../export";
 import { layoutToBlob, type Background } from "../render";
+import CaptionPanel from "../CaptionPanel";
 import { canMake3d, canMakeVideo, layoutToVideo } from "../video";
 import { Section } from "./Panels";
 
@@ -116,6 +117,9 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix }: { doc
   }
 
   const failing = doc.roots.filter((id) => reports[id] && !reports[id].pass).length;
+  // The frame's words for its post text: the largest text is the headline, the next one the supporting line.
+  const words = frame ? Object.values(doc.nodes).filter((n): n is TextNode => n.type === "text" && !n.hidden && rootFrameOf(doc, n.id) === frame.id && !!n.text.trim()).sort((a, b) => b.size - a.size) : [];
+  const fmt = frame?.format ? formatById(frame.format) : null;
   return (
     <>
       <Section title="Export frame">
@@ -148,6 +152,13 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix }: { doc
         )}
         {error && <p className="text-[11px] text-rose-300">{error}</p>}
       </Section>
+      {frame && report?.pass && words.length > 0 && (
+        <Section title="Post text">
+          <CaptionPanel className="bg-transparent p-0 ring-0" headline={words[0].text.replace(/\s+/g, " ")} support={words[1]?.text.replace(/\s+/g, " ") ?? null}
+            formatId={fmt?.text ? fmt.id : "post-16x9"} formatName={fmt?.name ?? "Post image"} brand={kit.name === "Lumeo sample" ? null : kit.name}
+            proof={!!chainSourceOf(doc, frame.id)} pass />
+        </Section>
+      )}
       <Section title="All frames">
         <Btn busy={busy === "zip"} disabled={!doc.roots.some((id) => reports[id]?.pass)} onClick={all}><LuFileArchive className="size-3.5" />PNG of every passing frame (ZIP)</Btn>
         {failing > 0 && <p className="text-[11px] text-muted-foreground">{failing} frame{failing > 1 ? "s" : ""} left out until {failing > 1 ? "they pass" : "it passes"}.</p>}

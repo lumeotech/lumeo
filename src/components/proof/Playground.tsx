@@ -21,6 +21,7 @@ import LayoutSvg from "../LayoutSvg";
 import ReceiptCard from "../ReceiptCard";
 import Motion3DPreview from "../Motion3DPreview";
 import { layoutToBlob, type Background } from "../render";
+import CaptionPanel from "../CaptionPanel";
 import { canMake3d, layoutToVideo } from "../video";
 
 /**
@@ -268,6 +269,7 @@ export default function Playground() {
               <Button variant="secondary" className="h-10 rounded-full bg-white/[0.06] ring-1 ring-white/10" onClick={() => void copyPost()}><LuClipboardCopy />Copy post text</Button>
             </div>
             {receipts.length > 0 && <ReceiptCard items={receipts} zip={null} />}
+            {event && <CaptionPanel headline={parseAnnouncement(event.sentence).headline} support={parseAnnouncement(event.sentence).support} formatId={format.id} formatName={format.name} proof={proofOn || qrOn} pass={layout.pass} />}
             <p className="text-[11px] leading-relaxed text-muted-foreground">Backgrounds here are drawn from the kit colors in your browser. For your own logo and colors, use the <Link href="/studio" className="underline underline-offset-4">studio</Link>.</p>
           </>
         )}

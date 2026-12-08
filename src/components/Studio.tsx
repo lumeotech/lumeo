@@ -28,6 +28,7 @@ import { decodeShare, encodeShare, kitFile, MAX_KITS, newId, readStore, type Doc
 import { kitFromStored } from "@/lib/design/kits";
 import { kitHealth, libraryFile, mergeKits, parseKitImport, STORE_BUDGET, storeSize } from "@/lib/kit-library";
 import { KitSwitcher, type KitItem } from "./KitSwitcher";
+import CaptionPanel from "./CaptionPanel";
 import { cn } from "@/lib/utils";
 import BatchView, { planBatch } from "./BatchView";
 import { copyPng, saveBlob, slug, zipBlobs } from "./export";
@@ -900,6 +901,10 @@ export default function Studio() {
                   ))}
                 </ul>
               </>
+            )}
+            {view === "one" && active && format.text && parsed.value && (
+              <CaptionPanel headline={parsed.value.headline} support={parsed.value.support} formatId={format.id} formatName={format.name}
+                brand={k.id === SAMPLE.id ? null : k.name} proof={!!(proofText || proofQr)} pass={active.pass} />
             )}
             {view === "all" && (
               <>

@@ -3,6 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { AgentWriteSchema, AssistSchema, BriefSchema, EditSchema, type Assist, type Brief, type EditPlan } from "./ai-guard";
+import { CaptionSchema, type CaptionAnswer } from "./caption";
 
 /**
  * Server-side calls to Claude for the studio's AI features. Keys come from the environment and never reach the
@@ -188,4 +189,27 @@ export async function agentWrite(e: AgentEventInput, format: { name: string; max
     `Format: ${format.name}. Headline limit: ${format.maxChars} characters.`,
   ].join("\n");
   return ask<z.infer<typeof AgentWriteSchema>>(AGENT_SYSTEM, user, AgentWriteSchema);
+}
+
+const CAPTION_SYSTEM = [
+  "You write the post that goes with a finished brand visual, inside Lumeo. You get the words printed on the visual.",
+  "Write exactly three captions for X, each a different angle (for example: the news itself, why it matters, an invitation), and one alt text for the image.",
+  "Rules:",
+  "- Every number, version, date, amount, percentage and ticker in a caption must be copied character for character from the words on the visual. Never round, shorten (no 91M), convert or add one.",
+  "- Say only what the visual says; add no claims, prices, dates or promises it does not make.",
+  "- Plain, confident English. No emoji, no hashtags, no exclamation marks, no links (the person adds their own).",
+  "- Each caption at most 240 characters.",
+  "- Alt text: one or two plain sentences for someone who cannot see the image: what kind of visual it is, the brand, and every word printed on it, exactly. No opinion, at most 400 characters.",
+].join("\n");
+
+export type CaptionInput = { headline: string; support: string | null; format: string; brand?: string | null; proof?: boolean };
+
+export async function captions(input: CaptionInput): Promise<CaptionAnswer> {
+  const user = [
+    `Words on the visual: ${JSON.stringify({ headline: input.headline, support: input.support })}`,
+    `Format: ${input.format}.`,
+    input.brand ? `Brand name: ${input.brand}` : null,
+    input.proof ? "The visual also carries a small proof line and a QR code that link to the transaction on the explorer." : null,
+  ].filter(Boolean).join("\n");
+  return ask<CaptionAnswer>(CAPTION_SYSTEM, user, CaptionSchema);
 }

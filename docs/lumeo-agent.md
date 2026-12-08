@@ -87,6 +87,17 @@ Code: [src/lib/figure-read.ts](../src/lib/figure-read.ts) (tested), [src/compone
   `/design#remake=<base64 {t, f, k}>` (fragment only): /design plans a frame from the post's words in its X format with
   that kit, Auto-fixes it if needed, and focuses it.
 
+## Post text and alt text (update 19)
+
+- `CaptionPanel` (src/components/CaptionPanel.tsx) next to every passing visual: /studio (one view), /design (Export tab,
+  selected frame at 6/6) and /try. The alt text is built in the browser from the visual's words (`plainAlt`), so it is
+  always there; "Write 3 captions" is one call to the art director route: POST /api/ai/brief {kind: "caption",
+  headline, support, format, brand?, proof?}.
+- Guards (src/lib/caption.ts, tested): every figure in a caption must be exactly a figure on the visual (the parser's
+  pattern, no normalising: "91.4M", "91,435,455" and "$LUMEO" are refused when the visual says 91,435,455.49 LUMEO),
+  at most 240 characters, no emoji or hashtags, no duplicates, three kept at most; the model's alt text is used only
+  when it passes the same figure rule, else the plain one. Nothing else runs on the server.
+
 ## Today: the loop already exists
 
 Every Lumeo job already runs the loop an agent needs: plan, do the work on a GPU node, check the result, and plan again or drop it when a check fails.

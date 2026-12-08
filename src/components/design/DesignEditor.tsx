@@ -70,6 +70,8 @@ export default function DesignEditor() {
   const [choices, setChoices] = useState<KitChoice[]>([]);
   const [fileKit, setFileKit] = useState<KitChoice | null>(null);
   const [kitId, setKitId] = useState<string | null>(null);
+  const kitIdRef = useRef<string | null>(null);
+  kitIdRef.current = kitId;
   const [hist, setHist] = useState<History<Doc>>(() => startHistory(emptyDoc()));
   const [ready, setReady] = useState(false);
   const [selection, setSelection] = useState<string[]>([]);
@@ -113,7 +115,15 @@ export default function DesignEditor() {
 
   // ---- kits changed in /studio in another tab show up here without a reload ----
   useEffect(() => {
-    const onStorage = (e: StorageEvent) => { if (e.key === STUDIO_STORE_KEY) setChoices(kitChoices(e.newValue)); };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== STUDIO_STORE_KEY) return;
+      // A kit in use that was deleted in /studio stays here until another is picked, so the design does not recolor.
+      setChoices((prev) => {
+        const next = kitChoices(e.newValue);
+        const cur = prev.find((c) => c.id === kitIdRef.current);
+        return cur && cur.own && !next.some((c) => c.id === cur.id) ? [{ ...cur, name: cur.name.endsWith("(deleted in Studio)") ? cur.name : `${cur.name} (deleted in Studio)` }, ...next] : next;
+      });
+    };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
