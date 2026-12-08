@@ -111,14 +111,14 @@ const Side: React.FC<{ step: string; title: string; body: string; frame: number 
 );
 
 /** The hook as flat type (no depth, no tilt), complete from frame 0 so the thumbnail reads on its own. */
-export const FlatHook: React.FC<{ kicker: React.ReactNode; out: number }> = ({ kicker, out }) => {
+export const FlatHook: React.FC<{ kicker: React.ReactNode; out: number; lines?: [string, string]; grad?: string }> = ({ kicker, out, lines = ["Graphics can lie.", "The chain"], grad = "can't." }) => {
   const type: React.CSSProperties = { fontFamily: DISPLAY, fontWeight: 800, fontSize: 168, lineHeight: 1, letterSpacing: "-0.05em", color: C.cream, textShadow: "0 18px 60px rgba(0,0,0,.55)" };
   return (
     <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 30, transform: `scale(${1 + 0.25 * out})` }}>
         {kicker}
-        <div style={{ ...type, marginTop: 8 }}>Graphics can lie.</div>
-        <div style={type}>The chain <span style={{ backgroundImage: GRAD, WebkitBackgroundClip: "text", color: "transparent", textShadow: "none" }}>can't.</span></div>
+        <div style={{ ...type, marginTop: 8 }}>{lines[0]}</div>
+        <div style={type}>{lines[1]} <span style={{ backgroundImage: GRAD, WebkitBackgroundClip: "text", color: "transparent", textShadow: "none" }}>{grad}</span></div>
       </div>
     </AbsoluteFill>
   );

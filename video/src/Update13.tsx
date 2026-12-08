@@ -10,10 +10,10 @@ import { Block, FIELD, FlatHook, Kicker, Stage } from "./ProofTeaser";
  * recordings b13-try and b13-proof (contract address hidden by the recorder). Render with --gl=angle.
  */
 
-const OPEN = 66;
+export const OPEN = 66;
 /** BuildLog's own opening is 96 frames with a 12-frame overlap: its first section starts at frame 84. */
-const SKIP = 84;
-const FADE = 12;
+export const SKIP = 84;
+export const FADE = 12;
 
 export const UPDATE13: BuildLogProps = {
   n: 13,
@@ -32,7 +32,7 @@ export const UPDATE13: BuildLogProps = {
   next: null,
 };
 
-const Open: React.FC = () => {
+export const ShippedOpen: React.FC<{ lines?: [string, string]; grad?: string }> = ({ lines, grad }) => {
   const frame = useCurrentFrame();
   const out = io(frame, OPEN - FADE, OPEN);
   const camZ = interpolate(frame, [0, OPEN - FADE, OPEN], [12, 10.8, 6], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.in(Easing.quad) });
@@ -49,13 +49,13 @@ const Open: React.FC = () => {
           </group>
         </Stage>
       </AbsoluteFill>
-      <FlatHook kicker={<Kicker text="SHIPPED · LIVE ON LUMEO.TECHNOLOGY" tone="green" />} out={out} />
+      <FlatHook kicker={<Kicker text="SHIPPED · LIVE ON LUMEO.TECHNOLOGY" tone="green" />} out={out} lines={lines} grad={grad} />
     </AbsoluteFill>
   );
 };
 
 const LEAD = 14, TAIL = 12, OVERLAP = 12, END = 120;
-const len = (p: BuildLogProps) =>
+export const len = (p: BuildLogProps) =>
   p.sections.reduce((a, s) => {
     const m = s.media;
     const media = m && m.kind === "clip" ? Math.ceil((m.frames - (m.trimStart ?? 12) - (m.trimEnd ?? 18)) / (m.rate ?? 1)) : 180;
@@ -71,6 +71,6 @@ export const Update13: React.FC = () => (
         <BuildLog {...UPDATE13} />
       </Sequence>
     </Sequence>
-    <Sequence durationInFrames={OPEN}><Open /></Sequence>
+    <Sequence durationInFrames={OPEN}><ShippedOpen /></Sequence>
   </AbsoluteFill>
 );

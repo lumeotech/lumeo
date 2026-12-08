@@ -256,6 +256,29 @@ Every visual made from a transaction carries a proof link. Open it and the figur
 Checked on Robinhood Chain: https://lumeo.technology/p/0x81813c19bbe2cb8bdd8884510f321e531264e5050d02e39adb4f6380f15fbd13
 ```
 
+## Home page: the 3D hero
+
+Video: `lumeo-hero-3d.mp4`, about 20 s, 16:9 (render with `--gl=angle`). Ready to post. Opens on the flat hook
+"Our home page just went 3D." over three.js blocks (frame 0 complete), then the recording `hero.mp4` made on
+lumeo.technology on 2026-12-08 at 1920x1080 after `hero-3d-shipped.md` (deploy 915b699f): the fresh load (cards
+spreading out, sunbursts popping, the stroke under "Ev"), a slow pointer loop for the parallax, the hover lift on
+"Release notes", a scroll that turns the ring and back. WebGL paints about 10 frames a second in the recorder, so the
+page clock ran at a third of real time and the clip plays at 3x: the video shows page time at real speed. Both
+contract-address chips (header, hero) are hidden by the recorder; no ticker. The cards are Lumeo's own sample visuals,
+not user posts or renders, and the post does not say otherwise.
+
+Post:
+
+```
+Our home page just went 3D.
+
+Six visuals made with Lumeo's own kit turn in a ring around "One brand. Every visual." Hover a card and it lifts; scroll and the ring turns; click one and the studio opens.
+
+Built with three.js. Best on desktop.
+
+lumeo.technology
+```
+
 ## Paused: 2 (do not post)
 
 The owner paused update 2 (real backgrounds on GPU nodes) on 2026-12-08: no post for it. The draft video

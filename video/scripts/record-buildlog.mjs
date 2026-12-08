@@ -728,4 +728,54 @@ if (want("b13-proof")) {
   });
 }
 
+/* ---------- home page 3D hero (three.js ring of visuals) ---------- */
+// The screencast paints about 10 frames a second while WebGL runs, too few for a turning ring. So the page's clock runs
+// at a third of real time (performance.now, Date.now, rAF timestamps and CSS/Web animations), the pointer and scroll
+// move three times slower, and the clip is played back at 3x: about 30 painted frames per second of page time.
+// The contract-address chips (header and hero) are left out as before; any leftover text with the address is hidden.
+const SLOW = 3;
+if (want("hero")) {
+  await page.setViewport({ width: 1920, height: 1080, deviceScaleFactor: 1 });
+  await page.evaluateOnNewDocument((S) => {
+    const pn = performance.now.bind(performance), p0 = pn();
+    performance.now = () => p0 + (pn() - p0) / S;
+    const dn = Date.now, d0 = dn();
+    Date.now = () => d0 + (dn() - d0) / S;
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) => raf(() => cb(performance.now()));
+    const hide = () => { for (const e of document.querySelectorAll("span,a,div,code,p")) if (e.children.length === 0 && /0x5be7/i.test(e.textContent ?? "")) e.style.visibility = "hidden"; };
+    new MutationObserver(hide).observe(document, { childList: true, subtree: true, characterData: true });
+  }, SLOW);
+  await page.goto("about:blank");
+  await page.evaluate(() => { document.body.style.background = "#0B0A0A"; });
+  await glide(1500, 760, 1);
+  const anim = await page.createCDPSession();
+  await anim.send("Animation.enable");
+  await record("hero", async () => {
+    const t0 = Date.now();
+    const mark = (s) => console.log("mark", ((Date.now() - t0) / 1000 / SLOW).toFixed(2), "s page time", s);
+    await page.goto(base + "/", { waitUntil: "domcontentloaded" });
+    await anim.send("Animation.setPlaybackRate", { playbackRate: 1 / SLOW });
+    mark("loaded");
+    await wait(7000 * SLOW);
+    mark("intro held");
+    // Gentle parallax: a slow loop around the headline.
+    for (const [x, y] of [[1250, 640], [800, 700], [700, 420], [1150, 380]]) await glide(x, y, 70);
+    mark("parallax");
+    // Hover a card (Release notes, right of the headline) and hold the lift.
+    await glide(1660, 590, 80);
+    await wait(2200 * SLOW);
+    mark("hovered");
+    await glide(1400, 760, 50);
+    // Scroll a little: the ring turns with the scroll, then back up.
+    for (let y = 0; y <= 560; y += 8) { await page.evaluate((y) => window.scrollTo(0, y), y); await wait(40 * SLOW / 3); }
+    await wait(1200 * SLOW);
+    mark("scrolled");
+    for (let y = 560; y >= 0; y -= 10) { await page.evaluate((y) => window.scrollTo(0, y), y); await wait(40 * SLOW / 3); }
+    await wait(1800 * SLOW);
+    mark("back at top");
+  });
+  await anim.detach();
+}
+
 await b.close();
