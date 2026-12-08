@@ -10,6 +10,7 @@ import { VAULT_MIN_FPS, VAULT_MIN_FRAMES, VaultMin } from "./VaultMin";
 import { DEX_PAID_FPS, DEX_PAID_FRAMES, DexPaid } from "./DexPaid";
 import { TX_SQUARE_FPS, TX_SQUARE_FRAMES, TxSquare } from "./TxSquare";
 import { PROOF_TEASER_FPS, PROOF_TEASER_FRAMES, ProofTeaser } from "./ProofTeaser";
+import { UPDATE13_FRAMES, Update13 } from "./Update13";
 import { DexHeader, DexIcon, DexIconSunset } from "./Dex";
 import { DEX_FPS, DEX_FRAMES, LaunchDex } from "./LaunchDex";
 import { DEMO_REC_FPS, DEMO_REC_FRAMES, LaunchDemo } from "./LaunchDemo";
@@ -34,6 +35,7 @@ export const Root: React.FC = () => (
     <Composition id="DexPaid" component={DexPaid} durationInFrames={DEX_PAID_FRAMES} fps={DEX_PAID_FPS} width={1920} height={1080} />
     <Composition id="TxSquare" component={TxSquare} durationInFrames={TX_SQUARE_FRAMES} fps={TX_SQUARE_FPS} width={1080} height={1080} />
     <Composition id="ProofTeaser" component={ProofTeaser} durationInFrames={PROOF_TEASER_FRAMES} fps={PROOF_TEASER_FPS} width={1920} height={1080} />
+    <Composition id="Update13" component={Update13} durationInFrames={UPDATE13_FRAMES} fps={30} width={1920} height={1080} />
     <Composition id="LaunchDex" component={LaunchDex} durationInFrames={DEX_FRAMES} fps={DEX_FPS} width={1920} height={1080} />
     <Composition id="LaunchAI" component={LaunchAI} durationInFrames={AI_FRAMES} fps={AI_FPS} width={1920} height={1080} />
     {/* Build log series (tech updates): the template; each update gets its own props. */}

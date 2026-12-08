@@ -644,4 +644,88 @@ if (want("b12-square")) {
   await page.setViewport({ width: 1600, height: 900, deviceScaleFactor: 1.2 });
 }
 
+/* ---------- #13 proof links and the open playground: /try with the example, then the proof page in a clean browser ---------- */
+// The token's contract address shows on /try ("Token") and on the proof page; the series never shows a contract
+// address, so any element whose own text is that address is hidden (visibility: hidden). Nothing else changes.
+if (want("b13-try") || want("b13-proof")) {
+  await page.evaluateOnNewDocument(() => {
+    const hide = () => {
+      for (const e of document.querySelectorAll("span,a,div,code,p")) {
+        if (e.children.length === 0 && /0x5be7/i.test(e.textContent ?? "")) e.style.visibility = "hidden";
+      }
+    };
+    new MutationObserver(hide).observe(document, { childList: true, subtree: true, characterData: true });
+    addEventListener("DOMContentLoaded", hide);
+  });
+}
+const PROOF_URL = `${base}/p/${BURN_TX}`;
+let b13png = null, b13receipt = null;
+if (want("b13-try")) {
+  for (const f of fs.readdirSync(downloads)) if (/^lumeo-burn-|receipt/.test(f)) fs.rmSync(path.join(downloads, f));
+  await page.goto(base + "/try", { waitUntil: "load" });
+  await page.evaluate(() => localStorage.clear());
+  await page.reload({ waitUntil: "load" });
+  await page.evaluate(() => document.fonts.ready);
+  await wait(1500);
+  await glide(1000, 560, 1);
+  await record("b13-try", async () => {
+    const t0 = Date.now();
+    const mark = (s) => console.log("mark", ((Date.now() - t0) / 1000 + 0.4).toFixed(1), "s", s);
+    await wait(1600);
+    await scrollPage(330);
+    await clickText("Try an example", 200, "button");
+    mark("example clicked");
+    console.log("read:", await until(/WHAT THE CHAIN SAYS|What the chain says/, 30000));
+    mark("chain read");
+    await wait(2800);
+    await shot("b13-chain");
+    for (const k of ["Paper", "Neon", "Midnight"]) { await clickText(k, 1700, "button"); mark(k); }
+    await clickText("Download PNG", 2400, "button");
+    mark("downloaded");
+    await shot("b13-receipt");
+    await clickText("Save", 1600, "button");
+    mark("receipt saved");
+    await wait(800);
+  });
+  const files = fs.readdirSync(downloads);
+  b13png = files.find((f) => /^lumeo-burn-.*\.png$/.test(f));
+  b13receipt = files.find((f) => /\.json$/.test(f));
+  console.log("downloads:", files);
+}
+if (want("b13-proof")) {
+  // A clean browser state: no cookies, no storage, and headless Chrome has no wallet extension.
+  const c = await page.createCDPSession();
+  await c.send("Network.clearBrowserCookies");
+  await c.send("Storage.clearDataForOrigin", { origin: base, storageTypes: "all" });
+  await c.detach();
+  await page.goto(PROOF_URL, { waitUntil: "load" });
+  await page.evaluate(() => document.fonts.ready);
+  await wait(1500);
+  await glide(1100, 640, 1);
+  const files = fs.readdirSync(downloads);
+  b13png ??= files.find((f) => /^lumeo-burn-.*\.png$/.test(f));
+  b13receipt ??= files.find((f) => /\.json$/.test(f));
+  await record("b13-proof", async () => {
+    const t0 = Date.now();
+    const mark = (s) => console.log("mark", ((Date.now() - t0) / 1000 + 0.4).toFixed(1), "s", s);
+    await wait(3400);
+    mark("top held");
+    await shot("b13-proof-top");
+    await scrollPage(380);
+    mark("scrolled");
+    await wait(1400);
+    const drop = await page.$('input[type=file][aria-label="Check a file against this transaction"]');
+    const zone = await drop.evaluateHandle((e) => e.closest("label") ?? e.parentElement);
+    const zb = await zone.asElement().boundingBox();
+    await glide(zb.x + zb.width / 2, zb.y + zb.height / 2);
+    await wait(300);
+    if (b13png && b13receipt) await drop.uploadFile(path.join(downloads, b13png), path.join(downloads, b13receipt));
+    mark("files dropped");
+    console.log("match:", await until(/matches the receipt/i, 15000));
+    mark("match shown");
+    await wait(3600);
+    await shot("b13-proof-match");
+  });
+}
+
 await b.close();

@@ -15,7 +15,7 @@ exists and the missing parts are recorded on lumeo.technology.
 
 Every video is 16:9 (owner, 2026-12-08: never 1:1).
 
-Posting order: 1, 7, 8, 9, 3, 10, 4, 5, 6, 11, 12. Update 2 is paused by the owner: no post.
+Posting order: 1, 7, 8, 9, 3, 10, 4, 5, 6, 11, 12, 13. Update 2 is paused by the owner: no post.
 
 ## 1. The AI art director is live
 
@@ -234,6 +234,28 @@ Send a tx from Robinhood Chain and its burn or mint comes back as an on-brand vi
 One request: lumeo.technology/docs
 ```
 
+## 13. Proof links and an open playground
+
+Video: `lumeo-update-13.mp4`, about 27 s, 16:9 (render with `--gl=angle`). Ready to post. Opens on the flat hook
+"Graphics can lie. The chain can't." over three.js blocks (frame 0 complete), then recordings made on lumeo.technology
+on 2026-12-08, after `update-13-shipped.md`: /try "Try an example" (the real burn of update 5), "What the chain says",
+the visual in Midnight, Paper, Neon, "Download PNG" and its receipt; then the proof link opened in a clean browser with
+no wallet, the PNG and its .receipt.json dropped in: "File matches the receipt byte for byte". The contract address is
+hidden by the recorder; the tx hash is on screen. Token name and amount from the chain: owner OK'd, as for 5, 11, 12.
+The post does not say images are signed or on-chain, and does not say a copy saved from X matches.
+
+Post:
+
+```
+Graphics can lie. The chain can't.
+
+Lumeo now has an open playground: paste any Robinhood Chain transaction and its burn or mint comes back as an on-brand visual. No account, no wallet.
+
+Every visual made from a transaction carries a proof link. Open it and the figure is read from the chain again.
+
+Checked on Robinhood Chain: https://lumeo.technology/p/0x81813c19bbe2cb8bdd8884510f321e531264e5050d02e39adb4f6380f15fbd13
+```
+
 ## Paused: 2 (do not post)
 
 The owner paused update 2 (real backgrounds on GPU nodes) on 2026-12-08: no post for it. The draft video
@@ -241,7 +263,7 @@ The owner paused update 2 (real backgrounds on GPU nodes) on 2026-12-08: no post
 
 ## In the works: proof links and an open playground (teaser)
 
-Video: `lumeo-proof-teaser.mp4`, 13 s, 16:9, 3D in three.js (render with `--gl=angle`). Build-in-public teaser for the update the tech session is
+Video: `lumeo-proof-teaser.mp4`, 13 s, 16:9, 3D blocks in three.js, flat hook type (render with `--gl=angle`). Update 13 has shipped, so post 13 is the real one; post this teaser only if the owner wants it as well. Build-in-public teaser for the update the tech session is
 building now (`update-13-plan.md`). It says "In the works · not live yet" from frame 0 to the end card and draws no UI:
 only what the update is for. No figures, no token, no contract address, no vault. Frame 0 carries the whole hook, so
 the thumbnail reads on its own. When `update-13-shipped.md` exists, the real post is recorded on lumeo.technology and
@@ -251,7 +273,7 @@ ends with a proof link; this teaser does not replace it. If the plan changes bef
 Post:
 
 ```
-Anyone can edit a number on a graphic.
+Graphics can lie. The chain can't.
 
 Soon, anyone can check it. Building now at Lumeo:
 

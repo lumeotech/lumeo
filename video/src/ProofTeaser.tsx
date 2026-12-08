@@ -28,7 +28,7 @@ const W = 1920, H = 1080;
 
 /* ---------- three.js building blocks ---------- */
 
-type Tone = "ember" | "magenta" | "glass" | "green" | "violet";
+export type Tone = "ember" | "magenta" | "glass" | "green" | "violet";
 const TONE: Record<Tone, { color: string; emissive: string; e: number; metal: number; rough: number }> = {
   ember: { color: "#FF6B35", emissive: "#FF4A1C", e: 0.35, metal: 0.25, rough: 0.28 },
   magenta: { color: "#E0338A", emissive: "#B0145F", e: 0.3, metal: 0.25, rough: 0.3 },
@@ -39,7 +39,7 @@ const TONE: Record<Tone, { color: string; emissive: string; e: number; metal: nu
 
 const useRounded = (size: number) => useMemo(() => new RoundedBoxGeometry(size, size, size, 4, size * 0.14), [size]);
 
-const Block: React.FC<{ size: number; pos: [number, number, number]; rot?: [number, number, number]; tone?: Tone; scale?: number; glow?: number }> = ({ size, pos, rot = [0, 0, 0], tone = "glass", scale = 1, glow = 0 }) => {
+export const Block: React.FC<{ size: number; pos: [number, number, number]; rot?: [number, number, number]; tone?: Tone; scale?: number; glow?: number }> = ({ size, pos, rot = [0, 0, 0], tone = "glass", scale = 1, glow = 0 }) => {
   const geo = useRounded(size);
   const t = TONE[tone];
   return (
@@ -60,7 +60,7 @@ const Lights: React.FC = () => (
   </>
 );
 
-const Stage: React.FC<{ children: React.ReactNode; z?: number; fov?: number }> = ({ children, z = 12, fov = 40 }) => (
+export const Stage: React.FC<{ children: React.ReactNode; z?: number; fov?: number }> = ({ children, z = 12, fov = 40 }) => (
   <ThreeCanvas width={W} height={H} camera={{ fov, position: [0, 0, z], near: 0.1, far: 100 }} gl={{ antialias: true, alpha: true }}>
     <Lights />
     {children}
@@ -70,7 +70,7 @@ const Stage: React.FC<{ children: React.ReactNode; z?: number; fov?: number }> =
 /* ---------- HTML pieces ---------- */
 
 /** Type with depth: stacked copies behind the face, darker as they go back. */
-const Extruded: React.FC<{ children: React.ReactNode; size: number; depth?: number; gradient?: boolean }> = ({ children, size, depth = 16, gradient }) => {
+export const Extruded: React.FC<{ children: React.ReactNode; size: number; depth?: number; gradient?: boolean }> = ({ children, size, depth = 16, gradient }) => {
   const base: React.CSSProperties = { fontFamily: DISPLAY, fontWeight: 800, fontSize: size, lineHeight: 1, letterSpacing: "-0.045em", whiteSpace: "nowrap" };
   return (
     <div style={{ ...P3, position: "relative" }}>
@@ -96,9 +96,9 @@ const VisualCard: React.FC<{ w: number; glow?: number }> = ({ w, glow = 0 }) => 
   );
 };
 
-const Kicker: React.FC = () => (
-  <div style={{ display: "inline-flex", alignItems: "center", gap: 12, padding: "11px 22px", borderRadius: 999, border: "1px solid rgba(255,138,92,.5)", background: "rgba(20,14,12,.7)", fontFamily: MONO, fontSize: 24, letterSpacing: "0.12em", color: "#FF8A5C" }}>
-    <span style={{ width: 10, height: 10, borderRadius: 5, background: "#FFB02E", boxShadow: "0 0 12px #FFB02E" }} />IN THE WORKS · NOT LIVE YET
+export const Kicker: React.FC<{ text?: string; tone?: "amber" | "green" }> = ({ text = "IN THE WORKS · NOT LIVE YET", tone = "amber" }) => (
+  <div style={{ display: "inline-flex", alignItems: "center", gap: 12, padding: "11px 22px", borderRadius: 999, border: `1px solid ${tone === "green" ? "rgba(61,220,151,.55)" : "rgba(255,138,92,.5)"}`, background: "rgba(20,14,12,.7)", fontFamily: MONO, fontSize: 24, letterSpacing: "0.12em", color: tone === "green" ? "#3DDC97" : "#FF8A5C" }}>
+    <span style={{ width: 10, height: 10, borderRadius: 5, background: tone === "green" ? "#3DDC97" : "#FFB02E", boxShadow: `0 0 12px ${tone === "green" ? "#3DDC97" : "#FFB02E"}` }} />{text}
   </div>
 );
 
@@ -110,9 +110,23 @@ const Side: React.FC<{ step: string; title: string; body: string; frame: number 
   </div>
 );
 
+/** The hook as flat type (no depth, no tilt), complete from frame 0 so the thumbnail reads on its own. */
+export const FlatHook: React.FC<{ kicker: React.ReactNode; out: number }> = ({ kicker, out }) => {
+  const type: React.CSSProperties = { fontFamily: DISPLAY, fontWeight: 800, fontSize: 168, lineHeight: 1, letterSpacing: "-0.05em", color: C.cream, textShadow: "0 18px 60px rgba(0,0,0,.55)" };
+  return (
+    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 30, transform: `scale(${1 + 0.25 * out})` }}>
+        {kicker}
+        <div style={{ ...type, marginTop: 8 }}>Graphics can lie.</div>
+        <div style={type}>The chain <span style={{ backgroundImage: GRAD, WebkitBackgroundClip: "text", color: "transparent", textShadow: "none" }}>can't.</span></div>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
 /* ---------- scenes ---------- */
 
-const FIELD: [number, number, number, number, Tone][] = [
+export const FIELD: [number, number, number, number, Tone][] = [
   [-6.6, 2.6, -1, 1.2, "ember"], [6.4, 2.9, -2.5, 1.4, "glass"], [-6.9, -2.7, -0.5, 1.0, "glass"],
   [6.8, -2.5, 0.5, 1.1, "magenta"], [-3.6, 3.9, -6, 0.9, "green"], [3.9, -4.1, -5, 0.8, "violet"],
   [0.6, 4.6, -9, 0.9, "ember"], [-1.8, -4.4, -7, 0.7, "glass"], [9.5, 0.4, -8, 1.3, "ember"],
@@ -137,16 +151,7 @@ const Open: React.FC = () => {
           </group>
         </Stage>
       </AbsoluteFill>
-      <AbsoluteFill style={{ perspective: 1500 }}>
-        <div style={{ ...P3, position: "absolute", left: "50%", top: "50%", transform: `translate(-50%,-50%) rotateX(${interpolate(frame, [0, len], [9, 3])}deg) rotateY(${yaw * 0.7}deg) scale(${1 + 0.6 * out})`, display: "flex", flexDirection: "column", alignItems: "center", gap: 34 }}>
-          <div style={{ transform: "translateZ(40px)" }}><Kicker /></div>
-          <Extruded size={170}>Graphics can lie.</Extruded>
-          <div style={{ ...P3, display: "flex", gap: 36, transform: "translateZ(60px)" }}>
-            <Extruded size={170}>The chain</Extruded>
-            <Extruded size={170} gradient>can't.</Extruded>
-          </div>
-        </div>
-      </AbsoluteFill>
+      <FlatHook kicker={<Kicker />} out={out} />
     </AbsoluteFill>
   );
 };
