@@ -241,7 +241,7 @@ The owner paused update 2 (real backgrounds on GPU nodes) on 2026-12-08: no post
 
 ## In the works: proof links and an open playground (teaser)
 
-Video: `lumeo-proof-teaser.mp4`, 14 s, 16:9. Build-in-public teaser for the update the tech session is
+Video: `lumeo-proof-teaser.mp4`, 15 s, 16:9, 3D in three.js (render with `--gl=angle`). Build-in-public teaser for the update the tech session is
 building now (`update-13-plan.md`). It says "In the works · not live yet" from frame 0 to the end card and draws no UI:
 only what the update is for. No figures, no token, no contract address, no vault. Frame 0 carries the whole hook, so
 the thumbnail reads on its own. When `update-13-shipped.md` exists, the real post is recorded on lumeo.technology and
