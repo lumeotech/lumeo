@@ -106,6 +106,7 @@ export function checkFrame(d: Doc, kit: Kit, frameId: string): FrameReport {
     }
   }
   for (const qi of qrs) for (const ti of texts) if (overlaps(rectOf(ti), rectOf(qi))) { clearBad.add(owners[ti]!); clearWhy ||= "text covers the proof QR"; }
+  for (const [a, b] of textOverlaps(l, owners)) { clearBad.add(a); clearBad.add(b); clearWhy ||= "two text layers overlap"; }
   checks.push(clearBad.size ? fail("Clear space", clearWhy, [...clearBad]) : pass("Clear space", logos.length ? `${kit.rules.logoClearSpace} × logo height kept clear` : "nothing to keep clear"));
 
   // 3. Color accuracy: every paint is a role this kit has, so every flat area is an exact kit value.
@@ -174,7 +175,24 @@ export function checkFrame(d: Doc, kit: Kit, frameId: string): FrameReport {
   return { frame: frameId, checks, pass: passed === checks.length, passed };
 }
 
-export const figureIntact = (text: string, s: ChainSource) => (s.kind === "figure" ? text.includes(s.figure) : text.includes("lumeo.technology/p/"));
+/** The box a text's letters really take: its block box less the line spacing above and below. */
+function inkBox(x: Extract<Layer, { type: "text" }>): Rect {
+  const s = x.block.size, b = x.block.box;
+  const top = s * 0.12, bottom = s * 0.18;
+  return { x: b.x, y: b.y + top, w: b.w, h: Math.max(1, b.h - top - bottom) };
+}
+
+/** Pairs of text layers (owner ids) whose letters overlap: one text written over another. */
+export function textOverlaps(l: Layout, owners: (string | null)[]): [string, string][] {
+  const out: [string, string][] = [];
+  const ts = l.layers.flatMap((x, i) => (x.type === "text" && owners[i] ? [{ id: owners[i]!, r: inkBox(x) }] : []));
+  for (let i = 0; i < ts.length; i++) for (let j = i + 1; j < ts.length; j++) {
+    if (ts[i].id !== ts[j].id && overlaps(ts[i].r, ts[j].r)) out.push([ts[i].id, ts[j].id]);
+  }
+  return out;
+}
+
+export const figureIntact =(text: string, s: ChainSource) => (s.kind === "figure" ? text.includes(s.figure) : text.includes("lumeo.technology/p/"));
 
 const labelOf = (n: Node | null) => (!n ? "a layer" : n.type === "text" ? "text" : n.type === "logo" ? "the logo" : n.type === "qr" ? "the proof QR" : n.name);
 
@@ -267,7 +285,7 @@ export function autoFixFrame(d: Doc, kit: Kit, frameId: string): Doc {
       }
       if (c.name === "Logo integrity") for (const id of c.nodes) out = updateNode(out, kit, id, { h: out.nodes[id].w / kit.logo.aspect });
       if (c.name === "Safe area") for (const id of c.nodes) out = fitInto(out, kit, id, safe);
-      if (c.name === "Clear space") out = clearSpaceFix(out, kit, frameId, c.nodes, safe);
+      if (c.name === "Clear space") out = separateTexts(clearSpaceFix(out, kit, frameId, c.nodes, safe), kit, frameId, safe);
       if (c.name === "Text contrast") {
         const covers = c.nodes.filter((id) => out.nodes[id] && out.nodes[id].type !== "text");
         if (covers.length) {
@@ -323,6 +341,43 @@ function clearSpaceFix(d: Doc, kit: Kit, frameId: string, ids: string[], safe: R
       if (moves.length) out = moveNodes(out, kit, [m], moves[0].dx, moves[0].dy);
       else if (out.nodes[m].type === "text") out = updateNode(out, kit, m, { size: (out.nodes[m] as TextNode).size * 0.9 });
       else out = resizeNode(out, kit, m, { ...out.nodes[m], w: out.nodes[m].w * 0.9, h: out.nodes[m].h * 0.9 });
+    }
+  }
+  return out;
+}
+
+/**
+ * Pulls apart texts written over each other: of the moves that end the overlap and stay in the safe area (either
+ * text, up, down, left or right), the shortest; moving the upper text up wins a tie, so the reading order stays.
+ * When nothing fits, the upper text gets smaller.
+ */
+function separateTexts(d: Doc, kit: Kit, frameId: string, safe: Rect): Doc {
+  let out = d;
+  for (let pass = 0; pass < 4; pass++) {
+    const { layout, owners } = flattenFrame(out, kit, frameId);
+    const pairs = textOverlaps(layout, owners);
+    if (!pairs.length) return out;
+    for (const [a, b] of pairs) {
+      const ma = mover(out, a), mb = mover(out, b);
+      if (ma === mb) continue;
+      const ra = absRect(out, ma), rb = absRect(out, mb);
+      const [up, down] = ra.y + ra.h / 2 <= rb.y + rb.h / 2 ? [ma, mb] : [mb, ma];
+      const gap = Math.max(4, Math.min((out.nodes[a] as TextNode).size, (out.nodes[b] as TextNode).size) * 0.2);
+      const moves: { id: string; dx: number; dy: number; cost: number }[] = [];
+      for (const [m, o] of [[up, down], [down, up]]) {
+        const r = absRect(out, m), q = absRect(out, o);
+        for (const v of [
+          { dx: 0, dy: q.y - gap - (r.y + r.h) }, { dx: 0, dy: q.y + q.h + gap - r.y },
+          { dx: q.x - gap - (r.x + r.w), dy: 0 }, { dx: q.x + q.w + gap - r.x, dy: 0 },
+        ]) {
+          if (!insideRect({ ...r, x: r.x + v.dx, y: r.y + v.dy }, safe, 1)) continue;
+          moves.push({ id: m, ...v, cost: Math.hypot(v.dx, v.dy) + (m === up && v.dy < 0 ? 0 : 1) });
+        }
+      }
+      moves.sort((x, y) => x.cost - y.cost);
+      if (moves.length) out = moveNodes(out, kit, [moves[0].id], moves[0].dx, moves[0].dy);
+      else if (out.nodes[up].type === "text") out = updateNode(out, kit, up, { size: (out.nodes[up] as TextNode).size * 0.9 });
+      break; // positions changed: measure again
     }
   }
   return out;

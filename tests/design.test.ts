@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { adaptFrame, adaptToAll, layoutToFrame, planFrame } from "../src/lib/design/adapt.ts";
-import { autoFixFrame, checkFrame } from "../src/lib/design/checks.ts";
+import { autoFixFrame, checkFrame, textOverlaps } from "../src/lib/design/checks.ts";
 import { designFile, parseDesign } from "../src/lib/design/file.ts";
 import { flattenFrame } from "../src/lib/design/flatten.ts";
 import { canRedo, canUndo, commit, redo, seal, startHistory, undo } from "../src/lib/design/history.ts";
@@ -329,4 +329,26 @@ test("a picture painted over text fails Text contrast; Auto-fix puts it under th
   const kids = (fixed.nodes[frame] as FrameNode).children;
   assert.ok(kids.indexOf(img.id) < kids.indexOf(head), "the picture now sits under the text");
   assert.equal(checkFrame(fixed, kit, frame).pass, true);
+});
+
+test("a headline dragged onto the supporting line fails Clear space; Auto-fix pulls the texts apart and keeps both in the safe area", () => {
+  // The /design starter frame, as the editor makes it (a kit with no extra roles, like the sample kit).
+  const r = planFrame(emptyDoc(), SAMPLE_KIT, "One brand. Every visual.", "post-16x9", { variant: "stack", seed: 7, at: { x: 0, y: 0 }, name: "Post image" })!;
+  assert.equal(checkFrame(r.doc, SAMPLE_KIT, r.id).pass, true);
+  const head = (r.doc.nodes[r.id] as FrameNode).children.find((id) => (r.doc.nodes[id] as TextNode).role === "headline" && r.doc.nodes[id].type === "text")!;
+  let hit = 0;
+  for (const [dx, dy] of [[-115, 77], [-60, 140], [0, 120], [40, 200]]) {
+    const moved = moveNodes(r.doc, SAMPLE_KIT, [head], dx, dy);
+    const { layout, owners } = flattenFrame(moved, SAMPLE_KIT, r.id);
+    if (!textOverlaps(layout, owners).length) continue; // this drag did not reach the other text
+    hit++;
+    const clear = checkFrame(moved, SAMPLE_KIT, r.id).checks.find((c) => c.name === "Clear space")!;
+    assert.equal(clear.pass, false, `drag ${dx},${dy}`);
+    assert.match(clear.detail, /overlap/);
+    const fixed = autoFixFrame(moved, SAMPLE_KIT, r.id);
+    const after = flattenFrame(fixed, SAMPLE_KIT, r.id);
+    assert.equal(textOverlaps(after.layout, after.owners).length, 0, `still overlapping after drag ${dx},${dy}`);
+    assert.equal(checkFrame(fixed, SAMPLE_KIT, r.id).pass, true, `drag ${dx},${dy}`);
+  }
+  assert.ok(hit >= 2, `only ${hit} drags overlapped`);
 });
