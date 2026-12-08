@@ -85,7 +85,7 @@ export function checkFrame(d: Doc, kit: Kit, frameId: string): FrameReport {
   const node = (i: number) => (owners[i] ? d.nodes[owners[i]!] : null);
   const idx = (t: Layer["type"]) => l.layers.map((x, i) => (x.type === t ? i : -1)).filter((i) => i >= 0);
   const texts = idx("text"), logos = idx("logo"), qrs = idx("qr"), images = idx("image");
-  const rectOf = (i: number) => { const x = l.layers[i]; return x.type === "text" ? x.block.box : (x as Extract<Layer, { rect: Rect }>).rect; };
+  const rectOf = (i: number) => { const x = l.layers[i]; return x.type === "text" ? inkBox(x) : (x as Extract<Layer, { rect: Rect }>).rect; };
   const checks: DesignCheck[] = [];
 
   // 1. Logo integrity: the kit file at the kit's own ratio.
@@ -175,11 +175,17 @@ export function checkFrame(d: Doc, kit: Kit, frameId: string): FrameReport {
   return { frame: frameId, checks, pass: passed === checks.length, passed };
 }
 
-/** The box a text's letters really take: its block box less the line spacing above and below. */
+/**
+ * The box a text's letters take, measured as the layout engine measures its plans: from 0.8 × the type size above
+ * the first baseline to 0.2 × below the last. The editing box is a little taller (room for accents and descenders),
+ * so the checks use this one: a plan that passed in the engine passes here, and the line spacing around a text
+ * never counts as the text itself.
+ */
 function inkBox(x: Extract<Layer, { type: "text" }>): Rect {
-  const s = x.block.size, b = x.block.box;
-  const top = s * 0.12, bottom = s * 0.18;
-  return { x: b.x, y: b.y + top, w: b.w, h: Math.max(1, b.h - top - bottom) };
+  const s = x.block.size, b = x.block.box, ls = x.block.lines;
+  if (!ls.length) return b;
+  const top = ls[0].y - s * 0.8, bottom = ls[ls.length - 1].y + s * 0.2;
+  return { x: b.x, y: top, w: b.w, h: Math.max(1, bottom - top) };
 }
 
 /** Pairs of text layers (owner ids) whose letters overlap: one text written over another. */

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { adaptFrame, adaptToAll, layoutToFrame, planFrame } from "../src/lib/design/adapt.ts";
+import { adaptFrame, adaptToAll, layoutToFrame, planFrame, X_FORMATS } from "../src/lib/design/adapt.ts";
+import { kitChoices } from "../src/lib/design/kits.ts";
 import { autoFixFrame, checkFrame, textOverlaps } from "../src/lib/design/checks.ts";
 import { designFile, parseDesign } from "../src/lib/design/file.ts";
 import { flattenFrame } from "../src/lib/design/flatten.ts";
@@ -351,4 +352,18 @@ test("a headline dragged onto the supporting line fails Clear space; Auto-fix pu
     assert.equal(checkFrame(fixed, SAMPLE_KIT, r.id).pass, true, `drag ${dx},${dy}`);
   }
   assert.ok(hit >= 2, `only ${hit} drags overlapped`);
+});
+
+test("a planned frame passes all six checks the moment it lands, in every kit, X format, variant and seed", () => {
+  // The editor measures text the way the layout engine does, so text the engine set at the safe-area edge passes.
+  const kits = [SAMPLE_KIT, ...kitChoices(null).map((c) => c.kit)];
+  const failing: string[] = [];
+  for (const k of kits) for (const s of ["Big sale today", "One brand. Every visual.", "We just shipped dark mode for everyone"])
+    for (const f of X_FORMATS) for (const variant of [null, "stack", "center", "panel"]) for (const seed of [1, 2]) {
+      const r = planFrame(emptyDoc(), k, s, f, { variant, seed, at: { x: 0, y: 0 } });
+      if (!r) continue;
+      const rep = checkFrame(r.doc, k, r.id);
+      if (!rep.pass) failing.push(`${k.name} | ${s} | ${f} ${variant} ${seed}: ${rep.checks.filter((c) => !c.pass).map((c) => c.detail).join("; ")}`);
+    }
+  assert.deepEqual(failing.slice(0, 5), []);
 });
