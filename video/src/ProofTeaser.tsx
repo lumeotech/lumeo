@@ -8,7 +8,7 @@ import { Floor } from "./Teaser";
 import { EndCard } from "./LaunchKit";
 
 /**
- * "In the works: proof links and an open playground", for X, 15 s at 30 fps, 16:9. A build-in-public teaser for the
+ * "In the works: proof links and an open playground", for X, 13 s at 30 fps, 16:9. A build-in-public teaser for the
  * tech update being built now (brief: update-13-plan.md). 3D in three.js (@remotion/three): lit rounded blocks, a
  * glowing ring, a prism, a chain of blocks that lights up. Type and cards stay HTML so they are sharp. Nothing is shown
  * as live: no app screen is drawn, the visuals are abstract, and the video says "in the works, not live yet".
@@ -19,8 +19,8 @@ import { EndCard } from "./LaunchKit";
  */
 
 export const PROOF_TEASER_FPS = 30;
-export const PROOF_TEASER_FRAMES = 450;
-const S = { open: [0, 124], play: [110, 150], proof: [246, 140], end: [372, 78] } as const;
+export const PROOF_TEASER_FRAMES = 400;
+const S = { open: [0, 72], play: [60, 150], proof: [196, 140], end: [322, 78] } as const;
 const GRAD = "linear-gradient(90deg,#FFB02E,#FF6B35 40%,#E0338A 75%,#8B3FE0)";
 const P3: React.CSSProperties = { transformStyle: "preserve-3d" };
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
@@ -140,11 +140,10 @@ const Open: React.FC = () => {
       <AbsoluteFill style={{ perspective: 1500 }}>
         <div style={{ ...P3, position: "absolute", left: "50%", top: "50%", transform: `translate(-50%,-50%) rotateX(${interpolate(frame, [0, len], [9, 3])}deg) rotateY(${yaw * 0.7}deg) scale(${1 + 0.6 * out})`, display: "flex", flexDirection: "column", alignItems: "center", gap: 34 }}>
           <div style={{ transform: "translateZ(40px)" }}><Kicker /></div>
-          <Extruded size={118}>Anyone can edit a number</Extruded>
-          <Extruded size={118}>on a graphic.</Extruded>
-          <div style={{ ...P3, display: "flex", gap: 30, marginTop: 14, transform: "translateZ(60px)" }}>
-            <Extruded size={118}>Soon, anyone can</Extruded>
-            <Extruded size={118} gradient>check it.</Extruded>
+          <Extruded size={170}>Graphics can lie.</Extruded>
+          <div style={{ ...P3, display: "flex", gap: 36, transform: "translateZ(60px)" }}>
+            <Extruded size={170}>The chain</Extruded>
+            <Extruded size={170} gradient>can't.</Extruded>
           </div>
         </div>
       </AbsoluteFill>
