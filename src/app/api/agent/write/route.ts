@@ -2,8 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { AGENT_CHAIN, acceptAgentWrites, briefFor, cleanSymbol, isTxHash, txUrl } from "@/lib/agent";
 import { AiError, agentWrite, aiConfigured } from "@/lib/ai";
 import { formatById } from "@/lib/formats";
+import { proofUrl } from "@/lib/proof";
 import { allow, clientIp } from "@/lib/rate";
-import { eventsInTx } from "@/server/agent/chain";
+import { proofFor } from "@/server/agent/proof";
 
 /**
  * POST /api/agent/write {tx, id, format} → up to three AI-written options for one queued draft (Agent v1).
@@ -27,7 +28,7 @@ export async function POST(req: NextRequest) {
   if (!format || !format.text) return json({ error: "Pick a format with text." }, 400);
 
   let events;
-  try { events = await eventsInTx(b.tx); } catch { return json({ error: "Could not read Robinhood Chain right now. Try again in a minute." }, 502); }
+  try { events = (await proofFor(b.tx)).proof.events; } catch { return json({ error: "Could not read Robinhood Chain right now. Try again in a minute." }, 502); }
   const e = events.find((x) => x.id.toLowerCase() === String(b.id ?? "").toLowerCase()) ?? (b.id === undefined ? events[0] : undefined);
   if (!e) return json({ error: "That event is not in this transaction." }, 404);
 
@@ -36,7 +37,7 @@ export async function POST(req: NextRequest) {
     const out = await agentWrite({ kind: e.kind, figure, symbol: cleanSymbol(e.token.symbol), tokenName: e.token.name.slice(0, 40), chain: AGENT_CHAIN.name }, format);
     const options = acceptAgentWrites(e, format.maxChars, out.options);
     if (!options.length) return json({ error: "No AI option kept the exact figure and fit this format. Use the agent's own sentence." }, 422);
-    return json({ figure, exact: e.exact, link: txUrl(e.tx), options });
+    return json({ figure, exact: e.exact, link: txUrl(e.tx), proof: proofUrl(e.tx), options });
   } catch (err) {
     if (err instanceof AiError) return json({ error: err.message }, err.status);
     return json({ error: "The AI service is unavailable right now." }, 502);

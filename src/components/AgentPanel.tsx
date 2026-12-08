@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AGENT_CHAIN, isAddress, isTxHash, mergeQueue, txUrl, writeSentence, type AgentWrite, type Draft, type TokenInfo } from "@/lib/agent";
+import { sourceOf, withProofLink, type ChainSource } from "@/lib/proof";
 import { cn } from "@/lib/utils";
 
 /**
@@ -39,7 +40,9 @@ async function ask(body: unknown) {
 
 type Writes = { busy: boolean; options: AgentWrite[]; link: string | null; error: string | null };
 
-export default function AgentPanel({ onUse, format, ai }: { onUse: (text: string) => void; format: { id: string; name: string }; ai: boolean }) {
+export default function AgentPanel({ onUse: use, format, ai }: { onUse: (text: string, source: ChainSource) => void; format: { id: string; name: string }; ai: boolean }) {
+  /** Every sentence the agent hands to the studio carries its chain source, for the proof line and the receipt. */
+  const onUse = (text: string, d: Draft) => use(text, sourceOf(d));
   const [writes, setWrites] = useState<Record<string, Writes>>({});
   const [s, setS] = useState<Saved>(EMPTY);
   const [tx, setTx] = useState("");
@@ -126,12 +129,10 @@ export default function AgentPanel({ onUse, format, ai }: { onUse: (text: string
     }
   }
 
-  async function copyPost(o: AgentWrite, link: string | null) {
+  async function copyPost(o: AgentWrite, tx: string) {
     try {
-      await navigator.clipboard.writeText(link ? `${o.post}
-
-${link}` : o.post);
-      toast.success("Post text copied", { description: "With the explorer link. Nothing was posted: you post it yourself." });
+      await navigator.clipboard.writeText(withProofLink(o.post, tx));
+      toast.success("Post text copied", { description: "It ends with the proof link. Nothing was posted: you post it yourself." });
     } catch {
       toast.error("Could not copy. Select the text and copy it by hand.");
     }
@@ -193,13 +194,13 @@ ${link}` : o.post);
             <p className="font-mono text-[10px] break-all text-muted-foreground" title="The exact amount on-chain; the visual shows it cut to two decimals, never rounded up">exact: {d.exact} {d.token.symbol}</p>
             {d.status === "waiting" ? (
               <div className="flex gap-1.5 pt-0.5">
-                <Button className="h-8 flex-1 rounded-full text-xs" onClick={() => { setStatus(d.id, "approved"); onUse(d.text); toast.success("Draft approved", { description: "It is in the studio now. Check it, then download." }); }}><LuCheck />Approve and use</Button>
+                <Button className="h-8 flex-1 rounded-full text-xs" onClick={() => { setStatus(d.id, "approved"); onUse(d.text, d); toast.success("Draft approved", { description: "It is in the studio now. Check it, then download." }); }}><LuCheck />Approve and use</Button>
                 <Button variant="secondary" className="h-8 rounded-full bg-white/[0.06] px-3 text-xs ring-1 ring-white/10" onClick={() => setStatus(d.id, "dismissed")} aria-label="Dismiss this draft"><LuX /></Button>
               </div>
             ) : (
-              <p className="flex items-center gap-1 text-[11px] text-emerald-300"><LuCheck className="size-3" />Approved · <button type="button" className="underline underline-offset-2" onClick={() => onUse(d.text)}>use again</button></p>
+              <p className="flex items-center gap-1 text-[11px] text-emerald-300"><LuCheck className="size-3" />Approved · <button type="button" className="underline underline-offset-2" onClick={() => onUse(d.text, d)}>use again</button></p>
             )}
-            {d.status === "waiting" && ai && <Options d={d} w={writes[d.id]} format={format.name} onWrite={() => void write(d)} onPick={(o) => { const t = writeSentence(o); setS((x) => ({ ...x, drafts: x.drafts.map((y) => (y.id === d.id ? { ...y, status: "approved", text: t } : y)) })); onUse(t); toast.success("Draft approved", { description: "It is in the studio now. Check it, then download." }); }} onCopy={(o) => void copyPost(o, writes[d.id]?.link ?? txUrl(d.tx))} />}
+            {d.status === "waiting" && ai && <Options d={d} w={writes[d.id]} format={format.name} onWrite={() => void write(d)} onPick={(o) => { const t = writeSentence(o); setS((x) => ({ ...x, drafts: x.drafts.map((y) => (y.id === d.id ? { ...y, status: "approved", text: t } : y)) })); onUse(t, d); toast.success("Draft approved", { description: "It is in the studio now. Check it, then download." }); }} onCopy={(o) => void copyPost(o, d.tx)} />}
           </div>
         ))}
       </div>

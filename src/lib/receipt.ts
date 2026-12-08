@@ -1,9 +1,11 @@
 /**
  * Render receipts. Every file the studio exports gets a receipt: the SHA-256 of its exact bytes, the layout it came
  * from and the six checks it passed, the kit's colors (never the logo, only a hash of it) and where the background
- * came from. Anyone can check a receipt against the file with a stock tool (sha256sum, shasum -a 256, Get-FileHash);
+ * came from, and, when the figure was read from a transaction, that transaction (source). Anyone can check a receipt against the file with a stock tool (sha256sum, shasum -a 256, Get-FileHash);
  * if one byte of the file changes, the hash no longer matches. Made in the browser; nothing is sent anywhere.
  */
+
+import type { ChainSource } from "./proof.ts";
 
 export const RECEIPT_VERSION = 1;
 
@@ -18,6 +20,8 @@ export type Receipt = {
   checks: { name: string; pass: boolean }[];
   kit: { name: string; colors: string[]; logoSha256: string | null };
   background: { source: "drawn"; style: string; seed: number } | { source: "gpu"; job: string | null; sha256: string | null };
+  /** Present when the words came from a chain event: chain id 4663, the tx, its block, the token and the exact amount. */
+  source?: ChainSource;
   created: string;
 };
 
@@ -37,6 +41,7 @@ export type ReceiptInput = {
   layout: { id: string; variant: string; format: string; width: number; height: number; checks: { name: string; pass: boolean }[] };
   kit: { name: string; colors: string[]; logoSrc: string | null };
   background: Receipt["background"];
+  source?: ChainSource | null;
   now?: Date;
 };
 
@@ -52,6 +57,7 @@ export async function makeReceipt(i: ReceiptInput): Promise<Receipt> {
     checks: i.layout.checks.map((c) => ({ name: c.name, pass: c.pass })),
     kit: { name: i.kit.name, colors: i.kit.colors.map((c) => c.toUpperCase()), logoSha256: i.kit.logoSrc ? await sha256Hex(i.kit.logoSrc) : null },
     background: i.background,
+    ...(i.source ? { source: i.source } : {}),
     created: (i.now ?? new Date()).toISOString(),
   };
 }

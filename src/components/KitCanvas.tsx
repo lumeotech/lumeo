@@ -27,7 +27,7 @@ const ROLE_LABEL: Record<string, string> = { ground: "Ground", accent: "Accent",
 function layerRows(l: Layout) {
   const rows: { icon: typeof LuType; name: string }[] = [];
   for (const x of [...l.layers].reverse()) {
-    if (x.type === "text") rows.push({ icon: LuType, name: x.block.role === "headline" ? "Headline" : "Supporting line" });
+    if (x.type === "text") rows.push({ icon: LuType, name: x.block.role === "headline" ? "Headline" : x.block.role === "proof" ? "Proof line" : "Supporting line" });
     else if (x.type === "logo") rows.push({ icon: LuSquare, name: "Logo (kit file)" });
     else if (x.type === "gradient") rows.push({ icon: LuLayers, name: "Scrim" });
     else if (x.type === "fill" && x.rect.w > 20 && x.rect.h > 20) rows.push({ icon: LuLayers, name: "Kit panel" });

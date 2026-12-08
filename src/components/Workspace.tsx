@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import {
   LuAlignCenterHorizontal, LuAlignCenterVertical, LuAlignEndHorizontal, LuAlignEndVertical, LuAlignStartHorizontal, LuAlignStartVertical,
   LuArrowLeft, LuCheck, LuCircle, LuCopy, LuDownload, LuEye, LuEyeOff, LuImage, LuLoaderCircle, LuLock, LuMousePointer2, LuRedo2,
-  LuAlignCenter, LuAlignLeft, LuClipboardCopy, LuCommand, LuFrame, LuKeyboard, LuMinus, LuPlus, LuScanSearch, LuSendHorizontal, LuSparkles, LuSquare, LuText, LuTrash2, LuType, LuUndo2, LuWandSparkles, LuX,
+  LuAlignCenter, LuAlignLeft, LuClipboardCopy, LuCommand, LuFrame, LuKeyboard, LuLink, LuMinus, LuPlus, LuScanSearch, LuSendHorizontal, LuSparkles, LuSquare, LuText, LuTrash2, LuType, LuUndo2, LuWandSparkles, LuX,
 } from "react-icons/lu";
 import { Button } from "@/components/ui/button";
 import type { Suggestion } from "@/lib/ai-guard";
@@ -33,8 +33,8 @@ type Drag =
   | { mode: "draw"; shape: "rect" | "circle"; start: { x: number; y: number }; base: Layout };
 type AssistAnswer = { reply: string; score: number | null; suggestions: Suggestion[] };
 
-const LABEL: Record<EditableKind, string> = { logo: "Logo", headline: "Headline", support: "Supporting line", shape: "Shape" };
-const ICON: Record<EditableKind, typeof LuType> = { logo: LuImage, headline: LuType, support: LuText, shape: LuSquare };
+const LABEL: Record<EditableKind, string> = { logo: "Logo", headline: "Headline", support: "Supporting line", proof: "Proof line", shape: "Shape" };
+const ICON: Record<EditableKind, typeof LuType> = { logo: LuImage, headline: LuType, support: LuText, proof: LuLink, shape: LuSquare };
 const QUICK = ["More breathing room", "Make the headline bolder", "Shorter headline", "Center everything"];
 
 function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
@@ -419,7 +419,7 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
             <div className="-mx-2 space-y-0.5">
               {[...items].reverse().map((it) => {
                 const Icon = ICON[it.kind];
-                const canHide = it.kind === "support" || it.kind === "shape";
+                const canHide = it.kind === "support" || it.kind === "proof" || it.kind === "shape";
                 return (
                   <div key={it.index} className={cn("group flex items-center gap-2 rounded-md px-2 py-1.5 text-xs", selected === it.index ? "bg-orange-400/15 text-foreground" : "text-muted-foreground hover:bg-white/[0.05] hover:text-foreground", it.hidden && "opacity-50")}>
                     <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => setSelected(it.index)}>

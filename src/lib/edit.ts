@@ -11,7 +11,7 @@ import type { Parsed } from "./parse.ts";
  * layout, so an edit can never be exported if it breaks the kit's rules.
  */
 
-export type EditableKind = "logo" | "headline" | "support" | "shape";
+export type EditableKind = "logo" | "headline" | "support" | "proof" | "shape";
 export type Editable = { index: number; kind: EditableKind; rect: Rect; hidden: boolean };
 
 const inside = (a: Rect, b: Rect) => a.x >= b.x - 0.5 && a.y >= b.y - 0.5 && a.x + a.w <= b.x + b.w + 0.5 && a.y + a.h <= b.y + b.h + 0.5;
@@ -87,7 +87,7 @@ export function placeLayer(l: Layout, index: number, x: number, y: number): Layo
 }
 
 export function setHidden(l: Layout, index: number, hidden: boolean): Layout {
-  return set(l, index, (x) => ((x.type === "text" && x.block.role === "support") || (x.type === "fill" && x.user) ? { ...x, hidden } : x));
+  return set(l, index, (x) => ((x.type === "text" && (x.block.role === "support" || x.block.role === "proof")) || (x.type === "fill" && x.user) ? { ...x, hidden } : x));
 }
 
 /** Text and shape colors come from the kit only. */

@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { draftFor, isAddress, isTxHash, type ChainEvent } from "@/lib/agent";
 import { allow, clientIp } from "@/lib/rate";
-import { MAX_SCAN, eventsInRange, eventsInTx, headBlock, tokenInfo } from "@/server/agent/chain";
+import { MAX_SCAN, eventsInRange, headBlock, tokenInfo } from "@/server/agent/chain";
+import { proofFor } from "@/server/agent/proof";
 
 /**
  * POST /api/agent/events — the agent's trigger, read-only. Turns on-chain burns and mints into drafts for the studio's
@@ -25,7 +26,7 @@ export async function POST(req: NextRequest) {
   try {
     if (b.tx !== undefined) {
       if (!isTxHash(b.tx)) return json({ error: "tx: a transaction hash, 0x and 64 hex characters" }, 400);
-      return json({ drafts: drafts(await eventsInTx(b.tx, token)) });
+      return json({ drafts: drafts((await proofFor(b.tx, token)).proof.events) });
     }
     if (!token) return json({ error: "send a tx hash, or a token address to watch" }, 400);
     const info = await tokenInfo(token);

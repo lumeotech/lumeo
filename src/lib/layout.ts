@@ -16,7 +16,8 @@ import type { Parsed } from "./parse.ts";
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Line = { text: string; x: number; y: number };
 export type TextBlock = {
-  role: "headline" | "support";
+  /** proof: the small "Checked on Robinhood Chain" line under visuals made from a transaction. */
+  role: "headline" | "support" | "proof";
   font: FontKey;
   weight: number;
   size: number;
@@ -121,9 +122,27 @@ const SCRIM_ALPHA = 0.86;
 
 type TextPlan = { blocks: TextBlock[]; box: Rect };
 
-/** Headline (and supporting line, when it fits) laid out in `area`, aligned to its bottom or middle. */
-function planText(p: Parsed, area: Rect, color: string, anchor: "start" | "middle", valign: "bottom" | "middle", f: Format, kit: Kit): TextPlan | null {
+/** The proof line's size: small, from the format's shorter side, shrunk (never below about 2% of the shorter side) until it fits. */
+function proofFit(text: string, w: number, f: Format, font: FontKey): number | null {
+  const short = Math.min(f.width, f.height);
+  for (let size = Math.max(14, short * 0.034); size >= Math.max(11, short * 0.022); size -= 1) {
+    if (measure(text, size, font, 0) <= w) return Math.floor(size);
+  }
+  return null;
+}
+
+/**
+ * Headline (and supporting line, when it fits) laid out in `area`, aligned to its bottom or middle. With `proof`, a
+ * one-line proof link goes last, inside the same text box, so the scrim, the safe area and the contrast check cover it.
+ */
+function planText(p: Parsed, area: Rect, color: string, anchor: "start" | "middle", valign: "bottom" | "middle", f: Format, kit: Kit, proof: string | null = null): TextPlan | null {
   const wide = f.width / f.height > 1.5;
+  // The full line first; where it is too wide, the short form ("Proof: lumeo.technology/p/…").
+  const proofText = proof ? [proof, proof.replace(/^Checked on [^:]+: /, "Proof: ")].find((t) => proofFit(t, area.w, f, kit.type.text) !== null) ?? null : null;
+  const pSize = proofText ? proofFit(proofText, area.w, f, kit.type.text) : null;
+  const proofRoom = pSize ? pSize * 1.3 + pSize * 1.1 : 0;
+  area = { ...area, h: area.h - proofRoom };
+  if (area.h <= 0) return null;
   const head = fit(p.headline, area, {
     start: f.height * (wide ? 0.22 : 0.12), min: f.height * (wide ? 0.07 : 0.045), maxLines: wide ? 2 : 4, lh: 1.0, font: kit.type.display, ls: -0.02,
   });
@@ -136,8 +155,9 @@ function planText(p: Parsed, area: Rect, color: string, anchor: "start" | "middl
     support = room.h > 0 ? fit(p.support, room, { start: sSize, min: f.height * 0.03, maxLines: 2, lh: 1.3, font: kit.type.text, ls: 0 }) : null;
   }
   const gap = support ? support.size * 0.6 : 0;
-  const total = headH + (support ? gap + support.lines.length * support.size * 1.3 : 0);
-  const top = valign === "bottom" ? area.y + area.h - total : area.y + (area.h - total) / 2;
+  const textH = headH + (support ? gap + support.lines.length * support.size * 1.3 : 0);
+  const total = textH + proofRoom;
+  const top = valign === "bottom" ? area.y + area.h + proofRoom - total : area.y + (area.h + proofRoom - total) / 2;
   const x = anchor === "middle" ? area.x + area.w / 2 : area.x;
   const width = (lines: string[], size: number, font: FontKey, ls: number) => Math.max(...lines.map((l) => measure(l, size, font, ls)));
   const boxOf = (y: number, h: number, w: number): Rect => ({ x: anchor === "middle" ? x - w / 2 : x, y, w, h });
@@ -155,6 +175,13 @@ function planText(p: Parsed, area: Rect, color: string, anchor: "start" | "middl
       role: "support", font: kit.type.text, weight: 500, size: support.size, letterSpacing: 0, color, anchor,
       lines: support.lines.map((t, i) => ({ text: t, x, y: sTop + support!.size * 1.3 * i + support!.size * 0.95 })),
       box: boxOf(sTop, support.lines.length * support.size * 1.3, sw),
+    });
+  }
+  if (proofText && pSize) {
+    const pTop = top + textH + pSize * 1.1;
+    blocks.push({
+      role: "proof", font: kit.type.text, weight: 500, size: pSize, letterSpacing: 0, color, anchor,
+      lines: [{ text: proofText, x, y: pTop + pSize * 0.95 }], box: boxOf(pTop, pSize * 1.3, measure(proofText, pSize, kit.type.text, 0)),
     });
   }
   return { blocks, box: union(blocks.map((b) => b.box)) };
@@ -206,7 +233,7 @@ function scrimFor(text: string, ground: string, min: number) {
   return { alpha: 1, ratio: contrast(text, ground), how: "on an opaque kit-ground scrim (a soft one was not enough)" };
 }
 
-function planVariant(variant: Exclude<Variant, "mark">, kit: Kit, f: Format, p: Parsed, seed: number): Layout | null {
+function planVariant(variant: Exclude<Variant, "mark">, kit: Kit, f: Format, p: Parsed, seed: number, proof: string | null): Layout | null {
   const W = f.width, H = f.height;
   const safe: Rect = { x: W * f.safe.left, y: H * f.safe.top, w: W * (1 - f.safe.left - f.safe.right), h: H * (1 - f.safe.top - f.safe.bottom) };
   const { text: textColor, ground } = textPair(kit);
@@ -239,7 +266,7 @@ function planVariant(variant: Exclude<Variant, "mark">, kit: Kit, f: Format, p: 
       area = { x: pSafe.x, y: top + pSafe.h * shrink, w: pSafe.w, h: pSafe.y + pSafe.h - top - pSafe.h * shrink };
     }
     const clear = inset(logo, kit.rules.logoClearSpace * logo.h);
-    const text = area.h > 0 ? planText(p, area, textColor, anchor, valign, f, kit) : null;
+    const text = area.h > 0 ? planText(p, area, textColor, anchor, valign, f, kit, proof) : null;
     if (!text) return null;
 
     const out: Layer[] = [{ type: "background" }];
@@ -302,13 +329,16 @@ function planMark(kit: Kit, f: Format, groundColor: string, seed: number): Layou
   return finish({ variant: "mark", format: f.id, width: W, height: H, ground: groundColor, usesBackground: false, layers, safe, logoClear: clear, checks }, seed);
 }
 
-/** Several compositions for one request: same kit, same text, different layout. */
-export function planLayouts(kit: Kit, f: Format, p: Parsed | null, seed: number): Layout[] {
+/**
+ * Several compositions for one request: same kit, same text, different layout. `opts.proof` adds the proof line
+ * (for visuals made from a transaction); every check still applies to it.
+ */
+export function planLayouts(kit: Kit, f: Format, p: Parsed | null, seed: number, opts: { proof?: string | null } = {}): Layout[] {
   if (!f.text || !p) {
     const grounds = [...new Set([colorOf(kit, "ground"), colorOf(kit, "text"), colorOf(kit, "accent")].filter(Boolean) as string[])];
     return grounds.slice(0, 3).map((g) => planMark(kit, f, g, seed));
   }
-  return (["stack", "center", "panel"] as const).map((v) => planVariant(v, kit, f, p, seed)).filter((l): l is Layout => l !== null);
+  return (["stack", "center", "panel"] as const).map((v) => planVariant(v, kit, f, p, seed, opts.proof ?? null)).filter((l): l is Layout => l !== null);
 }
 
 // ---- mock background -------------------------------------------------------------------------------------------

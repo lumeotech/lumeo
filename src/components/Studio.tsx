@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import {
   LuArrowLeft, LuBot, LuCheck, LuClipboardCopy, LuCopy, LuDownload, LuEye, LuEyeOff, LuFileDown, LuFileUp, LuGrid2X2, LuImage, LuLayers, LuLink, LuLoaderCircle, LuPenTool, LuPlus,
-  LuRotateCcw, LuRows3, LuShuffle, LuSparkles, LuSquare, LuTrash2, LuTriangleAlert, LuUpload, LuX,
+  LuRotateCcw, LuRows3, LuShieldCheck, LuShuffle, LuSparkles, LuSquare, LuTrash2, LuTriangleAlert, LuUpload, LuX,
 } from "react-icons/lu";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ import { BG_STYLES, planLayouts, type BgStyle, type Layout } from "@/lib/layout"
 import { dominantColors, suggestKit } from "@/lib/palette-extract";
 import { MAX_TEXT, parseAnnouncement, type Parsed } from "@/lib/parse";
 import { features, rank } from "@/lib/ranker";
+import { proofLine, proofPath, shortTx, type ChainSource } from "@/lib/proof";
 import { makeReceipt, receiptJson, sha256Hex, type Receipt } from "@/lib/receipt";
 import { STARTER_KITS, type StarterKit } from "@/lib/starter-kits";
 import { decodeShare, encodeShare, kitFile, newId, parseKitFile, readStore, type Doc, type Store, type StoredKit } from "@/lib/studio-store";
@@ -203,6 +204,9 @@ export default function Studio() {
   useEffect(() => setVideoOk(canMakeVideo()), []);
   const [batch, setBatch] = useState("Weekend update: v2 is live\nCommunity call this Friday\nNew release: faster exports for every format");
   const [aiOn, setAiOn] = useState(false);
+  /** The words came from a chain event (agent): its source, for the proof line and the receipt. Ends when the text changes. */
+  const [chain, setChain] = useState<{ text: string; source: ChainSource } | null>(null);
+  const [proofOn, setProofOn] = useState(true);
   const [mode, setMode] = useState<"ai" | "write" | "agent">("ai");
   const [idea, setIdea] = useState("");
   const [thinking, setThinking] = useState(false);
@@ -264,10 +268,12 @@ export default function Studio() {
     try { return { value: parseAnnouncement(text), error: null }; } catch (e) { return { value: null, error: (e as Error).message }; }
   }, [text]);
 
+  const fromChain = chain && chain.text === text ? chain.source : null;
+  const proofText = fromChain && proofOn ? proofLine(fromChain.tx) : null;
   const layouts = useMemo(() => {
     if (format.text && !parsed.value) return [];
-    return rank(planLayouts(kit, format, format.text ? parsed.value : null, seed));
-  }, [kit, format, parsed.value, seed]);
+    return rank(planLayouts(kit, format, format.text ? parsed.value : null, seed, { proof: proofText }));
+  }, [kit, format, parsed.value, seed, proofText]);
   const sel = layouts[Math.min(selected, Math.max(0, layouts.length - 1))];
   // Leaving the plan (new kit, format, sentence or variation) ends an edit.
   useEffect(() => { setEditing(false); setEdited(null); }, [sel?.id, view]);
@@ -283,10 +289,10 @@ export default function Studio() {
   const allFormats = useMemo(() => {
     if (view !== "all") return [];
     return FORMATS.map((f) => {
-      const ls = f.text && !parsed.value ? [] : planLayouts(kit, f, f.text ? parsed.value : null, seed);
+      const ls = f.text && !parsed.value ? [] : planLayouts(kit, f, f.text ? parsed.value : null, seed, { proof: proofText });
       return { f, layout: rank(ls)[0] ?? null };
     });
-  }, [view, kit, parsed.value, seed]);
+  }, [view, kit, parsed.value, seed, proofText]);
   const batchItems = useMemo(() => (view === "batch" && format.text ? planBatch(batch, kit, format, seed) : []), [view, batch, kit, format, seed]);
 
   const bg = useMemo(() => ({ imageUrl: jobState?.imageUrl ?? null, palette: paletteOf(kit), seed, style }), [jobState, kit, seed, style]);
@@ -455,7 +461,7 @@ export default function Studio() {
       try { h = await sha256Hex(await (await fetch(b.imageUrl)).blob()); } catch { /* the hash stays empty */ }
       background = { source: "gpu", job: jobIdRef.current, sha256: h };
     }
-    return makeReceipt({ file, blob, layout: l, kit: { name: k.name, colors: paletteOf(kit), logoSrc: kit.logo.src || null }, background });
+    return makeReceipt({ file, blob, layout: l, kit: { name: k.name, colors: paletteOf(kit), logoSrc: kit.logo.src || null }, background, source: fromChain });
   }
 
   async function downloadOne(l: Layout, name = l.id) {
@@ -783,7 +789,7 @@ export default function Studio() {
                   </button>
                 ))}
               </div>
-              {mode === "agent" && <AgentPanel onUse={(t) => setDoc({ text: t })} format={format} ai={aiOn} />}
+              {mode === "agent" && <AgentPanel onUse={(t, source) => { setChain({ text: t, source }); setDoc({ text: t }); }} format={format} ai={aiOn} />}
               {aiOn && mode === "ai" && (
                 <div className="space-y-2.5">
                   <Textarea value={idea} maxLength={600} onChange={(e) => setIdea(e.target.value)} aria-label="Describe your announcement for the AI" placeholder="Tell the AI what you're announcing, in your own words. Numbers are kept exactly." className="min-h-24 border-0 bg-white/[0.05] shadow-none ring-1 ring-white/10 focus-visible:ring-orange-400/50" />
@@ -820,6 +826,13 @@ export default function Studio() {
                   Headline “{parsed.value.headline}”{parsed.value.support ? ` · support “${parsed.value.support}”` : ""}{parsed.value.figures.length ? ` · numbers kept exactly: ${parsed.value.figures.join(", ")}` : ""}
                   {!parsed.value.support && <span className="block text-white/35">Tip: add “: more detail” after the headline for a supporting line.</span>}
                 </p>
+              )}
+              {fromChain && format.text && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-emerald-400/[0.05] px-3 py-2 text-[11px] ring-1 ring-emerald-400/20">
+                  <span className="flex items-center gap-1 text-emerald-300"><LuShieldCheck className="size-3.5" />From tx {shortTx(fromChain.tx)}</span>
+                  <label className="flex items-center gap-1.5 text-muted-foreground"><input type="checkbox" checked={proofOn} onChange={(e) => setProofOn(e.target.checked)} className="accent-orange-400" />Proof line on the image</label>
+                  <a href={proofPath(fromChain.tx)} target="_blank" rel="noreferrer" className="text-muted-foreground underline underline-offset-2 hover:text-foreground">Proof page</a>
+                </div>
               )}
               {tooLong && <p className="text-[11px] text-amber-300">The headline is {headLen - format.maxChars} characters over this format&apos;s limit.</p>}
               {!format.text && <p className="text-[11px] text-muted-foreground">The logo mark has no text: it is your logo on a solid kit color.</p>}

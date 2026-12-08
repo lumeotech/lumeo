@@ -23,6 +23,16 @@ Code: [src/lib/agent.ts](../src/lib/agent.ts), [src/server/agent/chain.ts](../sr
 
 Code: [api/agent/write](../src/app/api/agent/write/route.ts), [src/lib/api/v1.ts](../src/lib/api/v1.ts) (`txRequest`).
 
+## Proof links (update 13)
+
+- **Proof line.** A visual whose words came from a transaction (agent drafts, /try, API v1 `tx`) prints "Checked on Robinhood Chain: lumeo.technology/p/0x8181…bd13" (or "Proof: …" where the full line does not fit) as the last line of the text block, so the scrim, safe area and contrast checks cover it. Copied post texts end with the full link.
+- **/p/<tx>.** Reads the transaction again and shows the figure the image must read, the exact amount, token, block and time; "Check a file" compares an original file and its receipt with the chain.
+- **/try.** Any transaction, the five ready-made kits, PNG or SVG with a receipt. No account, wallet or access code.
+- **Receipts** carry `source {chain, tx, block, token, exact}` when the words came from the chain.
+- **Reads.** One transaction is cached in memory and in the Cloudflare Cache API (a mined transaction never changes); a miss costs three to five RPC reads (receipt, block time, the token's decimals, symbol and name the first time), retried with backoff; `CHAIN_RPC_URL` or `AGENT_RPC_URL` go first when set.
+
+Code: [src/lib/proof.ts](../src/lib/proof.ts), [src/lib/tx-cache.ts](../src/lib/tx-cache.ts), [src/server/agent/proof.ts](../src/server/agent/proof.ts), [/p/[tx]](../src/app/p/[tx]/page.tsx), [/try](../src/components/proof/Playground.tsx).
+
 ## Today: the loop already exists
 
 Every Lumeo job already runs the loop an agent needs: plan, do the work on a GPU node, check the result, and plan again or drop it when a check fails.

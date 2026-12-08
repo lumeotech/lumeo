@@ -1,6 +1,7 @@
 import "server-only";
 import { createPublicClient, decodeEventLog, defineChain, fallback, http, parseAbi, parseAbiItem, type Address, type Hex } from "viem";
 import { AGENT_CHAIN, exactUnits, kindOf, type ChainEvent, type TokenInfo } from "@/lib/agent";
+import { isFinal } from "@/lib/tx-cache";
 
 /**
  * Read-only Robinhood Chain access for the agent: token details, the burn and mint Transfers of one transaction, and
@@ -59,7 +60,10 @@ async function toEvents(logs: RawLog[], only?: string): Promise<ChainEvent[]> {
     const kind = kindOf(args.from, args.to);
     if (!kind || args.value <= 0n) continue;
     let token: TokenInfo;
-    try { token = await tokenInfo(l.address); } catch { continue; } // not an ERC-20 we can read
+    try { token = await tokenInfo(l.address); } catch (e) {
+      if (isFinal(e)) continue; // not an ERC-20 we can read
+      throw e; // a busy or slow RPC: fail the read rather than return (and cache) a partial answer
+    }
     out.push({
       id: `${l.transactionHash}:${l.logIndex}`, kind, token, tx: String(l.transactionHash), block: Number(l.blockNumber), logIndex: Number(l.logIndex),
       from: args.from, to: args.to, raw: args.value.toString(), exact: exactUnits(args.value, token.decimals),
@@ -76,6 +80,16 @@ export async function eventsInTx(tx: string, token?: string): Promise<ChainEvent
 }
 
 export const headBlock = () => client().getBlockNumber();
+
+/** One transaction's burns and mints with its block and the block's time (unix seconds). Three to five reads. */
+export async function txWithTime(tx: string): Promise<{ events: ChainEvent[]; block: number; time: number | null; ok: boolean }> {
+  const c = client();
+  const r = await c.getTransactionReceipt({ hash: tx as Hex });
+  const block = Number(r.blockNumber);
+  const time = await c.getBlock({ blockNumber: r.blockNumber }).then((b) => Number(b.timestamp)).catch(() => null);
+  if (r.status !== "success") return { events: [], block, time, ok: false };
+  return { events: await toEvents(r.logs as RawLog[]), block, time, ok: true };
+}
 
 /** The burns and mints of `token` from `from` to `to` (inclusive), scanned in LOG_STEP steps. */
 export async function eventsInRange(token: string, from: bigint, to: bigint): Promise<ChainEvent[]> {

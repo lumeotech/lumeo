@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LuSparkles, LuBookOpen, LuArrowRight, LuClapperboard, LuLayoutGrid, LuPlay, LuScanEye, LuWandSparkles, LuWorkflow } from "react-icons/lu";
+import { LuSparkles, LuBookOpen, LuArrowRight, LuClapperboard, LuLayoutGrid, LuPlay, LuScanEye, LuShieldCheck, LuWandSparkles, LuWorkflow } from "react-icons/lu";
 import ComputeStack from "@/components/ComputeStack";
 import ContractAddress from "@/components/ContractAddress";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
@@ -23,6 +23,7 @@ export default function Home() {
           { href: "#trailer", label: "Trailer", icon: LuClapperboard },
           { href: "#how", label: "How it works", icon: LuWorkflow },
           { href: "#formats", label: "Formats", icon: LuLayoutGrid },
+          { href: "/try", label: "Try a transaction", icon: LuShieldCheck },
           { href: "/docs", label: "Docs", icon: LuBookOpen },
         ]}
         cta={{ href: "/studio", label: "Try the studio", icon: LuWandSparkles }}
@@ -51,6 +52,9 @@ export default function Home() {
           </Button>
           <Button size="lg" variant="secondary" className="h-11 rounded-full bg-card px-6 shadow-sm ring-1 ring-white/10 hover:bg-white/[0.08]" asChild>
             <a href="#trailer"><LuPlay className="fill-current" />Watch the trailer</a>
+          </Button>
+          <Button size="lg" variant="ghost" className="h-11 rounded-full px-5 text-muted-foreground hover:text-foreground" asChild>
+            <Link href="/try"><LuShieldCheck />Try any transaction, no wallet</Link>
           </Button>
         </Enter>
         <Enter delay={0.32} className="mt-6 flex justify-center"><ContractAddress variant="hero" /></Enter>

@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { draftFor, txUrl } from "@/lib/agent";
+import { draftFor, txUrl, type ChainEvent } from "@/lib/agent";
+import { proofLine, proofUrl } from "@/lib/proof";
 import { API_VERSION, ApiError, bestSvg, keyAllowed, parseRequest, planRequest, txRequest, wantsSvg, type TxEvent } from "@/lib/api/v1";
 import { allow, clientIp } from "@/lib/rate";
-import { eventsInTx } from "@/server/agent/chain";
+import { proofError, proofFor } from "@/server/agent/proof";
 
 /**
  * POST /api/v1/layouts — plan on-brand layouts from a kit and one sentence.
@@ -17,19 +18,18 @@ export const maxDuration = 20;
 
 /** Reads the tx and returns the agent's draft for its first burn or mint, or throws an ApiError that says why not. */
 async function fromTx(t: { tx: string; token?: string }): Promise<{ text: string; event: TxEvent }> {
-  let events;
-  try { events = await eventsInTx(t.tx, t.token); } catch (e) {
-    const msg = (e as { shortMessage?: string; message?: string }).shortMessage ?? (e as Error).message ?? "";
-    if (/could not be found|not found/i.test(msg)) throw new ApiError("tx: no such transaction on Robinhood Chain (yet)", 404);
-    throw new ApiError("could not read Robinhood Chain right now; try again in a minute", 502);
+  let events: ChainEvent[];
+  try { events = (await proofFor(t.tx, t.token)).proof.events; } catch (e) {
+    const p = proofError(e);
+    throw new ApiError(p.status === 404 ? "tx: no such transaction on Robinhood Chain (yet)" : "could not read Robinhood Chain right now; try again in a minute", p.status);
   }
   const d = events.map((e) => draftFor(e)).find((x) => x !== null);
   if (!d) throw new ApiError(`tx: no burn or mint${t.token ? " of that token" : ""} in this transaction`, 422);
-  return { text: d.text, event: { kind: d.kind, figure: d.figure, exact: d.exact, token: { address: d.token.address, name: d.token.name, symbol: d.token.symbol }, tx: d.tx, block: d.block, link: txUrl(d.tx) } };
+  return { text: d.text, event: { kind: d.kind, figure: d.figure, exact: d.exact, token: { address: d.token.address, name: d.token.name, symbol: d.token.symbol }, tx: d.tx, block: d.block, link: txUrl(d.tx), proof: proofUrl(d.tx) } };
 }
 
 const MAX_BYTES = 256_000;
-const CORS = { "access-control-allow-origin": "*", "access-control-allow-methods": "POST, GET, OPTIONS", "access-control-allow-headers": "content-type, authorization", "access-control-expose-headers": "x-lumeo-layout, x-lumeo-event, x-ratelimit-limit" };
+const CORS = { "access-control-allow-origin": "*", "access-control-allow-methods": "POST, GET, OPTIONS", "access-control-allow-headers": "content-type, authorization", "access-control-expose-headers": "x-lumeo-layout, x-lumeo-event, x-lumeo-proof, x-ratelimit-limit" };
 const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =>
   NextResponse.json(body, { status, headers: { "cache-control": "no-store", "x-lumeo-api-version": API_VERSION, ...CORS, ...extra } });
 
@@ -61,8 +61,9 @@ export async function POST(req: NextRequest) {
     const t = txRequest(body);
     if (t) parseRequest({ ...(body as object), text: "" }); // the rest of the request is checked before the chain is read
     const drafted = t ? await fromTx(t) : null;
-    const r = parseRequest(drafted ? { ...(body as object), text: drafted.text } : body);
-    const eventHeader: Record<string, string> = drafted ? { "x-lumeo-event": `${drafted.event.kind} ${drafted.event.exact} ${drafted.event.tx}` } : {};
+    const parsedReq = parseRequest(drafted ? { ...(body as object), text: drafted.text } : body);
+    const r = { ...parsedReq, proofText: drafted && parsedReq.proofLine !== false ? proofLine(drafted.event.tx) : null };
+    const eventHeader: Record<string, string> = drafted ? { "x-lumeo-event": `${drafted.event.kind} ${drafted.event.exact} ${drafted.event.tx}`, "x-lumeo-proof": drafted.event.proof } : {};
     if (wantsSvg(req.headers.get("accept"))) {
       const best = bestSvg(r);
       if (!best) return json({ error: "no layout passes every check for this request; ask for JSON to see why" }, 422);

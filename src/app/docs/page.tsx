@@ -212,7 +212,8 @@ export default function Docs() {
                 ["Export", "PNG or JPG, at 1× or 2×, or copied to the clipboard. Only layouts that pass every check can be exported."],
                 ["Short video", "Any passing layout as a 5 or 8 second clip (MP4, 30 fps) with a Rise, Reveal or Zoom intro. Made in the browser, frame by frame; after the intro every frame is the checked layout. Works in every format, for one visual, all formats or a batch."],
                 ["Agent", "Watches one token on Robinhood Chain while the studio is open, or reads one past transaction. Every burn or mint becomes a draft in an approval queue, with the figure copied from the chain (cut to two decimals, never rounded up; the exact amount is shown next to it). With AI on, \"Write it 3 ways\" gives three options, each with a post text for X; the server reads the event from the chain again, and any option that changes the figure, adds another number, or uses emoji or hashtags is dropped. It never posts and never exports by itself: a person approves a draft into the studio, downloads it, and posts the copied text. The queue stays in the browser."],
-                ["Receipts","Every download gets a receipt: the SHA-256 of the file's exact bytes, its layout, the six checks it passed, the kit's colors (the logo only as a hash) and where the background came from. Check a file with sha256sum, shasum -a 256 or Get-FileHash, or with \"Check a file\" in the studio. Every ZIP carries receipts.json."],
+                ["Receipts","Every download gets a receipt: the SHA-256 of the file's exact bytes, its layout, the six checks it passed, the kit's colors (the logo only as a hash) and where the background came from. Check a file with sha256sum, shasum -a 256 or Get-FileHash, or with \"Check a file\" in the studio. Every ZIP carries receipts.json. When the words came from a transaction, the receipt names it: source {chain, tx, block, token, exact}."],
+                ["Proof links", "A visual made from a transaction (agent drafts, /try, API v1 tx) prints a small proof line, \"Checked on Robinhood Chain: lumeo.technology/p/…\", inside the safe area, and every check still applies to it. Copied post texts end with the full link. /p/<tx> reads the transaction from the chain and shows the figure the image must read; it also checks an original file against its receipt. /try does all of this for any transaction, with the ready-made kits, no account or wallet."],
                 ["Share link","Copies a link that reopens the design. The link itself carries colors, typefaces and words; the logo is never included."],
               ]} />
             </Section>
@@ -229,6 +230,7 @@ export default function Docs() {
                 ["text", "One sentence, up to 160 characters. Numbers are kept exactly. Not needed for logo-mark, or with tx."],
                 ["tx", "Optional, instead of text. A Robinhood Chain transaction hash: its first burn or mint becomes the sentence, the figure copied from the chain."],
                 ["token", "Optional, with tx. Only read that token's burns and mints in the transaction."],
+                ["proofLine", "Optional, with tx. false leaves the proof line off the visual (default true)."],
                 ["format", "A format id: GET /api/v1/formats lists them with their sizes."],
                 ["kit", "Optional. A ready-made kit id (midnight, paper, neon, forest, signal; GET /api/v1/formats lists them). Fills colors, fonts and logo; any of those sent too wins."],
                 ["colors", "2 to 4 hex values in role order: ground, accent, text, extra. Not needed with kit."],
@@ -237,7 +239,7 @@ export default function Docs() {
                 ["style", "Optional. glow, mesh, horizon, orbit or calm."],
                 ["include", "Optional. [\"svg\"] (default), [\"plan\"] for the raw layer plan, or both."],
               ]} />
-              <p><strong>From a transaction.</strong> Send <code>tx</code> instead of <code>text</code> and the agent&apos;s rules write the sentence: a burn or mint on Robinhood Chain, its amount cut to two decimals and never rounded up. The JSON answer adds <code>event</code> (kind, figure, exact amount, token, block and explorer link); an SVG answer carries it in <code>x-lumeo-event</code>. A transaction with no burn or mint answers <code>422</code>.</p>
+              <p><strong>From a transaction.</strong> Send <code>tx</code> instead of <code>text</code> and the agent&apos;s rules write the sentence: a burn or mint on Robinhood Chain, its amount cut to two decimals and never rounded up. The JSON answer adds <code>event</code> (kind, figure, exact amount, token, block, explorer link and proof link); an SVG answer carries it in <code>x-lumeo-event</code> and the proof link in <code>x-lumeo-proof</code>. The visual prints a proof line pointing to <code>/p/&lt;tx&gt;</code>; send <code>&quot;proofLine&quot;: false</code> to leave it off. A transaction with no burn or mint answers <code>422</code>.</p>
               <CodeBlock label="macOS or Linux (curl)" code={TX_EXAMPLE} />
               <p><strong>Fonts in the SVG.</strong> The SVG names the kit typefaces and imports them from Google Fonts. Browsers do not load fonts inside an SVG shown as an image, so for exact type put the SVG inline in a page, or render it where the fonts are installed.</p>
               <p><strong>Limits and keys.</strong> Without a key: 60 requests an hour per address, enough to try it and to run a small bot. Past the limit the answer is <code>429</code> with a <code>retry-after</code> header; every answer carries <code>x-ratelimit-limit</code>. With a key, sent as <code>Authorization: Bearer lk_…</code>: 1,200 an hour. Keys are handed out by hand for now: message <a href="https://x.com/lumeotechnology" className="underline underline-offset-4">@lumeotechnology</a> on X. They are checked against hashes; the keys themselves are never stored.</p>
@@ -268,6 +270,7 @@ export default function Docs() {
                 ["Rendered backgrounds", "In development"],
                 ["Background jobs on a GPU network", "In development"],
                 ["Ready-made kits (five, in the studio and the API)", "Preview"],
+                ["Open playground (/try) and proof pages (/p/<tx>)", "Preview"],
               ] as [string, State][]).map(([a, s]) => [a, <StateBadge key={a} state={s} />])} />
             </Section>
           </div>

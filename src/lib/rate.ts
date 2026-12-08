@@ -17,4 +17,4 @@ export function allow(key: string, max: number, windowMs: number) {
   return true;
 }
 
-export const clientIp = (h: Headers) => h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "unknown";
+export const clientIp = (h: Headers) => h.get("cf-connecting-ip") || h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "unknown";
