@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { LuCheck, LuClipboardCopy, LuExternalLink, LuFileDown, LuLoaderCircle, LuSearch, LuShieldCheck, LuSparkles, LuX } from "react-icons/lu";
+import { useEffect, useMemo, useState } from "react";
+import { LuBox, LuCheck, LuClipboardCopy, LuExternalLink, LuFileDown, LuFilm, LuLoaderCircle, LuSearch, LuShieldCheck, LuSparkles, LuX } from "react-icons/lu";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +19,9 @@ import { cn } from "@/lib/utils";
 import { saveBlob, slug } from "../export";
 import LayoutSvg from "../LayoutSvg";
 import ReceiptCard from "../ReceiptCard";
+import Motion3DPreview from "../Motion3DPreview";
 import { layoutToBlob, type Background } from "../render";
+import { canMake3d, layoutToVideo } from "../video";
 
 /**
  * /try: the open playground. Anyone pastes a Robinhood Chain transaction (no account, wallet or access code), sees the
@@ -47,7 +49,11 @@ export default function Playground() {
   const [qrOn, setQrOn] = useState(true);
   const [variant, setVariant] = useState(0);
   const [receipts, setReceipts] = useState<Receipt[]>([]);
-  const [exporting, setExporting] = useState<"png" | "svg" | null>(null);
+  const [exporting, setExporting] = useState<"png" | "svg" | "mp4" | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [view3d, setView3d] = useState(false);
+  const [depthOk, setDepthOk] = useState(false);
+  useEffect(() => setDepthOk(canMake3d()), []);
 
   const starter = STARTER_KITS.find((k) => k.id === kitId)!;
   const kit: Kit = useMemo(() => ({
@@ -58,7 +64,7 @@ export default function Playground() {
   }), [starter]);
   const format = TEXT_FORMATS.find((f) => f.id === formatId)!;
   const event = proof?.events[pick] ?? null;
-  const bg: Background = { imageUrl: null, palette: starter.colors, seed: 3, style };
+  const bg: Background = useMemo(() => ({ imageUrl: null, palette: starter.colors, seed: 3, style }), [starter, style]);
 
   const layouts: Layout[] = useMemo(() => {
     if (!event) return [];
@@ -96,15 +102,24 @@ export default function Playground() {
 
   const fileBase = () => `lumeo-${event ? `${event.kind}-${event.tx.slice(2, 10)}` : "visual"}-${format.id}-${slug(starter.name)}`;
 
-  async function download(kind: "png" | "svg") {
+  async function download(kind: "png" | "svg" | "mp4") {
     if (!layout || !event) return;
     if (!layout.pass) return void toast.error("This layout does not pass every check. Pick another layout or format.");
     setExporting(kind);
+    setProgress(0);
     try {
-      const blob = kind === "png"
-        ? await layoutToBlob(layout, kit.logo.src, bg)
-        : new Blob([layoutToSvg(layout, { palette: starter.colors, style, seed: 3, logoHref: `${window.location.origin}${kit.logo.src}` })], { type: "image/svg+xml" });
-      const name = `${fileBase()}.${kind}`;
+      let blob: Blob, name: string;
+      if (kind === "mp4") {
+        // The 3D clip: 16:9 full HD, 5 s, the layout landing flat; the proof QR reads from its last frames.
+        const clip = await layoutToVideo(layout, kit.logo.src, bg, { preset: "rise", seconds: 5, depth: "3d", onProgress: (p) => setProgress(p) });
+        blob = clip.blob;
+        name = `${fileBase()}-3d.${clip.ext}`;
+      } else {
+        blob = kind === "png"
+          ? await layoutToBlob(layout, kit.logo.src, bg)
+          : new Blob([layoutToSvg(layout, { palette: starter.colors, style, seed: 3, logoHref: `${window.location.origin}${kit.logo.src}` })], { type: "image/svg+xml" });
+        name = `${fileBase()}.${kind}`;
+      }
       saveBlob(blob, name);
       const receipt = await makeReceipt({
         file: name, blob, layout, kit: { name: starter.name, colors: starter.colors, logoSrc: kit.logo.src },
@@ -212,7 +227,20 @@ export default function Playground() {
 
       <div className="space-y-4">
         <div className="overflow-hidden rounded-3xl bg-card p-3 ring-1 ring-white/10 sm:p-4">
-          {layout ? (
+          {layout && depthOk && (
+            <div className="mb-3 flex items-center gap-1" role="radiogroup" aria-label="Preview">
+              {([[false, "Image"], [true, "3D video"]] as const).map(([v, text]) => (
+                <button key={text} type="button" role="radio" aria-checked={view3d === v} onClick={() => setView3d(v)}
+                  className={cn("flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] ring-1 transition", view3d === v ? "bg-white text-black ring-white" : "text-muted-foreground ring-white/15 hover:text-foreground")}>
+                  {v ? <LuBox className="size-3" /> : null}{text}
+                </button>
+              ))}
+              {view3d && <span className="ml-auto text-[10px] text-muted-foreground">1920 × 1080 · 5 s · lands on the checked layout</span>}
+            </div>
+          )}
+          {layout && view3d && depthOk ? (
+            <Motion3DPreview layout={layout} logoSrc={kit.logo.src} bg={bg} preset="rise" seconds={5} className="overflow-hidden rounded-2xl bg-black/40" />
+          ) : layout ? (
             <LayoutSvg layout={layout} logoSrc={kit.logo.src} bg={bg} label={`${format.name} in the ${starter.name} kit`} className="rounded-2xl" />
           ) : (
             <div className="grid aspect-video place-items-center rounded-2xl bg-black/30 text-center text-sm text-muted-foreground">
@@ -236,6 +264,7 @@ export default function Playground() {
             <div className="flex flex-wrap gap-2">
               <Button className="h-10 rounded-full px-5" onClick={() => void download("png")} disabled={!!exporting || !layout.pass}>{exporting === "png" ? <LuLoaderCircle className="animate-spin" /> : <LuFileDown />}Download PNG</Button>
               <Button variant="secondary" className="h-10 rounded-full bg-white/[0.06] ring-1 ring-white/10" onClick={() => void download("svg")} disabled={!!exporting || !layout.pass}>{exporting === "svg" ? <LuLoaderCircle className="animate-spin" /> : <LuFileDown />}SVG</Button>
+              {depthOk && <Button variant="secondary" className="h-10 rounded-full bg-white/[0.06] ring-1 ring-white/10" onClick={() => void download("mp4")} disabled={!!exporting || !layout.pass}>{exporting === "mp4" ? <><LuLoaderCircle className="animate-spin" />{Math.round(progress * 100)}%</> : <><LuFilm />3D video</>}</Button>}
               <Button variant="secondary" className="h-10 rounded-full bg-white/[0.06] ring-1 ring-white/10" onClick={() => void copyPost()}><LuClipboardCopy />Copy post text</Button>
             </div>
             {receipts.length > 0 && <ReceiptCard items={receipts} zip={null} />}

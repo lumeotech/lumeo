@@ -2,10 +2,12 @@
 
 import type { Layout } from "@/lib/layout";
 import { VIDEO_FPS, frameAt, type MotionPreset } from "@/lib/motion";
+import { STAGE } from "@/lib/motion3d";
 import { drawLayout, loadAssets, type Background } from "./render";
 
-export type VideoOptions = { preset: MotionPreset; seconds: number; onProgress?: (p: number) => void };
-export type VideoResult = { blob: Blob; ext: "mp4" | "webm" };
+export type VideoDepth = "flat" | "3d";
+export type VideoOptions = { preset: MotionPreset; seconds: number; depth?: VideoDepth; onProgress?: (p: number) => void };
+export type VideoResult = { blob: Blob; ext: "mp4" | "webm"; width: number; height: number };
 
 /** H.264 needs even sides; every format already has them, this keeps it safe for edited sizes. */
 const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
@@ -13,39 +15,75 @@ const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
 /** True when this browser can encode video frame by frame (WebCodecs). */
 export const canMakeVideo = () => typeof window !== "undefined" && "VideoEncoder" in window;
 
+/** True when this browser can also draw the 3D clip (WebGL 2). */
+export function canMake3d() {
+  if (!canMakeVideo()) return false;
+  try {
+    return !!document.createElement("canvas").getContext("webgl2");
+  } catch {
+    return false;
+  }
+}
+
+/** Pixel size of the clip for a layout: its own size flat, full HD 16:9 in 3D. */
+export const videoSize = (l: Layout, depth: VideoDepth = "flat") => (depth === "3d" ? { width: STAGE.width, height: STAGE.height } : { width: even(l.width), height: even(l.height) });
+
 /**
- * Renders the layout as a short clip, frame by frame, in this browser: nothing is uploaded. MP4 (H.264) where the
- * browser can encode it, WebM (VP9) otherwise. Frames are timed exactly, so the clip is the same on every machine.
+ * Encodes `frames` frames drawn on `canvas` by draw(t): MP4 (H.264) where the browser can encode it, WebM (VP9)
+ * otherwise. Frames are timed exactly, so the clip is the same on every machine.
  */
-export async function layoutToVideo(l: Layout, logoSrc: string, bg: Background, opts: VideoOptions): Promise<VideoResult> {
-  if (!canMakeVideo()) throw new Error("This browser cannot make videos. Try a recent Chrome, Edge or Safari.");
+async function encode(canvas: HTMLCanvasElement, seconds: number, draw: (t: number) => void, onProgress?: (p: number) => void): Promise<VideoResult> {
   const { Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, QUALITY_HIGH, canEncodeVideo } = await import("mediabunny");
-  const width = even(l.width), height = even(l.height);
+  const { width, height } = canvas;
   const mp4 = await canEncodeVideo("avc", { width, height, frameRate: VIDEO_FPS, quality: QUALITY_HIGH });
   if (!mp4 && !(await canEncodeVideo("vp9", { width, height, frameRate: VIDEO_FPS, quality: QUALITY_HIGH }))) throw new Error(`This browser cannot encode a ${width} × ${height} video.`);
-
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d", { alpha: false })!;
-  const assets = await loadAssets(l, logoSrc, bg);
 
   const output = new Output({ format: mp4 ? new Mp4OutputFormat({ fastStart: "in-memory" }) : new WebMOutputFormat(), target: new BufferTarget() });
   const source = new CanvasSource(canvas, { codec: mp4 ? "avc" : "vp9", quality: QUALITY_HIGH, keyFrameInterval: 2 });
   output.addVideoTrack(source, { frameRate: VIDEO_FPS });
   await output.start();
 
-  const frames = Math.round(opts.seconds * VIDEO_FPS);
+  const frames = Math.round(seconds * VIDEO_FPS);
   for (let i = 0; i < frames; i++) {
     const t = i / VIDEO_FPS;
-    ctx.setTransform(width / l.width, 0, 0, height / l.height, 0, 0);
-    ctx.clearRect(0, 0, l.width, l.height);
-    drawLayout(ctx, l, assets, bg, frameAt(l, opts.preset, t, opts.seconds));
+    draw(t);
     await source.add(t, 1 / VIDEO_FPS);
-    opts.onProgress?.((i + 1) / frames);
+    onProgress?.((i + 1) / frames);
   }
   await output.finalize();
   const buf = output.target.buffer;
   if (!buf) throw new Error("the video encoder returned nothing");
-  return { blob: new Blob([buf], { type: mp4 ? "video/mp4" : "video/webm" }), ext: mp4 ? "mp4" : "webm" };
+  return { blob: new Blob([buf], { type: mp4 ? "video/mp4" : "video/webm" }), ext: mp4 ? "mp4" : "webm", width, height };
+}
+
+/**
+ * Renders the layout as a short clip, frame by frame, in this browser: nothing is uploaded. Flat: the layout at its
+ * own size with its layers animating in. 3D: the layout as a card on a 16:9 full HD stage in the kit's colors, which
+ * flies in and comes to rest flat; the last 1.6 s or more are the checked layout, pixel for pixel on the card.
+ */
+export async function layoutToVideo(l: Layout, logoSrc: string, bg: Background, opts: VideoOptions): Promise<VideoResult> {
+  if (!canMakeVideo()) throw new Error("This browser cannot make videos. Try a recent Chrome, Edge or Safari.");
+  const assets = await loadAssets(l, logoSrc, bg);
+  const canvas = document.createElement("canvas");
+  const { width, height } = videoSize(l, opts.depth);
+  canvas.width = width;
+  canvas.height = height;
+
+  if (opts.depth === "3d") {
+    if (!canMake3d()) throw new Error("This browser cannot draw the 3D clip (WebGL 2). Choose Flat.");
+    const { createStage3D } = await import("./stage3d");
+    const stage = createStage3D(canvas, l, assets, bg, { width, height, preset: opts.preset, seconds: opts.seconds });
+    try {
+      return await encode(canvas, opts.seconds, stage.render, opts.onProgress);
+    } finally {
+      stage.dispose();
+    }
+  }
+
+  const ctx = canvas.getContext("2d", { alpha: false })!;
+  return encode(canvas, opts.seconds, (t) => {
+    ctx.setTransform(width / l.width, 0, 0, height / l.height, 0, 0);
+    ctx.clearRect(0, 0, l.width, l.height);
+    drawLayout(ctx, l, assets, bg, frameAt(l, opts.preset, t, opts.seconds));
+  }, opts.onProgress);
 }

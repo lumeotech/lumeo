@@ -42,6 +42,14 @@ Code: [src/lib/proof.ts](../src/lib/proof.ts), [src/lib/tx-cache.ts](../src/lib/
 
 Code: [src/lib/qr.ts](../src/lib/qr.ts), [src/lib/check.ts](../src/lib/check.ts), `placeQr` in [src/lib/layout.ts](../src/lib/layout.ts), [/check](../src/components/proof/CheckImage.tsx).
 
+## 3D video export (update 15)
+
+- **What.** Any passing layout, in any format, as a 16:9 clip (1920 × 1080, 5 or 8 s, 30 fps) where the visual is a slab on a stage in the kit's own colors: it flies in from depth, turns to show its edge while its layers animate in (Rise, Reveal or Zoom), a light sweeps across it, and it lands flat. Studio: Video, then Depth "3D" (live preview). /try: "3D video" preview tab and download (5 s, with a receipt like the image).
+- **The landing is the checked layout.** From `restAt` on (the last 1.6 s or more) the card is exactly at rest and its front face maps one to one on whole stage pixels; the face is the layout drawn by the same canvas code as the PNG, scaled to fit (80 % of the width or 84 % of the height). The proof QR keeps at least 2 px per module (story, the smallest, is about 2.4 px; a 16:9 post about 3.8 px), and /check reads it from a frame of the video. Corners are rounded only inside the safe margin.
+- **How.** three.js (loaded only for the 3D preview or export), ShaderMaterials without color conversion so kit colors stay exact, frames encoded with WebCodecs into MP4 (H.264; WebM where needed). Nothing is uploaded. Browsers without WebGL 2 or WebCodecs don't show the option.
+
+Code: [src/lib/motion3d.ts](../src/lib/motion3d.ts) (pose, fit, stage colors; tested), [src/components/stage3d.ts](../src/components/stage3d.ts), `layoutToVideo` in [src/components/video.ts](../src/components/video.ts).
+
 ## Today: the loop already exists
 
 Every Lumeo job already runs the loop an agent needs: plan, do the work on a GPU node, check the result, and plan again or drop it when a check fails.

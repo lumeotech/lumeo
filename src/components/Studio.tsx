@@ -30,8 +30,9 @@ import BatchView, { planBatch } from "./BatchView";
 import { copyPng, saveBlob, slug, zipBlobs } from "./export";
 import LayoutSvg from "./LayoutSvg";
 import { layoutToBlob } from "./render";
-import { canMakeVideo, layoutToVideo } from "./video";
+import { canMake3d, canMakeVideo, layoutToVideo, videoSize, type VideoDepth } from "./video";
 import MotionPreview from "./MotionPreview";
+import Motion3DPreview from "./Motion3DPreview";
 import ReceiptCard from "./ReceiptCard";
 import AgentPanel from "./AgentPanel";
 import { MOTION_LABEL, MOTION_PRESETS, VIDEO_SECONDS, type MotionPreset, type VideoSeconds } from "@/lib/motion";
@@ -199,9 +200,10 @@ export default function Studio() {
   const [consent, setConsent] = useState(false);
   const [exported, setExported] = useState(false);
   const [exportOpts, setExportOpts] = useState<{ type: "png" | "jpeg" | "mp4"; scale: 1 | 2 }>({ type: "png", scale: 1 });
-  const [motion, setMotion] = useState<{ preset: MotionPreset; seconds: VideoSeconds }>({ preset: "rise", seconds: 5 });
+  const [motion, setMotion] = useState<{ preset: MotionPreset; seconds: VideoSeconds; depth: VideoDepth }>({ preset: "rise", seconds: 5, depth: "flat" });
   const [videoOk, setVideoOk] = useState(true);
-  useEffect(() => setVideoOk(canMakeVideo()), []);
+  const [depthOk, setDepthOk] = useState(false);
+  useEffect(() => { setVideoOk(canMakeVideo()); setDepthOk(canMake3d()); }, []);
   const [batch, setBatch] = useState("Weekend update: v2 is live\nCommunity call this Friday\nNew release: faster exports for every format");
   const [aiOn, setAiOn] = useState(false);
   /** The words came from a chain event (agent): its source, for the proof line and the receipt. Ends when the text changes. */
@@ -300,6 +302,8 @@ export default function Studio() {
   const bg = useMemo(() => ({ imageUrl: jobState?.imageUrl ?? null, palette: paletteOf(kit), seed, style }), [jobState, kit, seed, style]);
   const live = status?.mode === "live";
   const isVideo = exportOpts.type === "mp4";
+  /** The 3D clip (a card on a 16:9 stage) instead of the flat one. */
+  const depth3d = isVideo && depthOk && motion.depth === "3d";
   const ext = isVideo ? "mp4" : exportOpts.type === "jpeg" ? "jpg" : "png";
 
   /* ---------- AI ---------- */
@@ -448,11 +452,11 @@ export default function Studio() {
   /* ---------- export ---------- */
 
   const render = (l: Layout, b = bg, opts: { type: "png" | "jpeg"; scale: 1 | 2 } = { type: exportOpts.type === "jpeg" ? "jpeg" : "png", scale: exportOpts.scale }) => layoutToBlob(l, kit.logo.src, b, opts);
-  const fileName = (name: string, e: string = ext) => `${slug(k.name)}-${name}${!isVideo && exportOpts.scale === 2 ? "@2x" : ""}.${e}`;
+  const fileName = (name: string, e: string = ext) => `${slug(k.name)}-${name}${depth3d ? "-3d" : ""}${!isVideo && exportOpts.scale === 2 ? "@2x" : ""}.${e}`;
   /** One file in the chosen type: an image, or a short video (with progress shown on the given toast). */
   async function renderFile(l: Layout, b = bg, progress?: (p: number) => void): Promise<{ blob: Blob; ext: string }> {
     if (!isVideo) return { blob: await render(l, b), ext };
-    return layoutToVideo(l, kit.logo.src, b, { preset: motion.preset, seconds: motion.seconds, onProgress: progress });
+    return layoutToVideo(l, kit.logo.src, b, { preset: motion.preset, seconds: motion.seconds, depth: depth3d ? "3d" : "flat", onProgress: progress });
   }
 
   /** A receipt for one exported file: its SHA-256, its layout and checks, the kit's colors and the background's source. */
@@ -475,7 +479,7 @@ export default function Studio() {
       saveBlob(file.blob, fname);
       setReceipts({ items: [await receiptFor(l, fname, file.blob)], zip: null });
       setExported(true);
-      toast.success("Downloaded", { id, description: isVideo ? `${l.width} × ${l.height} ${file.ext.toUpperCase()} · ${motion.seconds} s` : `${l.width * exportOpts.scale} × ${l.height * exportOpts.scale} ${ext.toUpperCase()}` });
+      toast.success("Downloaded", { id, description: isVideo ? `${videoSize(l, depth3d ? "3d" : "flat").width} × ${videoSize(l, depth3d ? "3d" : "flat").height} ${file.ext.toUpperCase()}${depth3d ? " 3D" : ""} · ${motion.seconds} s` : `${l.width * exportOpts.scale} × ${l.height * exportOpts.scale} ${ext.toUpperCase()}` });
       if (consent && sel && l.format === format.id) {
         const changes = edited ? editsOf(sel, edited) : [];
         sendEvent({ kind: "download", format: format.id, variants: layouts.map((x) => x.variant), shown: layouts.map(features), chosen: layouts.indexOf(sel), edited: changes.length > 0, edits: changes, fonts: [k.display, k.body], colors: kit.colors.length, textLength: text.length, figures: parsed.value?.figures.length ?? 0 });
@@ -890,9 +894,16 @@ export default function Studio() {
             </div>
             {isVideo && (
               <div className="space-y-2">
-                <Segmented label="Motion" value={motion.preset} options={MOTION_PRESETS.map((x) => [x, MOTION_LABEL[x]] as const)} onChange={(preset) => setMotion((m) => ({ ...m, preset }))} />
-                {view === "one" && active && <MotionPreview layout={active} logoSrc={kit.logo.src} bg={bg} preset={motion.preset} seconds={motion.seconds} />}
-                <p className="text-[11px] leading-relaxed text-muted-foreground">Made in your browser, frame by frame. After the intro, every frame is the checked layout.</p>
+                <div className={cn("grid gap-1.5", depthOk && "grid-cols-[1fr_auto]")}>
+                  <Segmented label="Motion" value={motion.preset} options={MOTION_PRESETS.map((x) => [x, MOTION_LABEL[x]] as const)} onChange={(preset) => setMotion((m) => ({ ...m, preset }))} />
+                  {depthOk && <Segmented label="Depth" value={motion.depth} options={[["flat", "Flat"], ["3d", "3D"]] as const} onChange={(depth) => setMotion((m) => ({ ...m, depth }))} />}
+                </div>
+                {view === "one" && active && (depth3d
+                  ? <Motion3DPreview layout={active} logoSrc={kit.logo.src} bg={bg} preset={motion.preset} seconds={motion.seconds} />
+                  : <MotionPreview layout={active} logoSrc={kit.logo.src} bg={bg} preset={motion.preset} seconds={motion.seconds} />)}
+                <p className="text-[11px] leading-relaxed text-muted-foreground">{depth3d
+                  ? "Made in your browser, frame by frame: the visual as a card on a 16:9 stage in your kit's colors. It lands flat, and the last seconds are the checked layout."
+                  : "Made in your browser, frame by frame. After the intro, every frame is the checked layout."}</p>
               </div>
             )}
 
@@ -911,7 +922,7 @@ export default function Studio() {
                 </Button>
                 {!active.pass && <p className="text-[11px] text-muted-foreground">Only layouts that pass every check can be downloaded. Open the editor and use Auto-fix.</p>}
                 {edited && <button type="button" onClick={() => setEdited(null)} className="flex w-full items-center justify-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground"><LuArrowLeft className="size-3" />Discard edits</button>}
-                {active.pass && !edited && <p className="text-center text-[11px] text-muted-foreground">{isVideo ? `${format.width} × ${format.height} · ${motion.seconds} s · 30 fps` : `${format.width * exportOpts.scale} × ${format.height * exportOpts.scale} px`} · {passing} of {layouts.length} layouts pass</p>}
+                {active.pass && !edited && <p className="text-center text-[11px] text-muted-foreground">{isVideo ? `${depth3d ? "1920 × 1080 3D" : `${format.width} × ${format.height}`} · ${motion.seconds} s · 30 fps` : `${format.width * exportOpts.scale} × ${format.height * exportOpts.scale} px`} · {passing} of {layouts.length} layouts pass</p>}
               </>
             )}
             {view === "all" && (

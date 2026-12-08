@@ -211,6 +211,7 @@ export default function Docs() {
                 ["Auto-fix", "Repairs a failing layout without AI: pulls layers into the safe area, clears the logo's space, restores readable colors."],
                 ["Export", "PNG or JPG, at 1× or 2×, or copied to the clipboard. Only layouts that pass every check can be exported."],
                 ["Short video", "Any passing layout as a 5 or 8 second clip (MP4, 30 fps) with a Rise, Reveal or Zoom intro. Made in the browser, frame by frame; after the intro every frame is the checked layout. Works in every format, for one visual, all formats or a batch."],
+                ["3D video", "The same clip on a 16:9 full HD stage in the kit's colors: the visual as a card that flies in, turns, catches the light and lands flat. The last seconds are the checked layout, pixel for pixel, so the proof QR still reads from the video. In the studio (Video, Depth: 3D) and on /try. Made in the browser; needs WebGL 2."],
                 ["Agent", "Watches one token on Robinhood Chain while the studio is open, or reads one past transaction. Every burn or mint becomes a draft in an approval queue, with the figure copied from the chain (cut to two decimals, never rounded up; the exact amount is shown next to it). With AI on, \"Write it 3 ways\" gives three options, each with a post text for X; the server reads the event from the chain again, and any option that changes the figure, adds another number, or uses emoji or hashtags is dropped. It never posts and never exports by itself: a person approves a draft into the studio, downloads it, and posts the copied text. The queue stays in the browser."],
                 ["Receipts","Every download gets a receipt: the SHA-256 of the file's exact bytes, its layout, the six checks it passed, the kit's colors (the logo only as a hash) and where the background came from. Check a file with sha256sum, shasum -a 256 or Get-FileHash, or with \"Check a file\" in the studio. Every ZIP carries receipts.json. When the words came from a transaction, the receipt names it: source {chain, tx, block, token, exact}."],
                 ["Proof links", "A visual made from a transaction (agent drafts, /try, API v1 tx) prints a small proof line, \"Checked on Robinhood Chain: lumeo.technology/p/…\", inside the safe area, and every check still applies to it. Copied post texts end with the full link. /p/<tx> reads the transaction from the chain and shows the figure the image must read; it also checks an original file against its receipt. /try does all of this for any transaction, with the ready-made kits, no account or wallet."],
@@ -274,6 +275,7 @@ export default function Docs() {
                 ["Ready-made kits (five, in the studio and the API)", "Preview"],
                 ["Open playground (/try) and proof pages (/p/<tx>)", "Preview"],
                 ["Proof QR on visuals and /check", "Preview"],
+                ["3D video export (studio and /try)", "Preview"],
               ] as [string, State][]).map(([a, s]) => [a, <StateBadge key={a} state={s} />])} />
             </Section>
           </div>
