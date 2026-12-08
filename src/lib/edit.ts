@@ -1,7 +1,7 @@
 import { contrast } from "./color.ts";
 import type { Format } from "./formats.ts";
 import type { Kit } from "./kit.ts";
-import { measure, wrap, type Check, type Layer, type Layout, type Rect, type TextBlock } from "./layout.ts";
+import { clearSpaceCheck, measure, qrLayerOf, safeAreaCheck, wrap, type Check, type Layer, type Layout, type Rect, type TextBlock } from "./layout.ts";
 import type { Parsed } from "./parse.ts";
 
 /**
@@ -33,6 +33,12 @@ export function editables(l: Layout): Editable[] {
   });
   return out;
 }
+
+/** The proof QR's tile, when the layout shows one. */
+const visibleQr = (l: Layout): Rect | null => {
+  const q = qrLayerOf(l);
+  return q && !q.hidden ? q.rect : null;
+};
 
 export const textOf = (b: TextBlock) => b.lines.map((ln) => ln.text).join(" ");
 
@@ -198,10 +204,13 @@ export function recheck(kit: Kit, f: Format, p: Parsed | null, planned: Layout, 
   const shapes = ed.filter((e) => e.kind === "shape");
   const textBox = texts.length ? union(texts.map((t) => t.rect)) : null;
   const clear = logo ? edited.logoClear : null;
+  // The proof QR is locked in place; any text (the proof line too) must stay off it, and it must stay out of the logo's space.
+  const qr = visibleQr(edited);
+  const allText = ed.filter((e) => e.kind === "headline" || e.kind === "support" || e.kind === "proof").map((e) => e.rect);
   const checks: Check[] = [];
   checks.push({ name: "Logo integrity", pass: true, onFail: "discard", detail: `kit file at its own ratio ${kit.logo.aspect.toFixed(2)}, not generated` });
-  const intrudes = !!(clear && texts.some((t) => overlaps(t.rect, clear)));
-  checks.push({ name: "Clear space", pass: !intrudes, onFail: "re-plan", detail: intrudes ? "text enters the logo's clear space" : `${kit.rules.logoClearSpace} × logo height kept clear` });
+  const clearCheck = clearSpaceCheck(kit, texts.map((t) => t.rect), clear, qr);
+  checks.push(clearCheck.pass && qr && allText.some((t) => overlaps(t, qr)) ? { ...clearCheck, pass: false, detail: "text covers the proof QR" } : clearCheck);
   checks.push({ name: "Color accuracy", pass: true, onFail: "discard", detail: "flat brand areas use exact kit values" });
 
   const plannedContrast = planned.checks.find((c) => c.name === "Text contrast");
@@ -222,8 +231,7 @@ export function recheck(kit: Kit, f: Format, p: Parsed | null, planned: Layout, 
     checks.push(fail ? { name: "Text contrast", pass: false, onFail: "scrim", detail: fail } : plannedContrast);
   }
 
-  const outside = [logo, textBox].filter((r): r is Rect => !!r && !inside(r, edited.safe));
-  checks.push({ name: "Safe area", pass: !outside.length, onFail: "re-plan", detail: outside.length ? "headline or logo outside the safe area" : "headline and logo inside the safe area" });
+  checks.push(safeAreaCheck(edited.safe, logo, textBox, qr));
   if (p && f.text) {
     const head = edited.layers.find((x) => x.type === "text" && x.block.role === "headline");
     const n = head?.type === "text" ? textOf(head.block).length : p.headline.length;
@@ -283,6 +291,28 @@ export function autoFix(kit: Kit, f: Format, p: Parsed | null, planned: Layout, 
         const down = clear.y + clear.h - t.rect.y + 1;
         if (t.rect.y + down + t.rect.h <= s.y + s.h) cur = moveLayer(cur, t.index, 0, down);
         else cur = scaleLayer(cur, t.index, 0.9);
+      }
+    }
+    if (fails.has("Clear space")) {
+      // The proof QR does not move: text that covers it goes back to its planned size and place, and so does a logo
+      // whose clear space reaches it.
+      const q = visibleQr(cur);
+      if (q) {
+        for (const t of editables(cur).filter((e) => (e.kind === "headline" || e.kind === "support" || e.kind === "proof") && !e.hidden && overlaps(e.rect, q))) {
+          const x = cur.layers[t.index];
+          const before = x.type === "text" ? planned.layers.find((y) => y.type === "text" && y.block.role === x.block.role) : undefined;
+          if (x.type !== "text" || before?.type !== "text") continue;
+          if (x.block.size !== before.block.size) cur = scaleLayer(cur, t.index, before.block.size / x.block.size);
+          const now = editables(cur).find((e) => e.index === t.index)!.rect;
+          cur = moveLayer(cur, t.index, before.block.box.x - now.x, before.block.box.y - now.y);
+        }
+        const lg = editables(cur).find((e) => e.kind === "logo");
+        const was = planned.layers.find((y) => y.type === "logo");
+        if (lg && was?.type === "logo" && overlaps(q, cur.logoClear)) {
+          if (lg.rect.w !== was.rect.w) cur = scaleLayer(cur, lg.index, was.rect.w / lg.rect.w);
+          const now = editables(cur).find((e) => e.index === lg.index)!.rect;
+          cur = moveLayer(cur, lg.index, was.rect.x - now.x, was.rect.y - now.y);
+        }
       }
     }
     if (fails.has("Text limits")) break; // only the words can fix this; the assistant can rewrite them

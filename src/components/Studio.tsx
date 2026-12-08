@@ -21,7 +21,7 @@ import { BG_STYLES, planLayouts, type BgStyle, type Layout } from "@/lib/layout"
 import { dominantColors, suggestKit } from "@/lib/palette-extract";
 import { MAX_TEXT, parseAnnouncement, type Parsed } from "@/lib/parse";
 import { features, rank } from "@/lib/ranker";
-import { proofLine, proofPath, shortTx, type ChainSource } from "@/lib/proof";
+import { proofLine, proofPath, proofUrl, shortTx, type ChainSource } from "@/lib/proof";
 import { makeReceipt, receiptJson, sha256Hex, type Receipt } from "@/lib/receipt";
 import { STARTER_KITS, type StarterKit } from "@/lib/starter-kits";
 import { decodeShare, encodeShare, kitFile, newId, parseKitFile, readStore, type Doc, type Store, type StoredKit } from "@/lib/studio-store";
@@ -207,6 +207,7 @@ export default function Studio() {
   /** The words came from a chain event (agent): its source, for the proof line and the receipt. Ends when the text changes. */
   const [chain, setChain] = useState<{ text: string; source: ChainSource } | null>(null);
   const [proofOn, setProofOn] = useState(true);
+  const [qrOn, setQrOn] = useState(true);
   const [mode, setMode] = useState<"ai" | "write" | "agent">("ai");
   const [idea, setIdea] = useState("");
   const [thinking, setThinking] = useState(false);
@@ -270,10 +271,11 @@ export default function Studio() {
 
   const fromChain = chain && chain.text === text ? chain.source : null;
   const proofText = fromChain && proofOn ? proofLine(fromChain.tx) : null;
+  const proofQr = fromChain && qrOn ? proofUrl(fromChain.tx) : null;
   const layouts = useMemo(() => {
     if (format.text && !parsed.value) return [];
-    return rank(planLayouts(kit, format, format.text ? parsed.value : null, seed, { proof: proofText }));
-  }, [kit, format, parsed.value, seed, proofText]);
+    return rank(planLayouts(kit, format, format.text ? parsed.value : null, seed, { proof: proofText, qr: proofQr }));
+  }, [kit, format, parsed.value, seed, proofText, proofQr]);
   const sel = layouts[Math.min(selected, Math.max(0, layouts.length - 1))];
   // Leaving the plan (new kit, format, sentence or variation) ends an edit.
   useEffect(() => { setEditing(false); setEdited(null); }, [sel?.id, view]);
@@ -289,10 +291,10 @@ export default function Studio() {
   const allFormats = useMemo(() => {
     if (view !== "all") return [];
     return FORMATS.map((f) => {
-      const ls = f.text && !parsed.value ? [] : planLayouts(kit, f, f.text ? parsed.value : null, seed, { proof: proofText });
+      const ls = f.text && !parsed.value ? [] : planLayouts(kit, f, f.text ? parsed.value : null, seed, { proof: proofText, qr: proofQr });
       return { f, layout: rank(ls)[0] ?? null };
     });
-  }, [view, kit, parsed.value, seed, proofText]);
+  }, [view, kit, parsed.value, seed, proofText, proofQr]);
   const batchItems = useMemo(() => (view === "batch" && format.text ? planBatch(batch, kit, format, seed) : []), [view, batch, kit, format, seed]);
 
   const bg = useMemo(() => ({ imageUrl: jobState?.imageUrl ?? null, palette: paletteOf(kit), seed, style }), [jobState, kit, seed, style]);
@@ -831,6 +833,7 @@ export default function Studio() {
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-emerald-400/[0.05] px-3 py-2 text-[11px] ring-1 ring-emerald-400/20">
                   <span className="flex items-center gap-1 text-emerald-300"><LuShieldCheck className="size-3.5" />From tx {shortTx(fromChain.tx)}</span>
                   <label className="flex items-center gap-1.5 text-muted-foreground"><input type="checkbox" checked={proofOn} onChange={(e) => setProofOn(e.target.checked)} className="accent-orange-400" />Proof line on the image</label>
+                  <label className="flex items-center gap-1.5 text-muted-foreground"><input type="checkbox" checked={qrOn} onChange={(e) => setQrOn(e.target.checked)} className="accent-orange-400" />QR code to the proof</label>
                   <a href={proofPath(fromChain.tx)} target="_blank" rel="noreferrer" className="text-muted-foreground underline underline-offset-2 hover:text-foreground">Proof page</a>
                 </div>
               )}

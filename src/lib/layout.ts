@@ -1,7 +1,8 @@
-import { contrast, worstContrastOnScrim } from "./color.ts";
+import { contrast, hexToRgb, luminance, worstContrastOnScrim } from "./color.ts";
 import type { Format } from "./formats.ts";
 import { colorOf, textPair, type FontKey, type Kit } from "./kit.ts";
 import type { Parsed } from "./parse.ts";
+import { QUIET, qrFor } from "./qr.ts";
 
 /**
  * Layout engine: steps 2, 4 and 5 of the pipeline ("Plan", "Compose", "Check"). Given a kit, a format and the parsed
@@ -34,7 +35,14 @@ export type Layer =
   | { type: "fill"; shape: "rect" | "circle"; rect: Rect; color: string; opacity: number; radius: number; user?: boolean; hidden?: boolean }
   | GradientLayer
   | { type: "logo"; rect: Rect }
+  | QrLayer
   | { type: "text"; block: TextBlock; hidden?: boolean };
+/**
+ * The proof QR on visuals made from a transaction: a tile in the kit's own text/ground pair (dark modules on the
+ * lighter of the two) whose code opens the proof page. `rect` is the whole tile, quiet zone included; its side is a
+ * whole number of modules. Placed by the engine and locked in the editor.
+ */
+export type QrLayer = { type: "qr"; rect: Rect; data: string; dark: string; light: string; hidden?: boolean };
 export type Check = { name: string; pass: boolean; detail: string; onFail: "discard" | "re-plan" | "scrim" };
 export type Variant = "stack" | "center" | "panel" | "mark";
 export type Layout = {
@@ -187,6 +195,24 @@ function planText(p: Parsed, area: Rect, color: string, anchor: "start" | "middl
   return { blocks, box: union(blocks.map((b) => b.box)) };
 }
 
+/** The proof QR for a format: module size grows with the format (at least 3 px), the tile is a whole number of modules. */
+type QrPlan = { data: string; module: number; side: number; dark: string; light: string };
+
+/** Below this contrast between the kit's text and ground colors the code is not drawn (it would not scan reliably). */
+export const QR_MIN_CONTRAST = 3;
+
+export function qrPlanFor(kit: Kit, f: Format, data: string | null | undefined): QrPlan | null {
+  if (!data || !f.text) return null;
+  const { text, ground } = textPair(kit);
+  if (contrast(text, ground) < QR_MIN_CONTRAST) return null;
+  const [light, dark] = luminance(hexToRgb(text)) >= luminance(hexToRgb(ground)) ? [text, ground] : [ground, text];
+  const module = Math.max(3, Math.round(Math.min(f.width, f.height) / 225));
+  return { data, module, side: (qrFor(data).size + 2 * QUIET) * module, dark, light };
+}
+
+/** Pixels per module of a placed QR layer. */
+export const qrModule = (x: QrLayer) => x.rect.w / (qrFor(x.data).size + 2 * QUIET);
+
 function logoRect(kit: Kit, f: Format, safe: Rect, align: "start" | "middle", scale = 1): Rect {
   const wide = f.width / f.height > 1.5;
   let h = f.height * (wide ? 0.13 : 0.08) * scale;
@@ -195,19 +221,16 @@ function logoRect(kit: Kit, f: Format, safe: Rect, align: "start" | "middle", sc
   return { x: align === "middle" ? safe.x + (safe.w - w) / 2 : safe.x, y: safe.y, w, h };
 }
 
-function checksFor(kit: Kit, f: Format, p: Parsed | null, safe: Rect, logo: Rect, clear: Rect, text: TextPlan | null, contrastInfo: { ratio: number; how: string } | null): Check[] {
+function checksFor(kit: Kit, f: Format, p: Parsed | null, safe: Rect, logo: Rect, clear: Rect, text: TextPlan | null, contrastInfo: { ratio: number; how: string } | null, qr: Rect | null = null): Check[] {
   const out: Check[] = [];
   out.push({ name: "Logo integrity", pass: true, onFail: "discard", detail: `kit file placed at its own ratio ${kit.logo.aspect.toFixed(2)}, not generated` });
-  const intrudes = !!text && overlaps(text.box, clear);
-  out.push({ name: "Clear space", pass: !intrudes, onFail: "re-plan", detail: intrudes ? "text enters the logo's clear space" : `${kit.rules.logoClearSpace} × logo height kept clear` });
+  out.push(clearSpaceCheck(kit, text ? [text.box] : [], clear, qr));
   out.push({ name: "Color accuracy", pass: true, onFail: "discard", detail: "flat brand areas use exact kit values" });
   if (contrastInfo) {
     const ok = contrastInfo.ratio >= kit.rules.minTextContrast;
     out.push({ name: "Text contrast", pass: ok, onFail: "scrim", detail: `${contrastInfo.ratio.toFixed(2)}:1 ${contrastInfo.how} (kit minimum ${kit.rules.minTextContrast}:1)` });
   }
-  const items = [logo, ...(text ? [text.box] : [])];
-  const outside = items.filter((r) => !inside(r, safe));
-  out.push({ name: "Safe area", pass: !outside.length, onFail: "re-plan", detail: outside.length ? "headline or logo outside the safe area" : "headline and logo inside the safe area" });
+  out.push(safeAreaCheck(safe, logo, text ? text.box : null, qr));
   if (p && f.text) {
     const ok = p.headline.length <= f.maxChars;
     out.push({ name: "Text limits", pass: ok, onFail: "discard", detail: `headline ${p.headline.length}/${f.maxChars} characters` });
@@ -215,10 +238,30 @@ function checksFor(kit: Kit, f: Format, p: Parsed | null, safe: Rect, logo: Rect
   return out;
 }
 
-function finish(l: Omit<Layout, "pass" | "id">, seed: number): Layout {
+/**
+ * Clear space: no text in the logo's clear space; with a proof QR, neither the code nor any text may touch it (a code
+ * under text, or in the logo's space, would be unreadable). Shared with the editor's re-check.
+ */
+export function clearSpaceCheck(kit: Kit, texts: Rect[], clear: Rect | null, qr: Rect | null): Check {
+  const fail = (detail: string): Check => ({ name: "Clear space", pass: false, onFail: "re-plan", detail });
+  if (clear && texts.some((t) => overlaps(t, clear))) return fail("text enters the logo's clear space");
+  if (qr && clear && overlaps(qr, clear)) return fail("the proof QR enters the logo's clear space");
+  if (qr && texts.some((t) => overlaps(t, qr))) return fail("text covers the proof QR");
+  return { name: "Clear space", pass: true, onFail: "re-plan", detail: `${kit.rules.logoClearSpace} × logo height kept clear${qr ? ", proof QR clear of text" : ""}` };
+}
+
+/** Safe area: the logo, the text and (when there is one) the proof QR stay inside it. Shared with the editor. */
+export function safeAreaCheck(safe: Rect, logo: Rect | null | undefined, text: Rect | null, qr: Rect | null): Check {
+  const outside = [logo, text, qr].filter((r): r is Rect => !!r && !inside(r, safe));
+  const what = qr ? "headline, logo and proof QR" : "headline and logo";
+  const bad = qr && outside.includes(qr) ? "the proof QR" : "headline or logo";
+  return { name: "Safe area", pass: !outside.length, onFail: "re-plan", detail: outside.length ? `${bad} outside the safe area` : `${what} inside the safe area` };
+}
+
+function finish(l:Omit<Layout, "pass" | "id">, seed: number): Layout {
   const r = (v: number) => Math.round(v * 100) / 100;
   const layers = l.layers.map((x) => {
-    if (x.type === "fill" || x.type === "logo") return { ...x, rect: round(x.rect) };
+    if (x.type === "fill" || x.type === "logo" || x.type === "qr") return { ...x, rect: round(x.rect) };
     if (x.type === "gradient") return { ...x, rect: round(x.rect), stops: x.stops.map(([o, a]) => [r3(clamp01(o)), r3(a)] as [number, number]) };
     if (x.type === "text") return { ...x, block: { ...x.block, box: round(x.block.box), lines: x.block.lines.map((ln) => ({ ...ln, x: r(ln.x), y: r(ln.y) })) } };
     return x;
@@ -233,7 +276,7 @@ function scrimFor(text: string, ground: string, min: number) {
   return { alpha: 1, ratio: contrast(text, ground), how: "on an opaque kit-ground scrim (a soft one was not enough)" };
 }
 
-function planVariant(variant: Exclude<Variant, "mark">, kit: Kit, f: Format, p: Parsed, seed: number, proof: string | null): Layout | null {
+function planVariant(variant: Exclude<Variant, "mark">, kit: Kit, f: Format, p: Parsed, seed: number, proof: string | null, qr: QrPlan | null = null): Layout | null {
   const W = f.width, H = f.height;
   const safe: Rect = { x: W * f.safe.left, y: H * f.safe.top, w: W * (1 - f.safe.left - f.safe.right), h: H * (1 - f.safe.top - f.safe.bottom) };
   const { text: textColor, ground } = textPair(kit);
@@ -265,6 +308,9 @@ function planVariant(variant: Exclude<Variant, "mark">, kit: Kit, f: Format, p: 
       const top = logo.y + logo.h + kit.rules.logoClearSpace * logo.h * 2;
       area = { x: pSafe.x, y: top + pSafe.h * shrink, w: pSafe.w, h: pSafe.y + pSafe.h - top - pSafe.h * shrink };
     }
+    // The proof QR takes a corner of the safe area that the text column then gives up (see placeQr).
+    let qrRect: Rect | null = null;
+    if (qr) ({ qrRect, area } = placeQr(variant, wide, safe, area, anchor, qr));
     const clear = inset(logo, kit.rules.logoClearSpace * logo.h);
     const text = area.h > 0 ? planText(p, area, textColor, anchor, valign, f, kit, proof) : null;
     if (!text) return null;
@@ -306,14 +352,40 @@ function planVariant(variant: Exclude<Variant, "mark">, kit: Kit, f: Format, p: 
       out.push({ type: "fill", shape: "rect", rect: { x: hb.x, y: hb.y - H * 0.035, w: Math.min(hb.w, W * 0.05), h: Math.max(4, H * 0.008) }, color: accent, opacity: 1, radius: 2 });
     }
     out.push({ type: "logo", rect: logo });
+    if (qr && qrRect) out.push({ type: "qr", rect: qrRect, data: qr.data, dark: qr.dark, light: qr.light });
     for (const b of text.blocks) out.push({ type: "text", block: b });
 
-    const checks = checksFor(kit, f, p, safe, logo, clear, text, contrastInfo);
+    const checks = checksFor(kit, f, p, safe, logo, clear, text, contrastInfo, qrRect);
     const clearOk = checks.find((c) => c.name === "Clear space")!.pass;
     if (!clearOk && attempt === 0) continue;
     return finish({ variant, format: f.id, width: W, height: H, ground, usesBackground: true, layers: out, safe, logoClear: clear, checks }, seed);
   }
   return null;
+}
+
+/**
+ * Where the proof QR goes, and the text area that is left. Wide formats put it in the bottom-right corner of the safe
+ * area (the stack and panel text columns end well before it; the centred column narrows on both sides). Tall and
+ * square formats put it top-right for stack and panel (opposite the logo, above the text) and bottom-centre for the
+ * centred layout, whose text area then ends above it.
+ */
+function placeQr(variant: Exclude<Variant, "mark">, wide: boolean, safe: Rect, area: Rect, anchor: "start" | "middle", qr: QrPlan): { qrRect: Rect; area: Rect } {
+  const T = qr.side, gap = qr.module * 3;
+  const right = Math.floor(safe.x + safe.w - T), bottom = Math.floor(safe.y + safe.h - T);
+  if (wide) {
+    const qrRect = { x: right, y: bottom, w: T, h: T };
+    const over = area.x + area.w - (right - gap);
+    if (over <= 0) return { qrRect, area };
+    if (anchor === "middle") return { qrRect, area: { ...area, x: area.x + over, w: area.w - 2 * over } };
+    return { qrRect, area: { ...area, w: area.w - over } };
+  }
+  if (variant === "center") {
+    const qrRect = { x: Math.round(safe.x + (safe.w - T) / 2), y: bottom, w: T, h: T };
+    return { qrRect, area: { ...area, h: Math.min(area.h, bottom - gap - area.y) } };
+  }
+  const qrRect = { x: right, y: Math.ceil(safe.y), w: T, h: T };
+  const top = Math.max(area.y, qrRect.y + T + gap);
+  return { qrRect, area: { ...area, y: top, h: area.h - (top - area.y) } };
 }
 
 /** Token logo: the mark alone, centered on a solid kit color. No generated background, so no GPU job. */
@@ -330,16 +402,25 @@ function planMark(kit: Kit, f: Format, groundColor: string, seed: number): Layou
 }
 
 /**
- * Several compositions for one request: same kit, same text, different layout. `opts.proof` adds the proof line
- * (for visuals made from a transaction); every check still applies to it.
+ * Several compositions for one request: same kit, same text, different layout. `opts.proof` adds the proof line and
+ * `opts.qr` the proof QR (for visuals made from a transaction; `qr` is the proof URL). Every check applies to both.
+ * A layout that cannot fit the QR and still pass is planned without it (the proof line stays).
  */
-export function planLayouts(kit: Kit, f: Format, p: Parsed | null, seed: number, opts: { proof?: string | null } = {}): Layout[] {
+export function planLayouts(kit: Kit, f: Format, p: Parsed | null, seed: number, opts: { proof?: string | null; qr?: string | null } = {}): Layout[] {
   if (!f.text || !p) {
     const grounds = [...new Set([colorOf(kit, "ground"), colorOf(kit, "text"), colorOf(kit, "accent")].filter(Boolean) as string[])];
     return grounds.slice(0, 3).map((g) => planMark(kit, f, g, seed));
   }
-  return (["stack", "center", "panel"] as const).map((v) => planVariant(v, kit, f, p, seed, opts.proof ?? null)).filter((l): l is Layout => l !== null);
+  const qr = qrPlanFor(kit, f, opts.qr);
+  return (["stack", "center", "panel"] as const).map((v) => {
+    const withQr = qr ? planVariant(v, kit, f, p, seed, opts.proof ?? null, qr) : null;
+    if (withQr?.pass) return withQr;
+    return planVariant(v, kit, f, p, seed, opts.proof ?? null) ?? withQr;
+  }).filter((l): l is Layout => l !== null);
 }
+
+/** The proof QR layer of a layout, if it has one. */
+export const qrLayerOf = (l: Layout) => l.layers.find((x): x is QrLayer => x.type === "qr") ?? null;
 
 // ---- mock background -------------------------------------------------------------------------------------------
 

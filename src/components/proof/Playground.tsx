@@ -11,7 +11,7 @@ import { FORMATS, type FormatId } from "@/lib/formats";
 import { SAMPLE_KIT, type ColorRole, type Kit } from "@/lib/kit";
 import { BG_STYLES, planLayouts, type BgStyle, type Layout } from "@/lib/layout";
 import { parseAnnouncement } from "@/lib/parse";
-import { proofLine, proofPath, sourceOf, withProofLink, type Proof, type ProofEvent } from "@/lib/proof";
+import { proofLine, proofPath, proofUrl, sourceOf, withProofLink, type Proof, type ProofEvent } from "@/lib/proof";
 import { makeReceipt, type Receipt } from "@/lib/receipt";
 import { STARTER_KITS } from "@/lib/starter-kits";
 import { layoutToSvg } from "@/lib/svg";
@@ -24,7 +24,8 @@ import { layoutToBlob, type Background } from "../render";
 /**
  * /try: the open playground. Anyone pastes a Robinhood Chain transaction (no account, wallet or access code), sees the
  * burn or mint exactly as the chain records it, picks a ready-made kit and a format, and downloads the visual with its
- * receipt. Visuals carry a proof line, and the copied post text ends with the proof link (/p/<tx>).
+ * receipt. Visuals carry a proof line and a QR code to the proof page, and the copied post text ends with the proof
+ * link (/p/<tx>).
  */
 
 /** A real past burn on Robinhood Chain, so a first visit is never empty. */
@@ -43,6 +44,7 @@ export default function Playground() {
   const [formatId, setFormatId] = useState<FormatId>("post-16x9");
   const [style, setStyle] = useState<BgStyle>("glow");
   const [proofOn, setProofOn] = useState(true);
+  const [qrOn, setQrOn] = useState(true);
   const [variant, setVariant] = useState(0);
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [exporting, setExporting] = useState<"png" | "svg" | null>(null);
@@ -61,8 +63,8 @@ export default function Playground() {
   const layouts: Layout[] = useMemo(() => {
     if (!event) return [];
     const p = parseAnnouncement(event.sentence);
-    return planLayouts(kit, format, p, 3, { proof: proofOn ? proofLine(event.tx) : null }).sort((a, b) => Number(b.pass) - Number(a.pass));
-  }, [event, kit, format, proofOn]);
+    return planLayouts(kit, format, p, 3, { proof: proofOn ? proofLine(event.tx) : null, qr: qrOn ? proofUrl(event.tx) : null }).sort((a, b) => Number(b.pass) - Number(a.pass));
+  }, [event, kit, format, proofOn, qrOn]);
   const layout = layouts[Math.min(variant, layouts.length - 1)] ?? null;
 
   async function read(hash = tx.trim(), tok = token.trim()) {
@@ -200,6 +202,11 @@ export default function Playground() {
             <input type="checkbox" checked={proofOn} onChange={(e) => { setProofOn(e.target.checked); setReceipts([]); }} className="accent-orange-400" />
             Proof line on the image
           </label>
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <input type="checkbox" checked={qrOn} onChange={(e) => { setQrOn(e.target.checked); setReceipts([]); }} className="accent-orange-400" />
+            QR code to the proof page
+          </label>
+          <p className="text-[11px] leading-relaxed text-muted-foreground">Anyone can scan the code from a screen, or drop a screenshot on <Link href="/check" className="underline underline-offset-4">/check</Link>. It survives reposts and recompression; the link in the post text may not.</p>
         </section>
       </div>
 

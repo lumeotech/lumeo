@@ -33,6 +33,15 @@ Code: [api/agent/write](../src/app/api/agent/write/route.ts), [src/lib/api/v1.ts
 
 Code: [src/lib/proof.ts](../src/lib/proof.ts), [src/lib/tx-cache.ts](../src/lib/tx-cache.ts), [src/server/agent/proof.ts](../src/server/agent/proof.ts), [/p/[tx]](../src/app/p/[tx]/page.tsx), [/try](../src/components/proof/Playground.tsx).
 
+## Proof QR and /check (update 14)
+
+- **Why.** A screenshot reposted elsewhere loses the post text with its proof link, and X recompresses the file, so receipts no longer match. A code on the image itself survives both.
+- **The code.** Visuals made from a transaction (agent drafts, /try, API v1 `tx`) carry a QR code of `https://lumeo.technology/p/<tx>` (version 6, level M, 41 × 41 modules), drawn by Lumeo's own encoder. It is a tile in the kit's text/ground pair, dark modules on the lighter color, placed in a corner of the safe area clear of the text and the logo's space. Modules are about 4 px on a 16:9 post (at least 3 px), so a phone screenshot of the feed still reads. The safe area and clear space checks include it; the editor keeps it in place and Auto-fix moves text off it. A layout that cannot fit it is planned without it (the proof line stays). The /try and studio switches and API v1 `"proofQr": false` leave it off.
+- **/check.** Drop, paste or pick a screenshot or a photo of a screen. The browser finds the code (whole image, then the corners), accepts only a lumeo.technology/p/ link, reads that transaction and shows the figure the image must read next to the image. The image is not uploaded; only the hash is sent. Any other code is named by its host and never opened.
+- **Not a signature.** Anyone can copy the code onto another image. The proof is the comparison: the number on the image against the chain, on the page the code opens.
+
+Code: [src/lib/qr.ts](../src/lib/qr.ts), [src/lib/check.ts](../src/lib/check.ts), `placeQr` in [src/lib/layout.ts](../src/lib/layout.ts), [/check](../src/components/proof/CheckImage.tsx).
+
 ## Today: the loop already exists
 
 Every Lumeo job already runs the loop an agent needs: plan, do the work on a GPU node, check the result, and plan again or drop it when a check fails.

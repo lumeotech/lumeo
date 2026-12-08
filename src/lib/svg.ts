@@ -1,5 +1,6 @@
 import type { FontKey } from "./kit.ts";
-import { mockBackground, type BgStyle, type GradientLayer, type Layer, type Layout } from "./layout.ts";
+import { mockBackground, qrModule, type BgStyle, type GradientLayer, type Layer, type Layout } from "./layout.ts";
+import { qrFor, qrPathD } from "./qr.ts";
 
 /**
  * A layout as a standalone SVG document: the same plan the studio draws, with the palette background, the logo (when
@@ -32,6 +33,11 @@ function paint(x: Layer, id: string, logoHref: string | null): string {
   }
   if (x.type === "gradient") return `<rect x="${n(x.rect.x)}" y="${n(x.rect.y)}" width="${n(x.rect.w)}" height="${n(x.rect.h)}" fill="url(#${id})"/>`;
   if (x.type === "logo") return logoHref ? `<image href="${esc(logoHref)}" x="${n(x.rect.x)}" y="${n(x.rect.y)}" width="${n(x.rect.w)}" height="${n(x.rect.h)}" preserveAspectRatio="xMidYMid meet"/>` : "";
+  if (x.type === "qr") {
+    if (x.hidden) return "";
+    const m = qrModule(x), r = x.rect;
+    return `<g><rect x="${n(r.x)}" y="${n(r.y)}" width="${n(r.w)}" height="${n(r.h)}" rx="${n(m)}" fill="${x.light}"/><path transform="translate(${n(r.x)} ${n(r.y)}) scale(${n(m)})" d="${qrPathD(qrFor(x.data))}" fill="${x.dark}" shape-rendering="crispEdges"/></g>`;
+  }
   if (x.type === "text") {
     if (x.hidden) return "";
     const b = x.block;

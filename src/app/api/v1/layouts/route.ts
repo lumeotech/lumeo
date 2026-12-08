@@ -62,7 +62,11 @@ export async function POST(req: NextRequest) {
     if (t) parseRequest({ ...(body as object), text: "" }); // the rest of the request is checked before the chain is read
     const drafted = t ? await fromTx(t) : null;
     const parsedReq = parseRequest(drafted ? { ...(body as object), text: drafted.text } : body);
-    const r = { ...parsedReq, proofText: drafted && parsedReq.proofLine !== false ? proofLine(drafted.event.tx) : null };
+    const r = {
+      ...parsedReq,
+      proofText: drafted && parsedReq.proofLine !== false ? proofLine(drafted.event.tx) : null,
+      proofQrUrl: drafted && parsedReq.proofQr !== false ? drafted.event.proof : null,
+    };
     const eventHeader: Record<string, string> = drafted ? { "x-lumeo-event": `${drafted.event.kind} ${drafted.event.exact} ${drafted.event.tx}`, "x-lumeo-proof": drafted.event.proof } : {};
     if (wantsSvg(req.headers.get("accept"))) {
       const best = bestSvg(r);

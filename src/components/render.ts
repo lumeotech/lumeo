@@ -1,7 +1,8 @@
 "use client";
 
 import type { FontKey } from "@/lib/kit";
-import { mockBackground, type BgStyle, type GradientLayer, type Layer, type Layout } from "@/lib/layout";
+import { mockBackground, qrModule, type BgStyle, type GradientLayer, type Layer, type Layout } from "@/lib/layout";
+import { qrFor, qrRuns } from "@/lib/qr";
 import type { Frame, LayerPose } from "@/lib/motion";
 
 /** CSS variable that holds each kit font (set by next/font in the root layout). */
@@ -128,6 +129,18 @@ export function drawLayout(ctx: CanvasRenderingContext2D, l: Layout, a: Assets, 
     } else if (layer.type === "logo") {
       const [cx, cy] = centre(layer.rect);
       posed(p, cx, cy, null, () => ctx.drawImage(a.logo, layer.rect.x, layer.rect.y, layer.rect.w, layer.rect.h));
+    } else if (layer.type === "qr") {
+      // The tile and its modules on whole pixels (the tile is a whole number of modules), so the code stays sharp.
+      const [cx, cy] = centre(layer.rect);
+      const r = layer.rect, m = qrModule(layer);
+      posed(p, cx, cy, null, () => {
+        ctx.fillStyle = layer.light;
+        ctx.beginPath();
+        ctx.roundRect(r.x, r.y, r.w, r.h, m);
+        ctx.fill();
+        ctx.fillStyle = layer.dark;
+        for (const [x, y, w] of qrRuns(qrFor(layer.data))) ctx.fillRect(r.x + x * m, r.y + y * m, w * m, m);
+      });
     } else if (layer.type === "text") {
       const b = layer.block;
       ctx.save();

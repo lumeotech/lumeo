@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { IconType } from "react-icons";
 import { FaXTwitter } from "react-icons/fa6";
-import { LuActivity, LuArrowRight, LuArrowUpRight, LuBookOpen, LuLayoutGrid, LuLock, LuMenu, LuShieldCheck, LuSparkles, LuWorkflow } from "react-icons/lu";
+import { LuActivity, LuArrowRight, LuArrowUpRight, LuBookOpen, LuLayoutGrid, LuLock, LuMenu, LuScanLine, LuShieldCheck, LuSparkles, LuWorkflow } from "react-icons/lu";
 import ContractAddress from "@/components/ContractAddress";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -96,7 +96,7 @@ type FooterItem = { href?: string; label: string; icon: IconType };
 /** Footer with link columns and an oversized muted wordmark (after Watermelon UI footer-16). */
 export function SiteFooter() {
   const cols: { title: string; items: FooterItem[] }[] = [
-    { title: "Product", items: [{ href: "/#how", label: "How it works", icon: LuWorkflow }, { href: "/#formats", label: "Formats", icon: LuLayoutGrid }, { href: "/#status", label: "Status", icon: LuActivity }] },
+    { title: "Product", items: [{ href: "/#how", label: "How it works", icon: LuWorkflow }, { href: "/#formats", label: "Formats", icon: LuLayoutGrid }, { href: "/#status", label: "Status", icon: LuActivity }, { href: "/try", label: "Try a transaction", icon: LuSparkles }, { href: "/check", label: "Check an image", icon: LuScanLine }] },
     { title: "Docs", items: [{ href: "/docs#overview", label: "Overview", icon: LuBookOpen }, { href: "/docs#pipeline", label: "Generation pipeline", icon: LuSparkles }, { href: "/docs#brand-lock", label: "Brand lock checks", icon: LuShieldCheck }] },
     { title: "Contact", items: [{ href: SITE.xUrl, label: SITE.xHandle, icon: FaXTwitter }, { href: "/privacy", label: "Privacy", icon: LuLock }] },
   ];

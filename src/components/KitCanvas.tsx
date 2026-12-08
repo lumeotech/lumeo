@@ -29,6 +29,7 @@ function layerRows(l: Layout) {
   for (const x of [...l.layers].reverse()) {
     if (x.type === "text") rows.push({ icon: LuType, name: x.block.role === "headline" ? "Headline" : x.block.role === "proof" ? "Proof line" : "Supporting line" });
     else if (x.type === "logo") rows.push({ icon: LuSquare, name: "Logo (kit file)" });
+    else if (x.type === "qr") rows.push({ icon: LuSquare, name: "Proof QR (locked)" });
     else if (x.type === "gradient") rows.push({ icon: LuLayers, name: "Scrim" });
     else if (x.type === "fill" && x.rect.w > 20 && x.rect.h > 20) rows.push({ icon: LuLayers, name: "Kit panel" });
     else if (x.type === "fill") rows.push({ icon: LuLayers, name: "Accent bar" });

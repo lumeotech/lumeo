@@ -27,8 +27,12 @@ export type LayoutsRequest = {
   tx?: string;
   /** With tx: print the proof line ("Checked on Robinhood Chain: lumeo.technology/p/…") on the visual. Default true. */
   proofLine?: boolean;
+  /** With tx: draw the QR code that opens the proof page (/p/<tx>) on the visual. Default true. */
+  proofQr?: boolean;
   /** Set by the route (not by clients): the proof line to print. */
   proofText?: string | null;
+  /** Set by the route (not by clients): the proof URL to encode in the QR. */
+  proofQrUrl?: string | null;
   text?: string;
   format: string;
   colors: string[];
@@ -99,6 +103,7 @@ export function parseRequest(body: unknown): LayoutsRequest & { formatObj: Forma
   if (!Array.isArray(include) || !include.every((x) => x === "svg" || x === "plan")) throw new ApiError('include: a list of "svg" and/or "plan"');
   if (formatObj.text && typeof b.text !== "string") throw new ApiError("text: the announcement, one sentence");
   if (b.proofLine !== undefined && typeof b.proofLine !== "boolean") throw new ApiError("proofLine: true or false");
+  if (b.proofQr !== undefined && typeof b.proofQr !== "boolean") throw new ApiError("proofQr: true or false");
   return {
     text: typeof b.text === "string" ? b.text : undefined,
     format: formatObj.id, formatObj,
@@ -106,7 +111,7 @@ export function parseRequest(body: unknown): LayoutsRequest & { formatObj: Forma
     fonts: { headline: fonts.headline as FontKey | undefined, body: fonts.body as FontKey | undefined },
     logo: undefined, logoObj: cleanLogo(b.logo),
     style, seed, include: include as ("svg" | "plan")[],
-    proofLine: b.proofLine as boolean | undefined, proofText: null,
+    proofLine: b.proofLine as boolean | undefined, proofText: null, proofQr: b.proofQr as boolean | undefined, proofQrUrl: null,
   };
 }
 
@@ -123,7 +128,7 @@ export function planRequest(r: ReturnType<typeof parseRequest>): LayoutsResponse
     type: { display: r.fonts?.headline ?? "display", text: r.fonts?.body ?? "text" },
     rules: { logoClearSpace: 0.5, minTextContrast: 4.5 },
   };
-  const layouts = planLayouts(kit, r.formatObj, parsed, r.seed ?? 3, { proof: r.proofText ?? null }).sort((a, b) => Number(b.pass) - Number(a.pass));
+  const layouts = planLayouts(kit, r.formatObj, parsed, r.seed ?? 3, { proof: r.proofText ?? null, qr: r.proofQrUrl ?? null }).sort((a, b) => Number(b.pass) - Number(a.pass));
   return {
     version: API_VERSION,
     format: { id: r.formatObj.id, name: r.formatObj.name, width: r.formatObj.width, height: r.formatObj.height },

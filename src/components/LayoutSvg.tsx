@@ -1,7 +1,8 @@
 "use client";
 
 import { useId } from "react";
-import type { GradientLayer, Layer, Layout } from "@/lib/layout";
+import { qrModule, type GradientLayer, type Layer, type Layout } from "@/lib/layout";
+import { qrFor, qrPathD } from "@/lib/qr";
 import { cn } from "@/lib/utils";
 import { FONT_VAR, backgroundLayers, type Background } from "./render";
 
@@ -50,6 +51,15 @@ export default function LayoutSvg({ layout: l, logoSrc, bg, showGuides = false, 
         if (layer.type === "logo") {
           const r = layer.rect;
           return <image key={i} href={logoSrc} x={r.x} y={r.y} width={r.w} height={r.h} preserveAspectRatio="xMidYMid meet" />;
+        }
+        if (layer.type === "qr") {
+          const r = layer.rect, m = qrModule(layer);
+          return (
+            <g key={i}>
+              <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={m} fill={layer.light} />
+              <path transform={`translate(${r.x} ${r.y}) scale(${m})`} d={qrPathD(qrFor(layer.data))} fill={layer.dark} shapeRendering="crispEdges" />
+            </g>
+          );
         }
         if (layer.type === "text") {
           const b = layer.block;

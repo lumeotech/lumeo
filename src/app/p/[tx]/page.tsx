@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { LuArrowRight, LuBookOpen, LuExternalLink, LuFlame, LuHouse, LuShieldCheck, LuSparkles } from "react-icons/lu";
+import { LuArrowRight, LuBookOpen, LuExternalLink, LuFlame, LuHouse, LuScanLine, LuShieldCheck, LuSparkles } from "react-icons/lu";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import CheckFile from "@/components/proof/CheckFile";
 import { AGENT_CHAIN, isTxHash } from "@/lib/agent";
@@ -78,7 +78,7 @@ export default async function ProofPage({ params }: Params) {
   return (
     <div className="relative min-h-screen">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[420px] bg-hero-glow" />
-      <SiteHeader links={[{ href: "/", label: "Home", icon: LuHouse }, { href: "/docs", label: "Docs", icon: LuBookOpen }]} cta={{ href: "/try", label: "Try it", icon: LuSparkles }} />
+      <SiteHeader links={[{ href: "/", label: "Home", icon: LuHouse }, { href: "/check", label: "Check an image", icon: LuScanLine }, { href: "/docs", label: "Docs", icon: LuBookOpen }]} cta={{ href: "/try", label: "Try it", icon: LuSparkles }} />
       <main className="mx-auto max-w-3xl space-y-8 px-4 pt-12 pb-20 sm:px-6">
         <div className="space-y-3">
           <p className="flex items-center gap-2 font-mono text-xs tracking-wider text-emerald-300 uppercase"><LuShieldCheck aria-hidden="true" className="size-3.5" />Proof · read from {AGENT_CHAIN.name}</p>
@@ -103,6 +103,11 @@ export default async function ProofPage({ params }: Params) {
             <CheckFile tx={tx} exacts={r.proof.events.map((e) => e.exact)} />
           </section>
         )}
+
+        <Link href="/check" className="group flex items-center justify-between rounded-2xl bg-white/[0.03] p-5 ring-1 ring-white/10 transition hover:bg-white/[0.06]">
+          <span><span className="block font-semibold">Only have a screenshot?</span><span className="text-sm text-muted-foreground">Visuals made from a transaction carry a QR code to this page. Scan it, or drop the screenshot on /check.</span></span>
+          <LuScanLine aria-hidden="true" className="size-5 transition group-hover:scale-110" />
+        </Link>
 
         <Link href="/try" className="group flex items-center justify-between rounded-2xl bg-white/[0.03] p-5 ring-1 ring-white/10 transition hover:bg-white/[0.06]">
           <span><span className="block font-semibold">Make a visual from any transaction</span><span className="text-sm text-muted-foreground">No account, no wallet. Paste a hash, pick a kit, download.</span></span>
