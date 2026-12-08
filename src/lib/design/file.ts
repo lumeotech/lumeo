@@ -1,6 +1,6 @@
 import { formatById } from "../formats.ts";
 import { BG_STYLES, type BgStyle } from "../layout.ts";
-import { isTxHash } from "../agent.ts";
+import { isAddress, isTxHash } from "../agent.ts";
 import { WEIGHTS, type AutoLayout, type ChainSource, type Doc, type Fade, type Node, type Paint } from "./model.ts";
 
 /**
@@ -40,7 +40,7 @@ function autoLayout(v: unknown): AutoLayout | null {
 function source(v: unknown): ChainSource | undefined {
   const s = v as ChainSource;
   if (!s || !isTxHash(s.tx) || typeof s.figure !== "string" || typeof s.exact !== "string" || !/^\d+(\.\d+)?$/.test(s.exact)) return undefined;
-  return { tx: s.tx.toLowerCase(), exact: s.exact, figure: s.figure.slice(0, 40), mustRead: str(s.mustRead, 80, s.figure), block: typeof s.block === "number" ? s.block : null, kind: s.kind === "proof" ? "proof" : "figure" };
+  return { tx: s.tx.toLowerCase(), exact: s.exact, figure: s.figure.slice(0, 40), mustRead: str(s.mustRead, 80, s.figure), block: typeof s.block === "number" ? s.block : null, ...(isAddress(s.token) ? { token: s.token } : {}), kind: s.kind === "proof" ? "proof" : "figure" };
 }
 
 function cleanNode(id: string, v: unknown): Node | null {
@@ -64,7 +64,7 @@ function cleanNode(id: string, v: unknown): Node | null {
       return {
         ...base, type: "text", text: str(n.text, 2000, "Text"), font: n.font === "body" ? "body" : "display", size: num(n.size, 4, 1000, 48),
         weight: WEIGHTS.includes(n.weight as 400) ? (n.weight as 400) : 700, color: paint(n.color, "text"), align: n.align === "middle" ? "middle" : "start",
-        lineHeight: num(n.lineHeight, 0.7, 3, 1.1), letterSpacing: num(n.letterSpacing, -0.2, 1, 0), role: n.role === "body" ? "body" : "headline",
+        lineHeight: num(n.lineHeight, 0.7, 3, 1.1), letterSpacing: num(n.letterSpacing, -0.2, 1, 0), role: n.role === "body" ? "body" : "headline", ...(n.autoWidth === true ? { autoWidth: true } : {}),
         ...(src ? { source: src } : {}),
       };
     }

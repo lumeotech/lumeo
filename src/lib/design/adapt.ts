@@ -1,4 +1,7 @@
 import { formatById, type FormatId } from "../formats.ts";
+import { planLayouts } from "../layout.ts";
+import { parseAnnouncement } from "../parse.ts";
+import { proofLine, proofUrl } from "../proof.ts";
 import type { Kit } from "../kit.ts";
 import type { BgStyle, Layout, Rect } from "../layout.ts";
 import { autoFixFrame } from "./checks.ts";
@@ -55,8 +58,8 @@ export function layoutToFrame(d: Doc, kit: Kit, l: Layout, at: { x: number; y: n
       const t: TextNode = {
         ...(makeNode(kit, { type: "text", text, size: b.size, role: b.role === "headline" ? "headline" : "body", font: b.font === kit.type.display ? "display" : "body", source }, b.box.x, (b.lines[0]?.y ?? b.box.y + b.size) - b.size * ASCENT, frame.id) as TextNode),
         weight: nearestWeight(b.weight), letterSpacing: b.letterSpacing, color: roleOf(kit, b.color, "text"), align: b.anchor, lineHeight,
-        // A little slack over the widest line, so the same words wrap into the same lines.
-        w: b.box.w + b.size * 0.3,
+        // A little slack over the widest line (so the same words wrap into the same lines), never past the safe area.
+        w: b.anchor === "middle" ? Math.max(b.box.w, Math.min(b.box.w + b.size * 0.3, 2 * Math.min(b.lines[0].x - l.safe.x, l.safe.x + l.safe.w - b.lines[0].x))) : Math.max(b.box.w, Math.min(b.box.w + b.size * 0.3, l.safe.x + l.safe.w - b.box.x)),
         name: b.role === "headline" ? (source ? "Chain figure" : "Headline") : b.role === "proof" ? "Proof line" : "Supporting line",
       };
       if (b.anchor === "middle") t.x = b.lines[0].x - t.w / 2;
@@ -158,3 +161,19 @@ export function adaptToAll(d: Doc, kit: Kit, frameId: string, formats: FormatId[
 }
 
 export type { Rect };
+
+/**
+ * A new frame laid out by the layout engine from one sentence (what the AI art director's directions and the
+ * "Lay it out" button use): the given variant when it passes, else the first layout that does.
+ */
+export function planFrame(d: Doc, kit: Kit, sentence: string, format: FormatId, opts: { variant?: string | null; seed?: number; scene?: BgStyle; at?: { x: number; y: number }; name?: string; tx?: Omit<ChainSource, "kind"> | null } = {}): { doc: Doc; id: string } | null {
+  const f = formatById(format);
+  if (!f) return null;
+  let parsed;
+  try { parsed = parseAnnouncement(sentence); } catch { return null; }
+  const seed = opts.seed ?? 1 + Math.floor(Math.random() * 9999);
+  const plans = planLayouts(kit, f, parsed, seed, opts.tx ? { proof: proofLine(opts.tx.tx), qr: proofUrl(opts.tx.tx) } : {});
+  const l = plans.find((x) => x.variant === opts.variant && x.pass) ?? plans.find((x) => x.pass) ?? plans[0];
+  if (!l) return null;
+  return layoutToFrame(d, kit, l, opts.at ?? nextSpot(d), { name: opts.name ?? f.name, scene: opts.scene ?? "glow", seed, source: opts.tx ?? undefined });
+}

@@ -6,7 +6,7 @@ import { flattenFrame, inflate, qrColors } from "./flatten.ts";
 import {
   absRect, ancestors, hasPaint, insideRect, overlaps, rootFrameOf, safeOf, type ChainSource, type Doc, type FrameNode, type Node, type Paint, type TextNode,
 } from "./model.ts";
-import { inAutoLayout, makeNode, moveNodes, addNode, updateNode, resizeNode } from "./ops.ts";
+import { addNode, inAutoLayout, makeNode, moveNodes, reorder, reparent, resizeNode, updateNode } from "./ops.ts";
 
 /**
  * The six brand checks of the studio, run live on every top-level frame of a design: Logo integrity, Clear space,
@@ -130,7 +130,21 @@ export function checkFrame(d: Doc, kit: Kit, frameId: string): FrameReport {
   }
   const qc = qrColors(kit);
   if (qrs.length && qc.ratio < 3) lowIds.push(...qrs.map((i) => owners[i]!));
-  if (lowIds.length) {
+  // A shape or picture painted over text hides it, whatever is under it.
+  const covered: { cover: string; text: string }[] = [];
+  for (const i of texts) {
+    const x = l.layers[i];
+    if (x.type !== "text") continue;
+    for (let j = i + 1; j < l.layers.length; j++) {
+      const y = l.layers[j];
+      const strength = y.type === "fill" || y.type === "image" ? y.opacity : y.type === "gradient" ? Math.max(...y.stops.map((s) => s[1])) : 0;
+      if (strength > 0.15 && owners[j] && owners[j] !== owners[i] && overlaps(rectOf(j), x.block.box)) covered.push({ cover: owners[j]!, text: owners[i]! });
+    }
+  }
+  if (covered.length) {
+    const c = d.nodes[covered[0].cover];
+    checks.push(fail("Text contrast", `"${c?.name ?? "a layer"}" covers text`, [...new Set(covered.flatMap((x) => [x.cover, x.text]))], "scrim"));
+  } else if (lowIds.length) {
     const t = low ? d.nodes[low.id] as TextNode : null;
     checks.push(fail("Text contrast", low ? `"${(t?.text ?? "").slice(0, 24)}" is ${low.ratio.toFixed(2)}:1 over what is under it (kit minimum ${kit.rules.minTextContrast}:1)` : "the kit's text and ground are too close for the proof QR to scan", lowIds, "scrim"));
   } else if (texts.length) {
@@ -236,7 +250,12 @@ export function autoFixFrame(d: Doc, kit: Kit, frameId: string): Doc {
     const frame = out.nodes[frameId] as FrameNode;
     const fr = absRect(out, frameId), s = safeOf(frame);
     const safe = { x: fr.x + s.x, y: fr.y + s.y, w: s.w, h: s.h };
-    for (const c of rep.checks.filter((x) => !x.pass)) {
+    // Geometry first (safe area, clear space, sizes); contrast is measured only once the layers are where they stay.
+    const ORDER = ["Color accuracy", "Logo integrity", "Text limits", "Safe area", "Clear space", "Text contrast"];
+    const failing = rep.checks.filter((x) => !x.pass).sort((a, b) => ORDER.indexOf(a.name) - ORDER.indexOf(b.name));
+    const moved = failing.some((c) => c.name === "Safe area" || c.name === "Clear space" || c.name === "Text limits");
+    for (const c of failing) {
+      if (c.name === "Text contrast" && moved) continue;
       if (c.name === "Color accuracy") {
         for (const id of c.nodes) {
           const n = out.nodes[id];
@@ -250,6 +269,20 @@ export function autoFixFrame(d: Doc, kit: Kit, frameId: string): Doc {
       if (c.name === "Safe area") for (const id of c.nodes) out = fitInto(out, kit, id, safe);
       if (c.name === "Clear space") out = clearSpaceFix(out, kit, frameId, c.nodes, safe);
       if (c.name === "Text contrast") {
+        const covers = c.nodes.filter((id) => out.nodes[id] && out.nodes[id].type !== "text");
+        if (covers.length) {
+          // Layers over text go right under the text they cover (or to the back of their own frame).
+          const texts = c.nodes.filter((id) => out.nodes[id]?.type === "text");
+          for (const id of covers) {
+            const parent = out.nodes[id].parent;
+            const sib = texts.find((t) => out.nodes[t].parent === parent);
+            if (sib) {
+              const kids = (parent ? (out.nodes[parent] as FrameNode).children : out.roots).filter((k) => k !== id);
+              out = reparent(out, kit, id, parent, kids.indexOf(sib));
+            } else out = reorder(out, kit, [id], "back");
+          }
+          continue;
+        }
         for (const id of c.nodes) {
           if (out.nodes[id]?.type !== "text") continue;
           const best = bestTextPaint(out, kit, frameId, id);

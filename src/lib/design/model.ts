@@ -18,7 +18,7 @@ export type Weight = 400 | 500 | 600 | 700 | 800;
 export const WEIGHTS: Weight[] = [400, 500, 600, 700, 800];
 
 /** A figure read from a Robinhood Chain transaction: the text that carries it cannot be retyped. */
-export type ChainSource = { tx: string; exact: string; figure: string; mustRead: string; block: number | null; kind: "figure" | "proof" };
+export type ChainSource = { tx: string; exact: string; figure: string; mustRead: string; block: number | null; token?: string; kind: "figure" | "proof" };
 
 export type AutoLayout = { dir: "row" | "column"; gap: number; pad: number; align: "start" | "center" | "end"; hug: boolean };
 
@@ -59,6 +59,8 @@ export type TextNode = Base & {
   letterSpacing: number;
   /** headline: counted against the format's character limit. */
   role: "headline" | "body";
+  /** The box grows with the words (a text placed with a click); resizing its width turns this off. */
+  autoWidth?: boolean;
   source?: ChainSource;
 };
 /** A fill that fades: one kit color whose opacity changes along x, y or outward (`stops` are [offset, opacity]). */

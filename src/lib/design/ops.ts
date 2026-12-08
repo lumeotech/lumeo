@@ -51,8 +51,10 @@ export function normalize(d: Doc, kit: Kit): Doc {
   const nodes = { ...d.nodes };
   for (const n of Object.values(nodes)) {
     if (n.type === "text") {
-      const h = textHeight(n, textLines(kit, n).length);
-      if (Math.abs(h - n.h) > 0.01) nodes[n.id] = { ...n, h };
+      const w = n.autoWidth ? Math.ceil(textNaturalWidth(kit, n) + 2) : n.w;
+      const t = { ...n, w };
+      const h = textHeight(t, textLines(kit, t).length);
+      if (Math.abs(h - n.h) > 0.01 || w !== n.w) nodes[n.id] = { ...t, h };
     }
     if (n.type === "logo") {
       const h = n.w / kit.logo.aspect;
@@ -135,6 +137,7 @@ export function updateNode(d: Doc, kit: Kit, id: string, patch: Patch): Doc {
   if (n.type === "text" && n.source) delete p.text;
   for (const k of ["x", "y", "w", "h", "opacity", "size", "radius", "gap", "pad"]) if (k in p && !Number.isFinite(p[k] as number)) delete p[k];
   if ("w" in p) p.w = Math.max(1, p.w as number);
+  if (n.type === "text" && "w" in p && !("autoWidth" in p)) p.autoWidth = false;
   if ("h" in p) p.h = Math.max(1, p.h as number);
   if ("opacity" in p) p.opacity = Math.max(0, Math.min(1, p.opacity as number));
   if (n.type === "text" && "size" in p) p.size = Math.max(4, Math.min(1000, p.size as number));
@@ -177,7 +180,7 @@ export function resizeNode(d: Doc, kit: Kit, id: string, r: Rect, opts: { scaleT
   if (n.type === "text") {
     const k = w / n.w;
     const size = opts.scaleText ? Math.max(4, n.size * k) : n.size;
-    return normalize(withNodes(d, { ...d.nodes, [id]: { ...n, x: r.x, y: r.y, w, size } }), kit);
+    return normalize(withNodes(d, { ...d.nodes, [id]: { ...n, x: r.x, y: r.y, w, size, autoWidth: opts.scaleText ? n.autoWidth : false } }), kit);
   }
   if (n.type === "logo") return normalize(withNodes(d, { ...d.nodes, [id]: { ...n, x: r.x, y: r.y, w, h: w / kit.logo.aspect } }), kit);
   if (n.type === "qr") {
@@ -352,4 +355,35 @@ export const nodesOfType = (d: Doc, t: NodeType) => Object.values(d.nodes).filte
 export function toParent(d: Doc, id: string, x: number, y: number) {
   const o = parentOrigin(d, id);
   return { x: x - o.x, y: y - o.y };
+}
+
+/**
+ * Pastes copies of `ids` from another document state (the clipboard snapshot) into `d`, under `parent` (or each
+ * layer's own parent when it still exists, else the canvas), shifted by `offset`. Returns the new ids.
+ */
+export function pasteNodes(d: Doc, kit: Kit, src: Doc, ids: string[], parent: string | null | undefined, offset = { x: 24, y: 24 }): { doc: Doc; ids: string[] } {
+  let out = d;
+  const created: string[] = [];
+  for (const id of topLevel(src, ids)) {
+    const all = [id, ...descendants(src, id)];
+    const map = new Map(all.map((x) => [x, newNodeId()]));
+    const top = src.nodes[id];
+    const target = parent !== undefined ? parent : top.parent && out.nodes[top.parent]?.type === "frame" ? top.parent : null;
+    if (top.type === "frame" && target && (target === id)) continue;
+    // Keep the layer where it was on screen when it lands in a different parent.
+    const was = absRect(src, id);
+    const origin = target ? absRect(out, target) : { x: 0, y: 0 };
+    const nodes = { ...out.nodes };
+    for (const x of all) {
+      const n = src.nodes[x];
+      const copy = { ...n, id: map.get(x)!, parent: x === id ? target : map.get(n.parent!)! } as Node;
+      if (copy.type === "frame") copy.children = (n as FrameNode).children.map((c) => map.get(c)!);
+      if (x === id) { copy.x = was.x - origin.x + offset.x; copy.y = was.y - origin.y + offset.y; }
+      nodes[copy.id] = copy;
+    }
+    out = withNodes(out, nodes);
+    out = setChildren(out, target, [...childrenOf(out, target), map.get(id)!]);
+    created.push(map.get(id)!);
+  }
+  return { doc: normalize(out, kit), ids: created };
 }

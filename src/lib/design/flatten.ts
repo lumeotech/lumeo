@@ -34,8 +34,8 @@ export function textBlockOf(kit: Kit, t: TextNode, at: { x: number; y: number })
   };
 }
 
-export function flattenFrame(d: Doc, kit: Kit, frameId: string): Flat {
-  const frame = d.nodes[frameId] as FrameNode;
+export function flattenFrame(d: Doc, kit: Kit, frameId: string, opts: { skip?: Set<string> } = {}): Flat {
+  const frame = d.nodes[frameId] as FrameNode; // any node may be flattened (a loose shape on the canvas); frame-only fields are guarded below
   const origin = absRect(d, frameId);
   const palette = kitPalette(kit);
   const layers: Layer[] = [];
@@ -45,7 +45,7 @@ export function flattenFrame(d: Doc, kit: Kit, frameId: string): Flat {
 
   const visit = (id: string) => {
     const n: Node = d.nodes[id];
-    if (!n || n.hidden) return;
+    if (!n || n.hidden || opts.skip?.has(id)) return;
     const a = absRect(d, id);
     const r: Rect = { x: a.x - origin.x, y: a.y - origin.y, w: a.w, h: a.h };
     switch (n.type) {
@@ -76,12 +76,12 @@ export function flattenFrame(d: Doc, kit: Kit, frameId: string): Flat {
   // The root frame's fill and scene, then its children (its own origin is 0,0 in its pixels).
   visit(frameId);
 
-  const safe = safeOf(frame);
+  const safe = frame.type === "frame" ? safeOf(frame) : { x: 0, y: 0, w: frame.w, h: frame.h };
   const firstLogo = layers.find((x) => x.type === "logo");
   const clear = firstLogo?.type === "logo" ? inflate(firstLogo.rect, kit.rules.logoClearSpace * firstLogo.rect.h) : { x: 0, y: 0, w: 0, h: 0 };
   const layout: Layout = {
-    id: `design-${frameId}`, variant: "stack", format: frame.format ?? "post-16x9", width: Math.round(frame.w), height: Math.round(frame.h),
-    ground: frame.fill ? paintHex(kit, frame.fill) : paintHex(kit, "ground"), usesBackground: false, layers, safe, logoClear: clear, checks: [], pass: true,
+    id: `design-${frameId}`, variant: "stack", format: (frame.type === "frame" && frame.format) || "post-16x9", width: Math.round(frame.w), height: Math.round(frame.h),
+    ground: frame.type === "frame" && frame.fill ? paintHex(kit, frame.fill) : paintHex(kit, "ground"), usesBackground: false, layers, safe, logoClear: clear, checks: [], pass: true,
   };
   return { layout, owners, frame };
 }

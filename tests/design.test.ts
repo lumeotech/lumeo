@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { adaptFrame, adaptToAll, layoutToFrame } from "../src/lib/design/adapt.ts";
+import { adaptFrame, adaptToAll, layoutToFrame, planFrame } from "../src/lib/design/adapt.ts";
 import { autoFixFrame, checkFrame } from "../src/lib/design/checks.ts";
 import { designFile, parseDesign } from "../src/lib/design/file.ts";
 import { flattenFrame } from "../src/lib/design/flatten.ts";
@@ -10,7 +10,7 @@ import {
   addNode, deleteNodes, duplicateNodes, groupNodes, makeNode, moveNodes, reorder, reparent, resizeNode, setAutoLayout, ungroup, updateNode, DEFAULT_AUTO,
 } from "../src/lib/design/ops.ts";
 import { alignNodes, distributeNodes, snapRect, snapTargets } from "../src/lib/design/snap.ts";
-import { formatById } from "../src/lib/formats.ts";
+import { FORMATS, formatById } from "../src/lib/formats.ts";
 import { SAMPLE_KIT, type Kit } from "../src/lib/kit.ts";
 import { planLayouts } from "../src/lib/layout.ts";
 import { parseAnnouncement } from "../src/lib/parse.ts";
@@ -272,4 +272,61 @@ test("a saved design opens again unchanged; bad fields are dropped", () => {
   assert.equal((opened.doc.nodes[frame] as FrameNode).fill, "ground", "a hex color is not a kit role");
   assert.equal(opened.doc.nodes.evil, undefined, "remote images are refused");
   assert.equal(parseDesign("{\"hello\":1}"), null);
+});
+
+test("Auto-fix moves a layer back first and only then measures contrast where it lands", () => {
+  const { doc, frame, head } = postFrame();
+  // A bright accent panel on the right half; the headline is dragged onto it and past the frame's edge.
+  const panel = makeNode(kit, { type: "rect", fill: "text", w: 800, h: 900 }, 800, 0, frame);
+  let d = addNode(doc, kit, panel, 0);
+  d = moveNodes(d, kit, [head], 1200, -200);
+  const fixed = autoFixFrame(d, kit, frame);
+  assert.equal(checkFrame(fixed, kit, frame).pass, true);
+  const scrims = Object.values(fixed.nodes).filter((n) => n.name === "Scrim");
+  for (const s of scrims) {
+    const sr = absRect(fixed, s.id), tr = absRect(fixed, head);
+    assert.ok(sr.x <= tr.x && sr.y <= tr.y && sr.x + sr.w >= tr.x + tr.w && sr.y + sr.h >= tr.y + tr.h, "a scrim sits right under the text it serves");
+  }
+});
+
+test("a frame made from a transaction carries the locked figure, the proof line and the QR, and passes in every text format", () => {
+  const tx = `0x${"81".repeat(32)}`;
+  const source = { tx, exact: "91435455.491427345059578471", figure: "91,435,455.49", mustRead: "91,435,455.49 LUMEO", block: 132269773, token: `0x${"5b".repeat(20)}` };
+  for (const f of FORMATS.filter((x) => x.text)) {
+    for (const seed of [1, 2, 3]) {
+      const r = planFrame(emptyDoc(), kit, "91,435,455.49 LUMEO burned: sent to the burn address, so they can never move again", f.id, { tx: source, seed, variant: "stack" });
+      assert.ok(r, f.id);
+      const rep = checkFrame(r!.doc, kit, r!.id);
+      assert.equal(rep.pass, true, `${f.id}/${seed}: ${rep.checks.filter((c) => !c.pass).map((c) => c.detail).join("; ")}`);
+      const nodes = Object.values(r!.doc.nodes);
+      const fig = nodes.find((n) => n.type === "text" && n.source?.kind === "figure") as TextNode | undefined;
+      assert.ok(fig && fig.text.includes("91,435,455.49"), `${f.id}: the figure is locked to its source`);
+      assert.ok(nodes.some((n) => n.type === "text" && n.source?.kind === "proof"), `${f.id}: proof line`);
+    }
+  }
+});
+
+test("a planned layout keeps its exact line breaks when it becomes a frame", () => {
+  for (const f of FORMATS.filter((x) => x.text)) {
+    for (const l of planLayouts(kit, f, parseAnnouncement("New release: faster exports for every format, and a calmer studio"), 4)) {
+      const { doc, id } = layoutToFrame(emptyDoc(), kit, l, { x: 0, y: 0 });
+      const planned = l.layers.flatMap((x) => (x.type === "text" ? [x.block.lines.map((ln) => ln.text)] : []));
+      const now = flattenFrame(doc, kit, id).layout.layers.flatMap((x) => (x.type === "text" ? [x.block.lines.map((ln) => ln.text)] : []));
+      assert.deepEqual(now, planned, `${f.id}/${l.variant}`);
+    }
+  }
+});
+
+test("a picture painted over text fails Text contrast; Auto-fix puts it under the text", () => {
+  const { doc, frame, head } = postFrame();
+  const t = doc.nodes[head];
+  const img = makeNode(kit, { type: "image", src: "data:image/png;base64,AAAA", w: 300, h: 200 }, t.x + 20, t.y, frame);
+  const d = addNode(doc, kit, img);
+  const c = checkFrame(d, kit, frame).checks.find((x) => x.name === "Text contrast")!;
+  assert.equal(c.pass, false);
+  assert.ok(c.nodes.includes(img.id) && c.nodes.includes(head));
+  const fixed = autoFixFrame(d, kit, frame);
+  const kids = (fixed.nodes[frame] as FrameNode).children;
+  assert.ok(kids.indexOf(img.id) < kids.indexOf(head), "the picture now sits under the text");
+  assert.equal(checkFrame(fixed, kit, frame).pass, true);
 });

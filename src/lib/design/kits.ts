@@ -1,0 +1,41 @@
+import { SAMPLE_KIT, type ColorRole, type Kit } from "../kit.ts";
+import { STARTER_KITS } from "../starter-kits.ts";
+import { readStore, type StoredKit } from "../studio-store.ts";
+
+/**
+ * The kits the design editor can lock to: the person's own kits from the studio (same browser storage, so a kit set
+ * up in the studio is the kit here), then the ready-made kits. The editor never edits a kit; it links to the studio.
+ */
+
+export const STUDIO_STORE_KEY = "lumeo.kits.v2";
+const ROLES: ColorRole[] = ["ground", "accent", "text", "extra"];
+
+export type KitChoice = { id: string; name: string; kit: Kit; own: boolean };
+
+export function kitFromStored(k: Pick<StoredKit, "name" | "colors" | "useExtra" | "logo" | "display" | "body">): Kit {
+  return {
+    ...SAMPLE_KIT,
+    name: k.name,
+    logo: { src: k.logo.src, aspect: k.logo.aspect },
+    colors: k.colors.slice(0, k.useExtra ? 4 : 3).map((value, i) => ({ role: ROLES[i], value: value.toUpperCase() })),
+    type: { display: k.display, text: k.body },
+  };
+}
+
+const SAMPLE: StoredKit = {
+  id: "kit_sample", name: "Lumeo sample", colors: [...SAMPLE_KIT.colors.map((c) => c.value), "#7B3FE4"], useExtra: false,
+  logo: { ...SAMPLE_KIT.logo, name: "lumeo-icon.svg" }, display: "display", body: "text",
+};
+
+/** Own kits (from the studio's storage, or the sample) followed by the ready-made kits. */
+export function kitChoices(raw: string | null): KitChoice[] {
+  const store = readStore(raw, null, { kit: SAMPLE, doc: { text: "", formatId: "post-16x9", style: "glow" } });
+  const own = store.kits.map((k) => ({ id: k.id, name: k.name, kit: kitFromStored(k), own: true }));
+  const starters = STARTER_KITS.map((s) => ({ id: `starter_${s.id}`, name: s.name, own: false, kit: kitFromStored({ name: s.name, colors: s.colors, useExtra: true, logo: s.logo, display: s.display, body: s.body }) }));
+  return [...own, ...starters];
+}
+
+/** The studio's active kit id, so the editor opens on the kit the person last used. */
+export function activeKitId(raw: string | null): string | null {
+  try { return raw ? ((JSON.parse(raw) as { activeId?: string }).activeId ?? null) : null; } catch { return null; }
+}
