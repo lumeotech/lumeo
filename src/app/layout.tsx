@@ -17,6 +17,8 @@ export const metadata: Metadata = {
   title: "Lumeo",
   description: "Lumeo is a visual studio for brands that post every day. Set your brand once and every visual comes out on-brand.",
   icons: { icon: { url: "/lumeo-icon.svg", type: "image/svg+xml" } },
+  // Domain proof for heyresearch.xyz (owner request 2026-12-08); also published as /.well-known/hey-research.txt.
+  verification: { other: { "hey-research-verification": "IkSfj-SmoF2sbhUEqEPWl0icNYTToBoo" } },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
