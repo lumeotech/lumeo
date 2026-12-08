@@ -58,7 +58,9 @@ const chainDef = () =>
   });
 
 /** A read-only client (not counted): for the rule route's admin check. */
-export const publicClient = () => createPublicClient({ chain: chainDef(), transport: http(VAULT_ENV.rpc) });
+// The public RPC answers 429 under load: retry with a growing delay (viem backs off exponentially from retryDelay).
+export const publicClient = () =>
+  createPublicClient({ chain: chainDef(), transport: http(VAULT_ENV.rpc, { retryCount: 5, retryDelay: 300, timeout: 15_000 }) });
 
 /** Uniswap v3 path: token, fee, token, fee, token... */
 export const packPath = (tokens: Address[], fees: number[]) => {

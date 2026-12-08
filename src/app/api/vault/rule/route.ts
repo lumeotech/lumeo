@@ -16,9 +16,16 @@ export const dynamic = "force-dynamic";
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "cache-control": "no-store" } });
 
+// genesis is immutable: read it once per isolate, not on every request.
+let genesis: Promise<bigint> | null = null;
 async function currentEpoch() {
-  const g = await publicClient().readContract({ address: VAULT_ENV.vault!, abi: VAULT_ABI, functionName: "genesis" });
-  return epochAt(Number(g), Math.floor(Date.now() / 1000));
+  genesis ??= publicClient()
+    .readContract({ address: VAULT_ENV.vault!, abi: VAULT_ABI, functionName: "genesis" })
+    .catch((e) => {
+      genesis = null;
+      throw e;
+    });
+  return epochAt(Number(await genesis), Math.floor(Date.now() / 1000));
 }
 
 export async function GET(req: NextRequest) {
