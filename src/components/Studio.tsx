@@ -33,6 +33,7 @@ import XPreview from "./XPreview";
 import { cn } from "@/lib/utils";
 import BatchView, { planBatch } from "./BatchView";
 import { WEEK_HANDOFF_KEY, type WeekHandoff } from "@/lib/design/week-handoff";
+import { readStudioPrefill } from "@/lib/use-cases";
 import { copyPng, saveBlob, slug, zipBlobs } from "./export";
 import LayoutSvg from "./LayoutSvg";
 import { layoutToBlob } from "./render";
@@ -228,6 +229,7 @@ export default function Studio() {
   const fileRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const warnedStorage = useRef(false);
+  const prefill = useRef<ReturnType<typeof readStudioPrefill> | undefined>(undefined);
 
   // Restore kits from this browser (or open a shared design), then keep saving.
   useEffect(() => {
@@ -240,6 +242,18 @@ export default function Studio() {
       setSeed(frag.seed);
       history.replaceState(null, "", window.location.pathname);
       toast("Opened a shared design", { description: "Links carry colors, type and words. Add your own logo in the brand kit." });
+    }
+    // "Make this" on /use-cases: /studio?text=…&format=… opens with those words and that format (update 26).
+    // Read once: the effect can run twice (React dev mode) and the address is cleaned after the first run.
+    if (prefill.current === undefined) prefill.current = frag ? null : readStudioPrefill(window.location.search);
+    const pre = prefill.current;
+    if (pre) {
+      s = { ...s, doc: { ...s.doc, text: pre.text, formatId: pre.formatId ?? s.doc.formatId } };
+      setMode("write");
+      if (window.location.search) {
+        history.replaceState(null, "", window.location.pathname);
+        toast("Example loaded", { description: "Change the words, the format or the kit, then export." });
+      }
     }
     setStore(s);
     try { setConsent(localStorage.getItem(CONSENT) === "yes"); } catch { /* ignore */ }

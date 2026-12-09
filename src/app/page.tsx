@@ -1,16 +1,19 @@
 import Link from "next/link";
-import { LuSparkles, LuBookOpen, LuArrowRight, LuClapperboard, LuLayoutGrid, LuPlay, LuScanEye, LuShieldCheck, LuWandSparkles, LuWorkflow } from "react-icons/lu";
+import { LuBookOpen, LuUsers, LuArrowRight, LuClapperboard, LuLayoutGrid, LuPlay, LuScanEye, LuShieldCheck, LuWandSparkles, LuWorkflow } from "react-icons/lu";
 import ComputeStack from "@/components/ComputeStack";
 import ContractAddress from "@/components/ContractAddress";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import HeroScene from "@/components/HeroScene";
-import { AiFeatures, BrandLock, HowItWorks, Roadmap, SectionHead, StudioFeatures, UseCases } from "@/components/Features";
+import { AiFeatures, BrandLock, HowItWorks, Roadmap, SectionHead, StudioFeatures } from "@/components/Features";
+import MakeCheckProve from "@/components/MakeCheckProve";
+import UseCaseGrid from "@/components/UseCaseGrid";
 import FormatPicker from "@/components/FormatPicker";
 import KitCanvas from "@/components/KitCanvas";
 import Trailer from "@/components/Trailer";
 import { Button } from "@/components/ui/button";
 import { Enter, Reveal } from "@/components/motion/Reveal";
 import { SITE } from "@/lib/site";
+import { USE_CASES } from "@/lib/use-cases";
 
 const arrow = "transition-transform group-hover/button:translate-x-1";
 
@@ -20,7 +23,7 @@ export default function Home() {
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[max(860px,100svh)] bg-hero-glow motion-safe:animate-drift" />
       <SiteHeader
         links={[
-          { href: "#ai", label: "AI", icon: LuSparkles },
+          { href: "/use-cases", label: "Use cases", icon: LuUsers },
           { href: "#trailer", label: "Trailer", icon: LuClapperboard },
           { href: "#how", label: "How it works", icon: LuWorkflow },
           { href: "#formats", label: "Formats", icon: LuLayoutGrid },
@@ -45,18 +48,25 @@ export default function Home() {
           </a></Enter>
 
           <div className="flex flex-1 flex-col items-center justify-center py-14 md:py-10">
-            <Enter delay={0.08}><h1 data-hero-title className="mx-auto w-fit font-heading text-[clamp(48px,8.6vw,128px)] leading-[0.92] font-extrabold tracking-[-0.045em]">
-              One brand.<br /><span className="text-sunset-live">Every visual.</span>
+            <Enter delay={0.08}><h1 data-hero-title className="mx-auto w-fit font-heading text-[clamp(44px,7vw,108px)] leading-[0.92] font-extrabold tracking-[-0.045em]">
+              Everything you show.<br /><span className="text-sunset-live">On-brand. Provable.</span>
             </h1></Enter>
-            <Enter delay={0.14}><p data-hero-keep className="mt-5 font-mono text-[11px] tracking-wider text-muted-foreground uppercase">AI art director · eight formats · checked against your kit</p></Enter>
+            <Enter delay={0.14}><ol data-hero-keep aria-label="How Lumeo works" className="mt-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-2 font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
+              {["Lock your brand", "Say what happened, or paste a tx", "Post it, with proof"].map((s, i) => (
+                <li key={s} className="flex items-center gap-2">
+                  {i > 0 && <LuArrowRight aria-hidden="true" className="size-3 text-orange-300" />}
+                  <span className="rounded-full bg-card px-3 py-1.5 ring-1 ring-white/10"><span className="text-orange-300">{i + 1}</span> {s}</span>
+                </li>
+              ))}
+            </ol></Enter>
           </div>
 
           <div className="grid gap-8 md:grid-cols-2 md:items-end md:text-left">
             <Enter delay={0.2} className="mx-auto max-w-md md:mx-0">
               <div data-hero-keep>
-              <p className="font-heading text-2xl leading-tight font-semibold tracking-tight sm:text-[28px]">Your news, on brand.<br /><span className="text-muted-foreground">Checked before export.</span></p>
+              <p className="font-heading text-2xl leading-tight font-semibold tracking-tight sm:text-[28px]">Something happens.<br /><span className="text-muted-foreground">It is on your feed, with proof.</span></p>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Lumeo&apos;s AI art director turns your news into banners, post images and headers. Your logo, colors and type are locked once, and every visual is checked against them before you can export it.
+                Lumeo turns what your project does into banners, posts and headers in your locked brand, checked before export. When the news is a transaction, the figure comes from the chain and a QR lets anyone check it.
               </p>
               </div>
             </Enter>
@@ -66,7 +76,10 @@ export default function Home() {
                   <Link href="/studio"><LuWandSparkles />Try the studio <LuArrowRight className={arrow} /></Link>
                 </Button>
                 <Button size="lg" variant="secondary" className="h-11 rounded-full bg-card px-6 shadow-sm ring-1 ring-white/10 hover:bg-white/[0.08]" asChild>
-                  <a href="#trailer"><LuPlay className="fill-current" />Watch the trailer</a>
+                  <Link href="/use-cases"><LuLayoutGrid />See use cases</Link>
+                </Button>
+                <Button size="lg" variant="ghost" className="h-11 rounded-full px-4 text-muted-foreground hover:text-foreground" asChild>
+                  <a href="#trailer"><LuPlay className="fill-current" />Trailer</a>
                 </Button>
               </div>
               <div data-hero-keep className="flex flex-wrap items-center justify-center gap-2 md:justify-end">
@@ -84,6 +97,8 @@ export default function Home() {
         <KitCanvas />
         <p className="mt-3 text-center text-xs text-muted-foreground">Sample posts made with Lumeo&apos;s own brand kit. Logo and text are placed by the layout engine; the backgrounds here are mock gradients, not GPU output.</p>
       </Enter>
+
+      <MakeCheckProve />
 
       {/* trailer */}
       <section id="trailer" className="mx-auto max-w-5xl scroll-mt-24 px-4 pt-24 sm:px-6">
@@ -116,7 +131,13 @@ export default function Home() {
 
       <BrandLock />
 
-      <UseCases />
+      <section id="use-cases" className="mx-auto max-w-6xl scroll-mt-24 px-4 pt-24 sm:px-6">
+        <SectionHead icon={LuUsers} eyebrow="Use cases" title="Made for projects that post every day." lede="Launches, updates, milestones, listings. Each example was laid out by the Lumeo engine from one sentence; Make this opens it in Studio." />
+        <UseCaseGrid cases={USE_CASES.slice(0, 4)} className="mt-10" />
+        <div className="mt-6 flex justify-center">
+          <Button variant="secondary" className="rounded-full bg-card ring-1 ring-white/10" asChild><Link href="/use-cases">All eight examples<LuArrowRight className={arrow} /></Link></Button>
+        </div>
+      </section>
 
       <Roadmap />
 

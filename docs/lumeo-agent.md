@@ -170,6 +170,17 @@ Code: [src/lib/figure-read.ts](../src/lib/figure-read.ts) (tested), [src/compone
   that is millions of reads. It needs an indexer (or an archive node with wide log ranges).
 - Not built: /check reading a chart card's QR (it knows /p/<tx> links only).
 
+## Homepage clarity and use cases (update 26)
+
+- Position: "Lumeo: everything your project shows the world, on-brand and provable." The flow: something happens, an
+  on-brand visual comes out, it is ready to post, it can be proven.
+- Homepage hero: "Everything you show. On-brand. Provable." with three steps (Lock your brand, Say what happened or
+  paste a tx, Post it with proof); How it works uses the same three steps. Features are grouped under Make (Studio,
+  Design), Check (Brand audit, Check an image) and Prove (proof pages, chart from the chain, Verified badge).
+- /use-cases (src/lib/use-cases.ts, tested): eight examples with example projects only (no ticker, prices or
+  tokenomics), each rendered by the layout engine with the sample kit and passing all six checks in its format. Make
+  this opens /studio?text=…&format=…; Studio reads it once (readStudioPrefill), then cleans the address.
+
 ## Installable app (update 25)
 
 - A web app (PWA), not a native installer. public/manifest.webmanifest: name Lumeo, standalone, start_url /studio,

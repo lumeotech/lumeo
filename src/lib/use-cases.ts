@@ -1,0 +1,34 @@
+/**
+ * Ready examples for /use-cases (update 26): the eight posts crypto projects make most often. Each is one sentence and
+ * a format; the page renders it with the layout engine and the sample kit, and "Make this" opens Studio with the
+ * same words and format (studioLink, read back by readStudioPrefill). Example projects only: no ticker, no prices.
+ */
+import { formatById, type FormatId } from "./formats.ts";
+import { MAX_TEXT } from "./parse.ts";
+
+export type UseCase = { slug: string; title: string; when: string; format: FormatId; line: string; seed: number };
+
+export const USE_CASES: UseCase[] = [
+  { slug: "launch", title: "Launch announcement", when: "The day it goes live: one header that every post after it matches.", format: "x-banner", line: "Orbit is live: trade in one tap on Robinhood Chain", seed: 3 },
+  { slug: "weekly-update", title: "Weekly update", when: "The same look every week, new words each time.", format: "post-16x9", line: "Weekly update: three fixes and a faster bridge", seed: 5 },
+  { slug: "partnership", title: "Partnership", when: "Two teams, one announcement, still clearly yours.", format: "post-16x9", line: "Orbit x Northwind: one wallet, two apps", seed: 11 },
+  { slug: "milestone", title: "Holder or volume milestone", when: "A number worth celebrating, exact and provable when it comes from a transaction.", format: "square", line: "10,000 holders: thank you, community", seed: 8 },
+  { slug: "listing", title: "Listing", when: "Where people can find you now, in every format the venue asks for.", format: "post-16x9", line: "Now listed on Northwind Exchange: trading opens Friday", seed: 13 },
+  { slug: "ama", title: "AMA", when: "Date, time and where to join, on brand and easy to read.", format: "story", line: "AMA with the team: Thursday 18:00 UTC on X Spaces", seed: 4 },
+  { slug: "feature-release", title: "Feature release", when: "What shipped and why it matters, in one line.", format: "square", line: "Limit orders are here: set it once, we fill it", seed: 6 },
+  { slug: "monthly-recap", title: "Monthly recap", when: "The month in one visual: what shipped, what grew, what is next.", format: "link-preview", line: "November recap: 12 releases, 3 partners, 1 new chain", seed: 9 },
+];
+
+/** The Studio link that opens one example: its words and format, nothing else. */
+export function studioLink(c: Pick<UseCase, "line" | "format">): string {
+  return `/studio?${new URLSearchParams({ text: c.line, format: c.format })}`;
+}
+
+/** What Studio takes from its address: words (trimmed, at most MAX_TEXT) and a known format, or null. */
+export function readStudioPrefill(search: string): { text: string; formatId: FormatId | null } | null {
+  const q = new URLSearchParams(search);
+  const text = (q.get("text") ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_TEXT);
+  if (!text) return null;
+  const f = q.get("format");
+  return { text, formatId: f && formatById(f as FormatId) ? (f as FormatId) : null };
+}

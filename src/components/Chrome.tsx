@@ -99,7 +99,7 @@ type FooterItem = { href?: string; label: string; icon: IconType };
 /** Footer with link columns and an oversized muted wordmark (after Watermelon UI footer-16). */
 export function SiteFooter() {
   const cols: { title: string; items: FooterItem[] }[] = [
-    { title: "Product", items: [{ href: "/#how", label: "How it works", icon: LuWorkflow }, { href: "/#formats", label: "Formats", icon: LuLayoutGrid }, { href: "/#status", label: "Status", icon: LuActivity }, { href: "/try", label: "Try a transaction", icon: LuSparkles }, { href: "/check", label: "Check an image", icon: LuScanLine }, { href: "/audit", label: "Brand audit", icon: LuShieldCheck }] },
+    { title: "Product", items: [{ href: "/#how", label: "How it works", icon: LuWorkflow }, { href: "/use-cases", label: "Use cases", icon: LuLayoutGrid }, { href: "/#status", label: "Status", icon: LuActivity }, { href: "/try", label: "Try a transaction", icon: LuSparkles }, { href: "/check", label: "Check an image", icon: LuScanLine }, { href: "/audit", label: "Brand audit", icon: LuShieldCheck }] },
     { title: "Docs", items: [{ href: "/docs#overview", label: "Overview", icon: LuBookOpen }, { href: "/docs#pipeline", label: "Generation pipeline", icon: LuSparkles }, { href: "/docs#brand-lock", label: "Brand lock checks", icon: LuShieldCheck }, { href: SITE.releasesUrl, label: "Releases", icon: LuRocket }] },
     { title: "Contact", items: [{ href: SITE.xUrl, label: SITE.xHandle, icon: FaXTwitter }, { href: SITE.githubUrl, label: "GitHub", icon: FaGithub }, { href: "/privacy", label: "Privacy", icon: LuLock }] },
   ];
@@ -111,7 +111,7 @@ export function SiteFooter() {
         <div className="flex flex-col gap-10 md:flex-row md:justify-between">
           <div className="max-w-xs space-y-3">
             <Wordmark />
-            <p className="text-sm text-muted-foreground">One brand. Every visual. A visual studio for brands that post every day, in development.</p>
+            <p className="text-sm text-muted-foreground">Everything your project shows the world, on-brand and provable. In development.</p>
             <ContractAddress variant="footer" />
           </div>
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
