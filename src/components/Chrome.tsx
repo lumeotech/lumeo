@@ -3,6 +3,7 @@ import type { IconType } from "react-icons";
 import { FaGithub, FaXTwitter } from "react-icons/fa6";
 import { LuActivity, LuArrowRight, LuArrowUpRight, LuBookOpen, LuLayoutGrid, LuLock, LuMenu, LuRocket, LuScanLine, LuShieldCheck, LuSparkles, LuWorkflow } from "react-icons/lu";
 import ContractAddress from "@/components/ContractAddress";
+import InstallApp from "@/components/pwa/InstallApp";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -46,6 +47,7 @@ export function SiteHeader({ here, links, cta }: { here?: string; links: NavLink
               </Link>
             </Button>
           ))}
+          <InstallApp />
           <ContractAddress variant="nav" className="ml-1" />
           <XLink />
           <Button size="sm" className="ml-1 rounded-full px-4" asChild>
@@ -78,6 +80,7 @@ export function SiteHeader({ here, links, cta }: { here?: string; links: NavLink
                   <FaXTwitter aria-hidden="true" className="size-4 text-muted-foreground transition-colors group-hover:text-foreground" />
                   {SITE.xHandle}
                 </a>
+                <InstallApp full className="justify-start" />
                 <ContractAddress variant="menu" className="mt-2" />
                 <Button className="mt-2" asChild>
                   <Link href={cta.href}><CtaIcon aria-hidden="true" />{cta.label}</Link>

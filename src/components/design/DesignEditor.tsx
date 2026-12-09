@@ -378,7 +378,7 @@ export default function DesignEditor() {
           <span className="font-heading text-sm font-extrabold tracking-tight">Lumeo <span className="text-orange-300">Design</span></span>
         </Link>
         <input value={doc.name} onChange={(e) => change({ ...doc, name: e.target.value.slice(0, 80) }, "rename")} onBlur={sealH} aria-label="Design name"
-          className="h-7 w-44 rounded-md bg-transparent px-2 text-xs text-muted-foreground outline-none hover:bg-white/[0.05] focus:bg-white/[0.06] focus:text-foreground" />
+          className="h-7 w-24 rounded-md bg-transparent px-2 text-xs xl:w-44 text-muted-foreground outline-none hover:bg-white/[0.05] focus:bg-white/[0.06] focus:text-foreground" />
         <div className="mx-1 h-5 w-px bg-white/10" />
         <div className="flex items-center gap-0.5" role="toolbar" aria-label="Tools">
           {TOOLS.map((t) => <IconBtn key={t.tool} label={`${t.label} (${t.key})`} active={tool === t.tool} onClick={() => setTool(t.tool)}><t.icon className="size-4" /></IconBtn>)}
@@ -395,13 +395,14 @@ export default function DesignEditor() {
           <button type="button" onClick={() => fit()} title="Zoom to fit (Ctrl 0)" className="w-12 font-mono text-[11px] text-muted-foreground hover:text-foreground">{Math.round(view.zoom * 100)}%</button>
           <IconBtn label="Zoom in" onClick={() => zoomBy(1.25)}><LuPlus className="size-3.5" /></IconBtn>
         </div>
-        <KitSwitcher align="end" className="w-44 shrink-0" activeId={kitOwn?.id ?? null} onPick={setKitId} onImport={(f) => void importKits(f)} onExport={exportLibrary}
+        <KitSwitcher align="end" className="w-36 shrink-0 xl:w-44" activeId={kitOwn?.id ?? null} onPick={setKitId} onImport={(f) => void importKits(f)} onExport={exportLibrary}
           items={allKits.map((c) => ({ id: c.id, name: c.name, kit: c.kit, group: c.own ? "Your kits" : c.id.startsWith("starter_") ? "Ready-made" : "From the open file" }))} />
-        <Link href="/studio" className="hidden text-[11px] text-muted-foreground hover:text-foreground lg:block">Edit kits in Studio</Link>
+        <Link href="/studio" className="hidden text-[11px] text-muted-foreground hover:text-foreground xl:block">Edit kits in Studio</Link>
         <div className="mx-1 h-5 w-px bg-white/10" />
         <IconBtn label="Open a .lumeo file (Ctrl O)" onClick={() => opener.current?.click()}><LuFolderOpen className="size-4" /></IconBtn>
         <IconBtn label="Save as a .lumeo file (Ctrl S)" onClick={saveFile}><LuSave className="size-4" /></IconBtn>
-        <span className="w-24 text-right text-[10px] text-muted-foreground" aria-live="polite">{saved === "saving" ? "Saving…" : saved === "saved" ? "Saved in this browser" : "Not saved"}</span>
+        {/* Short below 1280 px, so the bar fits a 1024 px app window (update 25). */}
+        <span className="w-12 text-right text-[10px] text-muted-foreground xl:w-24" aria-live="polite">{saved === "saving" ? "Saving…" : saved === "saved" ? <>Saved<span className="hidden xl:inline"> in this browser</span></> : "Not saved"}</span>
         <input ref={picker} type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden onChange={(e) => { if (e.target.files) addPictures(e.target.files); e.target.value = ""; }} />
         <input ref={opener} type="file" accept=".lumeo,application/json" hidden onChange={openFile} />
       </header>

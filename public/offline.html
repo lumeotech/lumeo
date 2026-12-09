@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0a0a">
+<title>Offline · Lumeo</title>
+<link rel="icon" href="/lumeo-icon.svg" type="image/svg+xml">
+<style>
+  :root { color-scheme: dark; }
+  html, body { height: 100%; margin: 0; }
+  body { display: grid; place-items: center; background: #0b0a0a; color: #f4f1ea; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 28rem; padding: 2rem; text-align: center; }
+  img { width: 64px; height: 64px; }
+  h1 { margin: 1.25rem 0 0.5rem; font-size: 1.75rem; letter-spacing: -0.02em; }
+  p { margin: 0 0 1.5rem; color: #a8a29e; }
+  button { height: 2.5rem; padding: 0 1.25rem; border: 0; border-radius: 999px; background: #f4f1ea; color: #0b0a0a; font: 600 0.9rem system-ui, sans-serif; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <img src="/icons/icon-192.png" alt="" width="64" height="64">
+  <h1>Lumeo needs a connection</h1>
+  <p>Your kits and designs are saved in this browser, but Lumeo lays out and checks your visuals online. Connect to the internet and try again.</p>
+  <button type="button" onclick="location.reload()">Try again</button>
+</main>
+</body>
+</html>

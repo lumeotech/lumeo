@@ -1,0 +1,30 @@
+{
+  "id": "/studio",
+  "name": "Lumeo",
+  "short_name": "Lumeo",
+  "description": "A visual studio for brands that post every day. Set your brand once and every visual comes out on-brand.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/studio",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0a0a",
+  "theme_color": "#0b0a0a",
+  "categories": ["design", "productivity", "graphics"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Studio", "short_name": "Studio", "description": "One sentence in, on-brand visuals out", "url": "/studio", "icons": [{ "src": "/icons/icon-96.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Design", "short_name": "Design", "description": "The canvas editor, checked against your kit", "url": "/design", "icons": [{ "src": "/icons/icon-96.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Check an image", "short_name": "Check", "description": "Check a visual's figure against the chain", "url": "/check", "icons": [{ "src": "/icons/icon-96.png", "sizes": "96x96", "type": "image/png" }] }
+  ],
+  "screenshots": [
+    { "src": "/screenshots/studio-wide.png", "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "Studio: one sentence becomes on-brand visuals in every format" },
+    { "src": "/screenshots/design-wide.png", "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "Design: a canvas where every frame is checked against your brand kit" },
+    { "src": "/screenshots/studio-narrow.png", "sizes": "540x960", "type": "image/png", "form_factor": "narrow", "label": "Studio on a phone" }
+  ]
+}

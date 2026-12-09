@@ -170,6 +170,27 @@ Code: [src/lib/figure-read.ts](../src/lib/figure-read.ts) (tested), [src/compone
   that is millions of reads. It needs an indexer (or an archive node with wide log ranges).
 - Not built: /check reading a chart card's QR (it knows /p/<tx> links only).
 
+## Installable app (update 25)
+
+- A web app (PWA), not a native installer. public/manifest.webmanifest: name Lumeo, standalone, start_url /studio,
+  ink theme and background (#0b0a0a), icons 192, 512 and maskable 512 plus a 180 Apple icon (scripts/pwa-icons.mjs
+  makes them from public/lumeo-icon.svg), shortcuts to Studio, Design and Check, wide and narrow screenshots.
+- public/sw.js, registered in production only (src/components/pwa/RegisterSw.tsx; in development it unregisters any
+  leftover worker). Pages always come from the network, and the offline page (public/offline.html, "Lumeo needs a
+  connection") shows only when that fails. Cached: Next's content-hashed /_next/static/ files and the shell files,
+  nothing else. Never /api, /p/, /chart, other origins or non-GET.
+- Updates: scripts/sw-version.mjs stamps .open-next/assets/sw.js with the build id after the OpenNext build. A deploy
+  is a new worker: it takes over at once and deletes every older lumeo-* cache. As pages are never cached, no page can
+  point at chunks a deploy removed.
+- All static assets: the manifest, worker, icons and offline page are served from Workers assets before the Worker
+  runs, so no Worker CPU.
+- Install button (src/components/pwa/InstallApp.tsx, src/lib/pwa.ts, tested): in the site header and its mobile menu.
+  It is a real install where the browser fires beforeinstallprompt (Chrome, Edge), short steps on Safari (macOS: File,
+  Add to Dock; iOS: Share, Add to Home Screen), nothing on Firefox, and nothing once Lumeo runs as the app.
+- Checked: Chrome reports no manifest or installability errors. /studio, /design and /check do not scroll sideways at
+  1024×768, 1280×800, 1440×900 or 1920×1080. To make that true, the Design top bar is shorter below 1280 px.
+  Window controls overlay is not used.
+
 ## Today: the loop already exists
 
 Every Lumeo job already runs the loop an agent needs: plan, do the work on a GPU node, check the result, and plan again or drop it when a check fails.
