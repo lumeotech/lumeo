@@ -220,6 +220,24 @@ Code: [src/lib/figure-read.ts](../src/lib/figure-read.ts) (tested), [src/compone
   remixes. Code: [src/lib/remix.ts](../src/lib/remix.ts), [src/server/hub/remix.ts](../src/server/hub/remix.ts) (tested),
   [src/app/api/hub/remix](../src/app/api/hub/remix), [Remix.tsx](../src/components/hub/Remix.tsx).
 
+## Telegram bot (update 29)
+
+- Send the bot a sentence (or `/make <sentence>` in groups): it checks the words with the six checks in the chat's kit,
+  picks the first format they pass in (16:9 post, square, X banner), and answers with the caption and Open the visual,
+  a link to /v that draws the visual in the browser with Download PNG, Another layout and Edit in Studio.
+- Send a Robinhood Chain transaction (the hash alone, or an explorer or /p link): the sentence and the figure come from
+  the chain; the visual carries the proof line and QR, the caption ends with the /p link, and a Proof page button.
+- `/kit <name>` uses the kit of the Hub at /b/<name> for that chat; `/kit sample` goes back to the sample kit;
+  `/kit` shows the current one. Only a SHA-256 of the chat id is stored (table `lumeo_tg_chats`, db/005).
+- Webhook: POST /api/telegram, off (503) until the Worker has TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET; every
+  request must carry the secret in Telegram's `X-Telegram-Bot-Api-Secret-Token` header (compared in constant time),
+  or it is refused (401). 30 messages per chat per 10 minutes. Neither the token nor messages are logged.
+- Workers Free: the bot does not send the image as a photo. Rasterizing a visual on the server (a WASM renderer with
+  fonts) costs far more than the 10 ms of CPU a request gets, so the image is drawn in the visitor's browser at /v.
+  Sending the PNG in the chat needs a server-side renderer, which needs Workers Paid.
+- Code: [src/lib/telegram.ts](../src/lib/telegram.ts), [src/server/telegram/bot.ts](../src/server/telegram/bot.ts)
+  (tested with fakes), [src/app/api/telegram](../src/app/api/telegram), [/v](../src/components/VisualView.tsx).
+
 ## Installable app (update 25)
 
 - A web app (PWA), not a native installer. public/manifest.webmanifest: name Lumeo, standalone, start_url /studio,

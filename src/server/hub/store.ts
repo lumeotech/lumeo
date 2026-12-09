@@ -113,3 +113,31 @@ export function hubStores(): Stores | null {
 
 /** Hubs alone, for routes that need only them. */
 export const hubDb = () => hubStores()?.hubs ?? null;
+
+/**
+ * Which Hub kit a Telegram chat uses (update 29). Only a SHA-256 of the chat id is stored, never the id. Without
+ * DATABASE_URL the choice is kept in memory (dev) or not kept (the sample kit is used).
+ */
+const devChats = new Map<string, string>();
+export function chatKits(): { kitOf(chat: string): Promise<string | null>; setKit(chat: string, slug: string | null): Promise<void> } {
+  const url = process.env.DATABASE_URL?.trim();
+  if (!url) {
+    const keep = process.env.NODE_ENV === "development";
+    return {
+      kitOf: async (c) => (keep ? devChats.get(await hashKey("tg:" + c)) ?? null : null),
+      setKit: async (c, s) => { if (!keep) return; const k = await hashKey("tg:" + c); if (s) devChats.set(k, s); else devChats.delete(k); },
+    };
+  }
+  const sql = neon(url);
+  let made: Promise<unknown> | null = null;
+  const ensure = () => (made ??= sql`create table if not exists lumeo_tg_chats (chat_hash text primary key, slug text not null, updated_at timestamptz not null default now())`.catch((e) => { made = null; throw e; }));
+  return {
+    async kitOf(c) { await ensure(); const [r] = await sql`select slug from lumeo_tg_chats where chat_hash = ${await hashKey("tg:" + c)}`; return r ? String(r.slug) : null; },
+    async setKit(c, s) {
+      await ensure();
+      const h = await hashKey("tg:" + c);
+      if (s) await sql`insert into lumeo_tg_chats (chat_hash, slug) values (${h}, ${s}) on conflict (chat_hash) do update set slug = excluded.slug, updated_at = now()`;
+      else await sql`delete from lumeo_tg_chats where chat_hash = ${h}`;
+    },
+  };
+}
