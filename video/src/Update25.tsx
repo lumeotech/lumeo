@@ -2,7 +2,8 @@ import React from "react";
 import { AbsoluteFill, Sequence } from "remotion";
 import { C } from "./Ad";
 import { BuildLog, type BuildLogProps } from "./BuildLog";
-import { FADE, OPEN, SKIP, ShippedOpen, len } from "./Update13";
+import { AdFrame, ListCard } from "./AdFrame";
+import { FADE, SKIP, len } from "./Update13";
 
 /**
  * Update 25, shipped 2026-12-09: Lumeo installs from the browser as an app (a web app, not a native installer). 16:9.
@@ -40,15 +41,30 @@ export const UPDATE_25: BuildLogProps = {
   ca: "0x5be717bedbd31be918e7ba830da24b851055454d",
 };
 
-export const UPDATE_25_FRAMES = OPEN - FADE + len(UPDATE_25) - SKIP;
+/** Title and end frames in the light ad look (the owner's standard from 2026-12-09); the recorded sections stay as they are. */
+const AD_OPEN = 96;
+const END = 120;
+const END_HOLD = 45;
+/** Skip the whole of BuildLog's own opening card (it would show through the fade from the light title). */
+const SKIP_ALL = 96;
+const END_AT = AD_OPEN - FADE + len(UPDATE_25) - SKIP - END - (SKIP_ALL - SKIP);
+
+export const UPDATE_25_FRAMES = END_AT + END + END_HOLD;
+
+const TASKS = <ListCard title="TASKS" items={["Studio", "Design", "Check an image"]} scale={1.35} />;
 
 export const Update25: React.FC = () => (
   <AbsoluteFill style={{ background: C.ink, overflow: "hidden" }}>
-    <Sequence from={OPEN - FADE}>
-      <Sequence from={-SKIP}>
+    <Sequence from={AD_OPEN - FADE}>
+      <Sequence from={-SKIP_ALL}>
         <BuildLog {...UPDATE_25} />
       </Sequence>
     </Sequence>
-    <Sequence durationInFrames={OPEN}><ShippedOpen lines={["Lumeo is now", "an app on"]} grad="your desktop." /></Sequence>
+    <Sequence durationInFrames={AD_OPEN}>
+      <AdFrame tags={["Desktop app", "Chrome", "Edge", "Safari"]} lines={["Your brand studio,", "now on your desktop."]} hero="ad/u25-studio.jpg" heroLabel="Studio" card={TASKS} cta="Two clicks. Its own window." url="lumeo.technology/studio" fadeOutAt={AD_OPEN} fadeOut={FADE} />
+    </Sequence>
+    <Sequence from={END_AT}>
+      <AdFrame tags={["Desktop app", "Studio", "Design", "Check"]} lines={["One click from", "your taskbar."]} hero="ad/u25-design.jpg" heroLabel="Design" heroLeft={780} cta="Install it from the header." url="lumeo.technology/studio" ca={UPDATE_25.ca} fadeIn={14} />
+    </Sequence>
   </AbsoluteFill>
 );
