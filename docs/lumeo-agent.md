@@ -150,6 +150,26 @@ Code: [src/lib/figure-read.ts](../src/lib/figure-read.ts) (tested), [src/compone
 - /design, Lumeo tab: "Languages" (language chips, Translate with AI, editable words per language with the reason a
   line is not used, Make N language frames, a result per language: fits / N% smaller / what fails).
 
+## Chart from the chain (update 22)
+
+- src/lib/chart.ts (tested): spec (token, block range ≤ 36,000 blocks ≈ 1 hour, 12 bars, metric), the proof link
+  `/chart?t=…&a=…&b=…&n=…&m=…` and its parser, `bucketize` (each Transfer log in exactly one block range; volume
+  summed as BigInt; active addresses distinct, the zero address not counted), `chartWords` (headline: the total,
+  volume cut to two decimals like the proof page's figure, never rounded) and the log/ABI decoders.
+- src/lib/chain-read.ts: the reads run in the visitor's browser against the public RPC (drpc first, the chain's own
+  RPC as fallback), 100 blocks per eth_getLogs (the free endpoint's limit), 6 at a time, 3 tries a step, 30 blocks
+  behind the head. Any step that keeps failing fails the read: no chart with a gap. Measured: 15 minutes of WETH
+  (≈12,800 transfers) in about 3 s; the same range read twice gives the same figures.
+- No Worker involved: /chart is a static page, the reads never touch Lumeo's server, so Workers CPU is unchanged.
+- src/lib/design/chart-frame.ts (tested): the card as ordinary layers (headline, supporting line, block range, bars,
+  baseline, start/end time, logo, QR). Wide formats: words left, bars right; others stacked. The lower left stays
+  empty (X's ALT label). Over the sample and starter kits × Post image, Square, Story, Link preview × three metrics:
+  all pass the six checks and Preview on X finds nothing cut off or covered.
+- Design files accept a QR to /chart as well as /p/<tx>.
+- Not built: holder counts. An exact count needs every Transfer since the token was made; at 100 blocks per query
+  that is millions of reads. It needs an indexer (or an archive node with wide log ranges).
+- Not built: /check reading a chart card's QR (it knows /p/<tx> links only).
+
 ## Today: the loop already exists
 
 Every Lumeo job already runs the loop an agent needs: plan, do the work on a GPU node, check the result, and plan again or drop it when a check fails.

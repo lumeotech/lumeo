@@ -1,3 +1,4 @@
+import { CHART_URL } from "../chart.ts";
 import { formatById } from "../formats.ts";
 import { BG_STYLES, type BgStyle } from "../layout.ts";
 import { isAddress, isTxHash } from "../agent.ts";
@@ -80,7 +81,7 @@ function cleanNode(id: string, v: unknown): Node | null {
     case "logo":
       return { ...base, type: "logo" };
     case "qr":
-      return typeof n.data === "string" && PROOF.test(n.data) ? { ...base, type: "qr", data: n.data } : null;
+      return typeof n.data === "string" && (PROOF.test(n.data) || CHART_URL.test(n.data)) ? { ...base, type: "qr", data: n.data } : null;
     default:
       return null;
   }
