@@ -22,6 +22,7 @@ import XPreview from "../XPreview";
 import { canMake3d, canMakeVideo, layoutToVideo } from "../video";
 import { Section } from "./Panels";
 import WeekPlanner from "./WeekPlanner";
+import LanguagePanel from "./LanguagePanel";
 import { dayLabel, weekCsv, weekFiles, weekFrames, type WeekHandoff } from "@/lib/design/calendar";
 
 const EXAMPLE_TX = "0x81813c19bbe2cb8bdd8884510f321e531264e5050d02e39adb4f6380f15fbd13";
@@ -334,6 +335,7 @@ export function LumeoPanel({ doc, kit, frameId, weekHandoff, onWeekHandoffUsed, 
         <Btn disabled={!frame || !frame.format} onClick={everyFormat}>Make this frame in every X format</Btn>
         <p className="text-[11px] text-muted-foreground">{frame?.format ? `Adds ${X_FORMATS.filter((f) => f !== frame.format).map((f) => formatById(f)!.name).join(", ")}, each re-checked and auto-fixed.` : "Select a frame in a Lumeo format."}</p>
       </Section>
+      <LanguagePanel doc={doc} kit={kit} frameId={frameId} ai={ai} onChange={onChange} onSelect={onSelect} onFocus={onFocus} />
       {error && <p className="px-3.5 py-2 text-[11px] text-rose-300">{error}</p>}
     </>
   );

@@ -134,6 +134,22 @@ Code: [src/lib/figure-read.ts](../src/lib/figure-read.ts) (tested), [src/compone
 - Studio's Batch: "Plan as a week in Design" puts the lines and format in sessionStorage
   (src/lib/design/week-handoff.ts, kept apart so Studio does not bundle the design engine) and opens /design.
 
+## One visual, several languages (update 24)
+
+- src/lib/translate.ts (tested): `LANGS` (en, id, es, pt, fr, de: Latin script only, the kit fonts' glyphs),
+  `TranslateSchema` and `acceptTranslations` / `translationProblem`: the same figures as the original, character for
+  character (none dropped, none added), headline within the format's limit, no emoji, support line only if the
+  original has one.
+- POST /api/ai/brief {kind: "translate", headline, support?, langs, format, brand?}: one AI call; unusable
+  translations are dropped and their languages returned in `missing`.
+- src/lib/design/languages.ts (tested): `makeLanguages` copies the frame per language in a column under it (named
+  "… · ID"), swaps the headline and supporting line (chain text is never touched), steps longer words down 4% at a
+  time until they take no more height than the original (never below `minTextSize`), then runs the checks; if one
+  still fails, Auto-fix and a further 8% step at a time. Over the sample and starter kits × 4 X formats × 5
+  languages: 120 copies, all pass, none needing Auto-fix.
+- /design, Lumeo tab: "Languages" (language chips, Translate with AI, editable words per language with the reason a
+  line is not used, Make N language frames, a result per language: fits / N% smaller / what fails).
+
 ## Today: the loop already exists
 
 Every Lumeo job already runs the loop an agent needs: plan, do the work on a GPU node, check the result, and plan again or drop it when a check fails.

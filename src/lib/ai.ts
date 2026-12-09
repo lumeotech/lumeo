@@ -4,6 +4,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { AgentWriteSchema, AssistSchema, BriefSchema, EditSchema, type Assist, type Brief, type EditPlan } from "./ai-guard";
 import { CaptionSchema, type CaptionAnswer } from "./caption";
+import { TranslateSchema, type TranslateAnswer } from "./translate";
 
 /**
  * Server-side calls to Claude for the studio's AI features. Keys come from the environment and never reach the
@@ -212,4 +213,26 @@ export async function captions(input: CaptionInput): Promise<CaptionAnswer> {
     input.proof ? "The visual also carries a small proof line and a QR code that link to the transaction on the explorer." : null,
   ].filter(Boolean).join("\n");
   return ask<CaptionAnswer>(CAPTION_SYSTEM, user, CaptionSchema);
+}
+
+const TRANSLATE_SYSTEM = [
+  "You translate the words printed on a social media visual for a brand, so the same visual can be posted in other languages.",
+  "Rules:",
+  "- Natural, plain marketing copy a native speaker would print, not a word-for-word rendering. Same meaning, same tone.",
+  "- Copy every number, version, date, time, amount, percentage, ticker, product name, brand name and URL exactly as written, character for character. Never add a number or drop one.",
+  "- Keep it as short as the original or shorter: the headline must fit the character limit given; text on an image must stay readable.",
+  "- No emoji, no hashtags, no exclamation marks that the original does not have.",
+  "- One entry per language asked for, with its language code. If the original has no supporting line, support is null.",
+].join("\n");
+
+export type TranslateInput = { headline: string; support: string | null; langs: { id: string; name: string }[]; maxChars: number; brand?: string | null };
+
+export async function translate(input: TranslateInput): Promise<TranslateAnswer> {
+  const user = [
+    `Words on the visual: ${JSON.stringify({ headline: input.headline, support: input.support })}`,
+    `Translate into: ${input.langs.map((l) => `${l.name} (${l.id})`).join(", ")}.`,
+    `Headline limit: ${input.maxChars} characters.`,
+    input.brand ? `Brand name (never translated): ${input.brand}` : null,
+  ].filter(Boolean).join("\n");
+  return ask<TranslateAnswer>(TRANSLATE_SYSTEM, user, TranslateSchema);
 }
