@@ -15,7 +15,7 @@ exists and the missing parts are recorded on lumeo.technology.
 
 Every video is 16:9 (owner, 2026-12-08: never 1:1).
 
-Posting order: 1, 7, 8, 9, 3, 10, 4, 5, 6, 11, 12, 13, 16, 17 + 18 + 19, 20 + 23, then the thread 21 + 24 + 22. Update 2 is paused by the owner: no post.
+Posting order: 1, 7, 8, 9, 3, 10, 4, 5, 6, 11, 12, 13, 16, 17 + 18 + 19, 20 + 23, then 21, 24 and 22 one at a time (the owner chose single posts over the thread). Update 2 is paused by the owner: no post.
 
 ## 1. The AI art director is live
 
@@ -434,6 +434,45 @@ Chart from the chain: transfers, volume or active addresses of a token, read in 
 
 ```
 Try it: lumeo.technology/design
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+## 21, 24, 22 one at a time (instead of the thread)
+
+Owner, 2026-12-09: post these three videos one at a time, not as a thread. Same recordings and edits as the thread
+videos; each end card also carries the CA as a chip (compositions `SoloWeek`, `SoloLang`, `SoloChart` in
+`video/src/Thread2124.tsx`). The hook video and the end still are not used. Order: 21, 24, 22.
+
+21. Content calendar (with `lumeo-update-calendar.mp4`)
+
+```
+Content calendar in Lumeo.
+
+Paste a week of posts in the studio and Lumeo Design lays out one frame per day, each checked against your brand kit. Export the week as one ZIP, a folder per day.
+
+lumeo.technology/design
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+24. Languages (with `lumeo-update-languages.mp4`)
+
+```
+One visual, every language you post in.
+
+Translate a visual with AI in one click and get a frame per language. Each one is checked again, figures stay exactly as on the original, and longer words step down in size to fit.
+
+lumeo.technology/design
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+22. Chart from the chain (with `lumeo-update-chart.mp4`)
+
+```
+Chart from the chain in Lumeo.
+
+Transfers, volume or active addresses of a token, read in your browser and counted exactly. The card's QR opens a page that reads the same blocks again.
+
+lumeo.technology/design
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
 

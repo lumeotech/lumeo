@@ -122,3 +122,12 @@ export const ThreadWeek: React.FC = () => <Clip p={THREAD_WEEK} lines={["A conte
 export const ThreadLang: React.FC = () => <Clip p={THREAD_LANG} lines={["One visual,", "in every"]} grad="language." />;
 export const ThreadChart: React.FC = () => <Clip p={THREAD_CHART} lines={["A chart card,", "read from"]} grad="the chain." />;
 export const ThreadEnd: React.FC = () => <AbsoluteFill style={{ background: C.ink }}><BuildLog {...THREAD_END} /></AbsoluteFill>;
+
+/**
+ * The same three update videos for posting one at a time instead of as a thread (owner, 2026-12-09): each end card
+ * also carries the contract address as a chip, like every standalone update video. The recordings still hide it.
+ */
+const CA = "0x5be717bedbd31be918e7ba830da24b851055454d";
+export const SoloWeek: React.FC = () => <Clip p={{ ...THREAD_WEEK, ca: CA }} lines={["A content calendar:", "plan"]} grad="the week." />;
+export const SoloLang: React.FC = () => <Clip p={{ ...THREAD_LANG, ca: CA }} lines={["One visual,", "in every"]} grad="language." />;
+export const SoloChart: React.FC = () => <Clip p={{ ...THREAD_CHART, ca: CA }} lines={["A chart card,", "read from"]} grad="the chain." />;
