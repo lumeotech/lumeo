@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { LuBox, LuCheck, LuDownload, LuFileArchive, LuFilm, LuLayoutTemplate, LuLink2, LuLoaderCircle, LuShieldCheck, LuSparkles } from "react-icons/lu";
 import type { Direction } from "@/lib/ai-guard";
 import { sentenceOf } from "@/lib/ai-guard";
@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { saveBlob, slug, zipBlobs } from "../export";
 import { layoutToBlob, type Background } from "../render";
 import CaptionPanel from "../CaptionPanel";
+import XPreview from "../XPreview";
 import { canMake3d, canMakeVideo, layoutToVideo } from "../video";
 import { Section } from "./Panels";
 
@@ -120,6 +121,9 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix }: { doc
   // The frame's words for its post text: the largest text is the headline, the next one the supporting line.
   const words = frame ? Object.values(doc.nodes).filter((n): n is TextNode => n.type === "text" && !n.hidden && rootFrameOf(doc, n.id) === frame.id && !!n.text.trim()).sort((a, b) => b.size - a.size) : [];
   const fmt = frame?.format ? formatById(frame.format) : null;
+  // The frame as X will show it (update 20): flattened like the export, checks or not.
+  const preview = useMemo(() => (frame ? flattenFrame(doc, kit, frame.id).layout : null), [doc, kit, frame]);
+  const previewBg = useMemo<Background>(() => ({ imageUrl: null, palette: kitPalette(kit), seed: 1 }), [kit]);
   return (
     <>
       <Section title="Export frame">
@@ -157,6 +161,11 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix }: { doc
           <CaptionPanel className="bg-transparent p-0 ring-0" headline={words[0].text.replace(/\s+/g, " ")} support={words[1]?.text.replace(/\s+/g, " ") ?? null}
             formatId={fmt?.text ? fmt.id : "post-16x9"} formatName={fmt?.name ?? "Post image"} brand={kit.name === "Lumeo sample" ? null : kit.name}
             proof={!!chainSourceOf(doc, frame.id)} pass />
+        </Section>
+      )}
+      {frame && preview && (
+        <Section title="Preview on X">
+          <XPreview expandable className="bg-transparent p-0 ring-0" layout={preview} kit={kit} bg={previewBg} text={words[0]?.text.replace(/\s+/g, " ") ?? ""} />
         </Section>
       )}
       <Section title="All frames">

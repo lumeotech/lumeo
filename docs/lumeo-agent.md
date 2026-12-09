@@ -98,6 +98,19 @@ Code: [src/lib/figure-read.ts](../src/lib/figure-read.ts) (tested), [src/compone
   at most 240 characters, no emoji or hashtags, no duplicates, three kept at most; the model's alt text is used only
   when it passes the same figure rule, else the plain one. Nothing else runs on the server.
 
+## Preview on X (update 20)
+
+- `XPreview` (src/components/XPreview.tsx): the layout rendered in the browser (`layoutToBlob`, debounced) inside an
+  X post, link card (link preview) or profile header (X banner), drawn at X's web size (600 px column, 516 px image)
+  and scaled to fit; dark or light theme; "Whole image" dims what the feed cuts and outlines what X draws over it.
+  Studio: under the result in the one view. Design: Export tab, selected frame, with a larger view (Esc closes).
+- Rules (src/lib/x-preview.ts, tested): X publishes none, so the cautious common ones: a post image is shown whole
+  between 2:1 and 3:4, else its middle at the limit; link card 1.91:1 with the domain label over the lower left; profile
+  header 3:1 with the 134 px profile photo over the lower left; the ALT label (34 × 20 px, 12 px in) on a post with alt
+  text. `cropIssues` names every text line, the logo or the proof QR more than 3 % cut off or covered. Over every
+  starter kit, three sentences and three seeds, the engine's passing layouts are clear in post, square, story and X
+  banner; in link preview the "stack" layout puts the supporting line under the domain label (72 of 162).
+
 ## Today: the loop already exists
 
 Every Lumeo job already runs the loop an agent needs: plan, do the work on a GPU node, check the result, and plan again or drop it when a check fails.

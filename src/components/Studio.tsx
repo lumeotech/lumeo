@@ -29,6 +29,7 @@ import { kitFromStored } from "@/lib/design/kits";
 import { kitHealth, libraryFile, mergeKits, parseKitImport, STORE_BUDGET, storeSize } from "@/lib/kit-library";
 import { KitSwitcher, type KitItem } from "./KitSwitcher";
 import CaptionPanel from "./CaptionPanel";
+import XPreview from "./XPreview";
 import { cn } from "@/lib/utils";
 import BatchView, { planBatch } from "./BatchView";
 import { copyPng, saveBlob, slug, zipBlobs } from "./export";
@@ -800,6 +801,11 @@ export default function Studio() {
               <p className="max-w-sm py-16 text-center text-sm text-muted-foreground">Batch needs a format with text. Pick another format on the right.</p>
             )}
           </div>
+          {view === "one" && active && (
+            <div className="border-t border-white/10 p-4 sm:px-8">
+              <XPreview className="mx-auto max-w-[680px]" layout={active} kit={kit} bg={bg} text={parsed.value?.headline ?? ""} />
+            </div>
+          )}
           <p className="border-t border-white/10 px-5 py-3 text-[11px] text-muted-foreground">
             {jobState?.imageUrl ? "Background rendered on GPU." : "Preview: backgrounds are drawn from your palette. Logo and text are placed by the layout engine, exactly as in export."}
           </p>
