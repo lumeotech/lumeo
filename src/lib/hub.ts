@@ -29,7 +29,8 @@ export type HubKit = { name: string; colors: string[]; useExtra: boolean; displa
 export type HubLink = { label: string; url: string };
 export type HubPost = { tx: string; text: string; format: FormatId; figure: string };
 /** What the owner edits. */
-export type HubContent = { name: string; tagline: string; kit: HubKit; links: HubLink[]; posts: HubPost[] };
+/** remix (update 28): the community may send posts and memes made with this kit, for the owner to approve. */
+export type HubContent = { name: string; tagline: string; kit: HubKit; links: HubLink[]; posts: HubPost[]; remix: boolean };
 /** What anyone can read. */
 export type Hub = HubContent & { slug: string; domain: string; verifiedAt: string; updatedAt: string };
 
@@ -159,7 +160,7 @@ export function cleanContent(raw: unknown): HubContent | string {
     if (!text) return "a post needs its words";
     posts.push({ tx, text, format, figure: str(x?.figure, 40) });
   }
-  return { name, tagline, kit, links, posts };
+  return { name, tagline, kit, links, posts, remix: r.remix === true };
 }
 
 /**

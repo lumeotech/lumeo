@@ -202,6 +202,24 @@ Code: [src/lib/figure-read.ts](../src/lib/figure-read.ts) (tested), [src/compone
   DNS and store), [src/app/api/hub](../src/app/api/hub), [/b/<slug>](../src/components/hub/HubView.tsx),
   [/hub](../src/components/hub/HubManager.tsx).
 
+## Remix: community posts on a Hub (update 28)
+
+- A Hub's owner can switch on Community remix. Then anyone can make a post or a meme on /b/<slug> with that Hub's
+  locked kit: words, a format, a credit (name or @handle), optionally an image and a transaction. The browser shows it
+  laid out in the kit with the six checks; the server runs the same checks again (about 0.2 to 0.5 ms of CPU). A
+  background image sits under the kit scrim, whose contrast check already assumes the worst pixel, so it cannot break
+  the checks; with an image, a variant that shows a background is picked. With a transaction, the words must carry
+  its exact figure (read from the chain).
+- Nothing shows until the owner approves it: /hub, opened with the owner key, lists what waits (oldest ten, with their
+  images) and what is on the Hub. Approve, reject (the post is deleted) or take down. Approved posts show under From
+  the community with their credit; their images load from /api/hub/remix/<id>/image (approved only, cached).
+- Abuse limits: no links, domains or 0x addresses in the words or the credit; PNG, JPEG or WebP checked by their first
+  bytes, about 160 kB at most (the browser shrinks it first); a 260 kB body limit; 6 sends per Hub and 20 in all per
+  address per hour; per Hub at most 50 waiting and 200 a day. No sender address is stored.
+- Storage: table `lumeo_hub_remix` (db/004_hub_remix.sql, also created on first use); taking a Hub down deletes its
+  remixes. Code: [src/lib/remix.ts](../src/lib/remix.ts), [src/server/hub/remix.ts](../src/server/hub/remix.ts) (tested),
+  [src/app/api/hub/remix](../src/app/api/hub/remix), [Remix.tsx](../src/components/hub/Remix.tsx).
+
 ## Installable app (update 25)
 
 - A web app (PWA), not a native installer. public/manifest.webmanifest: name Lumeo, standalone, start_url /studio,

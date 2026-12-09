@@ -11,6 +11,7 @@ import { cleanDomain, hashKey, hubPath, MAX_LINKS, MAX_LOGO, MAX_POSTS, metaTag,
 import { SAMPLE_KIT } from "@/lib/kit";
 import { readStore, type StoredKit } from "@/lib/studio-store";
 import { cn } from "@/lib/utils";
+import { RemixQueue } from "./Remix";
 
 const KEYS = "lumeo.hub.keys";
 const TEXT_FORMATS = FORMATS.filter((f) => f.text);
@@ -74,6 +75,7 @@ export default function HubManager() {
   const [tagline, setTagline] = useState("");
   const [links, setLinks] = useState<HubLink[]>([{ label: "Website", url: "" }]);
   const [posts, setPosts] = useState<PostRow[]>([]);
+  const [remix, setRemix] = useState(false);
   const [key, setKey] = useState("");
   const [keyHash, setKeyHash] = useState("");
   const [live, setLive] = useState<Hub | null>(null);
@@ -104,7 +106,7 @@ export default function HubManager() {
     const chosen = kits.find((k) => k.id === kitId);
     if (chosen && (!kit || kitId !== "__loaded")) kit = { name: chosen.name, colors: chosen.colors, useExtra: chosen.useExtra, display: chosen.display, body: chosen.body, logo: await hubLogo(chosen) };
     if (!kit) return "Pick a kit.";
-    return { name, tagline, kit, links: links.filter((l) => l.url.trim()), posts: posts.filter((p) => p.tx.trim()).map((p) => ({ ...p, tx: p.tx.trim(), figure: "" })) };
+    return { name, tagline, kit, links: links.filter((l) => l.url.trim()), posts: posts.filter((p) => p.tx.trim()).map((p) => ({ ...p, tx: p.tx.trim(), figure: "" })), remix };
   }
 
   async function send(action: "publish" | "update" | "remove") {
@@ -133,7 +135,7 @@ export default function HubManager() {
       if (!r.ok) return setMsg({ ok: false, text: j.error ?? "No Hub with that name." });
       const h = j.hub as Hub;
       setLive(h); setSlug(h.slug); setSlugTouched(true); setDomain(h.domain); setName(h.name); setTagline(h.tagline);
-      setLinks(h.links.length ? h.links : [{ label: "Website", url: "" }]); setPosts(h.posts.map(({ tx, text, format }) => ({ tx, text, format })));
+      setLinks(h.links.length ? h.links : [{ label: "Website", url: "" }]); setPosts(h.posts.map(({ tx, text, format }) => ({ tx, text, format }))); setRemix(h.remix === true);
       setLoadedKit(h.kit); setKitId("__loaded"); setKey(k);
       setMsg({ ok: true, text: "Opened. Edit below and save; the key is checked when you save." });
     } finally { setBusy(false); }
@@ -193,12 +195,21 @@ export default function HubManager() {
           ))}
           {posts.length < MAX_POSTS && <Button variant="secondary" size="sm" className="rounded-full" onClick={() => setPosts([...posts, { tx: "", text: "", format: "post-16x9" }])}><LuPlus />Add a post</Button>}
         </section>
+        <section className={card} aria-labelledby="h-remix">
+          <h2 id="h-remix" className="font-heading text-xl font-extrabold tracking-tight">5 · Community remix</h2>
+          <label className="flex items-start gap-3 text-sm">
+            <input type="checkbox" checked={remix} onChange={(e) => setRemix(e.target.checked)} className="mt-0.5 size-4 accent-orange-500" />
+            <span>Let your community make posts and memes with this kit on the Hub. Every one passes the six checks in your kit, carries no links or addresses, and shows only after you approve it, with credit to who made it.</span>
+          </label>
+          {live && key && live.remix && <RemixQueue hub={live} ownerKey={key} />}
+          {live && live.remix !== remix && <p className="text-xs text-amber-300">Save changes to {remix ? "open" : "close"} the Hub to community posts.</p>}
+        </section>
       </div>
 
       <aside className="space-y-6">
         {!live && (
           <section className={card} aria-labelledby="h-own">
-            <h2 id="h-own" className="font-heading text-xl font-extrabold tracking-tight">5 · Prove it is yours</h2>
+            <h2 id="h-own" className="font-heading text-xl font-extrabold tracking-tight">6 · Prove it is yours</h2>
             {!key ? (
               <>
                 <p className="text-sm text-muted-foreground">Make an owner key in this browser. Your domain then publishes its fingerprint, so nobody else can publish or edit a Hub for {clean ?? "your domain"}.</p>
