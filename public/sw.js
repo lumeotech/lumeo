@@ -33,7 +33,16 @@ async function trim(cache) {
 }
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    // Cloudflare answers /offline.html with a redirect to /offline, and a redirected response cannot answer a page
+    // navigation: keep a clean copy of the page instead.
+    const res = await fetch(OFFLINE, { cache: "reload" });
+    if (!res.ok) throw new Error("the offline page is missing");
+    await cache.put(OFFLINE, new Response(await res.blob(), { status: 200, headers: { "content-type": "text/html; charset=utf-8" } }));
+    await cache.addAll(SHELL.filter((p) => p !== OFFLINE));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener("activate", (event) => {

@@ -54,7 +54,7 @@ function loadSw(network: (url: string) => Response | Promise<Response>) {
     const m = stores.get(name)!;
     return {
       match: async (r: Request | string) => m.get(typeof r === "string" ? new URL(r, ORIGIN).href : r.url)?.clone(),
-      put: async (r: Request, res: Response) => { puts.push(r.url); m.set(r.url, res); },
+      put: async (r: Request | string, res: Response) => { const u = typeof r === "string" ? new URL(r, ORIGIN).href : r.url; puts.push(u); m.set(u, res); },
       addAll: async (urls: string[]) => { for (const u of urls) m.set(new URL(u, ORIGIN).href, new Response("shell")); },
       keys: async () => [...m.keys()].map((u) => new Request(u)),
       delete: async (r: Request) => m.delete(r.url),
@@ -71,7 +71,7 @@ function loadSw(network: (url: string) => Response | Promise<Response>) {
     open, keys: async () => [...stores.keys()], delete: async (n: string) => stores.delete(n),
     match: async (r: string) => { for (const n of stores.keys()) { const hit = await (await open(n)).match(r); if (hit) return hit; } return undefined; },
   };
-  const ctx = vm.createContext({ self, caches, URL, Request, Response, Promise, fetch: async (r: Request) => network(r.url) });
+  const ctx = vm.createContext({ self, caches, URL, Request, Response, Promise, fetch: async (r: Request | string) => network(typeof r === "string" ? new URL(r, ORIGIN).href : r.url) });
   vm.runInContext(readFileSync("public/sw.js", "utf8"), ctx);
   /** Dispatches a fetch; resolves with the response, or null when the worker leaves the request alone. */
   const fetchEvent = async (url: string, init: { method?: string; mode?: string } = {}) => {
@@ -108,11 +108,16 @@ test("service worker: pages come from the network and are never stored; offline 
   let online = true;
   const sw = loadSw((url) => {
     if (!online) throw new TypeError("offline");
-    const res = new Response(url.includes("/_next/") ? "chunk" : "<html>page</html>", { status: 200 });
+    const offline = url.endsWith("/offline.html");
+    const res = new Response(url.includes("/_next/") ? "chunk" : offline ? "<html>needs a connection</html>" : "<html>page</html>", { status: 200 });
     Object.defineProperty(res, "type", { value: "basic" }); // a same-origin answer, as in a browser
+    // Cloudflare serves /offline.html through a redirect to /offline.
+    if (offline) Object.defineProperty(res, "redirected", { value: true });
     return res;
   });
   await sw.lifecycle("install");
+  assert.deepEqual(sw.puts, [`${ORIGIN}/offline.html`], "install keeps a clean copy of the offline page");
+  sw.puts.length = 0;
   const page = await sw.fetchEvent(`${ORIGIN}/studio`, { mode: "navigate" });
   assert.equal(await page!.text(), "<html>page</html>");
   const proof = await sw.fetchEvent(`${ORIGIN}/p/0xabc`, { mode: "navigate" });
@@ -124,7 +129,8 @@ test("service worker: pages come from the network and are never stored; offline 
   assert.deepEqual(sw.puts, [chunk], "a hashed chunk is kept");
   online = false;
   const off = await sw.fetchEvent(`${ORIGIN}/design`, { mode: "navigate" });
-  assert.equal(await off!.text(), "shell", "the precached offline page");
+  assert.equal(off!.redirected, false, "a redirected response would fail the navigation");
+  assert.equal(await off!.text(), "<html>needs a connection</html>", "the precached offline page");
   assert.equal(await (await sw.fetchEvent(chunk))!.text(), "chunk", "a kept chunk still loads offline");
 });
 
