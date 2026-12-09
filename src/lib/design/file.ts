@@ -23,6 +23,7 @@ const isId = (v: unknown): v is string => typeof v === "string" && /^[\w-]{1,48}
 /** Pictures live in the file as data URLs (PNG, JPEG, WebP, GIF), never as links to other sites. */
 export const validImageSrc = (v: unknown): v is string => typeof v === "string" && v.length < 12_000_000 && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v);
 const PROOF = /^https:\/\/lumeo\.technology\/p\/0x[0-9a-f]{64}$/;
+const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
 
 function fade(v: unknown): Fade | null {
   const f = v as Fade;
@@ -58,6 +59,7 @@ function cleanNode(id: string, v: unknown): Node | null {
         fill: n.fill === null ? null : paint(n.fill, "ground"), scene: BG_STYLES.includes(n.scene as BgStyle) ? (n.scene as BgStyle) : null,
         seed: Math.round(num(n.seed, 1, 1e9, 1)), radius: num(n.radius, 0, 5000, 0), layout: autoLayout(n.layout),
         children: Array.isArray(n.children) ? n.children.filter(isId) : [],
+        ...(typeof n.day === "string" && isDay(n.day) ? { day: n.day } : {}),
       };
     case "text": {
       const src = source(n.source);

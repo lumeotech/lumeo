@@ -24,6 +24,8 @@ import { saveBlob, slug } from "../export";
 import { KitSwitcher } from "../KitSwitcher";
 import { FONT_VAR, type Assets } from "../render";
 import { ExportPanel, LumeoPanel } from "./Actions";
+import { takeWeekHandoff } from "./WeekPlanner";
+import type { WeekHandoff } from "@/lib/design/calendar";
 import CanvasView, { type Tool, type View } from "./CanvasView";
 import { ChecksCard, DesignPanel, IconBtn, LayersPanel } from "./Panels";
 
@@ -80,6 +82,9 @@ export default function DesignEditor() {
   const [editing, setEditing] = useState<string | null>(null);
   const [showSafe, setShowSafe] = useState(true);
   const [tab, setTab] = useState<Tab>("design");
+  // Studio's Batch can hand its lines to the week planner (update 21): open the Lumeo tab with them.
+  const [weekHandoff, setWeekHandoff] = useState<WeekHandoff | null>(null);
+  useEffect(() => { const h = takeWeekHandoff(); if (h) { setWeekHandoff(h); setTab("lumeo"); } }, []);
   const [assets, setAssets] = useState<Assets | null>(null);
   const [saved, setSaved] = useState<"saved" | "saving" | "off">("saved");
   const [notice, setNotice] = useState<string | null>(null);
@@ -454,7 +459,7 @@ export default function DesignEditor() {
             </div>
             {tab === "design" && <DesignPanel doc={doc} kit={kit} selection={selection} onChange={change} />}
             {tab === "export" && <ExportPanel doc={doc} kit={kit} frameId={focusFrame} report={report} reports={reports} onFix={autoFix} />}
-            {tab === "lumeo" && <LumeoPanel doc={doc} kit={kit} frameId={focusFrame} onChange={(d) => change(d)} onSelect={setSelection} onFocus={(ids) => { pendingFocus.current = ids; }} />}
+            {tab === "lumeo" && <LumeoPanel doc={doc} kit={kit} frameId={focusFrame} weekHandoff={weekHandoff} onWeekHandoffUsed={() => setWeekHandoff(null)} onChange={(d) => change(d)} onSelect={setSelection} onFocus={(ids) => { pendingFocus.current = ids; }} />}
           </div>
         </aside>
       </div>

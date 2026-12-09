@@ -46,6 +46,8 @@ export type FrameNode = Base & {
   radius: number;
   layout: AutoLayout | null;
   children: string[];
+  /** The day this frame is planned for in the content calendar (YYYY-MM-DD), when it is part of a week. */
+  day?: string;
 };
 export type TextNode = Base & {
   type: "text";

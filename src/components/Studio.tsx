@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import {
   LuArrowLeft, LuBot, LuCheck, LuClipboardCopy, LuCopy, LuDownload, LuEye, LuEyeOff, LuFileDown, LuFileUp, LuGrid2X2, LuImage, LuLayers, LuLink, LuLoaderCircle, LuPenTool, LuPlus,
-  LuRotateCcw, LuRows3, LuShieldCheck, LuShuffle, LuSparkles, LuSquare, LuTrash2, LuTriangleAlert, LuUpload, LuX,
+  LuCalendarDays, LuRotateCcw, LuRows3, LuShieldCheck, LuShuffle, LuSparkles, LuSquare, LuTrash2, LuTriangleAlert, LuUpload, LuX,
 } from "react-icons/lu";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,7 @@ import CaptionPanel from "./CaptionPanel";
 import XPreview from "./XPreview";
 import { cn } from "@/lib/utils";
 import BatchView, { planBatch } from "./BatchView";
+import { WEEK_HANDOFF_KEY, type WeekHandoff } from "@/lib/design/week-handoff";
 import { copyPng, saveBlob, slug, zipBlobs } from "./export";
 import LayoutSvg from "./LayoutSvg";
 import { layoutToBlob } from "./render";
@@ -554,6 +555,11 @@ export default function Studio() {
     if (consent) sendEvent({ kind: "download-all", formats: allFormats.filter((x) => x.layout?.pass).map((x) => x.f.id), fonts: [k.display, k.body], colors: kit.colors.length, textLength: text.length });
     void downloadZip(allFormats.flatMap((x) => (x.layout?.pass ? [{ name: `${x.f.id}-${x.layout.variant}`, layout: x.layout }] : [])), "all-formats");
   }
+  // The content calendar (update 21): the batch's lines become a week in /design, one day per line.
+  function planWeek() {
+    try { sessionStorage.setItem(WEEK_HANDOFF_KEY, JSON.stringify({ lines: batch, format: formatId } satisfies WeekHandoff)); } catch { /* storage blocked */ }
+    window.location.assign("/design");
+  }
   const downloadBatch = () => downloadZip(batchItems.flatMap((it, i) => (it.layout ? [{ name: `${String(i + 1).padStart(2, "0")}-${slug(it.line)}`, layout: it.layout, seed: seed + i }] : [])), `batch-${format.id}`);
 
   async function shareLink() {
@@ -972,6 +978,11 @@ export default function Studio() {
             {view === "batch" && (
               <Button className="h-10 w-full rounded-full" onClick={() => void downloadBatch()} disabled={!batchItems.some((x) => x.layout)}>
                 <LuDownload />Download ZIP ({batchItems.filter((x) => x.layout).length})
+              </Button>
+            )}
+            {view === "batch" && (
+              <Button variant="secondary" className="h-9 w-full rounded-full bg-white/[0.05] ring-1 ring-white/10" onClick={planWeek} disabled={!batch.trim()}>
+                <LuCalendarDays />Plan as a week in Design
               </Button>
             )}
             {receipts && <ReceiptCard items={receipts.items} zip={receipts.zip} />}

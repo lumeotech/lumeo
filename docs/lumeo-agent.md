@@ -123,6 +123,17 @@ Code: [src/lib/figure-read.ts](../src/lib/figure-read.ts) (tested), [src/compone
 - /p/<tx> shows "Put the proof on your site" (`BadgeSnippet`) when the transaction has a burn or mint: both themes,
   HTML / Image / Markdown, Copy. The badge never names a token, ticker or amount.
 
+## Content calendar (update 21)
+
+- src/lib/design/calendar.ts (tested): frames carry an optional `day` (YYYY-MM-DD, kept by save/open and by
+  duplicate, so "Every format" copies stay on their day). `planWeek` lays out one frame per filled day with
+  `planFrame`, named "Mon 14 Dec · Post image"; `weekFiles` / `weekCsv` build the ZIP: "2026-12-14-mon/01-…png",
+  passing frames only, plus week.csv (date, weekday, file, format, words). Days are counted in UTC.
+- /design, Lumeo tab: "Plan a week" (start date, seven rows of words + format, "Paste one post per line").
+  Export tab: "Week" (days with pass counts, "Export the week (ZIP)").
+- Studio's Batch: "Plan as a week in Design" puts the lines and format in sessionStorage
+  (src/lib/design/week-handoff.ts, kept apart so Studio does not bundle the design engine) and opens /design.
+
 ## Today: the loop already exists
 
 Every Lumeo job already runs the loop an agent needs: plan, do the work on a GPU node, check the result, and plan again or drop it when a check fails.
