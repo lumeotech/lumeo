@@ -11,7 +11,7 @@
  *
  * Pure: no network, no storage (src/server/hub.ts does those), so all of it is tested.
  */
-import { figuresOk, displayFigure, isTxHash } from "./agent.ts";
+import { figuresOk, displayFigure, isAddress, isTxHash } from "./agent.ts";
 import { isHex } from "./color.ts";
 import { formatById, type FormatId } from "./formats.ts";
 import type { FontKey } from "./kit.ts";
@@ -29,8 +29,15 @@ export type HubKit = { name: string; colors: string[]; useExtra: boolean; displa
 export type HubLink = { label: string; url: string };
 export type HubPost = { tx: string; text: string; format: FormatId; figure: string };
 /** What the owner edits. */
+/**
+ * The Build Record's sources (update 27): public GitHub repos (owner/name), the deployer address the domain's owner
+ * record names, an optional link to the project's HEY Research page, and whether new ships become drafts (Autopilot).
+ */
+export type HubRecord = { repos: string[]; deployer: string | null; hey: string | null; autopilot: boolean };
+export const NO_RECORD: HubRecord = { repos: [], deployer: null, hey: null, autopilot: false };
+export const MAX_REPOS = 4;
 /** remix (update 28): the community may send posts and memes made with this kit, for the owner to approve. */
-export type HubContent = { name: string; tagline: string; kit: HubKit; links: HubLink[]; posts: HubPost[]; remix: boolean };
+export type HubContent = { name: string; tagline: string; kit: HubKit; links: HubLink[]; posts: HubPost[]; remix: boolean; record: HubRecord };
 /** What anyone can read. */
 export type Hub = HubContent & { slug: string; domain: string; verifiedAt: string; updatedAt: string };
 
@@ -58,18 +65,19 @@ export const slugFromDomain = (domain: string) => domain.split(".")[0].replace(/
 /** The DNS name the owner puts the TXT record on. */
 export const txtName = (domain: string) => `_lumeo.${domain}`;
 /** The record (TXT value or meta content): the slug and the SHA-256 of the owner key, never the key itself. */
-export const ownerRecord = (slug: string, keyHash: string) => `lumeo-hub=${slug};key=${keyHash}`;
-export const metaTag = (slug: string, keyHash: string) => `<meta name="lumeo-hub" content="${ownerRecord(slug, keyHash)}">`;
+/** The record names the deployer too when the Hub shows contracts: only the domain's owner can tie an address to it. */
+export const ownerRecord = (slug: string, keyHash: string, deployer: string | null = null) => `lumeo-hub=${slug};key=${keyHash}${deployer ? `;deployer=${deployer.toLowerCase()}` : ""}`;
+export const metaTag = (slug: string, keyHash: string, deployer: string | null = null) => `<meta name="lumeo-hub" content="${ownerRecord(slug, keyHash, deployer)}">`;
 
 /** Does any TXT string name this slug and key? (Long TXT values arrive split into quoted chunks; the caller joins them.) */
-export function txtMatches(records: string[], slug: string, keyHash: string): boolean {
-  const want = ownerRecord(slug, keyHash);
+export function txtMatches(records: string[], slug: string, keyHash: string, deployer: string | null = null): boolean {
+  const want = ownerRecord(slug, keyHash, deployer);
   return records.some((r) => r.replace(/^"|"$/g, "").replace(/"\s*"/g, "").trim() === want);
 }
 
 /** Does the homepage carry <meta name="lumeo-hub" content="lumeo-hub=<slug>;key=<hash>"> (attributes in either order)? */
-export function metaMatches(html: string, slug: string, keyHash: string): boolean {
-  const want = ownerRecord(slug, keyHash);
+export function metaMatches(html: string, slug: string, keyHash: string, deployer: string | null = null): boolean {
+  const want = ownerRecord(slug, keyHash, deployer);
   for (const m of html.matchAll(/<meta\b[^>]*>/gi)) {
     const tag = m[0];
     const name = tag.match(/\bname\s*=\s*["']([^"']*)["']/i)?.[1];
@@ -160,7 +168,48 @@ export function cleanContent(raw: unknown): HubContent | string {
     if (!text) return "a post needs its words";
     posts.push({ tx, text, format, figure: str(x?.figure, 40) });
   }
-  return { name, tagline, kit, links, posts, remix: r.remix === true };
+  const record = cleanRecord(r.record);
+  if (typeof record === "string") return record;
+  return { name, tagline, kit, links, posts, remix: r.remix === true, record };
+}
+
+/** "owner/name" from a repo name or a github.com link, or null. */
+export function repoName(v: string): string | null {
+  const m = /^(?:https?:\/\/(?:www\.)?github\.com\/)?([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))\/([A-Za-z0-9._-]{1,100}?)(?:\.git)?\/?$/.exec(v.trim());
+  return m && m[2] !== "." && m[2] !== ".." ? `${m[1]}/${m[2]}` : null;
+}
+
+/** The project's HEY Research page: a plain https link on heyresearch.xyz, nothing read from it. */
+export function heyProblem(url: string): string | null {
+  let u: URL;
+  try { u = new URL(url); } catch { return "the HEY Research link is not a link"; }
+  if (u.protocol !== "https:" || !/(^|\.)heyresearch\.xyz$/.test(u.hostname) || u.username || u.password) return "the HEY Research link must be an https://heyresearch.xyz page";
+  return null;
+}
+
+export function cleanRecord(raw: unknown): HubRecord | string {
+  if (raw == null) return { ...NO_RECORD };
+  const r = raw as Raw;
+  const list = Array.isArray(r.repos) ? r.repos : [];
+  if (list.length > MAX_REPOS) return `at most ${MAX_REPOS} GitHub repos`;
+  const repos: string[] = [];
+  for (const x of list) {
+    const n = typeof x === "string" ? repoName(x) : null;
+    if (!n) return `not a GitHub repo: ${String(x).slice(0, 60)} (use owner/name)`;
+    if (!repos.some((p) => p.toLowerCase() === n.toLowerCase())) repos.push(n);
+  }
+  let deployer: string | null = null;
+  if (r.deployer != null && r.deployer !== "") {
+    if (!isAddress(r.deployer)) return "the deployer must be a 0x address of 42 characters";
+    deployer = (r.deployer as string).toLowerCase();
+  }
+  let hey: string | null = null;
+  if (typeof r.hey === "string" && r.hey.trim()) {
+    const p = heyProblem(r.hey.trim());
+    if (p) return p;
+    hey = r.hey.trim();
+  }
+  return { repos, deployer, hey, autopilot: r.autopilot === true };
 }
 
 /**

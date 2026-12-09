@@ -202,6 +202,27 @@ Code: [src/lib/figure-read.ts](../src/lib/figure-read.ts) (tested), [src/compone
   DNS and store), [src/app/api/hub](../src/app/api/hub), [/b/<slug>](../src/components/hub/HubView.tsx),
   [/hub](../src/components/hub/HubManager.tsx).
 
+## Build Record on a Hub (update 27)
+
+- /b/<slug> shows what the project shipped, newest first, read from public sources only: releases and commits of up to
+  four public GitHub repos the owner links, and contracts created by the Hub's deployer on Robinhood Chain. Each entry
+  shows its source (release tag, commit hash or contract address) and links to it. A record, not a ranking or a score.
+- The deployer is vouched for by the domain: the owner record becomes `lumeo-hub=<slug>;key=<sha256>;deployer=0x…`,
+  and adding or changing the deployer needs Verify and publish again (an update with only the key is refused).
+- Contracts are found from the deployer's nonces (`eth_getTransactionCount`, then the CREATE address of each nonce and
+  one batched `eth_getCode`), because the explorer API for chain 4663 needs a paid plan. Contracts made through
+  CREATE2 or a factory are not seen, and their date is when Lumeo first saw them.
+- GitHub is read without a token (60 calls an hour per address); when that limit is hit, the public Atom feeds
+  (`/releases.atom`, `/commits.atom`) are read instead. `GITHUB_TOKEN` is optional (set it as a Worker secret to raise the
+  limit). An optional link to the project's page on heyresearch.xyz is a link only: nothing is read from it.
+- Light on the Worker: sources are read on demand by /api/hub/<slug>/record, at most every 15 minutes per Hub and by one
+  reader at a time (a claim in Neon); the answer is cached 60 s at the edge. No cron job.
+- Each ship has a page, /b/<slug>/s/<id>: a post in the Hub's kit with the ship line and a QR to that page, the source,
+  the domain verification, the caption, and PNG with its render receipt.
+- Storage: `lumeo_hub_ships` and `lumeo_hub_record_state` (db/006_build_record.sql, also created on first use). Code:
+  [src/lib/build-record.ts](../src/lib/build-record.ts), [src/server/hub/record.ts](../src/server/hub/record.ts) (tested with fakes),
+  [BuildRecord.tsx](../src/components/hub/BuildRecord.tsx), [ShipView.tsx](../src/components/hub/ShipView.tsx).
+
 ## Remix: community posts on a Hub (update 28)
 
 - A Hub's owner can switch on Community remix. Then anyone can make a post or a meme on /b/<slug> with that Hub's

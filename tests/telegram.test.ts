@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { HubKit } from "../src/lib/hub.ts";
+import { NO_RECORD, type HubKit } from "../src/lib/hub.ts";
 import { SAMPLE_KIT } from "../src/lib/kit.ts";
 import { esc, parseAsk, secretOk, textReply, txReply, visualUrl } from "../src/lib/telegram.ts";
 import type { HubStore, StoredHub } from "../src/server/hub/service.ts";
@@ -69,7 +69,7 @@ test("a transaction: the chain's sentence, the figure the image must read, the p
 
 function bot(over: Partial<BotDeps> = {}) {
   const now = new Date().toISOString();
-  const orbit: StoredHub = { slug: "orbit", domain: "orbit.xyz", keyHash: "x", verifiedAt: now, updatedAt: now, name: "Orbit", tagline: "", kit: KIT, links: [], posts: [], remix: false };
+  const orbit: StoredHub = { slug: "orbit", domain: "orbit.xyz", keyHash: "x", verifiedAt: now, updatedAt: now, name: "Orbit", tagline: "", kit: KIT, links: [], posts: [], remix: false, record: NO_RECORD };
   const hubs: HubStore = { bySlug: async (s) => (s === "orbit" ? orbit : null), byDomain: async () => null, save: async () => {}, remove: async () => {} };
   const kits = new Map<string, string>();
   const sent: Record<string, unknown>[] = [];

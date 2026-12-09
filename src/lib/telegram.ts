@@ -8,10 +8,9 @@
  * server-side renderer, which needs Workers Paid.
  */
 import { isTxHash } from "./agent.ts";
-import { formatById, type FormatId } from "./formats.ts";
+import { fittingFormat as fitIn } from "./fit.ts";
+import type { FormatId } from "./formats.ts";
 import type { Kit } from "./kit.ts";
-import { planLayouts } from "./layout.ts";
-import { parseAnnouncement } from "./parse.ts";
 import { proofLine, proofUrl, SITE } from "./proof.ts";
 
 export type Ask =
@@ -23,7 +22,6 @@ export type Ask =
 
 export type Reply = { text: string; buttons: { text: string; url: string }[] };
 
-const FORMATS_TRIED: FormatId[] = ["post-16x9", "square", "x-banner"];
 
 /** Reads one message. Commands may carry the bot's name (/kit@SomeBot orbit); /make says it in groups. */
 export function parseAsk(raw: string | undefined): Ask {
@@ -56,16 +54,7 @@ export function visualUrl(v: { text: string; format: FormatId; hub: string | nul
 
 /** The first format, of the ones the bot tries, where the words pass all six checks in the kit. */
 export function fittingFormat(kit: Kit, text: string, tx: string | null): FormatId | null {
-  let p: ReturnType<typeof parseAnnouncement>;
-  try { p = parseAnnouncement(text); } catch { return null; } // over the 160 characters any layout takes
-  for (const id of FORMATS_TRIED) {
-    const f = formatById(id)!;
-    try {
-      const opts = tx ? { proof: proofLine(tx), qr: proofUrl(tx) } : {};
-      if (planLayouts(kit, f, p, 1, opts).some((l) => l.pass)) return id;
-    } catch { /* next format */ }
-  }
-  return null;
+  return fitIn(kit, text, tx ? { line: proofLine(tx), qr: proofUrl(tx) } : null);
 }
 
 const FORMAT_NAME: Record<string, string> = { "post-16x9": "a 16:9 post", square: "a square post", "x-banner": "an X banner" };

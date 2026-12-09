@@ -1,6 +1,6 @@
 import "server-only";
 import { neon } from "@neondatabase/serverless";
-import { hashKey, type HubContent } from "@/lib/hub";
+import { hashKey, NO_RECORD, type HubContent } from "@/lib/hub";
 import type { RemixRow, RemixStore } from "./remix";
 import type { HubStore, StoredHub } from "./service";
 
@@ -20,6 +20,7 @@ async function devMem() {
       slug: "demo", domain: "demo.lumeo.invalid", keyHash: await hashKey(DEV_HUB_KEY), verifiedAt: now, updatedAt: now, name: "Orbit (demo)", tagline: "A demo Hub for local development",
       kit: { name: "Orbit", colors: ["#0B0A0A", "#FF6B35", "#F4F1EA", "#7B3FE4"], useExtra: false, display: "display", body: "text", logo: { src: DEV_LOGO, aspect: 1, name: "orbit.svg" } },
       links: [{ label: "Website", url: "https://lumeo.technology" }], posts: [], remix: true,
+      record: { repos: ["vercel/next.js"], deployer: null, hey: null, autopilot: true },
     };
     mem = { hubs: new Map([["demo", demo]]), remixes: new Map() };
   }
@@ -56,19 +57,30 @@ function devStores(): Stores {
 /** Hubs and remixes in Neon (db/003_hubs.sql, db/004_hub_remix.sql). Missing tables are created once per instance. */
 let ready: Promise<unknown> | null = null;
 
-export function hubStores(): Stores | null {
+/** The database and the promise that its Hub tables exist, or null without DATABASE_URL. */
+export function hubDbHandle() {
   const url = process.env.DATABASE_URL?.trim();
-  if (!url) return process.env.NODE_ENV === "development" ? devStores() : null;
+  if (!url) return null;
   const sql = neon(url);
   ready ??= (async () => {
     await sql`create table if not exists lumeo_hubs (slug text primary key, domain text not null unique, key_hash text not null, content jsonb not null, verified_at timestamptz not null, updated_at timestamptz not null default now(), created_at timestamptz not null default now())`;
     await sql`create table if not exists lumeo_hub_remix (id text primary key, slug text not null, text text not null, format text not null, credit text not null, tx text, figure text, image text, status text not null, created_at timestamptz not null default now())`;
     await sql`create index if not exists lumeo_hub_remix_slug on lumeo_hub_remix (slug, status, created_at)`;
+    await sql`create table if not exists lumeo_hub_ships (id text not null, slug text not null, kind text not null, repo text, ref text not null, title text not null, url text not null, at timestamptz not null, seen_at timestamptz not null default now(), primary key (slug, id))`;
+    await sql`create table if not exists lumeo_hub_record_state (slug text primary key, refreshed_at timestamptz not null, claimed_at timestamptz, nonce bigint)`;
+    await sql`create table if not exists lumeo_hub_drafts (id text primary key, slug text not null, ship_id text not null, headline text not null, caption text not null, format text not null, source_url text not null, source_label text not null, status text not null, gpu jsonb not null, created_at timestamptz not null default now())`;
   })().catch((e) => { ready = null; throw e; });
+  return { sql, ready: ready as Promise<unknown> };
+}
+
+export function hubStores(): Stores | null {
+  if (!process.env.DATABASE_URL?.trim()) return process.env.NODE_ENV === "development" ? devStores() : null;
+  const { sql, ready } = hubDbHandle()!;
   const hub = (r: Record<string, unknown> | undefined): StoredHub | null => {
     if (!r) return null;
     const c: HubContent = { ...(r.content as HubContent) };
     c.remix = c.remix === true;
+    c.record = { ...NO_RECORD, ...(c.record ?? {}) };
     return { ...c, slug: String(r.slug), domain: String(r.domain), keyHash: String(r.key_hash), verifiedAt: new Date(r.verified_at as string).toISOString(), updatedAt: new Date(r.updated_at as string).toISOString() };
   };
   const remix = (r: Record<string, unknown> | undefined): RemixRow | null => r ? {
@@ -81,12 +93,16 @@ export function hubStores(): Stores | null {
       async byDomain(domain) { await ready; return hub((await sql`select * from lumeo_hubs where domain = ${domain}`)[0]); },
       async save(h) {
         await ready;
-        const content: HubContent = { name: h.name, tagline: h.tagline, kit: h.kit, links: h.links, posts: h.posts, remix: h.remix };
+        const content: HubContent = { name: h.name, tagline: h.tagline, kit: h.kit, links: h.links, posts: h.posts, remix: h.remix, record: h.record };
         await sql`insert into lumeo_hubs (slug, domain, key_hash, content, verified_at, updated_at)
           values (${h.slug}, ${h.domain}, ${h.keyHash}, ${JSON.stringify(content)}::jsonb, ${h.verifiedAt}, ${h.updatedAt})
           on conflict (slug) do update set domain = excluded.domain, key_hash = excluded.key_hash, content = excluded.content, verified_at = excluded.verified_at, updated_at = excluded.updated_at`;
       },
-      async remove(slug) { await ready; await sql`delete from lumeo_hub_remix where slug = ${slug}`; await sql`delete from lumeo_hubs where slug = ${slug}`; },
+      async remove(slug) {
+        await ready;
+        for (const q of [sql`delete from lumeo_hub_remix where slug = ${slug}`, sql`delete from lumeo_hub_drafts where slug = ${slug}`, sql`delete from lumeo_hub_ships where slug = ${slug}`, sql`delete from lumeo_hub_record_state where slug = ${slug}`]) await q;
+        await sql`delete from lumeo_hubs where slug = ${slug}`;
+      },
     },
     remixes: {
       async add(r) { await ready; await sql`insert into lumeo_hub_remix (id, slug, text, format, credit, tx, figure, image, status, created_at) values (${r.id}, ${r.slug}, ${r.text}, ${r.format}, ${r.credit}, ${r.tx}, ${r.figure}, ${r.image}, ${r.status}, ${r.createdAt})`; },

@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { STUDIO_STORE_KEY } from "@/lib/design/kits";
 import { FORMATS, type FormatId } from "@/lib/formats";
-import { cleanDomain, hashKey, hubPath, MAX_LINKS, MAX_LOGO, MAX_POSTS, metaTag, newOwnerKey, OWNER_KEY, ownerRecord, slugFromDomain, slugProblem, txtName, type Hub, type HubContent, type HubKit, type HubLink } from "@/lib/hub";
+import { isAddress } from "@/lib/agent";
+import { cleanDomain, hashKey, MAX_REPOS, hubPath, MAX_LINKS, MAX_LOGO, MAX_POSTS, metaTag, newOwnerKey, OWNER_KEY, ownerRecord, slugFromDomain, slugProblem, txtName, type Hub, type HubContent, type HubKit, type HubLink } from "@/lib/hub";
 import { SAMPLE_KIT } from "@/lib/kit";
 import { readStore, type StoredKit } from "@/lib/studio-store";
 import { cn } from "@/lib/utils";
@@ -76,6 +77,10 @@ export default function HubManager() {
   const [links, setLinks] = useState<HubLink[]>([{ label: "Website", url: "" }]);
   const [posts, setPosts] = useState<PostRow[]>([]);
   const [remix, setRemix] = useState(false);
+  const [repos, setRepos] = useState("");
+  const [deployer, setDeployer] = useState("");
+  const [hey, setHey] = useState("");
+  const [autopilot, setAutopilot] = useState(true);
   const [key, setKey] = useState("");
   const [keyHash, setKeyHash] = useState("");
   const [live, setLive] = useState<Hub | null>(null);
@@ -106,7 +111,8 @@ export default function HubManager() {
     const chosen = kits.find((k) => k.id === kitId);
     if (chosen && (!kit || kitId !== "__loaded")) kit = { name: chosen.name, colors: chosen.colors, useExtra: chosen.useExtra, display: chosen.display, body: chosen.body, logo: await hubLogo(chosen) };
     if (!kit) return "Pick a kit.";
-    return { name, tagline, kit, links: links.filter((l) => l.url.trim()), posts: posts.filter((p) => p.tx.trim()).map((p) => ({ ...p, tx: p.tx.trim(), figure: "" })), remix };
+    return { name, tagline, kit, links: links.filter((l) => l.url.trim()), posts: posts.filter((p) => p.tx.trim()).map((p) => ({ ...p, tx: p.tx.trim(), figure: "" })), remix,
+      record: { repos: repos.split(/[\s,]+/).filter(Boolean), deployer: deployer.trim() || null, hey: hey.trim() || null, autopilot } };
   }
 
   async function send(action: "publish" | "update" | "remove") {
@@ -136,13 +142,17 @@ export default function HubManager() {
       const h = j.hub as Hub;
       setLive(h); setSlug(h.slug); setSlugTouched(true); setDomain(h.domain); setName(h.name); setTagline(h.tagline);
       setLinks(h.links.length ? h.links : [{ label: "Website", url: "" }]); setPosts(h.posts.map(({ tx, text, format }) => ({ tx, text, format }))); setRemix(h.remix === true);
+      setRepos(h.record.repos.join("\n")); setDeployer(h.record.deployer ?? ""); setHey(h.record.hey ?? ""); setAutopilot(h.record.autopilot);
       setLoadedKit(h.kit); setKitId("__loaded"); setKey(k);
       setMsg({ ok: true, text: "Opened. Edit below and save; the key is checked when you save." });
     } finally { setBusy(false); }
   }
 
   const ready = !!(clean && slug && !slugErr && name.trim() && key && keyHash);
-  const record = keyHash ? ownerRecord(slug, keyHash) : "";
+  const dep = isAddress(deployer.trim()) ? deployer.trim().toLowerCase() : null;
+  const record = keyHash ? ownerRecord(slug, keyHash, dep) : "";
+  // A deployer is vouched for by the domain only: adding or changing it means verifying the domain again.
+  const reverify = !!live && !!dep && dep !== live.record.deployer;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
@@ -204,12 +214,30 @@ export default function HubManager() {
           {live && key && live.remix && <RemixQueue hub={live} ownerKey={key} />}
           {live && live.remix !== remix && <p className="text-xs text-amber-300">Save changes to {remix ? "open" : "close"} the Hub to community posts.</p>}
         </section>
+        <section className={card} aria-labelledby="h-record">
+          <h2 id="h-record" className="font-heading text-xl font-extrabold tracking-tight">6 · Build record and Autopilot</h2>
+          <p className="text-sm text-muted-foreground">Your Hub shows what you ship, read from public sources: releases and commits of your GitHub repos, and contracts your deployer creates on Robinhood Chain. Each entry links to its source.</p>
+          <Field label={`GitHub repos (up to ${MAX_REPOS})`} hint="owner/name or a github.com link, one per line. Public repos only.">
+            <textarea value={repos} onChange={(e) => setRepos(e.target.value)} rows={2} placeholder="orbit-labs/app" aria-label="GitHub repos" className="w-full rounded-xl bg-white/[0.05] px-3 py-2 font-mono text-xs ring-1 ring-white/10" />
+          </Field>
+          <Field label="Deployer address" hint={deployer && !dep ? "A 0x address of 42 characters." : "Optional. Your domain's owner record names it too, so nobody can tie another address to your Hub."}>
+            <Input value={deployer} onChange={(e) => setDeployer(e.target.value)} placeholder="0x…" aria-label="Deployer address" className="font-mono text-xs" />
+          </Field>
+          <Field label="HEY Research page" hint="Optional: a link to your project's page on heyresearch.xyz. Lumeo only links to it.">
+            <Input value={hey} onChange={(e) => setHey(e.target.value)} placeholder="https://heyresearch.xyz/…" aria-label="HEY Research page" />
+          </Field>
+          <label className="flex items-start gap-3 text-sm">
+            <input type="checkbox" checked={autopilot} onChange={(e) => setAutopilot(e.target.checked)} className="mt-0.5 size-4 accent-orange-500" />
+            <span>Autopilot: when a new release or contract lands, make a draft post in this kit with its caption, in the Hub&apos;s Drafts tab. You edit, export and post it yourself; Lumeo never posts for you.</span>
+          </label>
+          {reverify && <p className="text-xs text-amber-300">A new deployer is added by verifying the domain again: update the owner record (step 7) and use Verify and publish.</p>}
+        </section>
       </div>
 
       <aside className="space-y-6">
-        {!live && (
+        {(!live || reverify) && (
           <section className={card} aria-labelledby="h-own">
-            <h2 id="h-own" className="font-heading text-xl font-extrabold tracking-tight">6 · Prove it is yours</h2>
+            <h2 id="h-own" className="font-heading text-xl font-extrabold tracking-tight">7 · Prove it is yours</h2>
             {!key ? (
               <>
                 <p className="text-sm text-muted-foreground">Make an owner key in this browser. Your domain then publishes its fingerprint, so nobody else can publish or edit a Hub for {clean ?? "your domain"}.</p>
@@ -223,7 +251,7 @@ export default function HubManager() {
                 <p className="text-xs text-muted-foreground">with the value</p>
                 <CopyLine value={record} label="Copy the record value" />
                 <p className="text-xs text-muted-foreground">or this tag in the &lt;head&gt; of https://{clean}/</p>
-                <CopyLine value={metaTag(slug, keyHash)} label="Copy the meta tag" />
+                <CopyLine value={metaTag(slug, keyHash, dep)} label="Copy the meta tag" />
                 <Button variant="secondary" size="sm" className="w-full rounded-full" onClick={keyFile}><LuDownload />Save the owner key file</Button>
                 <p className="text-xs text-amber-300">Keep the key file private: it is the only way to edit the Hub without verifying the domain again.</p>
               </>

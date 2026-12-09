@@ -14,6 +14,7 @@ import { planLayouts } from "@/lib/layout";
 import { parseAnnouncement } from "@/lib/parse";
 import { proofLine, proofPath, proofUrl } from "@/lib/proof";
 import { cn } from "@/lib/utils";
+import BuildRecord from "./BuildRecord";
 import { RemixForm, RemixWall } from "./Remix";
 
 const FONT_NAME = { display: "Bricolage Grotesque", text: "Instrument Sans", mono: "JetBrains Mono" } as const;
@@ -163,6 +164,8 @@ export default function HubView({ slug }: { slug: string }) {
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{hub.posts.map((p, i) => <Post key={p.tx} hub={hub} i={i} />)}</div>
         ) : <p className="mt-6 rounded-2xl bg-white/[0.03] p-6 text-sm text-muted-foreground ring-1 ring-white/[0.06]">No checked posts yet.</p>}
       </section>
+
+      <BuildRecord hub={hub} />
 
       {hub.remix && (
         <section aria-labelledby="community">

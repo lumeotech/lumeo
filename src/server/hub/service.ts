@@ -18,12 +18,12 @@ const fail = (status: number, error: string): Result => ({ ok: false, status, er
 const MAX_NEW_POSTS = 4;
 
 /** Reads the owner record: DNS TXT at _lumeo.<domain> (DNS over HTTPS), else the meta tag on https://<domain>/. */
-export async function domainProof(domain: string, slug: string, keyHash: string, f: typeof fetch): Promise<"dns" | "meta" | null> {
+export async function domainProof(domain: string, slug: string, keyHash: string, f: typeof fetch, deployer: string | null = null): Promise<"dns" | "meta" | null> {
   try {
     const r = await f(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(txtName(domain))}&type=TXT`, { headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(5000) });
     if (r.ok) {
       const j = (await r.json()) as { Answer?: { type: number; data: string }[] };
-      if (txtMatches((j.Answer ?? []).filter((a) => a.type === 16).map((a) => a.data), slug, keyHash)) return "dns";
+      if (txtMatches((j.Answer ?? []).filter((a) => a.type === 16).map((a) => a.data), slug, keyHash, deployer)) return "dns";
     }
   } catch { /* try the meta tag */ }
   try {
@@ -40,7 +40,7 @@ export async function domainProof(domain: string, slug: string, keyHash: string,
         if (/<\/head>/i.test(html)) break;
       }
       void reader.cancel().catch(() => {});
-      if (metaMatches(html, slug, keyHash)) return "meta";
+      if (metaMatches(html, slug, keyHash, deployer)) return "meta";
     }
   } catch { /* not reachable */ }
   return null;
@@ -77,8 +77,8 @@ export async function publish(input: { slug: string; domain: string; key: string
   if (bySlug && bySlug.domain !== domain) return fail(409, `/b/${slug} belongs to another domain. Pick another name.`);
   if (byDomain && byDomain.slug !== slug) return fail(409, `${domain} already has a Hub at /b/${byDomain.slug}.`);
   const keyHash = await hashKey(input.key);
-  const via = await domainProof(domain, slug, keyHash, d.fetch);
-  if (!via) return fail(403, `No owner record found. Add the TXT record at _lumeo.${domain} or the meta tag on https://${domain}/, wait a minute, then verify again.`);
+  const via = await domainProof(domain, slug, keyHash, d.fetch, content.record.deployer);
+  if (!via) return fail(403, `No owner record found. Add the TXT record at _lumeo.${domain} or the meta tag on https://${domain}/${content.record.deployer ? " (with the deployer in it)" : ""}, wait a minute, then verify again.`);
   const posts = await checkPosts(content.posts, bySlug?.posts ?? [], d.events);
   if (typeof posts === "string") return fail(422, posts);
   const now = (d.now?.() ?? new Date()).toISOString();
@@ -95,6 +95,7 @@ export async function update(input: { slug: string; key: string; content: unknow
   if (!OWNER_KEY.test(input.key) || (await hashKey(input.key)) !== cur.keyHash) return fail(403, "That owner key does not open this Hub.");
   const content = cleanContent(input.content);
   if (typeof content === "string") return fail(400, content);
+  if (content.record.deployer && content.record.deployer !== cur.record?.deployer) return fail(403, "To add or change the deployer, put it in the domain's owner record and use Verify and publish again.");
   const posts = await checkPosts(content.posts, cur.posts, d.events);
   if (typeof posts === "string") return fail(422, posts);
   const hub: StoredHub = { ...cur, ...(content as HubContent), posts, updatedAt: (d.now?.() ?? new Date()).toISOString() };

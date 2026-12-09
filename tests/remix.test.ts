@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cleanContent, hashKey, newOwnerKey, type HubKit } from "../src/lib/hub.ts";
+import { cleanContent, hashKey, newOwnerKey, NO_RECORD, type HubKit } from "../src/lib/hub.ts";
 import { cleanRemix, imageProblem, MAX_IMAGE, MAX_PENDING, remixLayout, type RemixInput } from "../src/lib/remix.ts";
 import { approvedImage, decide, queue, submit, wall, type RemixDeps, type RemixRow, type RemixStore } from "../src/server/hub/remix.ts";
 import type { HubStore, StoredHub } from "../src/server/hub/service.ts";
@@ -56,8 +56,8 @@ async function world(remix = true) {
   const key = newOwnerKey();
   const now = new Date().toISOString();
   const hubs = new Map<string, StoredHub>([
-    ["orbit", { slug: "orbit", domain: "orbit.xyz", keyHash: await hashKey(key), verifiedAt: now, updatedAt: now, name: "Orbit", tagline: "", kit: KIT, links: [], posts: [], remix }],
-    ["other", { slug: "other", domain: "other.xyz", keyHash: await hashKey(newOwnerKey()), verifiedAt: now, updatedAt: now, name: "Other", tagline: "", kit: KIT, links: [], posts: [], remix: true }],
+    ["orbit", { slug: "orbit", domain: "orbit.xyz", keyHash: await hashKey(key), verifiedAt: now, updatedAt: now, name: "Orbit", tagline: "", kit: KIT, links: [], posts: [], remix, record: NO_RECORD }],
+    ["other", { slug: "other", domain: "other.xyz", keyHash: await hashKey(newOwnerKey()), verifiedAt: now, updatedAt: now, name: "Other", tagline: "", kit: KIT, links: [], posts: [], remix: true, record: NO_RECORD }],
   ]);
   const rows = new Map<string, RemixRow>();
   const hubStore: HubStore = { bySlug: async (s) => hubs.get(s) ?? null, byDomain: async () => null, save: async () => {}, remove: async () => {} };
