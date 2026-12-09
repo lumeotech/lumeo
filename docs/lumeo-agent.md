@@ -111,6 +111,16 @@ Code: [src/lib/figure-read.ts](../src/lib/figure-read.ts) (tested), [src/compone
   starter kit, three sentences and three seeds, the engine's passing layouts are clear in post, square, story and X
   banner; in link preview the "stack" layout puts the supporting line under the domain label (72 of 162).
 
+## Verified by Lumeo badge (update 23)
+
+- src/lib/badge.ts (tested): `badgeSvg(theme)` (200 × 44, Lumeo's mark, "Verified by Lumeo", "Check it on the
+  chain", system fonts, gradient id namespaced) and three snippets for a tx hash, each an <a> to /p/<tx> in a new tab:
+  `badgeHtml` (the SVG inline: no script, nothing loads from Lumeo), `badgeImg` (an <img> of
+  /badge/verified-<theme>.svg) and `badgeMarkdown`. Anything but a tx hash gets no snippet.
+- public/badge/verified-dark.svg and verified-light.svg are `badgeSvg`'s output; a test fails if they drift.
+- /p/<tx> shows "Put the proof on your site" (`BadgeSnippet`) when the transaction has a burn or mint: both themes,
+  HTML / Image / Markdown, Copy. The badge never names a token, ticker or amount.
+
 ## Today: the loop already exists
 
 Every Lumeo job already runs the loop an agent needs: plan, do the work on a GPU node, check the result, and plan again or drop it when a check fails.

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LuArrowRight, LuBookOpen, LuExternalLink, LuFlame, LuHouse, LuScanLine, LuShieldCheck, LuSparkles } from "react-icons/lu";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
+import BadgeSnippet from "@/components/proof/BadgeSnippet";
 import CheckFile from "@/components/proof/CheckFile";
 import { AGENT_CHAIN, isTxHash } from "@/lib/agent";
 import { type Proof, type ProofEvent } from "@/lib/proof";
@@ -94,6 +95,14 @@ export default async function ProofPage({ params }: Params) {
           <p className="rounded-2xl bg-white/[0.03] p-5 text-sm ring-1 ring-white/10">This transaction has no burn or mint of a token{r.proof.block ? ` (block ${r.proof.block.toLocaleString("en-US")})` : ""}. Lumeo only makes visuals from burns and mints.</p>
         ) : (
           r.proof.events.map((e) => <EventCard key={e.id} e={e} time={r.proof.time} />)
+        )}
+
+        {"proof" in r && r.proof.events.length > 0 && (
+          <section className="space-y-3">
+            <h2 className="font-heading text-xl font-extrabold tracking-tight">Put the proof on your site</h2>
+            <p className="text-sm text-muted-foreground">A small &quot;Verified by Lumeo&quot; badge for your website. It opens this page, so a visitor can check the figure on your visual against the chain.</p>
+            <BadgeSnippet tx={tx} />
+          </section>
         )}
 
         {"proof" in r && r.proof.events.length > 0 && (
