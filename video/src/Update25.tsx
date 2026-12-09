@@ -1,9 +1,7 @@
 import React from "react";
 import { AbsoluteFill, Sequence } from "remotion";
-import { C } from "./Ad";
-import { BuildLog, type BuildLogProps } from "./BuildLog";
-import { AdFrame, ListCard } from "./AdFrame";
-import { FADE, SKIP, len } from "./Update13";
+import type { BuildLogProps, Media } from "./BuildLog";
+import { AD_OVERLAP, AdFrame, AdSection, type AdSectionProps, ListCard, adSectionLen } from "./AdFrame";
 
 /**
  * Update 25, shipped 2026-12-09: Lumeo installs from the browser as an app (a web app, not a native installer). 16:9.
@@ -41,30 +39,34 @@ export const UPDATE_25: BuildLogProps = {
   ca: "0x5be717bedbd31be918e7ba830da24b851055454d",
 };
 
-/** Title and end frames in the light ad look (the owner's standard from 2026-12-09); the recorded sections stay as they are. */
+/**
+ * The whole video in the light ad look (the owner's standard from 2026-12-09): an ad title frame, each recorded section
+ * on warm paper with its title at ad size and the recording in a light window card, and an ad end frame with the CA chip.
+ */
 const AD_OPEN = 96;
-const END = 120;
-const END_HOLD = 45;
-/** Skip the whole of BuildLog's own opening card (it would show through the fade from the light title). */
-const SKIP_ALL = 96;
-const END_AT = AD_OPEN - FADE + len(UPDATE_25) - SKIP - END - (SKIP_ALL - SKIP);
+const END = 165;
 
-export const UPDATE_25_FRAMES = END_AT + END + END_HOLD;
+const SECTIONS: AdSectionProps[] = UPDATE_25.sections.map((x) => {
+  const m = x.media as Extract<Media, { kind: "clip" }>;
+  return { label: x.label, title: x.title, accent: x.accent, chips: x.chips, clip: m };
+});
+
+const STARTS = SECTIONS.reduce<number[]>((a, x, i) => [...a, i === 0 ? AD_OPEN - AD_OVERLAP : a[i - 1] + adSectionLen(SECTIONS[i - 1]) - AD_OVERLAP], []);
+const END_AT = STARTS[STARTS.length - 1] + adSectionLen(SECTIONS[SECTIONS.length - 1]) - AD_OVERLAP;
+
+export const UPDATE_25_FRAMES = END_AT + END;
 
 const TASKS = <ListCard title="TASKS" items={["Studio", "Design", "Check an image"]} scale={1.35} />;
 
 export const Update25: React.FC = () => (
-  <AbsoluteFill style={{ background: C.ink, overflow: "hidden" }}>
-    <Sequence from={AD_OPEN - FADE}>
-      <Sequence from={-SKIP_ALL}>
-        <BuildLog {...UPDATE_25} />
-      </Sequence>
-    </Sequence>
-    <Sequence durationInFrames={AD_OPEN}>
-      <AdFrame tags={["Desktop app", "Chrome", "Edge", "Safari"]} lines={["Your brand studio,", "now on your desktop."]} hero="ad/u25-studio.jpg" heroLabel="Studio" card={TASKS} cta="Two clicks. Its own window." url="lumeo.technology/studio" fadeOutAt={AD_OPEN} fadeOut={FADE} />
-    </Sequence>
+  <AbsoluteFill style={{ background: "#F5F2EC", overflow: "hidden" }}>
+    {/* each scene slides up to reveal the next beneath it, so later scenes are drawn first */}
     <Sequence from={END_AT}>
-      <AdFrame tags={["Desktop app", "Studio", "Design", "Check"]} lines={["One click from", "your taskbar."]} hero="ad/u25-design.jpg" heroLabel="Design" heroLeft={780} cta="Install it from the header." url="lumeo.technology/studio" ca={UPDATE_25.ca} fadeIn={14} />
+      <AdFrame tags={["Desktop app", "Studio", "Design", "Check"]} lines={["One click from", "your taskbar."]} hero="ad/u25-design.jpg" heroLabel="Design" heroLeft={780} cta="Install it from the header." url="lumeo.technology/studio" ca={UPDATE_25.ca} />
+    </Sequence>
+    {SECTIONS.map((x, i) => [x, i] as const).reverse().map(([x, i]) => <Sequence key={i} from={STARTS[i]} durationInFrames={adSectionLen(x)}><AdSection s={x} /></Sequence>)}
+    <Sequence durationInFrames={AD_OPEN}>
+      <AdFrame tags={["Desktop app", "Chrome", "Edge", "Safari"]} lines={["Your brand studio,", "now on your desktop."]} hero="ad/u25-studio.jpg" heroLabel="Studio" card={TASKS} cta="Two clicks. Its own window." url="lumeo.technology/studio" fadeOutAt={AD_OPEN} fadeOut={AD_OVERLAP} />
     </Sequence>
   </AbsoluteFill>
 );
