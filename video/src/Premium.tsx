@@ -38,7 +38,7 @@ const Check: React.FC = () => (
 );
 
 /** The app in its own window, a visual being made, and the taskbar menu with the three shortcuts. */
-const AppCard: React.FC<{ theme: Theme }> = ({ theme }) => {
+const AppCard: React.FC<{ theme: Theme; menu?: boolean }> = ({ theme, menu = true }) => {
   const t = T[theme];
   return (
     <div style={{ position: "relative", width: 860 }}>
@@ -73,16 +73,60 @@ const AppCard: React.FC<{ theme: Theme }> = ({ theme }) => {
           </div>
         </div>
       </div>
-      {/* taskbar menu */}
-      <div style={{ position: "absolute", right: -46, bottom: -96, width: 300, borderRadius: 16, background: t.menu, boxShadow: t.cardShadow, padding: "14px 10px 10px" }}>
-        <div style={{ fontFamily: MONO, fontSize: 13, letterSpacing: "0.16em", color: t.muted, padding: "0 12px 8px" }}>TASKS</div>
-        {["Studio", "Design", "Check an image"].map((s, i) => (
-          <div key={s} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", borderRadius: 10, background: i === 0 ? t.chipBg : "transparent" }}>
-            <Burst size={18} /><span style={{ fontFamily: TEXT, fontWeight: 500, fontSize: 18, color: t.ink }}>{s}</span>
-          </div>
+      {menu && <TaskMenu theme={theme} style={{ position: "absolute", right: -46, bottom: -96 }} />}
+    </div>
+  );
+};
+
+/** The taskbar jump list: Studio, Design, Check an image. */
+const TaskMenu: React.FC<{ theme: Theme; scale?: number; style?: React.CSSProperties }> = ({ theme, scale = 1, style }) => {
+  const t = T[theme];
+  return (
+    <div style={{ width: 300 * scale, borderRadius: 16 * scale, background: t.menu, boxShadow: t.cardShadow, padding: `${14 * scale}px ${10 * scale}px ${10 * scale}px`, ...style }}>
+      <div style={{ fontFamily: MONO, fontSize: 13 * scale, letterSpacing: "0.16em", color: t.muted, padding: `0 ${12 * scale}px ${8 * scale}px` }}>TASKS</div>
+      {["Studio", "Design", "Check an image"].map((s, i) => (
+        <div key={s} style={{ display: "flex", alignItems: "center", gap: 12 * scale, padding: `${10 * scale}px ${12 * scale}px`, borderRadius: 10 * scale, background: i === 0 ? t.chipBg : "transparent" }}>
+          <Burst size={18 * scale} /><span style={{ fontFamily: TEXT, fontWeight: 500, fontSize: 18 * scale, color: t.ink }}>{s}</span>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+/**
+ * Ad cut of the same idea, built to be read at phone size in the X feed: two short lines at ad size (the second in the
+ * sunset), three tags, and the app window as the hero, large, tilted back and running off the bottom edge on a warm glow.
+ */
+export const PremiumAd: React.FC = () => {
+  const t = T.light;
+  return (
+    <AbsoluteFill style={{ background: t.bg, overflow: "hidden" }}>
+      <AbsoluteFill style={{ background: `radial-gradient(42% 55% at 70% 92%, rgba(255,107,53,.42), transparent 70%), radial-gradient(38% 50% at 92% 70%, rgba(224,52,140,.30), transparent 70%), radial-gradient(30% 40% at 45% 100%, rgba(255,182,39,.30), transparent 70%)` }} />
+      {/* tags */}
+      <div style={{ position: "absolute", left: 120, top: 96, display: "flex", gap: 14, alignItems: "center" }}>
+        <span style={{ display: "flex", alignItems: "center", gap: 10, fontFamily: MONO, fontSize: 24, color: t.ink, background: "#FFFFFF", boxShadow: "0 0 0 1.5px rgba(255,107,53,.55)", padding: "10px 20px 10px 14px", borderRadius: 12 }}><Burst size={26} />Desktop app</span>
+        {["Chrome", "Edge", "Safari"].map((s) => (
+          <span key={s} style={{ fontFamily: MONO, fontSize: 24, color: t.soft, boxShadow: "0 0 0 1.5px rgba(20,18,17,.14)", padding: "10px 20px", borderRadius: 12 }}>{s}</span>
         ))}
       </div>
-    </div>
+      {/* headline */}
+      <div style={{ position: "absolute", left: 112, top: 178, fontFamily: DISPLAY, fontWeight: 800, fontSize: 150, lineHeight: 1.0, letterSpacing: "-0.05em" }}>
+        <div style={{ color: t.ink }}>Your brand studio,</div>
+        <div style={sunset}>now on your desktop.</div>
+      </div>
+      {/* hero: the app window, large and tilted back, running off the bottom */}
+      <div style={{ position: "absolute", left: 640, top: 600, transform: "perspective(2600px) rotateX(16deg) rotateZ(-2deg)", transformOrigin: "50% 0%" }}>
+        <div style={{ transform: "scale(1.42)", transformOrigin: "0 0" }}>
+          <AppCard theme="light" menu={false} />
+        </div>
+      </div>
+      <TaskMenu theme="light" scale={1.35} style={{ position: "absolute", right: 70, top: 520, transform: "rotate(2deg)" }} />
+      {/* call to action */}
+      <div style={{ position: "absolute", left: 120, bottom: 110, display: "flex", flexDirection: "column", gap: 18 }}>
+        <span style={{ fontFamily: TEXT, fontWeight: 600, fontSize: 34, color: t.ink }}>Two clicks. Its own window.</span>
+        <span style={{ alignSelf: "flex-start", fontFamily: MONO, fontWeight: 500, fontSize: 28, color: "#F4F1EA", background: "#141211", padding: "14px 26px", borderRadius: 14 }}>lumeo.technology/studio</span>
+      </div>
+    </AbsoluteFill>
   );
 };
 
