@@ -21,6 +21,10 @@ import CaptionPanel from "../CaptionPanel";
 import XPreview from "../XPreview";
 import { canMake3d, canMakeVideo, layoutToVideo } from "../video";
 import { Section } from "./Panels";
+import WeekPlanner from "./WeekPlanner";
+import LanguagePanel from "./LanguagePanel";
+import ChartPanel from "./ChartPanel";
+import { dayLabel, weekCsv, weekFiles, weekFrames, type WeekHandoff } from "@/lib/design/calendar";
 
 const EXAMPLE_TX = "0x81813c19bbe2cb8bdd8884510f321e531264e5050d02e39adb4f6380f15fbd13";
 
@@ -117,6 +121,22 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix }: { doc
     } finally { setBusy(null); }
   }
 
+  // The content calendar (update 21): one folder per day, plus week.csv.
+  const week = useMemo(() => weekFrames(doc), [doc]);
+  async function exportWeek() {
+    const { files } = weekFiles(doc, reports);
+    if (!files.length) return;
+    setBusy("week"); setError(null);
+    try {
+      const out = [];
+      for (const f of files) out.push({ name: f.path, blob: await layoutToBlob(checkedLayout(doc, kit, f.frame, reports[f.frame]), kit.logo.src, bg) });
+      out.push({ name: "week.csv", blob: new Blob([weekCsv(doc, files)], { type: "text/csv" }) });
+      saveBlob(await zipBlobs(out), `${slug(doc.name)}-week-${week[0].day}.zip`);
+    } catch (e) {
+      setError((e as Error).message || "The export failed.");
+    } finally { setBusy(null); }
+  }
+
   const failing = doc.roots.filter((id) => reports[id] && !reports[id].pass).length;
   // The frame's words for its post text: the largest text is the headline, the next one the supporting line.
   const words = frame ? Object.values(doc.nodes).filter((n): n is TextNode => n.type === "text" && !n.hidden && rootFrameOf(doc, n.id) === frame.id && !!n.text.trim()).sort((a, b) => b.size - a.size) : [];
@@ -168,6 +188,23 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix }: { doc
           <XPreview expandable className="bg-transparent p-0 ring-0" layout={preview} kit={kit} bg={previewBg} text={words[0]?.text.replace(/\s+/g, " ") ?? ""} />
         </Section>
       )}
+      {week.length > 0 && (
+        <Section title="Week" aside={<span className="font-mono text-[10px] text-muted-foreground">{week.length} day{week.length > 1 ? "s" : ""}</span>}>
+          <ul className="space-y-0.5">
+            {week.map(({ day, ids }) => {
+              const ok = ids.filter((id) => reports[id]?.pass).length;
+              return (
+                <li key={day} className="flex items-center justify-between gap-2 text-[11px]">
+                  <span>{dayLabel(day)}</span>
+                  <span className={cn("font-mono text-[10px]", ok === ids.length ? "text-emerald-300" : "text-amber-300")}>{ok}/{ids.length} pass</span>
+                </li>
+              );
+            })}
+          </ul>
+          <Btn primary busy={busy === "week"} disabled={!week.some((w) => w.ids.some((id) => reports[id]?.pass))} onClick={exportWeek}><LuFileArchive className="size-3.5" />Export the week (ZIP)</Btn>
+          <p className="text-[11px] text-muted-foreground">One folder per day with a PNG of each passing frame, and week.csv listing what goes out when. Frames that fail a check are left out until they pass.</p>
+        </Section>
+      )}
       <Section title="All frames">
         <Btn busy={busy === "zip"} disabled={!doc.roots.some((id) => reports[id]?.pass)} onClick={all}><LuFileArchive className="size-3.5" />PNG of every passing frame (ZIP)</Btn>
         {failing > 0 && <p className="text-[11px] text-muted-foreground">{failing} frame{failing > 1 ? "s" : ""} left out until {failing > 1 ? "they pass" : "it passes"}.</p>}
@@ -180,8 +217,8 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix }: { doc
 
 type Read = { events: ProofEvent[]; block: number | null } | null;
 
-export function LumeoPanel({ doc, kit, frameId, onChange, onSelect, onFocus }: {
-  doc: Doc; kit: Kit; frameId: string | null; onChange: (d: Doc) => void; onSelect: (ids: string[]) => void; onFocus: (ids: string[]) => void;
+export function LumeoPanel({ doc, kit, frameId, weekHandoff, onWeekHandoffUsed, onChange, onSelect, onFocus }: {
+  doc: Doc; kit: Kit; frameId: string | null; weekHandoff: WeekHandoff | null; onWeekHandoffUsed: () => void; onChange: (d: Doc) => void; onSelect: (ids: string[]) => void; onFocus: (ids: string[]) => void;
 }) {
   const frame = frameId ? (doc.nodes[frameId] as FrameNode) : null;
   const [format, setFormat] = useState<FormatId>("post-16x9");
@@ -278,6 +315,7 @@ export function LumeoPanel({ doc, kit, frameId, onChange, onSelect, onFocus }: {
         ))}
         <p className="text-[11px] text-muted-foreground">Each direction becomes a frame laid out by the layout engine, with your numbers kept and all six checks passing. Then edit any layer.</p>
       </Section>
+      <WeekPlanner doc={doc} kit={kit} format={format} handoff={weekHandoff} onHandoffUsed={onWeekHandoffUsed} onChange={onChange} onSelect={onSelect} onFocus={onFocus} />
       <Section title="From a transaction">
         <input value={tx} onChange={(e) => setTx(e.target.value)} placeholder="Robinhood Chain tx hash (0x…)" spellCheck={false}
           className="h-8 w-full rounded-md bg-white/[0.05] px-2 font-mono text-[11px] ring-1 ring-white/10 outline-none focus:ring-orange-400/50" />
@@ -294,10 +332,12 @@ export function LumeoPanel({ doc, kit, frameId, onChange, onSelect, onFocus }: {
         ))}
         <p className="text-[11px] text-muted-foreground">The figure is read from the chain and locked; the frame carries the proof line and a QR code to its proof page.</p>
       </Section>
+      <ChartPanel doc={doc} kit={kit} format={format} onChange={onChange} onSelect={onSelect} onFocus={onFocus} />
       <Section title="Every format">
         <Btn disabled={!frame || !frame.format} onClick={everyFormat}>Make this frame in every X format</Btn>
         <p className="text-[11px] text-muted-foreground">{frame?.format ? `Adds ${X_FORMATS.filter((f) => f !== frame.format).map((f) => formatById(f)!.name).join(", ")}, each re-checked and auto-fixed.` : "Select a frame in a Lumeo format."}</p>
       </Section>
+      <LanguagePanel doc={doc} kit={kit} frameId={frameId} ai={ai} onChange={onChange} onSelect={onSelect} onFocus={onFocus} />
       {error && <p className="px-3.5 py-2 text-[11px] text-rose-300">{error}</p>}
     </>
   );

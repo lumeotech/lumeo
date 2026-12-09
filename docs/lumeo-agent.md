@@ -123,6 +123,74 @@ Code: [src/lib/figure-read.ts](../src/lib/figure-read.ts) (tested), [src/compone
 - /p/<tx> shows "Put the proof on your site" (`BadgeSnippet`) when the transaction has a burn or mint: both themes,
   HTML / Image / Markdown, Copy. The badge never names a token, ticker or amount.
 
+## Content calendar (update 21)
+
+- src/lib/design/calendar.ts (tested): frames carry an optional `day` (YYYY-MM-DD, kept by save/open and by
+  duplicate, so "Every format" copies stay on their day). `planWeek` lays out one frame per filled day with
+  `planFrame`, named "Mon 14 Dec · Post image"; `weekFiles` / `weekCsv` build the ZIP: "2026-12-14-mon/01-…png",
+  passing frames only, plus week.csv (date, weekday, file, format, words). Days are counted in UTC.
+- /design, Lumeo tab: "Plan a week" (start date, seven rows of words + format, "Paste one post per line").
+  Export tab: "Week" (days with pass counts, "Export the week (ZIP)").
+- Studio's Batch: "Plan as a week in Design" puts the lines and format in sessionStorage
+  (src/lib/design/week-handoff.ts, kept apart so Studio does not bundle the design engine) and opens /design.
+
+## One visual, several languages (update 24)
+
+- src/lib/translate.ts (tested): `LANGS` (en, id, es, pt, fr, de: Latin script only, the kit fonts' glyphs),
+  `TranslateSchema` and `acceptTranslations` / `translationProblem`: the same figures as the original, character for
+  character (none dropped, none added), headline within the format's limit, no emoji, support line only if the
+  original has one.
+- POST /api/ai/brief {kind: "translate", headline, support?, langs, format, brand?}: one AI call; unusable
+  translations are dropped and their languages returned in `missing`.
+- src/lib/design/languages.ts (tested): `makeLanguages` copies the frame per language in a column under it (named
+  "… · ID"), swaps the headline and supporting line (chain text is never touched), steps longer words down 4% at a
+  time until they take no more height than the original (never below `minTextSize`), then runs the checks; if one
+  still fails, Auto-fix and a further 8% step at a time. Over the sample and starter kits × 4 X formats × 5
+  languages: 120 copies, all pass, none needing Auto-fix.
+- /design, Lumeo tab: "Languages" (language chips, Translate with AI, editable words per language with the reason a
+  line is not used, Make N language frames, a result per language: fits / N% smaller / what fails).
+
+## Chart from the chain (update 22)
+
+- src/lib/chart.ts (tested): spec (token, block range ≤ 36,000 blocks ≈ 1 hour, 12 bars, metric), the proof link
+  `/chart?t=…&a=…&b=…&n=…&m=…` and its parser, `bucketize` (each Transfer log in exactly one block range; volume
+  summed as BigInt; active addresses distinct, the zero address not counted), `chartWords` (headline: the total,
+  volume cut to two decimals like the proof page's figure, never rounded) and the log/ABI decoders.
+- src/lib/chain-read.ts: the reads run in the visitor's browser against the public RPC (drpc first, the chain's own
+  RPC as fallback), 100 blocks per eth_getLogs (the free endpoint's limit), 6 at a time, 3 tries a step, 30 blocks
+  behind the head. Any step that keeps failing fails the read: no chart with a gap. Measured: 15 minutes of WETH
+  (≈12,800 transfers) in about 3 s; the same range read twice gives the same figures.
+- No Worker involved: /chart is a static page, the reads never touch Lumeo's server, so Workers CPU is unchanged.
+- src/lib/design/chart-frame.ts (tested): the card as ordinary layers (headline, supporting line, block range, bars,
+  baseline, start/end time, logo, QR). Wide formats: words left, bars right; others stacked. The lower left stays
+  empty (X's ALT label). Over the sample and starter kits × Post image, Square, Story, Link preview × three metrics:
+  all pass the six checks and Preview on X finds nothing cut off or covered.
+- Design files accept a QR to /chart as well as /p/<tx>.
+- Not built: holder counts. An exact count needs every Transfer since the token was made; at 100 blocks per query
+  that is millions of reads. It needs an indexer (or an archive node with wide log ranges).
+- Not built: /check reading a chart card's QR (it knows /p/<tx> links only).
+
+## Installable app (update 25)
+
+- A web app (PWA), not a native installer. public/manifest.webmanifest: name Lumeo, standalone, start_url /studio,
+  ink theme and background (#0b0a0a), icons 192, 512 and maskable 512 plus a 180 Apple icon (scripts/pwa-icons.mjs
+  makes them from public/lumeo-icon.svg), shortcuts to Studio, Design and Check, wide and narrow screenshots.
+- public/sw.js, registered in production only (src/components/pwa/RegisterSw.tsx; in development it unregisters any
+  leftover worker). Pages always come from the network, and the offline page (public/offline.html, "Lumeo needs a
+  connection") shows only when that fails. Cached: Next's content-hashed /_next/static/ files and the shell files,
+  nothing else. Never /api, /p/, /chart, other origins or non-GET.
+- Updates: scripts/sw-version.mjs stamps .open-next/assets/sw.js with the build id after the OpenNext build. A deploy
+  is a new worker: it takes over at once and deletes every older lumeo-* cache. As pages are never cached, no page can
+  point at chunks a deploy removed.
+- All static assets: the manifest, worker, icons and offline page are served from Workers assets before the Worker
+  runs, so no Worker CPU.
+- Install button (src/components/pwa/InstallApp.tsx, src/lib/pwa.ts, tested): in the site header and its mobile menu.
+  It is a real install where the browser fires beforeinstallprompt (Chrome, Edge), short steps on Safari (macOS: File,
+  Add to Dock; iOS: Share, Add to Home Screen), nothing on Firefox, and nothing once Lumeo runs as the app.
+- Checked: Chrome reports no manifest or installability errors. /studio, /design and /check do not scroll sideways at
+  1024×768, 1280×800, 1440×900 or 1920×1080. To make that true, the Design top bar is shorter below 1280 px.
+  Window controls overlay is not used.
+
 ## Today: the loop already exists
 
 Every Lumeo job already runs the loop an agent needs: plan, do the work on a GPU node, check the result, and plan again or drop it when a check fails.

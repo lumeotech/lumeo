@@ -23,5 +23,7 @@ if (!["build", "deploy", "preview"].includes(task)) {
 }
 run("node scripts/ocr-assets.mjs");
 run("npx opennextjs-cloudflare build");
+// The installed app's service worker gets this build's version, so a deploy drops the old caches (update 25).
+run("node scripts/sw-version.mjs");
 if (task === "deploy") run("npx wrangler deploy");
 if (task === "preview") run("npx wrangler dev --port 8787");
