@@ -17,6 +17,8 @@ import { UPDATE16_FRAMES, Update16 } from "./Update16";
 import { UPDATE_KITS_FRAMES, UpdateKits } from "./UpdateKits";
 import { UPDATE_PREVIEW_BADGE_FRAMES, UpdatePreviewBadge } from "./UpdatePreviewBadge";
 import { THREAD_CHART_FRAMES, THREAD_END_FRAMES, THREAD_HOOK_FRAMES, THREAD_LANG_FRAMES, THREAD_WEEK_FRAMES, ThreadChart, ThreadEnd, ThreadHook, ThreadLang, ThreadWeek, SoloChart, SoloLang, SoloWeek } from "./Thread2124";
+import { UPDATE_25_FRAMES, Update25 } from "./Update25";
+import { U25_MASK_FRAMES, U25Mask } from "./U25Mask";
 import { GithubPublic } from "./GithubPublic";
 import { DexHeader, DexIcon, DexIconSunset } from "./Dex";
 import { DEX_FPS, DEX_FRAMES, LaunchDex } from "./LaunchDex";
@@ -56,6 +58,8 @@ export const Root: React.FC = () => (
     <Composition id="SoloWeek" component={SoloWeek} durationInFrames={THREAD_WEEK_FRAMES} fps={30} width={1920} height={1080} />
     <Composition id="SoloLang" component={SoloLang} durationInFrames={THREAD_LANG_FRAMES} fps={30} width={1920} height={1080} />
     <Composition id="SoloChart" component={SoloChart} durationInFrames={THREAD_CHART_FRAMES} fps={30} width={1920} height={1080} />
+    <Composition id="Update25" component={Update25} durationInFrames={UPDATE_25_FRAMES} fps={30} width={1920} height={1080} />
+    <Composition id="U25Mask" component={U25Mask} durationInFrames={U25_MASK_FRAMES} fps={30} width={1920} height={1080} />
     <Composition id="LaunchDex" component={LaunchDex} durationInFrames={DEX_FRAMES} fps={DEX_FPS} width={1920} height={1080} />
     <Composition id="LaunchAI" component={LaunchAI} durationInFrames={AI_FRAMES} fps={AI_FPS} width={1920} height={1080} />
     {/* Build log series (tech updates): the template; each update gets its own props. */}

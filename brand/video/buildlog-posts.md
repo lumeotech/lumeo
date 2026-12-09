@@ -15,7 +15,7 @@ exists and the missing parts are recorded on lumeo.technology.
 
 Every video is 16:9 (owner, 2026-12-08: never 1:1).
 
-Posting order: 1, 7, 8, 9, 3, 10, 4, 5, 6, 11, 12, 13, 16, 17 + 18 + 19, 20 + 23, then 21, 24 and 22 one at a time (the owner chose single posts over the thread). Update 2 is paused by the owner: no post.
+Posting order: 1, 7, 8, 9, 3, 10, 4, 5, 6, 11, 12, 13, 16, 17 + 18 + 19, 20 + 23, then 21, 24 and 22 one at a time (the owner chose single posts over the thread), then 25. Update 2 is paused by the owner: no post.
 
 ## 1. The AI art director is live
 
@@ -473,6 +473,24 @@ Chart from the chain in Lumeo.
 Transfers, volume or active addresses of a token, read in your browser and counted exactly. The card's QR opens a page that reads the same blocks again.
 
 lumeo.technology/design
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+## 25. Lumeo as an app
+
+Live on lumeo.technology since 2026-12-09 (tech session: update-25-shipped.md). Video `lumeo-update-25-app.mp4`
+(composition `Update25`), 16:9, CA as a chip on the end card. Screen capture on Windows in a clean Chrome profile,
+because Chrome's install dialog and the taskbar menu are not part of the page: Install in the header, Chrome's dialog
+with the app's screenshots, Install, the app in its own window, right-click on the taskbar icon (Studio, Design, Check
+an image), Design opens. Every other taskbar item is blurred; the header's CA is hidden in the recording; the test app
+was uninstalled afterwards. It is a web app, not a native installer: never call it a download.
+
+```
+Lumeo is now an app.
+
+Install it from the browser in two clicks and it opens in its own window, with Studio, Design and Check a right-click away on the taskbar. Works in Chrome and Edge, through Safari on a Mac, and on your phone's home screen.
+
+lumeo.technology/studio
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
 
