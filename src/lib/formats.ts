@@ -48,7 +48,9 @@ export const FORMATS: Format[] = [
   {
     id: "link-preview", name: "Link preview", size: "1200 × 630", ratio: "1200 / 630", frameW: "78%",
     sample: "The docs are live: how Lumeo keeps one brand", use: "The image shown when a link is shared in chats and feeds.",
-    width: 1200, height: 630, safe: { top: 0.09, right: 0.07, bottom: 0.09, left: 0.07 }, maxChars: 56, text: true,
+    // X draws the site's domain as a label over the lower left of a link card (from about 0.88 of its height down),
+    // so the bottom margin keeps text above it.
+    width: 1200, height: 630, safe: { top: 0.09, right: 0.07, bottom: 0.13, left: 0.07 }, maxChars: 56, text: true,
   },
   {
     id: "linkedin-banner", name: "LinkedIn banner", size: "1584 × 396", ratio: "4 / 1", frameW: "100%",

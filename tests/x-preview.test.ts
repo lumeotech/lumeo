@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { formatById } from "../src/lib/formats.ts";
+import { kitFromStored } from "../src/lib/design/kits.ts";
 import { SAMPLE_KIT } from "../src/lib/kit.ts";
+import { STARTER_KITS } from "../src/lib/starter-kits.ts";
 import { planLayouts, type Layout } from "../src/lib/layout.ts";
 import { parseAnnouncement } from "../src/lib/parse.ts";
 import { cropIssues, marksOf, middle, xPlacement, type Mark } from "../src/lib/x-preview.ts";
@@ -62,16 +64,20 @@ test("a mark that X cuts off or covers is named; a mark in view is not", () => {
   assert.deepEqual(cropIssues(card, [{ label: "“Read more”", box: { x0: 0.05, y0: 0.86, x1: 0.4, y1: 0.93 } }]), ["“Read more” sits under the link domain."]);
 });
 
-test("the engine's passing layouts stay in view in every X format, ALT label included", () => {
-  const p = parseAnnouncement("Weekend update: v2 is live with 3 new formats");
-  for (const id of ["post-16x9", "square", "story", "x-banner"] as const) {
-    const f = formatById(id)!;
-    const layouts = planLayouts(SAMPLE_KIT, f, p, 1).filter((l: Layout) => l.pass);
-    assert.ok(layouts.length, id);
-    for (const l of layouts) {
-      const marks = marksOf(l);
-      assert.ok(marks.some((m) => m.label === "The logo") && marks.some((m) => m.label.startsWith("“")), `${id} marks`);
-      assert.deepEqual(cropIssues(xPlacement(id, l.width, l.height, { alt: true }), marks), [], `${id} ${l.variant}`);
+test("the engine's passing layouts stay in view in every X format, ALT label and a long link domain included", () => {
+  const kits = [SAMPLE_KIT, ...STARTER_KITS.map((k) => kitFromStored({ ...k, useExtra: true }))];
+  for (const line of ["Weekend update: v2 is live with 3 new formats", "Community call this Friday: roadmap, Q&A and what ships next"]) {
+    const p = parseAnnouncement(line);
+    for (const kit of kits) for (const id of ["post-16x9", "square", "story", "x-banner", "link-preview"] as const) {
+      const f = formatById(id)!;
+      const layouts = planLayouts(kit, f, p, 1).filter((l: Layout) => l.pass);
+      assert.ok(layouts.length, `${kit.name} ${id}`);
+      for (const l of layouts) {
+        const marks = marksOf(l);
+        assert.ok(marks.some((m) => m.label === "The logo") && marks.some((m) => m.label.startsWith("“")), `${id} marks`);
+        const at = xPlacement(id, l.width, l.height, { alt: true, domain: "a-longer-domain.example.org" });
+        assert.deepEqual(cropIssues(at, marks), [], `${kit.name} ${id} ${l.variant}`);
+      }
     }
   }
 });

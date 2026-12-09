@@ -109,7 +109,9 @@ Code: [src/lib/figure-read.ts](../src/lib/figure-read.ts) (tested), [src/compone
   header 3:1 with the 134 px profile photo over the lower left; the ALT label (34 × 20 px, 12 px in) on a post with alt
   text. `cropIssues` names every text line, the logo or the proof QR more than 3 % cut off or covered. Over every
   starter kit, three sentences and three seeds, the engine's passing layouts are clear in post, square, story and X
-  banner; in link preview the "stack" layout puts the supporting line under the domain label (72 of 162).
+  banner. Link preview's bottom safe margin is 0.13 (was 0.09), so text ends above X's domain label: before, 180 of
+  216 passing link-preview layouts put text under the label of a 27-character domain; after, none, and every kit still
+  passes all five X formats (test over every kit and X format).
 
 ## Verified by Lumeo badge (update 23)
 
