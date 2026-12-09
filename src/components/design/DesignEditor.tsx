@@ -6,7 +6,7 @@ import {
   LuCircle, LuFolderOpen, LuFrame, LuHand, LuImagePlus, LuMinus, LuMousePointer2, LuPlus, LuRedo2, LuSave, LuScan, LuShapes, LuSquare, LuType, LuUndo2,
 } from "react-icons/lu";
 import { decodeRemake } from "@/lib/audit";
-import { planFrame } from "@/lib/design/adapt";
+import { layoutToFrame, planFrame } from "@/lib/design/adapt";
 import { autoFixFrame, checkAll, checkFrame } from "@/lib/design/checks";
 import { designFile, parseDesign, validImageSrc } from "@/lib/design/file";
 import { canRedo, canUndo, commit, redo, seal, startHistory, undo, type History } from "@/lib/design/history";
@@ -24,6 +24,7 @@ import { saveBlob, slug } from "../export";
 import { KitSwitcher } from "../KitSwitcher";
 import { FONT_VAR, type Assets } from "../render";
 import { ExportPanel, LumeoPanel } from "./Actions";
+import { HUB_DRAFT_HANDOFF, shipLayout, type HubDraftHandoff } from "../hub/ShipVisual";
 import { takeWeekHandoff } from "./WeekPlanner";
 import type { WeekHandoff } from "@/lib/design/calendar";
 import CanvasView, { type Tool, type View } from "./CanvasView";
@@ -202,6 +203,35 @@ export default function DesignEditor() {
       setSelection([out.id]);
       pendingFocus.current = [out.id];
       flash("Remade on-brand from the audit: the frame is checked against the kit like any other.");
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
+
+  // "Open in Design" from a Hub's drafts or Build Record (update 30): the post arrives in the Hub's kit, with the
+  // ship's line and QR, as a new frame next to the open design. The Hub's kit is used like a kit opened from a file.
+  const drafted = useRef(false);
+  useEffect(() => {
+    if (!ready || drafted.current) return;
+    drafted.current = true;
+    let h: HubDraftHandoff | null = null;
+    try {
+      const raw = sessionStorage.getItem(HUB_DRAFT_HANDOFF);
+      if (raw) { sessionStorage.removeItem(HUB_DRAFT_HANDOFF); h = JSON.parse(raw) as HubDraftHandoff; }
+    } catch { /* storage blocked */ }
+    if (!h?.kit || !h.headline) return;
+    const fk = { id: `hub_${h.slug}`, name: `${h.hubName} (Hub)`, kit: kitFromStored(h.kit), own: false };
+    setFileKit(fk);
+    setKitId(fk.id);
+    const hd = h;
+    void document.fonts.ready.then(() => {
+      const l = shipLayout(hd.kit, hd.slug, hd.shipId, hd.headline, hd.format, false);
+      if (!l) return flash("That draft could not be laid out in the Hub's kit.");
+      const box = unionRect(doc.roots.map((id) => absRect(doc, id)));
+      const out = layoutToFrame(doc, fk.kit, l, box ? { x: box.x + box.w + 200, y: box.y } : { x: 0, y: 0 }, { name: `Draft · ${hd.headline.slice(0, 32)}`, seed: 1 });
+      change(out.doc);
+      setSelection([out.id]);
+      pendingFocus.current = [out.id];
+      flash(`Opened in ${hd.hubName}'s kit: edit it, then export from the Export tab.`);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);

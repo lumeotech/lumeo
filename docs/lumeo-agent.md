@@ -223,6 +223,22 @@ Code: [src/lib/figure-read.ts](../src/lib/figure-read.ts) (tested), [src/compone
   [src/lib/build-record.ts](../src/lib/build-record.ts), [src/server/hub/record.ts](../src/server/hub/record.ts) (tested with fakes),
   [BuildRecord.tsx](../src/components/hub/BuildRecord.tsx), [ShipView.tsx](../src/components/hub/ShipView.tsx).
 
+## Autopilot: drafts from ships (update 30)
+
+- With Autopilot on, a new release or contract on the Build Record becomes a draft: a visual in the Hub's kit and an X
+  caption whose figures all come from the source (tag, title, address), with its source link. Commits are listed but
+  not drafted (too many); the owner can make a draft from any ship on its page. The first read of a Hub's sources fills
+  the record without drafts (history is not news), and at most three drafts are made per read.
+- Drafts show in the Hub's Drafts tab for the owner only (the owner key, checked on every call): copy the caption, open
+  it in Design as a new frame in the Hub's kit, export PNG with its receipt, mark it posted or delete it. Lumeo never
+  posts anywhere; posting to X stays with the owner.
+- GPU nodes: when the compute key is set and `AUTOPILOT_GPU=on`, a draft's background is filed as a job on GPU nodes (at
+  most four a day per Hub; only palette, size and seed leave the server). Drafts read running jobs (three per call) and,
+  once verified, store the output's SHA-256; the ship page then says "Rendered on GPU nodes, verified" with that hash,
+  and the receipt names the job. Without it (mock), the background is drawn in the browser.
+- Storage: `lumeo_hub_drafts`. Code: [src/server/hub/gpu.ts](../src/server/hub/gpu.ts), [src/app/api/hub/drafts](../src/app/api/hub/drafts),
+  [Drafts.tsx](../src/components/hub/Drafts.tsx).
+
 ## Remix: community posts on a Hub (update 28)
 
 - A Hub's owner can switch on Community remix. Then anyone can make a post or a meme on /b/<slug> with that Hub's

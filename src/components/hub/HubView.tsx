@@ -15,6 +15,7 @@ import { parseAnnouncement } from "@/lib/parse";
 import { proofLine, proofPath, proofUrl } from "@/lib/proof";
 import { cn } from "@/lib/utils";
 import BuildRecord from "./BuildRecord";
+import Drafts from "./Drafts";
 import { RemixForm, RemixWall } from "./Remix";
 
 const FONT_NAME = { display: "Bricolage Grotesque", text: "Instrument Sans", mono: "JetBrains Mono" } as const;
@@ -82,6 +83,13 @@ export default function HubView({ slug }: { slug: string }) {
   const [hub, setHub] = useState<Hub | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [ownerKey, setOwnerKey] = useState<string | null>(null);
+  const [tab, setTab] = useState<"hub" | "drafts">("hub");
+  useEffect(() => {
+    // The owner key this browser saved in /hub: it opens the Drafts tab (the server checks it on every call).
+    try { setOwnerKey((JSON.parse(localStorage.getItem("lumeo.hub.keys") ?? "{}") as Record<string, string>)[slug] ?? null); } catch { /* storage blocked */ }
+    if (window.location.hash === "#drafts") setTab("drafts");
+  }, [slug]);
   useEffect(() => {
     fetch(`/api/hub/${slug}`).then(async (r) => {
       const j = await r.json().catch(() => ({}));
@@ -120,6 +128,16 @@ export default function HubView({ slug }: { slug: string }) {
         </div>
       </header>
 
+      {ownerKey && (
+        <div role="tablist" aria-label="Hub or drafts" className="-mt-8 flex gap-2">
+          {(["hub", "drafts"] as const).map((t) => (
+            <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => { setTab(t); history.replaceState(null, "", t === "drafts" ? "#drafts" : window.location.pathname); }} className={cn("rounded-full px-4 py-1.5 text-sm ring-1 ring-white/10", tab === t ? "bg-white text-black" : "text-muted-foreground hover:text-foreground")}>{t === "hub" ? "Hub" : "Drafts"}</button>
+          ))}
+          <span className="self-center text-xs text-muted-foreground">You own this Hub in this browser.</span>
+        </div>
+      )}
+
+      {tab === "drafts" && ownerKey ? <Drafts hub={hub} ownerKey={ownerKey} /> : (<>
       <section aria-labelledby="kit">
         <h2 id="kit" className="font-heading text-2xl font-extrabold tracking-tight">Brand kit</h2>
         <p className="mt-1 text-sm text-muted-foreground">The logo, colors and type {hub.name} uses. Every visual made with Lumeo is checked against them.</p>
@@ -204,6 +222,7 @@ export default function HubView({ slug }: { slug: string }) {
           </ul>
         </section>
       )}
+      </>)}
     </div>
   );
 }
