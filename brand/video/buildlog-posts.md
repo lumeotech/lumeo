@@ -15,7 +15,7 @@ exists and the missing parts are recorded on lumeo.technology.
 
 Every video is 16:9 (owner, 2026-12-08: never 1:1).
 
-Posting order: 1, 7, 8, 9, 3, 10, 4, 5, 6, 11, 12, 13, 16, 17 + 18 + 19, 20 + 23. Update 2 is paused by the owner: no post.
+Posting order: 1, 7, 8, 9, 3, 10, 4, 5, 6, 11, 12, 13, 16, 17 + 18 + 19, 20 + 23, then the thread 21 + 24 + 22 once it is live. Update 2 is paused by the owner: no post.
 
 ## 1. The AI art director is live
 
@@ -381,6 +381,79 @@ Verified by Lumeo: every proof page now has a badge for your own site that opens
 lumeo.technology/studio
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
+
+## Thread: 21 + 24 + 22 (planned, NOT live: do not post)
+
+Owner, 2026-12-09: this batch goes out as a thread on X, not as one post. Planned before the build: labels, routes
+and button names below are placeholders until the tech session's `update-2{1,2,4}-shipped.md` exist, and every clip is
+recorded on lumeo.technology after the deploy (never localhost). Five tweets; every visual 16:9 (1920x1080), opening
+on a flat title that is complete at frame 0. The CA appears only in the last tweet's text and on its card.
+
+| Tweet | Visual | Composition / file | Length |
+| --- | --- | --- | --- |
+| 1. Hook | Overview: flat hook, then one short cut of each update (calendar week filling, language switch, chart card) | `ThreadHook` / `lumeo-thread-hook.mp4` | about 15 s |
+| 2. Update 21 | Content calendar in /design: a week of frames, one per day, a day exported as a ZIP | `ThreadCalendar` / `lumeo-thread-calendar.mp4` | about 15 s |
+| 3. Update 24 | One visual, several languages, the fit check per language | `ThreadLanguages` / `lumeo-thread-languages.mp4` | about 15 s |
+| 4. Update 22 | Onchain chart card: the card, its exact figures and the proof QR (a still if the card does not move) | `ThreadChart` / `lumeo-thread-chart.mp4` or `.png` | about 12 s |
+| 5. Link + CA | End card still: Lumeo mark, "lumeo.technology/design", CA chip | `ThreadEnd` / `lumeo-thread-end.png` | still |
+
+Clips 2 to 4 have no CA chip and no "next" line; only the last card carries the CA.
+
+### Recorder steps (to code in `video/scripts/record-buildlog.mjs` after the deploy, then tune with a probe)
+
+Same set-up as updates 17 to 23: 1600x900 at 1.2 (1920x1080 frames), storage cleared, CA hider on, DevTools closed.
+
+- `b21-calendar` (/design): open the calendar view; fill the week (seven days, one frame each, from the sample kit);
+  hold on the week with every frame's check badge; pick one day and export it as a ZIP (wait for the download, show
+  the "saved" state, never the file dialog).
+- `b24-languages` (where the tech session puts it, likely /studio or /design): one visual; switch through the
+  languages one by one; hold on one whose text runs long so the fit check shows its result; end on all languages side
+  by side if the page has such a view.
+- `b22-chart` (chart card page): pick a non-burn series (for example transfers or holders over time, whichever the
+  tech session ships); hold on the card with its figures and proof QR; optionally hover the QR or open the proof page
+  framed below any token row. Must not show any burn figure; no ticker in captions.
+- `hook`: no new recording; cut 3 to 4 s from each of the three clips above.
+
+### Draft text (each under 280 characters, no emoji)
+
+1/ (with `lumeo-thread-hook.mp4`)
+
+```
+Three updates to Lumeo:
+
+A content calendar for your week.
+One visual in every language you post in.
+Chart cards with figures read straight from the chain.
+```
+
+2/ (with `lumeo-thread-calendar.mp4`)
+
+```
+Content calendar: plan the week in Lumeo Design, one frame per day, each checked against your brand kit. Export any day as a ZIP, ready to post.
+```
+
+3/ (with `lumeo-thread-languages.mp4`)
+
+```
+Languages: make the same visual in several languages. Each version gets its own fit check, so you see when a longer translation no longer fits the layout.
+```
+
+4/ (with `lumeo-thread-chart.mp4`)
+
+```
+Chart cards: a chart from onchain data, every figure exactly as the chain has it, with a proof QR on the card.
+```
+
+5/ (with `lumeo-thread-end.png`)
+
+```
+Try it: lumeo.technology/design
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+Check before posting: rewrite each tweet against the shipped notes (what translates the text, which chart series
+exist, the real names of the calendar and export buttons). Never say a figure is verified by the card itself; the QR
+opens the proof read from the chain.
 
 ## Paused: 2 (do not post)
 
