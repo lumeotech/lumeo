@@ -884,7 +884,7 @@ const clean = async (route) => {
   const c = await page.createCDPSession();
   await c.send("Storage.clearDataForOrigin", { origin: base, storageTypes: "all" });
   await c.detach();
-  await page.goto(base + route, { waitUntil: "networkidle2" });
+  await page.goto(base + route, { waitUntil: "load", timeout: 90000 });
   await page.evaluate(() => document.fonts.ready);
   await wait(1500);
 };
@@ -1103,6 +1103,168 @@ if (want("b23-site")) {
     await page.mouse.down(); await wait(60); await page.mouse.up();
     mark("clicked");
     await wait(1200);
+    mark("end");
+  });
+}
+
+/* ---------- thread: 21 content calendar, 24 languages, 22 chart from the chain ---------- */
+const THREAD = ["b21-week", "b24-lang", "b22-chart", "b22-page"];
+if (THREAD.some(want)) {
+  await page.setViewport({ width: 1600, height: 900, deviceScaleFactor: 1.2 });
+  // The analytics beacon sometimes hangs from here and holds the load event for a minute; nothing on the page uses it.
+  const net = await page.createCDPSession();
+  await net.send("Network.enable");
+  await net.send("Network.setBlockedURLs", { urls: ["*cloudflareinsights.com*"] });
+  await page.evaluateOnNewDocument(() => {
+    const hide = () => { for (const e of document.querySelectorAll("span,a,div,code,p")) if (e.children.length === 0 && /0x5be7/i.test(e.textContent ?? "")) e.style.visibility = "hidden"; };
+    new MutationObserver(hide).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+}
+/** A button or tab whose whole text is `t` (the Design tabs "Lumeo" and "Export" share their first word with others). */
+const exact = async (t) => {
+  const h = await page.evaluateHandle((t) => [...document.querySelectorAll("button,[role=tab]")].find((e) => e.getBoundingClientRect().width && e.textContent.trim() === t), t);
+  if (!h.asElement()) throw new Error(`no "${t}"`);
+  return h.asElement();
+};
+const designReady = () => page.waitForFunction(() => [...document.querySelectorAll("button,[role=tab]")].some((e) => e.textContent.trim() === "Lumeo"), { timeout: 60000 });
+const centerIn = async (h) => { await h.evaluate((e) => e.scrollIntoView({ block: "center", behavior: "smooth" })); await wait(900); };
+
+if (want("b21-week")) {
+  await clean("/studio");
+  await clickText("Batch", 600, "button,[role=radio]");
+  await page.evaluate(() => { const e = document.querySelector("#batch"); window.scrollTo({ top: e.getBoundingClientRect().top + scrollY - 260 }); });
+  await wait(800);
+  await glide(800, 450, 1);
+  await record("b21-week", async () => {
+    const mark = stamp();
+    await wait(900);
+    await typeInto("#batch", "Version 2 is live\nThree new export formats\nOne kit per client\nCommunity call this Friday\nWhat shipped this week", 22);
+    mark("typed");
+    await wait(900);
+    await clickText("Plan as a week in Design", 200, "button");
+    mark("plan clicked");
+    await designReady();
+    await wait(2200);
+    mark("planner");
+    const sel = 'select[aria-label="Format for Wed 16 Dec"]';
+    const { bb } = await box(sel);
+    await glide(bb.x + bb.width / 2, bb.y + bb.height / 2, 24);
+    await page.mouse.down(); await wait(60); await page.mouse.up();
+    await page.select(sel, await page.evaluate((s) => [...document.querySelector(s).options].find((o) => /Story/.test(o.textContent)).value, sel));
+    mark("Wed story");
+    await wait(1400);
+    await clickText("Lay out the week", 200, "button");
+    mark("laid out");
+    await wait(3600);
+    await shot("b21-laid");
+    await click(await exact("Export"), 600);
+    const zip = await byText("Export the week", "button");
+    await centerIn(zip);
+    mark("week list");
+    await wait(2200);
+    await click(zip, 200);
+    mark("zip");
+    await wait(2600);
+    await shot("b21-zip");
+    console.log("downloads:", fs.readdirSync(downloads));
+    mark("end");
+  });
+}
+
+if (want("b24-lang")) {
+  await clean("/design");
+  await designReady();
+  await wait(1500);
+  await glide(800, 450, 1);
+  await record("b24-lang", async () => {
+    const mark = stamp();
+    await wait(900);
+    await glide(330, 200, 26); await page.mouse.down(); await wait(60); await page.mouse.up();
+    await wait(600);
+    await click(await exact("Lumeo"), 500);
+    await centerIn(await byText("Translate with AI", "button"));
+    mark("languages");
+    await clickText("Portuguese", 300, "button");
+    await clickText("German", 300, "button");
+    mark("ID ES DE");
+    await wait(600);
+    await clickText("Translate with AI", 200, "button");
+    mark("translate");
+    await page.waitForFunction(() => { const v = [...document.querySelectorAll('input[aria-label*=" in "]')].map((e) => e.value); return v.length === 6 && v.every(Boolean); }, { timeout: 60000 });
+    mark("translated");
+    await wait(2400);
+    await shot("b24-words");
+    await clickText("Make 3 language frames", 200, "button");
+    mark("made");
+    await wait(2400);
+    await shot("b24-results");
+    await page.keyboard.down("Control"); await page.keyboard.press("0"); await page.keyboard.up("Control");
+    mark("fit");
+    await wait(3600);
+    await shot("b24-column");
+    mark("end");
+  });
+}
+
+let chartUrl = null;
+if (want("b22-chart")) {
+  await clean("/design");
+  await designReady();
+  await wait(1500);
+  await click(await exact("Lumeo"), 300);
+  await page.evaluate(() => [...document.querySelectorAll("button")].find((e) => e.textContent.trim() === "Try WETH").scrollIntoView({ block: "center" }));
+  await wait(800);
+  await glide(800, 450, 1);
+  await record("b22-chart", async () => {
+    const mark = stamp();
+    await wait(1200);
+    await clickText("Try WETH", 200, "button");
+    mark("read");
+    console.log("chart read:", await until(/Add as a/, 60000));
+    mark("figure");
+    await wait(2200);
+    await shot("b22-read");
+    await clickText("Add as a post image", 200, "button");
+    mark("added");
+    await wait(2600);
+    await click(await exact("Export"), 600);
+    await click('button[aria-label="Open a larger preview"]', 200);
+    mark("large");
+    await wait(4200);
+    await shot("b22-card");
+    mark("end");
+  });
+  // The card's QR link, from the design saved in this browser.
+  chartUrl = await page.evaluate(() => new Promise((res) => {
+    const r = indexedDB.open("lumeo-design");
+    r.onsuccess = () => {
+      const db = r.result, names = [...db.objectStoreNames], found = [];
+      let left = names.length;
+      for (const n of names) {
+        const q = db.transaction(n).objectStore(n).getAll();
+        q.onsuccess = () => { const m = JSON.stringify(q.result).match(/\/chart\?t=0x[0-9a-f]{40}&a=\d+&b=\d+&n=\d+&m=[a-z]+/); if (m) found.push(m[0]); if (!--left) res(found[0] ?? null); };
+      }
+    };
+  }));
+  console.log("chart link:", chartUrl);
+}
+
+if (want("b22-page") && chartUrl) {
+  // The page reads every block again in the browser (about a minute); the clip starts once the figure is in.
+  await page.goto(base + chartUrl, { waitUntil: "load", timeout: 90000 });
+  await page.waitForFunction(() => /Exact total/.test(document.body.innerText) && /\d+\s*$/m.test(document.body.innerText), { timeout: 180000 });
+  await until(/Bar\s+Blocks/, 120000);
+  await wait(1500);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await glide(1000, 500, 1);
+  await record("b22-page", async () => {
+    const mark = stamp();
+    await wait(2600);
+    await shot("b22-page-top");
+    await page.evaluate(() => window.scrollBy({ top: 520, behavior: "smooth" }));
+    mark("table");
+    await wait(3600);
+    await shot("b22-page-table");
     mark("end");
   });
 }
