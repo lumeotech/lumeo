@@ -181,6 +181,27 @@ Code: [src/lib/figure-read.ts](../src/lib/figure-read.ts) (tested), [src/compone
   tokenomics), each rendered by the layout engine with the sample kit and passing all six checks in its format. Make
   this opens /studio?text=…&format=…; Studio reads it once (readStudioPrefill), then cleans the address.
 
+## Hubs: /b/<project> (update 27)
+
+- A project's official brand page: the kit (logo on dark and light, downloads as the original SVG or PNG and as
+  1024 px PNGs made in the browser, colors to copy, typefaces), posts in that kit whose one figure was checked against
+  its Robinhood Chain transaction when it was added (each drawn by the layout engine with its proof line and QR and
+  linking to /p/<tx>), a Verified by Lumeo badge that links to the Hub, and up to six https links.
+- Ownership is rooted in the project's domain, so nobody can publish a fake Hub for it. /hub makes an owner key
+  (`lh_` + 43 random characters) in the browser; the domain publishes `lumeo-hub=<slug>;key=<sha256 of the key>` as a
+  TXT record at `_lumeo.<domain>` or as `<meta name="lumeo-hub">` on its homepage. Publishing reads that record (DNS
+  over HTTPS, then the homepage); a name already held by another domain, or a second Hub for one domain, is refused.
+  Edits and take-downs need the key; the server stores and compares only its SHA-256. A lost key is replaced by
+  publishing a new record and verifying again, which also locks out the old key.
+- Light on the Worker: a Hub page is a small shell; the browser reads /api/hub/<slug> (cached 60 s at the edge) and
+  draws the posts itself. Logos are a PNG or a plain SVG (no scripts, handlers, foreignObject or outside links) up to
+  300 kB; at most 12 posts, 4 new ones per save. Publishing is limited to 12 tries an hour per address.
+- Storage: Neon, table `lumeo_hubs` (db/003_hubs.sql, also created on first use). Without DATABASE_URL Hubs answer 503;
+  `next dev` without it keeps Hubs in memory with a demo Hub at /b/demo.
+- Code: [src/lib/hub.ts](../src/lib/hub.ts), [src/server/hub/service.ts](../src/server/hub/service.ts) (tested with a fake
+  DNS and store), [src/app/api/hub](../src/app/api/hub), [/b/<slug>](../src/components/hub/HubView.tsx),
+  [/hub](../src/components/hub/HubManager.tsx).
+
 ## Installable app (update 25)
 
 - A web app (PWA), not a native installer. public/manifest.webmanifest: name Lumeo, standalone, start_url /studio,

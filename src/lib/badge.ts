@@ -29,7 +29,7 @@ const RAYS = [
 ];
 
 /** The badge as a standalone SVG (its gradient id is namespaced, so it can sit inline in any page). */
-export function badgeSvg(theme: BadgeTheme): string {
+export function badgeSvg(theme: BadgeTheme, sub = "Check it on the chain"): string {
   const c = COLORS[theme];
   const rays = RAYS.map(([x1, y1, x2, y2]) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`).join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${BADGE_W}" height="${BADGE_H}" viewBox="0 0 ${BADGE_W} ${BADGE_H}" role="img" aria-label="${BADGE_ALT}">`
@@ -38,12 +38,19 @@ export function badgeSvg(theme: BadgeTheme): string {
     + `<rect x="0.5" y="0.5" width="${BADGE_W - 1}" height="${BADGE_H - 1}" rx="10" fill="${c.fill}" stroke="${c.line}"/>`
     + `<svg x="9" y="8" width="28" height="28" viewBox="0 0 1024 1024"><g stroke="url(#lumeo-badge-sunset)" stroke-width="73.1" stroke-linecap="round">${rays}</g></svg>`
     + `<text x="45" y="20" font-family="${FONT}" font-size="14" font-weight="700" fill="${c.text}">Verified by Lumeo</text>`
-    + `<text x="45" y="35" font-family="${FONT}" font-size="11" fill="${c.muted}">Check it on the chain</text>`
+    + `<text x="45" y="35" font-family="${FONT}" font-size="11" fill="${c.muted}">${sub}</text>`
     + `</svg>`;
 }
 
-const link = (tx: string, inner: string) =>
-  `<a href="${proofUrl(tx)}" target="_blank" rel="noopener" title="${BADGE_ALT}" style="display:inline-block;line-height:0;text-decoration:none">${inner}</a>`;
+const linkTo = (href: string, title: string, inner: string) =>
+  `<a href="${href}" target="_blank" rel="noopener" title="${title}" style="display:inline-block;line-height:0;text-decoration:none">${inner}</a>`;
+const link = (tx: string, inner: string) => linkTo(proofUrl(tx), BADGE_ALT, inner);
+
+/** A Hub's badge (update 27): the same mark, linking to the project's official brand page /b/<slug>. */
+export const HUB_BADGE_SUB = "Official brand page";
+export function hubBadgeHtml(hubUrl: string, theme: BadgeTheme): string {
+  return linkTo(hubUrl, `Verified by Lumeo. ${HUB_BADGE_SUB}`, badgeSvg(theme, HUB_BADGE_SUB));
+}
 
 /** HTML with the badge drawn inline. Null for anything but a transaction hash. */
 export function badgeHtml(tx: string, theme: BadgeTheme): string | null {
