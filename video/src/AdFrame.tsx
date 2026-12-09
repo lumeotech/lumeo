@@ -103,7 +103,8 @@ export const AD_LEAD = 14;
 export const AD_TAIL = 12;
 export const AD_OVERLAP = 12;
 
-type Clip = { file: string; frames: number; rate?: number; trimStart?: number; trimEnd?: number; zoom?: number; origin?: string };
+/** A recording in public/rec/. `badge` replaces "Recorded on lumeo.technology" (say where it was recorded). */
+export type Clip = { file: string; frames: number; rate?: number; trimStart?: number; trimEnd?: number; zoom?: number; origin?: string; badge?: string };
 export type AdSectionProps = { label: string; title: string; accent?: string[]; chips?: string[]; clip: Clip };
 
 export const adClipLen = (c: Clip) => Math.ceil((c.frames - (c.trimStart ?? 12) - (c.trimEnd ?? 18)) / (c.rate ?? 1));
@@ -149,7 +150,7 @@ export const AdSection: React.FC<{ s: AdSectionProps }> = ({ s }) => {
             <span style={{ fontFamily: TEXT, fontWeight: 600, fontSize: 23, color: INK }}>Lumeo</span>
             <span style={{ flex: 1 }} />
             <span style={{ width: 10, height: 10, borderRadius: 99, background: "#FF4D4D" }} />
-            <span style={{ fontFamily: MONO, fontSize: 18, color: MUTED }}>Recorded on lumeo.technology{c.rate && c.rate !== 1 ? ` · ${c.rate}×` : ""}</span>
+            <span style={{ fontFamily: MONO, fontSize: 18, color: MUTED }}>{c.badge ?? "Recorded on lumeo.technology"}{c.rate && c.rate !== 1 ? ` · ${c.rate}×` : ""}</span>
           </div>
           <div style={{ width: CW, height: Math.round((CW * 9) / 16), overflow: "hidden", background: C.ink }}>
             {/* the lead and tail play the recording just before and after the cut, so the card is never empty */}

@@ -15,7 +15,7 @@ exists and the missing parts are recorded on lumeo.technology.
 
 Every video is 16:9 (owner, 2026-12-08: never 1:1).
 
-Posting order: 1, 7, 8, 9, 3, 10, 4, 5, 6, 11, 12, 13, 16, 17 + 18 + 19, 20 + 23, then 21, 24 and 22 one at a time (the owner chose single posts over the thread), then 25. Update 2 is paused by the owner: no post.
+Posting order: 1, 7, 8, 9, 3, 10, 4, 5, 6, 11, 12, 13, 16, 17 + 18 + 19, 20 + 23, then 21, 24 and 22 one at a time (the owner chose single posts over the thread), then 25, then 26, 27, 27b, 28 and 30, and 29 once the Telegram bot is switched on. Update 2 is paused by the owner: no post.
 
 ## 1. The AI art director is live
 
@@ -491,6 +491,86 @@ Lumeo is now an app.
 Install it from the browser in two clicks and it opens in its own window, with Studio, Design and Check a right-click away on the taskbar. Works in Chrome and Edge, through Safari on a Mac, and on your phone's home screen.
 
 lumeo.technology/studio
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+## 26 to 30: Hub, Build Record, Remix, Telegram, Autopilot (one video each)
+
+Live on lumeo.technology since 2026-12-09 (Worker d72ed7cd; tech session: updates-26-29-report.md). One 16:9 video per
+update in the light ad look (src/Updates2630.tsx, entry src/index-2630.tsx), CA as a chip on each end card.
+- 26 and 29 were recorded on lumeo.technology (homepage, /use-cases, Studio, /v).
+- 27, 27b, 28 and 30 need a Hub, and no project has published one yet, so they were recorded on the demo Hub of a local
+  preview of the same code (Orbit (demo), reading vercel/next.js for its Build Record). Every such section says
+  "Demo Hub · local preview of lumeo.technology" in its badge.
+- 29: the bot is not switched on yet (its secrets are not set), so the video shows /v, the page a bot reply opens, and
+  no bot chat. Post 29 only after the bot answers on Telegram, and add its @username to the post.
+- No transaction is shown: the only sample transaction on the site is a burn.
+
+### 26. What Lumeo is for, and eight use cases
+Video `lumeo-update-26-use-cases.mp4`.
+
+```
+Lumeo now says what it's for: lock your brand, say what happened or paste a transaction, and post an on-brand visual with proof.
+
+Plus eight ready use cases, each one click away in Studio.
+
+lumeo.technology/use-cases
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+### 27. The Hub, one official brand page
+Video `lumeo-update-27-hub.mp4`.
+
+```
+Every project can now have one official brand page on Lumeo: logo files, colors and type, posts checked against the chain, and a Verified badge for your site.
+
+Only whoever controls your domain can publish it, so a fake Hub can't exist.
+
+lumeo.technology/hub
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+### 27b. Build Record
+Video `lumeo-update-27b-build-record.mp4`.
+
+```
+Your Hub now keeps a Build Record: the releases, commits and contracts your project ships, read from GitHub and the chain, each linked to its source.
+
+Every ship gets its own page with an on-brand post, a QR, and the PNG with its receipt.
+
+lumeo.technology/hub
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+### 28. Community remix
+Video `lumeo-update-28-remix.mp4`.
+
+```
+Hubs on Lumeo now take community remixes: your community makes posts and memes with the project's locked kit, every one passes the six brand checks, and the team approves what shows, with credit to who made it.
+
+lumeo.technology/hub
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+### 29. Telegram (post once the bot is on)
+Video `lumeo-update-29-telegram.mp4`.
+
+```
+Lumeo is on Telegram: send a sentence or a Robinhood Chain transaction and get an on-brand visual, checked, with its caption, and a proof QR when it came from the chain. /kit uses your project's Hub kit.
+
+lumeo.technology
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+### 30. Autopilot, drafts only
+Video `lumeo-update-30-autopilot.mp4`.
+
+```
+Autopilot is here: when your project ships, Lumeo drafts the post in your brand kit, with its exact source. You review it, edit it in Design and post it yourself.
+
+Nothing goes out without you.
+
+lumeo.technology/hub
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
 
