@@ -1006,14 +1006,47 @@ if (want("b20-studio")) {
     await click(await within("Theme", "Light"), 200); mark("light"); await wait(2000);
     await shot("b20-light");
     await click(await within("Theme", "Dark"), 200); mark("dark"); await wait(1200);
-    await clickText("Story", 200, "button"); mark("story"); await wait(2200);
+    // The format tiles sit far above the preview at this size, so the format is switched without scrolling away
+    // (the section's chip names each format).
+    const fmt = (n) => page.evaluate((n) => [...document.querySelectorAll("button[aria-pressed]")].find((e) => e.textContent.trim().startsWith(n)).click(), n);
+    await fmt("Story"); mark("story"); await wait(2200);
     await click(await within("View", "Whole image"), 200); mark("whole"); await wait(2400);
     await shot("b20-story");
     await click(await within("View", "Feed"), 200);
-    await clickText("Link preview", 200, "button"); mark("link"); await wait(2400);
+    await fmt("Link preview"); mark("link"); await wait(2400);
     await shot("b20-link");
-    await clickText("X banner", 200, "button"); mark("banner"); await wait(2400);
+    await fmt("X banner"); mark("banner"); await wait(2400);
     await shot("b20-banner");
+    mark("end");
+  });
+}
+
+// /design opens on a Post image frame whose supporting line sits where X draws the ALT label: the preview names it,
+// the line is moved right, and the preview clears.
+if (want("b20-warn")) {
+  await page.setViewport({ width: 1920, height: 1080, deviceScaleFactor: 1 });
+  await clean("/design");
+  await wait(2500);
+  await glide(900, 560, 1);
+  await record("b20-warn", async () => {
+    const mark = stamp();
+    await wait(1000);
+    await glide(330, 200, 30); await page.mouse.down(); await wait(60); await page.mouse.up();
+    await wait(700);
+    await clickText("Export", 900, "button,[role=tab]");
+    const big = 'button[aria-label="Open a larger preview"]';
+    await click(big, 200); mark("large");
+    await wait(4200);
+    await shot("b20-warn");
+    await page.keyboard.press("Escape"); mark("closed"); await wait(900);
+    await glide(500, 830, 30); await wait(200);
+    await page.mouse.down();
+    for (let i = 1; i <= 40; i++) { await page.mouse.move(500 + i * 3.5, 830); await wait(16); }
+    await page.mouse.up(); mark("moved");
+    await wait(1500);
+    await click(big, 200); mark("large again");
+    await wait(3600);
+    await shot("b20-clear");
     mark("end");
   });
 }
@@ -1021,7 +1054,7 @@ if (want("b20-studio")) {
 if (want("b23-badge")) {
   await clean(`/p/${PROOF_TX}`);
   const h2 = await page.evaluateHandle(() => [...document.querySelectorAll("h2")].find((e) => e.textContent.includes("Put the proof on your site")));
-  await h2.evaluate((e) => window.scrollTo({ top: e.getBoundingClientRect().top + scrollY - 40 }));
+  await h2.evaluate((e) => window.scrollTo({ top: e.getBoundingClientRect().top + scrollY - 84 }));
   await wait(800);
   await glide(900, 500, 1);
   await record("b23-badge", async () => {
@@ -1038,7 +1071,7 @@ if (want("b23-badge")) {
 
 if (want("b23-site")) {
   // A plain page standing in for "your site": the HTML snippet from /p is pasted into its footer. Nothing here names a
-  // real project, and the page is set from memory (about:blank), so no address shows.
+  // real project, and the page is a data: URL, so no address shows (and the pointer script still runs on it).
   await clean(`/p/${PROOF_TX}`);
   await click(await within("Snippet", "HTML"), 200);
   const snippet = await page.evaluate(() => {
@@ -1047,13 +1080,12 @@ if (want("b23-site")) {
     return (box.querySelector("pre,code,textarea")?.textContent ?? "").trim();
   });
   if (!snippet.startsWith("<a")) throw new Error("no HTML snippet: " + snippet.slice(0, 80));
-  await page.goto("about:blank");
-  await page.setContent(`<!doctype html><html><body style="margin:0;background:#f6f5f2;font:16px/1.5 system-ui,Segoe UI,sans-serif;color:#1c1b19">
+  await page.goto("data:text/html;charset=utf-8," + encodeURIComponent(`<!doctype html><html><body style="margin:0;background:#f6f5f2;font:16px/1.5 system-ui,Segoe UI,sans-serif;color:#1c1b19">
     <header style="padding:28px 64px;display:flex;justify-content:space-between;align-items:center"><b style="font-size:22px">Your project</b><span style="color:#77736c">Docs&nbsp;&nbsp;&nbsp;Blog&nbsp;&nbsp;&nbsp;Contact</span></header>
     <main style="padding:90px 64px 40px;max-width:860px"><h1 style="font-size:58px;line-height:1.05;margin:0 0 22px">Weekend update: v2 is live.</h1>
     <p style="font-size:21px;color:#55524c;margin:0">Three new formats, out today.</p></main>
     <footer style="position:absolute;left:0;right:0;bottom:0;padding:34px 64px;border-top:1px solid #e3e0da;display:flex;align-items:center;gap:28px">
-      <span style="color:#77736c">© Your project</span><div id="slot" style="min-height:44px"></div></footer></body></html>`);
+      <span style="color:#77736c">© Your project</span><div id="slot" style="min-height:44px"></div></footer></body></html>`));
   await wait(600);
   await glide(800, 450, 1);
   await record("b23-site", async () => {
@@ -1068,6 +1100,9 @@ if (want("b23-site")) {
     mark("hover");
     await wait(2200);
     await shot("b23-site");
+    await page.mouse.down(); await wait(60); await page.mouse.up();
+    mark("clicked");
+    await wait(1200);
     mark("end");
   });
 }

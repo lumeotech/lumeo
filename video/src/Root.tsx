@@ -15,6 +15,7 @@ import { HERO3D_FRAMES, Hero3D } from "./Hero3D";
 import { DESIGN_FRAMES, DesignEditor } from "./DesignEditor";
 import { UPDATE16_FRAMES, Update16 } from "./Update16";
 import { UPDATE_KITS_FRAMES, UpdateKits } from "./UpdateKits";
+import { UPDATE_PREVIEW_BADGE_FRAMES, UpdatePreviewBadge } from "./UpdatePreviewBadge";
 import { GithubPublic } from "./GithubPublic";
 import { DexHeader, DexIcon, DexIconSunset } from "./Dex";
 import { DEX_FPS, DEX_FRAMES, LaunchDex } from "./LaunchDex";
@@ -45,6 +46,7 @@ export const Root: React.FC = () => (
     <Composition id="DesignEditor" component={DesignEditor} durationInFrames={DESIGN_FRAMES} fps={30} width={1920} height={1080} />
     <Composition id="Update16" component={Update16} durationInFrames={UPDATE16_FRAMES} fps={30} width={1920} height={1080} />
     <Composition id="UpdateKits" component={UpdateKits} durationInFrames={UPDATE_KITS_FRAMES} fps={30} width={1920} height={1080} />
+    <Composition id="UpdatePreviewBadge" component={UpdatePreviewBadge} durationInFrames={UPDATE_PREVIEW_BADGE_FRAMES} fps={30} width={1920} height={1080} />
     <Composition id="LaunchDex" component={LaunchDex} durationInFrames={DEX_FRAMES} fps={DEX_FPS} width={1920} height={1080} />
     <Composition id="LaunchAI" component={LaunchAI} durationInFrames={AI_FRAMES} fps={AI_FPS} width={1920} height={1080} />
     {/* Build log series (tech updates): the template; each update gets its own props. */}

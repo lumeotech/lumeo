@@ -15,7 +15,7 @@ exists and the missing parts are recorded on lumeo.technology.
 
 Every video is 16:9 (owner, 2026-12-08: never 1:1).
 
-Posting order: 1, 7, 8, 9, 3, 10, 4, 5, 6, 11, 12, 13, 16, 17 + 18 + 19. Update 2 is paused by the owner: no post.
+Posting order: 1, 7, 8, 9, 3, 10, 4, 5, 6, 11, 12, 13, 16, 17 + 18 + 19, 20 + 23. Update 2 is paused by the owner: no post.
 
 ## 1. The AI art director is live
 
@@ -354,6 +354,31 @@ Brand audit: drop your old posts, see what misses your kit and why, then fix it 
 Post text: alt text for every passing visual, three captions for X in one click.
 
 lumeo.technology/audit
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+## 20 + 23. Preview on X, Verified by Lumeo badge
+
+Video: `lumeo-update-preview-badge.mp4`, 16:9 (render with `--gl=angle`, composition `UpdatePreviewBadge`). Opens on
+the flat hook "See it the way X will. Prove it on your site." over three.js blocks (frame 0 complete), then four
+recordings made on lumeo.technology on 2026-12-09 in a clean browser: `b20-studio.mp4` (/studio: the preview under
+the result, Light and Dark, Story with Whole image, Link preview, X banner), `b20-warn.mp4` (/design: the opening
+frame's supporting line sits under X's ALT label, the larger preview names it, the line is moved and the preview clears),
+`b23-badge.mp4` (the example proof page framed from "Put the proof on your site" down, so the token row stays out:
+Light and Dark, HTML / Image / Markdown, Copy) and `b23-site.mp4` (the copied HTML snippet in the footer of a plain
+"Your project" page). The end card shows the contract address as a chip; the recordings hide it. Never "exactly like
+X": the panel calls it an estimate. The badge opens the proof read from the chain; it does not verify anything itself.
+
+Post:
+
+```
+Two updates to Lumeo.
+
+Preview on X: see your visual the way X shows it, dark or light, before you post. Lumeo names any text the feed crops or covers.
+
+Verified by Lumeo: every proof page now has a badge for your own site that opens the proof on the chain.
+
+lumeo.technology/studio
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
 
