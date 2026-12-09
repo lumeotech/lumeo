@@ -347,11 +347,11 @@ Post:
 ```
 Three updates to Lumeo today.
 
-Kit library: one kit per client, switched in one click in the studio and in Lumeo Design. Each kit shows how many X formats pass all six brand checks, and the whole library exports as one file.
+Kit library: one kit per client, switched in one click.
 
-Brand audit: drop the posts you already published. Each one gets the six checks against your kit, a reason for every check it fails, and Fix it remakes it on brand in Lumeo Design. Images are read in your browser and never uploaded.
+Brand audit: drop your old posts, see what misses your kit and why, then fix it in one click. Nothing is uploaded.
 
-Post text: every visual that passes the checks now comes with an alt text ready to copy, and three captions for X on request. Every figure in them is copied exactly from the visual.
+Post text: alt text for every passing visual, three captions for X in one click.
 
 lumeo.technology/audit
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
