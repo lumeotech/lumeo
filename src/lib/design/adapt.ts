@@ -1,5 +1,6 @@
 import { formatById, type FormatId } from "../formats.ts";
 import { pathSvgUrl } from "../layout.ts";
+import { joinLines } from "../scripts.ts";
 import { planLayouts } from "../layout.ts";
 import { parseAnnouncement } from "../parse.ts";
 import { proofLine, proofUrl } from "../proof.ts";
@@ -56,7 +57,7 @@ export function layoutToFrame(d: Doc, kit: Kit, l: Layout, at: { x: number; y: n
       n = { ...makeNode(kit, { type: "image", src: pathSvgUrl(x), w: x.rect.w, h: x.rect.h }, x.rect.x, x.rect.y, frame.id), radius: 0, opacity: 1, name: x.name } as Node;
     } else if (x.type === "text" && !x.hidden) {
       const b = x.block;
-      const text = b.lines.map((ln) => ln.text).join(" ");
+      const text = joinLines(b.lines.map((ln) => ln.text));
       const lineHeight = b.lines.length > 1 ? (b.lines[1].y - b.lines[0].y) / b.size : b.role === "headline" ? 1.0 : 1.3;
       const source: ChainSource | undefined = opts.source ? (b.role === "proof" ? { ...opts.source, kind: "proof" } : b.role === "headline" && text.includes(opts.source.figure) ? { ...opts.source, kind: "figure" } : undefined) : undefined;
       const t: TextNode = {

@@ -1,5 +1,5 @@
 import type { Kit } from "../kit.ts";
-import type { LangId, Words } from "../translate.ts";
+import { isLang, LANGS, langRtl, type LangId, type Words } from "../translate.ts";
 import { autoFixFrame, checkFrame, minTextSize } from "./checks.ts";
 import { descendants, type Doc, type FrameNode, type TextNode } from "./model.ts";
 import { duplicateNodes, updateNode } from "./ops.ts";
@@ -49,6 +49,13 @@ export function makeLanguages(d: Doc, kit: Kit, frameId: string, items: { lang: 
     if (copy.headline) out = updateNode(out, kit, map.get(copy.headline.id)!, { text: it.words.headline } as Partial<TextNode>);
     if (copy.support) out = updateNode(out, kit, map.get(copy.support.id)!, { text: it.words.support ?? "" } as Partial<TextNode>);
     if (copy.support && !it.words.support) out = updateNode(out, kit, map.get(copy.support.id)!, { hidden: true });
+    // Right to left (update 34): left-aligned words of the source read flush right, so the headline and the
+    // supporting line are given one right edge (the further of the two) and each sits against it.
+    if (langRtl(it.lang)) {
+      const ids = [copy.headline, copy.support].filter((t): t is TextNode => !!t && t.align === "start").map((t) => map.get(t.id)!).filter((cid) => !(out.nodes[cid] as TextNode).hidden);
+      const right = Math.max(...ids.map((cid) => out.nodes[cid].x + out.nodes[cid].w));
+      for (const cid of ids) out = updateNode(out, kit, cid, { autoWidth: false, w: right - out.nodes[cid].x } as Partial<TextNode>);
+    }
     // Fit first: a translation that wraps onto more lines than the original steps down in size until it takes no
     // more height than the original did, so the copy keeps the source's arrangement.
     const minSize = minTextSize(out.nodes[id] as FrameNode);
@@ -84,4 +91,28 @@ export function makeLanguages(d: Doc, kit: Kit, frameId: string, items: { lang: 
     results.push({ lang: it.lang, id, pass: after.pass, fixed, shrunk: Math.round((1 - (1 - fitted) * k) * 100), failing: after.checks.filter((c) => !c.pass).map((c) => ({ name: c.name, detail: c.detail })) });
   }
   return { doc: out, results };
+}
+
+const LANG_SUFFIX = / · ([A-Z]{2})$/;
+
+/**
+ * The source frame and its language copies (update 34), for "Download every language": the copies are the frames
+ * named "<source> · XX" with XX a language Lumeo offers, in the order of LANGS. Works from the source or any copy.
+ */
+export function languageSet(d: Doc, frameId: string): { lang: LangId | null; id: string }[] {
+  const f = d.nodes[frameId];
+  if (f?.type !== "frame") return [];
+  const base = f.name.replace(LANG_SUFFIX, "");
+  const roots = d.roots.map((id) => d.nodes[id]).filter((n): n is FrameNode => n?.type === "frame");
+  const source = roots.find((n) => n.name === base) ?? (f.name === base ? f : null);
+  const copies = roots.flatMap((n) => {
+    const m = n.name.startsWith(`${base} · `) ? LANG_SUFFIX.exec(n.name) : null;
+    const lang = m?.[1].toLowerCase();
+    return lang && isLang(lang) && n.name === `${base} · ${m![1]}` ? [{ lang, id: n.id }] : [];
+  });
+  // The newest copy per language wins: making a language again adds a new copy under the others, so the lowest one.
+  const latest = new Map<LangId, string>();
+  for (const c of copies) { const was = latest.get(c.lang); if (!was || d.nodes[c.id].y > d.nodes[was].y) latest.set(c.lang, c.id); }
+  const order = (l: LangId) => LANGS.findIndex((x) => x.id === l);
+  return [...(source ? [{ lang: null, id: source.id }] : []), ...[...latest].sort((a, b) => order(a[0]) - order(b[0])).map(([lang, id]) => ({ lang, id }))];
 }

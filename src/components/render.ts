@@ -4,6 +4,8 @@ import type { FontKey } from "@/lib/kit";
 import { mockBackground, qrModule, type BgStyle, type GradientLayer, type Layer, type Layout } from "@/lib/layout";
 import { qrFor, qrRuns } from "@/lib/qr";
 import type { Frame, LayerPose } from "@/lib/motion";
+import { isRtl, trackingFor, withScriptFallback } from "@/lib/scripts";
+import { loadScriptFonts } from "./script-fonts";
 
 /** CSS variable that holds each kit font (set by next/font in the root layout). */
 export const FONT_VAR: Record<FontKey, string> = { display: "--font-display", text: "--font-text", mono: "--font-jetbrains" };
@@ -52,9 +54,16 @@ export async function loadAssets(l: Layout, logoSrc: string, bg: Background): Pr
     Promise.all(srcs.map((s) => loadImage(s).then((img) => [s, img] as const).catch(() => null))),
   ]);
   const images = new Map(pics.filter((p): p is readonly [string, HTMLImageElement] => !!p));
-  for (const x of l.layers) if (x.type === "text") await document.fonts.load(`${x.block.weight} ${x.block.size}px ${family(x.block.font)}`).catch(() => null);
+  // The words themselves go with each load, so the slices that draw them (extended Latin, a Noto script) are in.
+  const texts = l.layers.flatMap((x) => (x.type === "text" ? [x.block.lines.map((ln) => ln.text).join(" ")] : []));
+  await loadScriptFonts(texts);
+  for (const x of l.layers) if (x.type === "text") await document.fonts.load(blockFont(x.block, family), x.block.lines.map((ln) => ln.text).join(" ") || " ").catch(() => null);
   return { logo, bgImage, family, images };
 }
+
+/** The canvas font of a text block: the kit face, then the Noto family its script needs (update 34). */
+export const blockFont = (b: Extract<Layer, { type: "text" }>["block"], family: (f: FontKey) => string) =>
+  `${b.weight} ${b.size}px ${withScriptFallback(family(b.font), b.lines.map((ln) => ln.text).join(" "))}`;
 
 const centre = (r: { x: number; y: number; w: number; h: number }) => [r.x + r.w / 2, r.y + r.h / 2] as const;
 
@@ -179,15 +188,19 @@ export function drawLayout(ctx: CanvasRenderingContext2D, l: Layout, a: Assets, 
     } else if (layer.type === "text") {
       const b = layer.block;
       ctx.save();
-      ctx.font = `${b.weight} ${b.size}px ${a.family(b.font)}`;
+      ctx.font = blockFont(b, a.family);
       ctx.fillStyle = b.color;
-      ctx.textAlign = b.anchor === "middle" ? "center" : "left";
+      // Right to left (update 34): an Arabic line runs rtl; a block of an rtl composition sits flush right in its box.
+      const flushRight = b.dir === "rtl" && b.anchor === "start";
+      ctx.textAlign = b.anchor === "middle" ? "center" : flushRight ? "right" : "left";
       ctx.textBaseline = "alphabetic";
-      if ("letterSpacing" in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${b.letterSpacing * b.size}px`;
       b.lines.forEach((line, j) => {
+        ctx.direction = isRtl(line.text) ? "rtl" : "ltr";
+        if ("letterSpacing" in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${trackingFor(line.text, b.letterSpacing) * b.size}px`;
         const w = ctx.measureText(line.text).width;
-        const x0 = b.anchor === "middle" ? line.x - w / 2 : line.x;
-        posed(frame?.lines[i]?.[j], x0 + w / 2, line.y - b.size * 0.35, [x0 - b.size * 0.1, w + b.size * 0.2], () => ctx.fillText(line.text, line.x, line.y));
+        const x = flushRight ? b.box.x + b.box.w : line.x;
+        const x0 = b.anchor === "middle" ? x - w / 2 : flushRight ? x - w : x;
+        posed(frame?.lines[i]?.[j], x0 + w / 2, line.y - b.size * 0.35, [x0 - b.size * 0.1, w + b.size * 0.2], () => ctx.fillText(line.text, x, line.y));
       });
       ctx.restore();
     }

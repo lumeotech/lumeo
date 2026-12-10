@@ -654,6 +654,21 @@ lumeo.technology/hub
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
 
+## 34. Languages, wider
+
+Extends update 24. Picked by the owner on 2026-12-10 after an X reply praised "keeping the original figures intact
+while adapting text size and layout for each language". Video `lumeo-update-34-languages.mp4` (16:9, light ad look,
+CA as a chip on the end card).
+
+```
+Your posts now go out in 14 languages, Japanese, Korean, Chinese, Hindi, Thai and Arabic included.
+
+Each script gets a matching typeface next to your brand's, Arabic reads right to left, and figures stay exactly as on the original. Make every language from Studio in one step and download them as one ZIP.
+
+lumeo.technology/studio
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
 ## Paused: 2 (do not post)
 
 The owner paused update 2 (real backgrounds on GPU nodes) on 2026-12-08: no post for it. The draft video

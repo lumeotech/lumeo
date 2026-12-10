@@ -357,7 +357,7 @@ function TextPanel({ kit, t, many, set }: { kit: Kit; t: TextNode; many: boolean
           {t.source.kind === "figure" ? `Read from Robinhood Chain: must read ${t.source.mustRead}. The words cannot be retyped.` : "The proof line points to the transaction's proof page."}
         </p>
       ) : (
-        <textarea value={draft} rows={3} onChange={(e) => { setDraft(e.target.value); set({ text: e.target.value } as Patch, `text-${t.id}`); }}
+        <textarea value={draft} rows={3} dir="auto" onChange={(e) => { setDraft(e.target.value); set({ text: e.target.value } as Patch, `text-${t.id}`); }}
           className="w-full resize-y rounded-md bg-white/[0.05] px-2 py-1.5 text-xs ring-1 ring-white/10 outline-none focus:ring-orange-400/50" />
       ))}
       <Seg label="Typeface" value={t.font} onChange={(font) => set({ font, letterSpacing: font === "display" ? -0.02 : 0, lineHeight: font === "display" ? 1.05 : 1.3 } as Patch)}

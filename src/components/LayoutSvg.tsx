@@ -1,10 +1,12 @@
 "use client";
 
-import { useId } from "react";
+import { useEffect, useId } from "react";
 import { qrModule, type GradientLayer, type Layer, type Layout } from "@/lib/layout";
 import { qrFor, qrPathD } from "@/lib/qr";
 import { cn } from "@/lib/utils";
+import { svgText, withScriptFallback } from "@/lib/scripts";
 import { FONT_VAR, backgroundLayers, type Background } from "./render";
+import { loadScriptFonts } from "./script-fonts";
 
 function Paint({ x, id }: { x: Layer; id: string }) {
   if (x.type === "fill") {
@@ -38,6 +40,9 @@ export default function LayoutSvg({ layout: l, logoSrc, bg, showGuides = false, 
   className?: string;
 }) {
   const uid = useId().replace(/:/g, "");
+  // A script the kit faces do not draw brings in its Noto family (update 34); Latin text loads nothing.
+  const words = l.layers.flatMap((x) => (x.type === "text" && !x.hidden ? [x.block.lines.map((ln) => ln.text).join(" ")] : [])).join("\n");
+  useEffect(() => { void loadScriptFonts(words.split("\n")); }, [words]);
   const back = backgroundLayers(l, bg);
   const all: Layer[] = [...(back === "image" ? [] : back), ...l.layers];
   const gid = (i: number) => `g${uid}-${i}`;
@@ -74,11 +79,11 @@ export default function LayoutSvg({ layout: l, logoSrc, bg, showGuides = false, 
           );
         }
         if (layer.type === "text") {
-          const b = layer.block;
+          const b = layer.block, t = svgText(b), words = b.lines.map((ln) => ln.text).join(" ");
           return (
-            <text key={i} fill={b.color} fontSize={b.size} fontWeight={b.weight} letterSpacing={`${b.letterSpacing}em`}
-              textAnchor={b.anchor === "middle" ? "middle" : "start"} style={{ fontFamily: `var(${FONT_VAR[b.font]})` }}>
-              {b.lines.map((ln, j) => <tspan key={j} x={ln.x} y={ln.y}>{ln.text}</tspan>)}
+            <text key={i} fill={b.color} fontSize={b.size} fontWeight={b.weight} letterSpacing={`${t.letterSpacing}em`}
+              textAnchor={t.anchor} style={{ fontFamily: withScriptFallback(`var(${FONT_VAR[b.font]})`, words) }}>
+              {t.lines.map((ln, j) => <tspan key={j} x={ln.x} y={ln.y}>{ln.text}</tspan>)}
             </text>
           );
         }

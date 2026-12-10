@@ -30,6 +30,7 @@ import { kitFromStored } from "@/lib/design/kits";
 import { kitHealth, libraryFile, mergeKits, parseKitImport, STORE_BUDGET, storeSize } from "@/lib/kit-library";
 import { KitSwitcher, type KitItem } from "./KitSwitcher";
 import CaptionPanel from "./CaptionPanel";
+import StudioLanguages from "./StudioLanguages";
 import XPreview from "./XPreview";
 import { cn } from "@/lib/utils";
 import BatchView, { planBatch } from "./BatchView";
@@ -950,6 +951,10 @@ export default function Studio() {
                   ))}
                 </ul>
               </>
+            )}
+            {view === "one" && sel && active && format.text && parsed.value && (
+              <StudioLanguages kit={kit} format={format} parsed={parsed.value} original={active} seed={seed} proof={proofText} qr={proofQr} bg={bg} ai={aiOn}
+                brand={k.name} onDownload={(items, name) => void downloadZip(items, name)} />
             )}
             {view === "one" && active && format.text && parsed.value && (
               <CaptionPanel headline={parsed.value.headline} support={parsed.value.support} formatId={format.id} formatName={format.name}

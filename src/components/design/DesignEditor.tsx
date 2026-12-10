@@ -23,6 +23,8 @@ import { cn } from "@/lib/utils";
 import { saveBlob, slug } from "../export";
 import { KitSwitcher } from "../KitSwitcher";
 import { FONT_VAR, type Assets } from "../render";
+import { loadScriptFonts } from "../script-fonts";
+import { isRtl, trackingFor, withScriptFallback } from "@/lib/scripts";
 import { ExportPanel, LumeoPanel } from "./Actions";
 import { HUB_DRAFT_HANDOFF, shipLayout, type HubDraftHandoff } from "../hub/ShipVisual";
 import { takeWeekHandoff } from "./WeekPlanner";
@@ -159,6 +161,18 @@ export default function DesignEditor() {
     })();
     return () => { live = false; };
   }, [kit, imageSrcs]);
+
+  // Words in another script (update 34): its Noto family and the kit faces' extended-Latin slices load once they are
+  // on the canvas, then the canvas draws again with them.
+  const scriptWords = useMemo(() => [...new Set(Object.values(doc.nodes).flatMap((n) => (n.type === "text" && /[^\u0000-\u007f]/.test(n.text) ? [n.text] : [])))].sort().join("\n"), [doc]);
+  useEffect(() => {
+    if (!scriptWords || !assets) return;
+    let live = true;
+    const fonts = (["display", "text"] as const).flatMap((f) => [400, 800].map((w) => `${w} 32px ${assets.family(f)}`));
+    void loadScriptFonts(scriptWords.split("\n"), fonts).then((got) => { if (live && got) setAssets((a) => (a ? { ...a } : a)); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scriptWords, !!assets]);
 
   const reports = useMemo(() => checkAll(doc, kit), [doc, kit]);
   const focusFrame = selection.length && doc.nodes[selection[0]] ? rootFrameOf(doc, selection[0]) : null;
@@ -486,7 +500,7 @@ export default function DesignEditor() {
               onView={setView} onSelect={setSelection} onChange={change} onSeal={sealH} onTool={setTool} onEditText={startEdit} />
           )}
           {editNode && editBox && (
-            <textarea autoFocus value={editNode.text} spellCheck={false}
+            <textarea autoFocus value={editNode.text} spellCheck={false} dir={isRtl(editNode.text) ? "rtl" : "auto"}
               onChange={(e) => change(updateNode(doc, kit, editNode.id, { text: e.target.value } as Partial<TextNode>), `type-${editNode.id}`)}
               onBlur={() => startEdit(null)}
               onKeyDown={(e) => { if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) (e.target as HTMLTextAreaElement).blur(); e.stopPropagation(); }}
@@ -494,8 +508,8 @@ export default function DesignEditor() {
               className="absolute resize-none overflow-hidden border-0 bg-transparent p-0 outline-1 outline-orange-400 outline-dashed"
               style={{
                 left: editBox.x * view.zoom + view.x, top: editBox.y * view.zoom + view.y, width: Math.max(editNode.autoWidth ? editBox.w + editNode.size : editBox.w, 20) * view.zoom, height: (editBox.h + editNode.size * 0.4) * view.zoom,
-                fontFamily: `var(${FONT_VAR[fontOf(kit, editNode.font)]})`, fontSize: editNode.size * view.zoom, fontWeight: editNode.weight, lineHeight: editNode.lineHeight,
-                letterSpacing: `${editNode.letterSpacing}em`, color: paintHex(kit, editNode.color), textAlign: editNode.align === "middle" ? "center" : "left", whiteSpace: editNode.autoWidth ? "pre" : "pre-wrap",
+                fontFamily: withScriptFallback(`var(${FONT_VAR[fontOf(kit, editNode.font)]})`, editNode.text), fontSize: editNode.size * view.zoom, fontWeight: editNode.weight, lineHeight: editNode.lineHeight,
+                letterSpacing: `${trackingFor(editNode.text, editNode.letterSpacing)}em`, color: paintHex(kit, editNode.color), textAlign: editNode.align === "middle" ? "center" : isRtl(editNode.text) ? "right" : "left", whiteSpace: editNode.autoWidth ? "pre" : "pre-wrap",
                 paddingTop: (editNode.size * (ASCENT - 0.8 * editNode.lineHeight + (editNode.lineHeight - 1) / 2)) * view.zoom, caretColor: "#FF8A4C",
               }} />
           )}

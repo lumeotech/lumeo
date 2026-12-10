@@ -4,7 +4,7 @@ import { acceptDirections } from "@/lib/ai-guard";
 import { acceptAlt, acceptCaptions, plainAlt, visualText } from "@/lib/caption";
 import { formatById } from "@/lib/formats";
 import { allow, clientIp } from "@/lib/rate";
-import { acceptTranslations, isLang, langName, type LangId } from "@/lib/translate";
+import { acceptTranslations, isLang, langName, MAX_LANGS, type LangId } from "@/lib/translate";
 
 /**
  * POST /api/ai/brief {idea, format, brand?} → three creative directions (headline, support line, layout, mood, why).
@@ -78,7 +78,7 @@ async function translation(body: { format?: unknown; brand?: unknown; headline?:
   if (v.headline.length < 2 || v.headline.length > 120 || (v.support?.length ?? 0) > 200) return json({ error: "The visual's words must be 2 to 120 characters, plus an optional supporting line." }, 400);
   if (!format || !format.text) return json({ error: "Pick a format with text." }, 400);
   const langs = (Array.isArray(body.langs) ? body.langs : []).filter(isLang).filter((l, i, a) => a.indexOf(l) === i) as LangId[];
-  if (!langs.length || langs.length > 6) return json({ error: "Pick one to six languages." }, 400);
+  if (!langs.length || langs.length > MAX_LANGS) return json({ error: `Pick one to ${MAX_LANGS} languages.` }, 400);
   const source = { headline: v.headline, support: v.support };
   try {
     const out = await translate({ ...source, langs: langs.map((id) => ({ id, name: langName(id) })), maxChars: format.maxChars, brand });

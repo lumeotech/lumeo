@@ -3,6 +3,7 @@ import type { Format } from "./formats.ts";
 import type { Kit } from "./kit.ts";
 import { clearSpaceCheck, measure, qrLayerOf, safeAreaCheck, wrap, type Check, type Layer, type Layout, type Rect, type TextBlock } from "./layout.ts";
 import type { Parsed } from "./parse.ts";
+import { joinLines } from "./scripts.ts";
 
 /**
  * Editing a planned layout by hand, the way a design tool does (the studio workspace). People can move, resize,
@@ -41,7 +42,7 @@ const visibleQr = (l: Layout): Rect | null => {
   return q && !q.hidden ? q.rect : null;
 };
 
-export const textOf = (b: TextBlock) => b.lines.map((ln) => ln.text).join(" ");
+export const textOf = (b: TextBlock) => joinLines(b.lines.map((ln) => ln.text));
 
 function moveBlock(b: TextBlock, dx: number, dy: number): TextBlock {
   return { ...b, box: { ...b.box, x: b.box.x + dx, y: b.box.y + dy }, lines: b.lines.map((ln) => ({ ...ln, x: ln.x + dx, y: ln.y + dy })) };
