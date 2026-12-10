@@ -2,6 +2,7 @@
 
 import { Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import type { Layer, Layout, Rect } from "@/lib/layout";
+import { svgText, withScriptFallback } from "@/lib/scripts";
 import { FONT_VAR, backgroundLayers } from "../render";
 
 /**
@@ -182,12 +183,12 @@ export function AdjustScene({ layout: l, logoSrc, palette, seed, guides }: Adjus
           return <g key={i} transform={logoT} opacity={logoIn}><image href={logoSrc} x={x.rect.x} y={x.rect.y} width={x.rect.w} height={x.rect.h} preserveAspectRatio="xMidYMid meet" /></g>;
         }
         if (role === "text" && x.type === "text") {
-          const b = x.block;
+          const b = x.block, t = svgText(b), words = b.lines.map((ln) => ln.text).join(" ");
           const op = b.role === "support" ? textIn * interpolate(frame, [136, 156], [0.35, 1], clamp) : textIn;
           return (
             <g key={i} transform={textT} opacity={op}>
-              <text fill={b.color} fontSize={b.size} fontWeight={b.weight} letterSpacing={`${b.letterSpacing}em`} textAnchor={b.anchor === "middle" ? "middle" : "start"} style={{ fontFamily: `var(${FONT_VAR[b.font]})` }}>
-                {b.lines.map((ln, j) => <tspan key={j} x={ln.x} y={ln.y}>{ln.text}</tspan>)}
+              <text fill={b.color} fontSize={b.size} fontWeight={b.weight} letterSpacing={`${t.letterSpacing}em`} textAnchor={t.anchor} style={{ fontFamily: withScriptFallback(`var(${FONT_VAR[b.font]})`, words) }}>
+                {t.lines.map((ln, j) => <tspan key={j} x={ln.x} y={ln.y}>{ln.text}</tspan>)}
               </text>
             </g>
           );

@@ -226,6 +226,8 @@ const TRANSLATE_SYSTEM = [
   "Rules:",
   "- Natural, plain marketing copy a native speaker would print, not a word-for-word rendering. Same meaning, same tone.",
   "- Copy every number, version, date, time, amount, percentage, ticker, product name, brand name and URL exactly as written, character for character. Never add a number or drop one.",
+  "- Keep figures in Western digits (0-9) with the original's separators and signs, also in Arabic, Hindi, Thai, Chinese and Japanese: never Eastern Arabic or Devanagari digits, never full-width digits.",
+  "- Write each language in its own script (Japanese in kana and kanji, Chinese in simplified characters, Korean in Hangul, Hindi in Devanagari, Thai in Thai, Arabic in Arabic); keep Latin names and versions such as v2 as they are.",
   "- Keep it as short as the original or shorter: the headline must fit the character limit given; text on an image must stay readable.",
   "- No emoji, no hashtags, no exclamation marks that the original does not have.",
   "- One entry per language asked for, with its language code. If the original has no supporting line, support is null.",

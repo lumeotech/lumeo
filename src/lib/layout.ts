@@ -3,6 +3,7 @@ import type { Format } from "./formats.ts";
 import { colorOf, textPair, type FontKey, type Kit } from "./kit.ts";
 import type { Parsed } from "./parse.ts";
 import { QUIET, qrFor } from "./qr.ts";
+import { breakUnits, graphemes, isRtl, keepRules, scriptCharWidth, trackingFor, unspaced } from "./scripts.ts";
 
 /**
  * Layout engine: steps 2, 4 and 5 of the pipeline ("Plan", "Compose", "Check"). Given a kit, a format and the parsed
@@ -30,6 +31,11 @@ export type TextBlock = {
   letterSpacing: number; // em
   color: string;
   anchor: "start" | "middle";
+  /**
+   * A right-to-left composition (update 34, Arabic): with anchor "start" every line sits flush right on box.x + box.w.
+   * Each line's x stays the left edge the engine estimated, so a reader that ignores this still draws in the box.
+   */
+  dir?: "rtl";
   lines: Line[];
   box: Rect;
 };
@@ -87,6 +93,9 @@ export type Layout = {
 // ---- text measuring --------------------------------------------------------------------------------------------
 
 function charWidth(ch: string, font: FontKey) {
+  // Japanese, Chinese, Korean, Thai, Devanagari, Arabic and accented capitals (update 34) have their own estimates.
+  const other = scriptCharWidth(ch);
+  if (other !== null) return font === "mono" && other ? Math.max(other, 0.6) : other;
   if (font === "mono") return 0.6;
   if (ch === " ") return 0.26;
   if ("iljI.,:;'!|".includes(ch)) return 0.3;
@@ -98,12 +107,14 @@ function charWidth(ch: string, font: FontKey) {
 
 /** Estimated advance width of `text` at `size` px, letter spacing in em. Errs on the wide side. */
 export function measure(text: string, size: number, font: FontKey, letterSpacing = 0) {
+  letterSpacing = trackingFor(text, letterSpacing); // never on Arabic, Devanagari or Thai, as the renderers draw them
   let w = 0;
   for (const ch of text) w += charWidth(ch, font);
   return (w * 1.04 + letterSpacing * Math.max(0, text.length - 1)) * size;
 }
 
 export function wrap(text: string, size: number, maxW: number, font: FontKey, ls = 0): string[] {
+  if (unspaced(text)) return wrapUnits(text, size, maxW, font, ls);
   const words = text.split(" ");
   const lines: string[] = [];
   let cur = "";
@@ -118,6 +129,31 @@ export function wrap(text: string, size: number, maxW: number, font: FontKey, ls
   return lines;
 }
 
+/** Wrapping for Chinese, Japanese and Thai (update 34): a line may also break between the pieces breakUnits finds. */
+function wrapUnits(text: string, size: number, maxW: number, font: FontKey, ls: number): string[] {
+  const lines: string[] = [];
+  let cur = "";
+  const units = breakUnits(text);
+  for (let i = 0; i < units.length; i++) {
+    const u = units[i];
+    // A Chinese, Japanese or Thai word wider than the line breaks between its letters (the line rules still hold).
+    if (unspaced(u.t) && graphemes(u.t).length > 1 && measure(u.t, size, font, ls) > maxW) {
+      units.splice(i, 1, ...keepRules(graphemes(u.t)).map((t, k) => ({ t, space: k === 0 && u.space })));
+      if (units[i].t === u.t) { /* one piece the rules keep together: it stays whole */ } else { i--; continue; }
+    }
+    const next = cur ? `${cur}${u.space ? " " : ""}${u.t}` : u.t;
+    if (cur && measure(next, size, font, ls) > maxW) {
+      lines.push(cur);
+      cur = u.t;
+    } else cur = next;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
+/** A last line too short to stand alone: under 6 characters, or under 3 in scripts that pack a word into one or two. */
+const isOrphan = (lines: string[]) => lines.length > 1 && [...lines[lines.length - 1]].length < (unspaced(lines[lines.length - 1]) ? 3 : 6);
+
 /**
  * Largest size from `start` down to `min` at which the text wraps into `maxLines` lines inside the box. A wrap that
  * leaves one short word alone on the last line ("Dev burn / 03") is skipped while a smaller size still avoids it.
@@ -128,8 +164,7 @@ export function fit(text: string, box: { w: number; h: number }, o: { start: num
     const lines = wrap(text, size, box.w, o.font, o.ls);
     const widest = Math.max(...lines.map((l) => measure(l, size, o.font, o.ls)));
     if (lines.length > o.maxLines || lines.length * size * o.lh > box.h || widest > box.w) continue;
-    const orphan = lines.length > 1 && lines[lines.length - 1].length < 6;
-    if (!orphan) return { size: Math.floor(size), lines };
+    if (!isOrphan(lines)) return { size: Math.floor(size), lines };
     fallback ??= { size: Math.floor(size), lines };
   }
   return fallback;
@@ -215,6 +250,15 @@ function planText(p: Parsed, area: Rect, color: string, anchor: "start" | "middl
       role: "proof", font: kit.type.text, weight: 500, size: pSize, letterSpacing: 0, color, anchor,
       lines: [{ text: proofText, x, y: pTop + pSize * 0.95 }], box: boxOf(pTop, pSize * 1.3, measure(proofText, pSize, kit.type.text, 0)),
     });
+  }
+  // Right to left: the same column, flush right, so headline, supporting line and proof line share their right edge.
+  if (anchor === "start" && isRtl(`${p.headline} ${p.support ?? ""}`)) {
+    const right = area.x + area.w;
+    for (const b of blocks) {
+      b.dir = "rtl";
+      b.box = { ...b.box, x: right - b.box.w };
+      b.lines = b.lines.map((ln) => ({ ...ln, x: right - measure(ln.text, b.size, b.font, b.letterSpacing) }));
+    }
   }
   return { blocks, box: union(blocks.map((b) => b.box)) };
 }
@@ -443,7 +487,10 @@ function planVariant(variant: TextVariant, kit: Kit, f: Format, p: Parsed, seed:
     };
     if (variant === "badge" && kicker) {
       const size = kicker.size, padX = size * 0.9;
-      const pill: Rect = { x: text.box.x, y: text.box.y - kicker.gap - kicker.h, w: measure(kickerText, size, kit.type.text, 0.08) + 2 * padX, h: kicker.h };
+      const pillW = measure(kickerText, size, kit.type.text, 0.08) + 2 * padX;
+      // Right to left (update 34): the badge sits over the right end of the column, its word centred in it.
+      const rtl = head.dir === "rtl";
+      const pill: Rect = { x: rtl ? text.box.x + text.box.w - pillW : text.box.x, y: text.box.y - kicker.gap - kicker.h, w: pillW, h: kicker.h };
       const fillColor = accent ?? textColor;
       const on = bestOn(kit, fillColor);
       let labelColor = on.color;
@@ -457,8 +504,8 @@ function planVariant(variant: TextVariant, kit: Kit, f: Format, p: Parsed, seed:
         labelContrast = { ratio: contrast(textColor, ground), how: "label on an outlined badge in the kit ground" };
       }
       labels.push({
-        role: "label", font: kit.type.text, weight: 700, size, letterSpacing: 0.08, color: labelColor, anchor: "start",
-        lines: [{ text: kickerText, x: pill.x + padX, y: pill.y + kicker.h / 2 + size * 0.36 }], box: pill,
+        role: "label", font: kit.type.text, weight: 700, size, letterSpacing: 0.08, color: labelColor, anchor: rtl ? "middle" : "start",
+        lines: [{ text: kickerText, x: rtl ? pill.x + pill.w / 2 : pill.x + padX, y: pill.y + kicker.h / 2 + size * 0.36 }], box: pill,
       });
     } else if (variant === "quote" && mark) {
       // Ink tops level: the headline's capitals start about 0.08 em under its box, the mark's ink 0.72 em above its
@@ -527,7 +574,8 @@ function planVariant(variant: TextVariant, kit: Kit, f: Format, p: Parsed, seed:
     if (lc && lc.ratio < contrastInfo.ratio) contrastInfo = lc;
     if (accent && (variant === "stack" || variant === "panel" || variant === "float")) {
       const hb = text.blocks[0].box;
-      out.push({ type: "fill", shape: "rect", rect: { x: hb.x, y: hb.y - H * 0.035, w: Math.min(hb.w, W * 0.05), h: Math.max(4, H * 0.008) }, color: accent, opacity: 1, radius: 2 });
+      const barW = Math.min(hb.w, W * 0.05);
+      out.push({ type: "fill", shape: "rect", rect: { x: text.blocks[0].dir === "rtl" ? hb.x + hb.w - barW : hb.x, y: hb.y - H * 0.035, w: barW, h: Math.max(4, H * 0.008) }, color: accent, opacity: 1, radius: 2 });
     }
     out.push(...extraFills);
     out.push({ type: "logo", rect: logo });

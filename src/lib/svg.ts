@@ -1,6 +1,7 @@
 import type { FontKey } from "./kit.ts";
 import { mockBackground, qrModule, type BgStyle, type GradientLayer, type Layer, type Layout } from "./layout.ts";
 import { qrFor, qrPathD } from "./qr.ts";
+import { notoCssUrl, notoFamiliesOf, svgText, withScriptFallback } from "./scripts.ts";
 
 /**
  * A layout as a standalone SVG document: the same plan the studio draws, with the palette background, the logo (when
@@ -45,9 +46,10 @@ function paint(x: Layer, id: string, logoHref: string | null): string {
   }
   if (x.type === "text") {
     if (x.hidden) return "";
-    const b = x.block;
-    const spans = b.lines.map((ln) => `<tspan x="${n(ln.x)}" y="${n(ln.y)}">${esc(ln.text)}</tspan>`).join("");
-    return `<text fill="${b.color}" font-size="${n(b.size)}" font-weight="${b.weight}" letter-spacing="${n(b.letterSpacing)}em" text-anchor="${b.anchor === "middle" ? "middle" : "start"}" font-family="${esc(FONT_STACK[b.font])}">${spans}</text>`;
+    const b = x.block, t = svgText(b);
+    const spans = t.lines.map((ln) => `<tspan x="${n(ln.x)}" y="${n(ln.y)}">${esc(ln.text)}</tspan>`).join("");
+    const family = withScriptFallback(FONT_STACK[b.font], b.lines.map((ln) => ln.text).join(" "));
+    return `<text fill="${b.color}" font-size="${n(b.size)}" font-weight="${b.weight}" letter-spacing="${n(t.letterSpacing)}em" text-anchor="${t.anchor}" font-family="${esc(family)}">${spans}</text>`;
   }
   return "";
 }
@@ -57,5 +59,8 @@ export function layoutToSvg(l: Layout, opts: { palette: string[]; style?: BgStyl
   const all = [...back, ...l.layers];
   const defs = all.map((x, i) => (x.type === "gradient" ? gradientDef(x, `g${i}`) : "")).join("");
   const body = all.map((x, i) => paint(x, `g${i}`, opts.logoHref ?? null)).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${l.width} ${l.height}" width="${l.width}" height="${l.height}"><defs><style><![CDATA[${FONTS_CSS}]]></style>${defs}</defs>${body}</svg>`;
+  // The Noto family of each script on the visual (update 34), imported only when that script is there.
+  const noto = notoCssUrl(notoFamiliesOf(l.layers.flatMap((x) => (x.type === "text" && !x.hidden ? x.block.lines.map((ln) => ln.text) : []))));
+  const css = noto ? `${FONTS_CSS}@import url('${noto}');` : FONTS_CSS;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${l.width} ${l.height}" width="${l.width}" height="${l.height}"><defs><style><![CDATA[${css}]]></style>${defs}</defs>${body}</svg>`;
 }

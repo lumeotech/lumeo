@@ -7,16 +7,15 @@ import LayoutSvg from "@/components/LayoutSvg";
 import { Button } from "@/components/ui/button";
 import { hubBadgeHtml } from "@/lib/badge";
 import { kitFromStored } from "@/lib/design/kits";
-import { formatById } from "@/lib/formats";
 import { hubUrl, type Hub } from "@/lib/hub";
 import { palette } from "@/lib/kit";
-import { planLayouts } from "@/lib/layout";
-import { parseAnnouncement } from "@/lib/parse";
-import { proofLine, proofPath, proofUrl } from "@/lib/proof";
+import { proofPath } from "@/lib/proof";
+import { hubPostLayout } from "@/lib/trust";
 import { cn } from "@/lib/utils";
 import BuildRecord from "./BuildRecord";
 import Drafts from "./Drafts";
 import { RemixForm, RemixWall } from "./Remix";
+import TrustPanel from "./TrustPanel";
 
 const FONT_NAME = { display: "Bricolage Grotesque", text: "Instrument Sans", mono: "JetBrains Mono" } as const;
 const ROLE = ["Background", "Accent", "Text", "Extra"];
@@ -53,14 +52,8 @@ function Copy({ text, label }: { text: string; label: string }) {
 
 function Post({ hub, i }: { hub: Hub; i: number }) {
   const p = hub.posts[i];
-  const layout = useMemo(() => {
-    const f = formatById(p.format);
-    if (!f) return null;
-    try {
-      const ls = planLayouts(kitFromStored(hub.kit), f, parseAnnouncement(p.text), i + 1, { proof: proofLine(p.tx), qr: proofUrl(p.tx) });
-      return ls.find((l) => l.pass) ?? ls[0] ?? null;
-    } catch { return null; }
-  }, [hub.kit, p, i]);
+  // The same layout the trust panel checks (lib/trust.ts), so the panel measures what this page draws.
+  const layout = useMemo(() => hubPostLayout(hub.kit, p, i), [hub.kit, p, i]);
   const kit = useMemo(() => kitFromStored(hub.kit), [hub.kit]);
   return (
     <article className="flex flex-col rounded-3xl bg-gradient-to-b from-white/[0.07] to-white/[0.02] p-3 ring-1 ring-white/10">
@@ -138,6 +131,8 @@ export default function HubView({ slug }: { slug: string }) {
       )}
 
       {tab === "drafts" && ownerKey ? <Drafts hub={hub} ownerKey={ownerKey} /> : (<>
+      <TrustPanel hub={hub} />
+
       <section aria-labelledby="kit">
         <h2 id="kit" className="font-heading text-2xl font-extrabold tracking-tight">Brand kit</h2>
         <p className="mt-1 text-sm text-muted-foreground">The logo, colors and type {hub.name} uses. Every visual made with Lumeo is checked against them.</p>

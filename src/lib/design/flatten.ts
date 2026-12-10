@@ -1,7 +1,8 @@
 import { signalColor } from "../cards.ts";
 import { contrast, hexToRgb, luminance } from "../color.ts";
 import type { Kit } from "../kit.ts";
-import { mockBackground, translatePath, type Layer, type Layout, type Rect } from "../layout.ts";
+import { measure, mockBackground, translatePath, type Layer, type Layout, type Rect } from "../layout.ts";
+import { isRtl } from "../scripts.ts";
 import { ASCENT, absRect, fontOf, paintHex, safeOf, textLines, type Doc, type FrameNode, type Node, type TextNode } from "./model.ts";
 
 /**
@@ -27,10 +28,14 @@ export function qrColors(kit: Kit) {
 export function textBlockOf(kit: Kit, t: TextNode, at: { x: number; y: number }) {
   const lines = textLines(kit, t);
   const x = t.align === "middle" ? at.x + t.w / 2 : at.x;
+  // Arabic (update 34): flush right in its box; each line's x is still its estimated left edge.
+  const rtl = t.align === "start" && isRtl(t.text);
+  const font = fontOf(kit, t.font);
   return {
+    ...(rtl ? { dir: "rtl" as const } : {}),
     role: t.source?.kind === "proof" ? ("proof" as const) : t.role === "headline" ? ("headline" as const) : ("support" as const),
     font: fontOf(kit, t.font), weight: t.weight, size: t.size, letterSpacing: t.letterSpacing, color: (t.signal && signalColor(kit, t.signal)) || paintHex(kit, t.color), anchor: t.align, ...(t.signal ? { signal: t.signal } : {}),
-    lines: lines.map((text, i) => ({ text, x, y: at.y + t.size * ASCENT + i * t.size * t.lineHeight })),
+    lines: lines.map((text, i) => ({ text, x: rtl ? at.x + t.w - measure(text, t.size, font, t.letterSpacing) : x, y: at.y + t.size * ASCENT + i * t.size * t.lineHeight })),
     box: { x: at.x, y: at.y, w: t.w, h: t.h },
   };
 }

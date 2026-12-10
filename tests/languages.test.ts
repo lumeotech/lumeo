@@ -8,6 +8,7 @@ import { emptyDoc, safeOf, type FrameNode, type TextNode } from "../src/lib/desi
 import { SAMPLE_KIT } from "../src/lib/kit.ts";
 import { STARTER_KITS } from "../src/lib/starter-kits.ts";
 import { acceptTranslations, translationProblem } from "../src/lib/translate.ts";
+import { WIDE } from "./helpers/translations.ts";
 
 const kit = SAMPLE_KIT;
 const SRC = { headline: "Weekend update", support: "v2 is live with 3 new formats" };
@@ -65,6 +66,8 @@ test("over every starter kit and X format, real translations fit: they pass, or 
     { lang: "pt" as const, words: { headline: "Novidades do fim de semana", support: "v2 chegou com 3 novos formatos" } },
     { lang: "fr" as const, words: { headline: "Nouveautés du week-end", support: "v2 est là avec 3 nouveaux formats" } },
     { lang: "de" as const, words: { headline: "Neu am Wochenende", support: "v2 ist da, mit 3 neuen Formaten" } },
+    // Update 34: the wider set, in their own scripts (Arabic right to left).
+    ...WIDE,
   ];
   let frames = 0, fixed = 0;
   for (const sk of [kit, ...STARTER_KITS.map((k) => kitFromStored({ ...k, useExtra: true }))]) {
