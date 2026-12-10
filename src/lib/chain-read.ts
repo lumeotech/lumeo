@@ -13,7 +13,7 @@ const CONCURRENCY = 6;
 const BEHIND = 30;
 
 let id = 0;
-async function call<T>(method: string, params: unknown[], signal?: AbortSignal, prefer = 0): Promise<T> {
+export async function call<T>(method: string, params: unknown[], signal?: AbortSignal, prefer = 0): Promise<T> {
   let last: unknown = null;
   for (let i = 0; i < RPCS.length; i++) {
     const url = RPCS[(prefer + i) % RPCS.length];

@@ -19,6 +19,8 @@ export type Line = { text: string; x: number; y: number };
 export type TextBlock = {
   /** proof: the small "Checked on Robinhood Chain" line under visuals made from a transaction. */
   role: "headline" | "support" | "proof";
+  /** Cards: a gain or loss figure in signal green or red (tuned per kit to pass contrast); Design keeps it. */
+  signal?: "gain" | "loss";
   font: FontKey;
   weight: number;
   size: number;
@@ -37,7 +39,15 @@ export type Layer =
   | { type: "logo"; rect: Rect }
   | QrLayer
   | ImageLayer
+  | PathLayer
   | { type: "text"; block: TextBlock; hidden?: boolean };
+/**
+ * A vector graphic in kit colors (cards, update 31): a chart line, bars, a panel's edge, a badge shape. `d` is an SVG
+ * path in layout pixels; `rect` bounds it (for checks, motion and the editor, where it becomes a placed graphic).
+ */
+export type PathLayer = { type: "path"; rect: Rect; d: string; fill: string | null; fillOpacity: number; stroke: string | null; strokeWidth: number; opacity: number; name: string; hidden?: boolean;
+  /** A hairline that only frames other layers (a panel's edge): Design leaves it out, so it never counts as a picture under text. */
+  decor?: boolean };
 /** A placed picture (the design editor's image layers), drawn to cover its rect like CSS object-fit: cover. */
 export type ImageLayer = { type: "image"; rect: Rect; src: string; radius: number; opacity: number };
 /**
@@ -47,7 +57,7 @@ export type ImageLayer = { type: "image"; rect: Rect; src: string; radius: numbe
  */
 export type QrLayer = { type: "qr"; rect: Rect; data: string; dark: string; light: string; hidden?: boolean };
 export type Check = { name: string; pass: boolean; detail: string; onFail: "discard" | "re-plan" | "scrim" };
-export type Variant = "stack" | "center" | "panel" | "mark";
+export type Variant = "stack" | "center" | "panel" | "mark" | "card" | "poster" | "story";
 export type Layout = {
   id: string;
   variant: Variant;
@@ -420,6 +430,13 @@ export function planLayouts(kit: Kit, f: Format, p: Parsed | null, seed: number,
     if (withQr?.pass) return withQr;
     return planVariant(v, kit, f, p, seed, opts.proof ?? null) ?? withQr;
   }).filter((l): l is Layout => l !== null);
+}
+
+/** A path layer as a standalone SVG picture of its rect (Design places card graphics as pictures). */
+export function pathSvgUrl(x: PathLayer): string {
+  const esc = (s: string) => s.replace(/[<>&"]/g, "");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${x.rect.w}" height="${x.rect.h}" viewBox="${x.rect.x} ${x.rect.y} ${x.rect.w} ${x.rect.h}"><path d="${esc(x.d)}" fill="${x.fill ?? "none"}" fill-opacity="${x.fillOpacity}" stroke="${x.stroke ?? "none"}" stroke-width="${x.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" opacity="${x.opacity}"/></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
 /** The proof QR layer of a layout, if it has one. */

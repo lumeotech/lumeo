@@ -4,7 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { LuBox, LuCheck, LuDownload, LuFileArchive, LuFilm, LuLayoutTemplate, LuLink2, LuLoaderCircle, LuShieldCheck, LuSparkles } from "react-icons/lu";
 import type { Direction } from "@/lib/ai-guard";
 import { sentenceOf } from "@/lib/ai-guard";
-import { adaptToAll, planFrame, X_FORMATS } from "@/lib/design/adapt";
+import { adaptToAll, layoutToFrame, nextSpot, planFrame, X_FORMATS } from "@/lib/design/adapt";
+import { CARD_LABEL, planCard, type CardSpec, type CardType } from "@/lib/cards";
+import CardForm, { READY_CARDS } from "../cards/CardForm";
 import type { FrameReport } from "@/lib/design/checks";
 import { flattenFrame, kitPalette } from "@/lib/design/flatten";
 import { rootFrameOf, type ChainSource, type Doc, type FrameNode, type TextNode } from "@/lib/design/model";
@@ -230,6 +232,21 @@ export function LumeoPanel({ doc, kit, frameId, weekHandoff, onWeekHandoffUsed, 
   const [error, setError] = useState<string | null>(null);
   const [tx, setTx] = useState("");
   const [read, setRead] = useState<Read>(null);
+  const [cardType, setCardType] = useState<CardType>("pnl");
+  const [cardSpec, setCardSpec] = useState<CardSpec | null>(null);
+
+  /** A card (update 31) planned in this kit and format, added as a frame: its figures, chart and proof QR as layers. */
+  function addCard() {
+    if (!cardSpec) return;
+    const f = formatById(format)!;
+    const l = planCard(kit, f, cardSpec).find((x) => x.pass);
+    if (!l) { setError(`This card does not fit a ${f.name.toLowerCase()} in this kit. Try another format.`); return; }
+    setError(null);
+    const r = layoutToFrame(doc, kit, l, nextSpot(doc), { name: `${CARD_LABEL[cardType]} · ${cardSpec.hero}`.slice(0, 48), seed: 1 });
+    onChange(r.doc);
+    onSelect([r.id]);
+    onFocus([r.id]);
+  }
 
   useEffect(() => {
     fetch("/api/ai/brief").then((r) => r.json()).then((j: { configured?: boolean }) => setAi(!!j.configured)).catch(() => setAi(false));
@@ -314,6 +331,13 @@ export function LumeoPanel({ doc, kit, frameId, weekHandoff, onWeekHandoffUsed, 
           </button>
         ))}
         <p className="text-[11px] text-muted-foreground">Each direction becomes a frame laid out by the layout engine, with your numbers kept and all six checks passing. Then edit any layer.</p>
+      </Section>
+      <Section title="Card type">
+        <select value={cardType} onChange={(e) => { setCardType(e.target.value as CardType); setCardSpec(null); }} className="h-8 w-full rounded-md bg-white/[0.05] px-2 text-xs ring-1 ring-white/10 outline-none" aria-label="Card type">
+          {READY_CARDS.filter((t) => t !== "announcement").map((t) => <option key={t} value={t}>{CARD_LABEL[t]}</option>)}
+        </select>
+        <CardForm key={cardType} type={cardType} onSpec={setCardSpec} compact />
+        <Btn primary disabled={!cardSpec} onClick={addCard}><LuLayoutTemplate className="size-3.5" />Add as a frame</Btn>
       </Section>
       <WeekPlanner doc={doc} kit={kit} format={format} handoff={weekHandoff} onHandoffUsed={onWeekHandoffUsed} onChange={onChange} onSelect={onSelect} onFocus={onFocus} />
       <Section title="From a transaction">

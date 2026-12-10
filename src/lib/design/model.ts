@@ -64,6 +64,8 @@ export type TextNode = Base & {
   /** The box grows with the words (a text placed with a click); resizing its width turns this off. */
   autoWidth?: boolean;
   source?: ChainSource;
+  /** A card's gain or loss figure: drawn in signal green or red, tuned to the kit (update 31). */
+  signal?: "gain" | "loss";
 };
 /** A fill that fades: one kit color whose opacity changes along x, y or outward (`stops` are [offset, opacity]). */
 export type Fade = { dir: "x" | "y" | "r"; stops: [number, number][] };

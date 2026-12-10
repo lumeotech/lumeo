@@ -26,6 +26,7 @@ import { FONT_VAR, type Assets } from "../render";
 import { ExportPanel, LumeoPanel } from "./Actions";
 import { HUB_DRAFT_HANDOFF, shipLayout, type HubDraftHandoff } from "../hub/ShipVisual";
 import { takeWeekHandoff } from "./WeekPlanner";
+import { CARD_HANDOFF, type CardHandoff } from "../cards/CardStudio";
 import type { WeekHandoff } from "@/lib/design/calendar";
 import CanvasView, { type Tool, type View } from "./CanvasView";
 import { ChecksCard, DesignPanel, IconBtn, LayersPanel } from "./Panels";
@@ -232,6 +233,31 @@ export default function DesignEditor() {
       setSelection([out.id]);
       pendingFocus.current = [out.id];
       flash(`Opened in ${hd.hubName}'s kit: edit it, then export from the Export tab.`);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
+  // "Open in Design" from Studio's card types (update 31): the planned card arrives as a new frame in the same kit.
+  const carded = useRef(false);
+  useEffect(() => {
+    if (!ready || carded.current) return;
+    carded.current = true;
+    let h: CardHandoff | null = null;
+    try {
+      const raw = sessionStorage.getItem(CARD_HANDOFF);
+      if (raw) { sessionStorage.removeItem(CARD_HANDOFF); h = JSON.parse(raw) as CardHandoff; }
+    } catch { /* storage blocked */ }
+    if (!h?.kit || !h.layout?.layers) return;
+    const fk = { id: `card_${h.kit.id}`, name: `${h.kit.name} (from Studio)`, kit: kitFromStored(h.kit), own: false };
+    setFileKit(fk);
+    setKitId(fk.id);
+    const hd = h;
+    void document.fonts.ready.then(() => {
+      const box = unionRect(doc.roots.map((id) => absRect(doc, id)));
+      const out = layoutToFrame(doc, fk.kit, hd.layout, box ? { x: box.x + box.w + 200, y: box.y } : { x: 0, y: 0 }, { name: hd.name || "Card", seed: 1 });
+      change(out.doc);
+      setSelection([out.id]);
+      pendingFocus.current = [out.id];
+      flash("Card opened in Design: every figure, the chart and the proof QR are layers you can edit.");
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);

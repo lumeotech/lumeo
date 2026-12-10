@@ -148,6 +148,17 @@ export function drawLayout(ctx: CanvasRenderingContext2D, l: Layout, a: Assets, 
         ctx.drawImage(img, r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h);
         ctx.restore();
       });
+    } else if (layer.type === "path") {
+      const [cx, cy] = centre(layer.rect);
+      posed(p, cx, cy, null, () => {
+        const shape = new Path2D(layer.d), base = ctx.globalAlpha;
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        if (layer.fill) { ctx.globalAlpha = base * layer.opacity * layer.fillOpacity; ctx.fillStyle = layer.fill; ctx.fill(shape); }
+        if (layer.stroke && layer.strokeWidth > 0) { ctx.globalAlpha = base * layer.opacity; ctx.strokeStyle = layer.stroke; ctx.lineWidth = layer.strokeWidth; ctx.stroke(shape); }
+        ctx.restore();
+      });
     } else if (layer.type === "logo") {
       const [cx, cy] = centre(layer.rect);
       posed(p, cx, cy, null, () => ctx.drawImage(a.logo, layer.rect.x, layer.rect.y, layer.rect.w, layer.rect.h));

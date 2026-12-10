@@ -135,7 +135,7 @@ export default function Home() {
         <SectionHead icon={LuUsers} eyebrow="Use cases" title="Made for projects that post every day." lede="Launches, updates, milestones, listings. Each example was laid out by the Lumeo engine from one sentence; Make this opens it in Studio." />
         <UseCaseGrid cases={USE_CASES.slice(0, 4)} className="mt-10" />
         <div className="mt-6 flex justify-center">
-          <Button variant="secondary" className="rounded-full bg-card ring-1 ring-white/10" asChild><Link href="/use-cases">All eight examples<LuArrowRight className={arrow} /></Link></Button>
+          <Button variant="secondary" className="rounded-full bg-card ring-1 ring-white/10" asChild><Link href="/use-cases">All examples<LuArrowRight className={arrow} /></Link></Button>
         </div>
       </section>
 

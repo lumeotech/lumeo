@@ -36,6 +36,7 @@ function paint(x: Layer, id: string, logoHref: string | null): string {
     const r = x.rect, clip = `${id}c`;
     return `<clipPath id="${clip}"><rect x="${n(r.x)}" y="${n(r.y)}" width="${n(r.w)}" height="${n(r.h)}" rx="${n(x.radius)}"/></clipPath><image href="${esc(x.src)}" x="${n(r.x)}" y="${n(r.y)}" width="${n(r.w)}" height="${n(r.h)}" preserveAspectRatio="xMidYMid slice" opacity="${n(x.opacity)}" clip-path="url(#${clip})"/>`;
   }
+  if (x.type === "path") return x.hidden ? "" : `<path d="${esc(x.d)}" fill="${x.fill ?? "none"}" fill-opacity="${n(x.fillOpacity)}" stroke="${x.stroke ?? "none"}" stroke-width="${n(x.strokeWidth)}" stroke-linecap="round" stroke-linejoin="round" opacity="${n(x.opacity)}"/>`;
   if (x.type === "logo") return logoHref ? `<image href="${esc(logoHref)}" x="${n(x.rect.x)}" y="${n(x.rect.y)}" width="${n(x.rect.w)}" height="${n(x.rect.h)}" preserveAspectRatio="xMidYMid meet"/>` : "";
   if (x.type === "qr") {
     if (x.hidden) return "";
