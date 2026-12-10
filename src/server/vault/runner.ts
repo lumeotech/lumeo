@@ -102,6 +102,9 @@ export class Meter {
   }
 }
 
+/** JSON-RPC calls per batched request and addresses per contract check, so one check is one request. VAULT_RPC_BATCH
+ *  lowers it for an RPC that refuses big batches. */
+export const RPC_BATCH = Number(process.env.VAULT_RPC_BATCH || "100");
 /** Blocks per getLogs call. VAULT_LOG_CHUNK lowers it for an RPC with a smaller getLogs range. */
 export const LOG_CHUNK = BigInt(process.env.VAULT_LOG_CHUNK || "50000");
 /** Seconds after an epoch's end before it is closed: the chain's clock can trail a little. */
@@ -242,15 +245,15 @@ async function indexTo(input: { chain: VaultChain; store: VaultStore; meter: Met
 }
 
 /**
- * Contract flags for the rows, highest first: the store's cache, then the unknown ones on chain in groups of 100
+ * Contract flags for the rows, highest first: the store's cache, then the unknown ones on chain in groups of RPC_BATCH
  * (cached after each group), until enough non-contracts are known to fill the 500 places. Rows further down are left
  * unchecked: `sharesFrom` stops before reaching them.
  */
 async function contractFlags(input: { chain: VaultChain; store: VaultStore; meter: Meter }, addresses: string[]) {
   const flags = await input.store.contractFlags(addresses);
   let people = 0;
-  for (let i = 0; i < addresses.length && people < MAX_HOLDERS + 20; i += 100) {
-    const group = addresses.slice(i, i + 100);
+  for (let i = 0; i < addresses.length && people < MAX_HOLDERS + 20; i += RPC_BATCH) {
+    const group = addresses.slice(i, i + RPC_BATCH);
     const unknown = group.filter((a) => !flags.has(a));
     if (unknown.length) {
       if (input.meter.left < 4) throw new OutOfCalls();

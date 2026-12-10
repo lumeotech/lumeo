@@ -4,7 +4,7 @@ import {
   type Address, type Hex,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import type { BlockRef, Meter, Transfer, VaultChain } from "./runner.ts";
+import { RPC_BATCH, type BlockRef, type Meter, type Transfer, type VaultChain } from "./runner.ts";
 
 /**
  * Robinhood Chain adapter for the LumeoVault distributor (DRAFT: nothing is deployed). Every RPC request is counted on
@@ -79,7 +79,7 @@ export { recoverMessageAddress };
 /** Blocks probed per round of the block search, in one batched request. */
 const PROBES = 16;
 /** JSON-RPC calls per batched request. */
-const BATCH = 100;
+const BATCH = RPC_BATCH;
 
 export function vaultChain(meter: Meter): VaultChain {
   const vault = VAULT_ENV.vault;
