@@ -1,5 +1,6 @@
 import "server-only";
 import type { ImageJobParams } from "./background.ts";
+import { isOutputUrl } from "./output-proxy.ts";
 
 /**
  * Server-side GpuNode client. The API key never reaches the browser: this module is server-only and the env vars have
@@ -99,20 +100,9 @@ export function listModels() {
 
 /**
  * Whether an output URL may be fetched through /api/compute/output: GpuNode's own outputs path on the configured base,
- * or a public Vercel Blob file (where GpuNode stores outputs in production). Anything else is refused, so the proxy
- * can't be pointed at arbitrary hosts.
+ * or a file on GpuNode's public Vercel Blob store (GPUNODE_OUTPUT_HOST names that one store; see output-proxy.ts).
+ * Anything else is refused, so the proxy can't be pointed at arbitrary hosts.
  */
 export function allowedOutputUrl(raw: string): URL | null {
-  const cfg = gpunodeConfig();
-  let u: URL;
-  try {
-    u = new URL(raw, cfg.baseUrl);
-  } catch {
-    return null;
-  }
-  const base = new URL(cfg.baseUrl);
-  if (u.username || u.password) return null;
-  if (u.origin === base.origin && /^\/api\/network\/outputs\/[0-9a-zA-Z_.-]+$/.test(u.pathname)) return u;
-  if (u.protocol === "https:" && u.hostname.endsWith(".public.blob.vercel-storage.com") && !u.port) return u;
-  return null;
+  return isOutputUrl(raw, gpunodeConfig().baseUrl, process.env.GPUNODE_OUTPUT_HOST?.trim() || null);
 }

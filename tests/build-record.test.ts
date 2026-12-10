@@ -202,7 +202,7 @@ test("drafts: GPU nodes when live (a few a day), the verified output's hash, own
 
 test("publish and update: a deployer comes only with a domain record that names it", async () => {
   const rows = new Map<string, StoredHub>();
-  const store: HubStore = { bySlug: async (s) => rows.get(s) ?? null, byDomain: async (dm) => [...rows.values()].find((h) => h.domain === dm) ?? null, save: async (h) => { rows.set(h.slug, structuredClone(h)); }, remove: async () => {} };
+  const store: HubStore = { bySlug: async (s) => rows.get(s) ?? null, byDomain: async (site) => [...rows.values()].find((h) => h.domain === site || h.domain.endsWith(`.${site}`)) ?? null, save: async (h) => { rows.set(h.slug, structuredClone(h)); }, remove: async () => {} };
   const txt = new Map<string, string>();
   const f = (async (url: string | URL) => {
     const u = new URL(String(url));

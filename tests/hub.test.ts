@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cleanContent, cleanDomain, hashKey, logoProblem, metaMatches, newOwnerKey, OWNER_KEY, ownerRecord, postFigure, slugFromDomain, slugProblem, txtMatches, type HubContent } from "../src/lib/hub.ts";
+import { cleanContent, cleanDomain, hashKey, hubMeta, logoProblem, metaMatches, newOwnerKey, OWNER_KEY, ownerRecord, postFigure, siteOf, slugFromDomain, slugProblem, txtMatches, underSite, type HubContent } from "../src/lib/hub.ts";
 import { publish, remove, update, type HubStore, type StoredHub } from "../src/server/hub/service.ts";
 
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
@@ -80,7 +80,7 @@ function world() {
   const rows = new Map<string, StoredHub>();
   const store: HubStore = {
     bySlug: async (s) => rows.get(s) ?? null,
-    byDomain: async (dm) => [...rows.values()].find((h) => h.domain === dm) ?? null,
+    byDomain: async (site) => [...rows.values()].find((h) => underSite(h.domain, site)) ?? null,
     save: async (h) => { rows.set(h.slug, structuredClone(h)); },
     remove: async (s) => { rows.delete(s); },
   };
@@ -158,4 +158,48 @@ test("posts: checked against the chain when added, refused when the figure is no
   const more = await update({ slug: "orbit", key, content: content({ posts: [right.ok ? right.hub.posts[0] : null!, { tx: TX2, text: "42 new partners: welcome", format: "square", figure: "" }] }) }, counting);
   assert.ok(more.ok);
   assert.equal(reads, 1, "a post already checked is not read again");
+});
+
+test("one Hub per registrable domain: a domain's subdomains cannot each take a project's name", async () => {
+  assert.equal(siteOf("orbit.xyz"), "orbit.xyz");
+  assert.equal(siteOf("uniswap.attacker-owned.xyz"), "attacker-owned.xyz");
+  assert.equal(siteOf("a.b.attacker-owned.xyz"), "attacker-owned.xyz");
+  assert.equal(siteOf("orbit.co.uk"), "orbit.co.uk");
+  assert.equal(siteOf("app.orbit.co.id"), "orbit.co.id");
+  assert.equal(siteOf("orbit.vercel.app"), "orbit.vercel.app", "shared hosts: each project is its own site");
+  assert.equal(siteOf("docs.orbit.github.io"), "orbit.github.io");
+  assert.ok(underSite("aave.attacker-owned.xyz", "attacker-owned.xyz"));
+  assert.ok(!underSite("notattacker-owned.xyz", "attacker-owned.xyz"));
+
+  const w = world();
+  const key = newOwnerKey();
+  const h = await hashKey(key);
+  w.txt.set("_lumeo.uniswap.attacker-owned.xyz", ownerRecord("uniswap", h));
+  w.txt.set("_lumeo.aave.attacker-owned.xyz", ownerRecord("aave", h));
+  w.txt.set("_lumeo.attacker-owned.xyz", ownerRecord("attacker", h));
+  const first = await publish({ slug: "uniswap", domain: "uniswap.attacker-owned.xyz", key, content: content({ name: "Uniswap" }) }, w.deps);
+  assert.ok(first.ok);
+  const second = await publish({ slug: "aave", domain: "aave.attacker-owned.xyz", key, content: content({ name: "Aave" }) }, w.deps);
+  assert.equal(!second.ok && second.status, 409);
+  assert.match(!second.ok ? second.error : "", /attacker-owned\.xyz .*already has a Hub at \/b\/uniswap/);
+  const apex = await publish({ slug: "attacker", domain: "attacker-owned.xyz", key, content: content() }, w.deps);
+  assert.equal(!apex.ok && apex.status, 409, "the apex is the same site");
+  const again = await publish({ slug: "uniswap", domain: "uniswap.attacker-owned.xyz", key, content: content({ name: "Uniswap" }) }, w.deps);
+  assert.ok(again.ok, "the same Hub can verify again");
+
+  // Two projects on a shared host are two sites.
+  const k2 = newOwnerKey();
+  w.txt.set("_lumeo.orbit.vercel.app", ownerRecord("orbit-app", await hashKey(k2)));
+  const k3 = newOwnerKey();
+  w.txt.set("_lumeo.comet.vercel.app", ownerRecord("comet-app", await hashKey(k3)));
+  assert.ok((await publish({ slug: "orbit-app", domain: "orbit.vercel.app", key: k2, content: content() }, w.deps)).ok);
+  assert.ok((await publish({ slug: "comet-app", domain: "comet.vercel.app", key: k3, content: content() }, w.deps)).ok);
+});
+
+test("a Hub's title and description name the domain that was verified, not only the typed name", () => {
+  const m = hubMeta({ name: "Uniswap", domain: "uniswap.attacker-owned.xyz" });
+  assert.match(m.title, /uniswap\.attacker-owned\.xyz/);
+  assert.doesNotMatch(m.title, /official/i);
+  assert.match(m.description, /uniswap\.attacker-owned\.xyz/);
+  assert.doesNotMatch(m.description, /Uniswap's official/);
 });

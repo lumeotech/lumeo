@@ -1,6 +1,6 @@
 import "server-only";
 import { neon } from "@neondatabase/serverless";
-import { hashKey, NO_RECORD, type HubContent } from "@/lib/hub";
+import { hashKey, NO_RECORD, underSite, type HubContent } from "@/lib/hub";
 import type { RemixRow, RemixStore } from "./remix";
 import type { HubStore, StoredHub } from "./service";
 
@@ -31,7 +31,7 @@ function devStores(): Stores {
   return {
     hubs: {
       bySlug: async (s) => clone((await devMem()).hubs.get(s) ?? null),
-      byDomain: async (dm) => clone([...(await devMem()).hubs.values()].find((h) => h.domain === dm) ?? null),
+      byDomain: async (site) => clone([...(await devMem()).hubs.values()].find((h) => underSite(h.domain, site)) ?? null),
       save: async (h) => { (await devMem()).hubs.set(h.slug, clone(h)); },
       remove: async (s) => { const m = await devMem(); m.hubs.delete(s); for (const [id, r] of m.remixes) if (r.slug === s) m.remixes.delete(id); },
     },
@@ -90,7 +90,7 @@ export function hubStores(): Stores | null {
   return {
     hubs: {
       async bySlug(slug) { await ready; return hub((await sql`select * from lumeo_hubs where slug = ${slug}`)[0]); },
-      async byDomain(domain) { await ready; return hub((await sql`select * from lumeo_hubs where domain = ${domain}`)[0]); },
+      async byDomain(site) { await ready; return hub((await sql`select * from lumeo_hubs where domain = ${site} or domain like ${`%.${site}`} order by created_at limit 1`)[0]); },
       async save(h) {
         await ready;
         const content: HubContent = { name: h.name, tagline: h.tagline, kit: h.kit, links: h.links, posts: h.posts, remix: h.remix, record: h.record };

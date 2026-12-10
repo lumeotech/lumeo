@@ -59,6 +59,43 @@ export function cleanDomain(input: string): string | null {
   return h;
 }
 
+/** Second-level labels under a country code that are sold like a TLD ("orbit.co.uk"). */
+const CC_SECOND = new Set(["co", "com", "net", "org", "gov", "edu", "ac", "or", "ne", "go", "gob", "mil", "nic", "biz", "web", "id", "my", "sch"]);
+/** Hosting suffixes where every subdomain belongs to someone else (from the public suffix list's private section). */
+const SHARED_HOSTS = new Set([
+  "vercel.app", "netlify.app", "pages.dev", "workers.dev", "github.io", "gitlab.io", "web.app", "firebaseapp.com", "herokuapp.com",
+  "onrender.com", "fly.dev", "replit.app", "repl.co", "glitch.me", "webflow.io", "framer.website", "framer.app", "carrd.co", "notion.site",
+  "gitbook.io", "substack.com", "mirror.xyz", "eth.limo", "eth.link", "azurewebsites.net", "cloudfront.net", "appspot.com", "blogspot.com",
+  "wordpress.com", "wixsite.com", "squarespace.com", "myshopify.com", "surge.sh", "deno.dev", "railway.app", "up.railway.app", "ngrok.io", "ngrok-free.app",
+]);
+
+/**
+ * The registrable domain a hostname belongs to ("app.orbit.xyz" → "orbit.xyz", "orbit.co.uk" stays, "orbit.vercel.app"
+ * stays): one Hub per registrable domain, so one domain's subdomains cannot each hold a Hub. An approximation of the
+ * public suffix list: country-code second levels and the common shared hosting suffixes.
+ */
+export function siteOf(domain: string): string {
+  const labels = domain.split(".");
+  for (let n = 2; n < labels.length; n++) if (SHARED_HOSTS.has(labels.slice(-n).join("."))) return labels.slice(-n - 1).join(".");
+  const tld = labels[labels.length - 1];
+  const keep = labels.length >= 3 && tld.length === 2 && CC_SECOND.has(labels[labels.length - 2]) ? 3 : 2;
+  return labels.slice(-keep).join(".");
+}
+
+/** Whether a hostname is the site or one of its subdomains. */
+export const underSite = (domain: string, site: string) => domain === site || domain.endsWith(`.${site}`);
+
+/**
+ * The page title and description of a Hub. They name the domain that was verified, not only the name the owner typed:
+ * the name is free text, the domain is what Lumeo checked.
+ */
+export function hubMeta(hub: { name: string; domain: string }) {
+  return {
+    title: `${hub.name} · Hub verified by ${hub.domain} · Lumeo`,
+    description: `Brand kit, checked posts and links published by ${hub.domain}, verified by that domain's DNS or homepage.`,
+  };
+}
+
 /** A suggested slug from a domain: its first label ("orbit.xyz" → "orbit"). */
 export const slugFromDomain = (domain: string) => domain.split(".")[0].replace(/[^a-z0-9-]/g, "").slice(0, 32);
 

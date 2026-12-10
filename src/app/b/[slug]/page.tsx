@@ -2,21 +2,21 @@ import type { Metadata } from "next";
 import { LuBookOpen, LuHouse, LuWandSparkles } from "react-icons/lu";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import HubView from "@/components/hub/HubView";
-import { SLUG } from "@/lib/hub";
+import { hubMeta, SLUG } from "@/lib/hub";
 import { hubDb } from "@/server/hub/store";
 
 /**
- * /b/<slug>: a project's official Hub (update 27). The server only looks up the name for the page title (one small
+ * /b/<slug>: a project's official Hub (update 27). The server only looks up the name and verified domain for the title (one small
  * query); the Hub itself is read and drawn in the visitor's browser, so a page view costs almost no Worker CPU.
  */
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  let name: string | null = null;
+  let hub: { name: string; domain: string } | null = null;
   if (SLUG.test(slug)) {
-    try { name = (await hubDb()?.bySlug(slug))?.name ?? null; } catch { /* title without the name */ }
+    try { hub = (await hubDb()?.bySlug(slug)) ?? null; } catch { /* title without the name */ }
   }
-  return name
-    ? { title: `${name} · official Hub · Lumeo`, description: `${name}'s official brand kit, checked posts and links, verified by its domain.` }
+  return hub
+    ? hubMeta(hub)
     : { title: "Hub · Lumeo", robots: { index: false } };
 }
 

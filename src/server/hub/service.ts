@@ -2,12 +2,13 @@
  * Hub publishing and editing (update 27), with storage, the network and chain reads passed in, so it is tested
  * without any of them. The route (src/app/api/hub) wires the real ones.
  */
-import { cleanContent, cleanDomain, hashKey, metaMatches, OWNER_KEY, postFigure, slugProblem, txtName, txtMatches, type Hub, type HubContent, type HubPost } from "../../lib/hub.ts";
+import { cleanContent, cleanDomain, hashKey, metaMatches, OWNER_KEY, postFigure, siteOf, slugProblem, txtName, txtMatches, type Hub, type HubContent, type HubPost } from "../../lib/hub.ts";
 
 export type StoredHub = Hub & { keyHash: string };
 export type HubStore = {
   bySlug(slug: string): Promise<StoredHub | null>;
-  byDomain(domain: string): Promise<StoredHub | null>;
+  /** The Hub on a registrable domain (siteOf): on the site itself or on any of its subdomains. */
+  byDomain(site: string): Promise<StoredHub | null>;
   save(h: StoredHub): Promise<void>;
   remove(slug: string): Promise<void>;
 };
@@ -73,9 +74,10 @@ export async function publish(input: { slug: string; domain: string; key: string
   if (!OWNER_KEY.test(input.key)) return fail(400, "the owner key is missing or damaged");
   const content = cleanContent(input.content);
   if (typeof content === "string") return fail(400, content);
-  const [bySlug, byDomain] = await Promise.all([d.store.bySlug(slug), d.store.byDomain(domain)]);
+  const site = siteOf(domain);
+  const [bySlug, byDomain] = await Promise.all([d.store.bySlug(slug), d.store.byDomain(site)]);
   if (bySlug && bySlug.domain !== domain) return fail(409, `/b/${slug} belongs to another domain. Pick another name.`);
-  if (byDomain && byDomain.slug !== slug) return fail(409, `${domain} already has a Hub at /b/${byDomain.slug}.`);
+  if (byDomain && byDomain.slug !== slug) return fail(409, `${byDomain.domain === domain ? domain : `${site} (through ${byDomain.domain})`} already has a Hub at /b/${byDomain.slug}. One Hub per domain, subdomains included.`);
   const keyHash = await hashKey(input.key);
   const via = await domainProof(domain, slug, keyHash, d.fetch, content.record.deployer);
   if (!via) return fail(403, `No owner record found. Add the TXT record at _lumeo.${domain} or the meta tag on https://${domain}/${content.record.deployer ? " (with the deployer in it)" : ""}, wait a minute, then verify again.`);

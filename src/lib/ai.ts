@@ -2,6 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { aiDailyLimit, memoryCounter, neonCounter, takeAiCall } from "./ai-budget";
 import { AgentWriteSchema, AssistSchema, BriefSchema, EditSchema, type Assist, type Brief, type EditPlan } from "./ai-guard";
 import { CaptionSchema, type CaptionAnswer } from "./caption";
 import { TranslateSchema, type TranslateAnswer } from "./translate";
@@ -37,14 +38,19 @@ export class AiError extends Error {
 
 type Schema = Parameters<typeof betaZodOutputFormat>[0];
 
+/** The answers are a few short JSON fields (six translations at most): 2,000 tokens leaves room without waste. */
+const MAX_TOKENS = 2000;
+const localBudget = memoryCounter();
+
 async function ask<T>(system: string, user: string, schema: Schema): Promise<T> {
+  if (!(await takeAiCall(neonCounter(), localBudget, aiDailyLimit()))) throw new AiError(503, "The AI has reached today's limit on this deployment. Try again tomorrow.");
   return aiProvider() === "openrouter" ? askOpenRouter<T>(system, user, schema) : askAnthropic<T>(system, user, schema);
 }
 
 async function askAnthropic<T>(system: string, user: string, schema: Schema): Promise<T> {
   const response = await getClient().beta.messages.parse({
     model: MODEL,
-    max_tokens: 4000,
+    max_tokens: MAX_TOKENS,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     output_config: { effort: "low", format: betaZodOutputFormat(schema) },
@@ -71,7 +77,7 @@ async function askOpenRouter<T>(system: string, user: string, schema: Schema): P
       },
       body: JSON.stringify({
         model: process.env.OPENROUTER_MODEL?.trim() || OPENROUTER_DEFAULT_MODEL,
-        max_tokens: 4000,
+        max_tokens: MAX_TOKENS,
         messages: [
           { role: "system", content: `${system}
 
