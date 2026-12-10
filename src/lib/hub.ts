@@ -27,7 +27,8 @@ const FONTS: FontKey[] = ["display", "text", "mono"];
 
 export type HubKit = { name: string; colors: string[]; useExtra: boolean; display: FontKey; body: FontKey; logo: { src: string; aspect: number; name: string } };
 export type HubLink = { label: string; url: string };
-export type HubPost = { tx: string; text: string; format: FormatId; figure: string };
+/** `added`: when Lumeo first checked the post onto the Hub (ISO, set by the server; update 35). Older posts have none. */
+export type HubPost = { tx: string; text: string; format: FormatId; figure: string; added?: string };
 /** What the owner edits. */
 /**
  * The Build Record's sources (update 27): public GitHub repos (owner/name), the deployer address the domain's owner
