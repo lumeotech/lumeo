@@ -494,7 +494,26 @@ lumeo.technology/studio
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
 
-## Demo: what Lumeo is for (cinematic, post this one)
+## Demo v2: what Lumeo is for (post this one, with the text of the demo below)
+
+The owner's note on 2026-12-10: the first demo looked too basic. Video `lumeo-demo-v2.mp4` (composition `Demo2`, entry
+src/index-demo2.tsx, render with --gl=angle), 16:9, about 64 s. Same message order and the same post text as the demo
+below (post and first reply unchanged: everything the text names is still shown).
+
+- Frame 0 is a 3D wall of real Studio exports in motion (Studio's own example sentences in five kits and five
+  backgrounds); the chrome burst lands on it at 2 s with "Every post, on brand."
+- Motion graphics between the recordings: the Neon kit's logo, four colors and two typefaces assemble into a visual,
+  the same news flips through five kits, one visual morphs across X formats, the six checks tick in to 6/6, three rows
+  of real exports in every shape, and the proof QR draws itself, is scanned, and the figure locks.
+- Recordings sit in a tilted 3D window with a reflection; the camera pushes in until UI text is 28 px or more and a
+  ring dims everything but the control or result. The /check shots skip the reading wait.
+- Proof stays a WETH mint, never a burn, with the recipient blurred on /p; the CA shows only on the end card.
+- Sound: UI sounds only (clicks, key taps, ticks, whooshes, a scan, a lock, a low hit when the burst lands),
+  synthesized for the video, no music. Cut to 120 BPM (one beat = 15 frames at 30 fps), 128 beats = 64 s, so a
+  royalty-free track at 120 BPM, at least 64 s long, with a downbeat on frame 0 lines up: the burst lands on beat 5
+  (2.0 s) and the end card on beat 119 (59.0 s).
+
+## Demo: what Lumeo is for (cinematic, replaced by v2 above; its post text is the one to use)
 
 The owner's direction on 2026-12-10: the "what Lumeo is for" video as a calm, premium product demo, kept colorful, with a
 post in a plain demo voice. Video `lumeo-demo.mp4` (composition `Demo`, entry src/index-demo.tsx, render with

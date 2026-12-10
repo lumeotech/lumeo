@@ -18,12 +18,12 @@ import { C, EASE, MONO } from "./Ad";
  * with the CA chip. Render with --gl=angle. Recordings in public/rec/ (not committed).
  */
 
-const { fontFamily: SERIF } = loadSerif();
-const CA = "0x5be717bedbd31be918e7ba830da24b851055454d";
-const GROUND = "#070606";
-const CREAM = "#F4F1EA";
-const SOFT = "#B9B2A9";
-const SUNSET = `linear-gradient(100deg, ${C.amber}, ${C.ember} 34%, ${C.rose} 68%, ${C.violet})`;
+export const { fontFamily: SERIF } = loadSerif();
+export const CA = "0x5be717bedbd31be918e7ba830da24b851055454d";
+export const GROUND = "#070606";
+export const CREAM = "#F4F1EA";
+export const SOFT = "#B9B2A9";
+export const SUNSET = `linear-gradient(100deg, ${C.amber}, ${C.ember} 34%, ${C.rose} 68%, ${C.violet})`;
 const F = 15; // crossfade frames
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
@@ -62,7 +62,7 @@ const Burst3D: React.FC<{ frame: number }> = ({ frame }) => {
 };
 
 /** The burst, `size` px tall, centered at (`x`, `y`) of the frame, with a faint sunset halo behind it. */
-const ChromeBurst: React.FC<{ size: number; y: number }> = ({ size, y }) => {
+export const ChromeBurst: React.FC<{ size: number; y: number }> = ({ size, y }) => {
   const frame = useCurrentFrame();
   return (
     <>
@@ -78,7 +78,7 @@ const ChromeBurst: React.FC<{ size: number; y: number }> = ({ size, y }) => {
 
 /* ---------- type ---------- */
 
-const Serif: React.FC<{ text: string; accent?: string; size: number }> = ({ text, accent, size }) => {
+export const Serif: React.FC<{ text: string; accent?: string; size: number }> = ({ text, accent, size }) => {
   const i = accent ? text.lastIndexOf(accent) : -1;
   const plain = i < 0 ? text : text.slice(0, i);
   return (
@@ -88,16 +88,16 @@ const Serif: React.FC<{ text: string; accent?: string; size: number }> = ({ text
     </div>
   );
 };
-const Italic: React.FC<{ text: string; size?: number; color?: string }> = ({ text, size = 46, color = SOFT }) => (
+export const Italic: React.FC<{ text: string; size?: number; color?: string }> = ({ text, size = 46, color = SOFT }) => (
   <div style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: size, lineHeight: 1.2, color, textAlign: "center" }}>{text}</div>
 );
-const Chip: React.FC<{ text: string; dot?: boolean }> = ({ text, dot }) => (
+export const Chip: React.FC<{ text: string; dot?: boolean }> = ({ text, dot }) => (
   <div style={{ display: "flex", alignItems: "center", gap: 12, fontFamily: MONO, fontSize: 24, color: "#D9D3CB", padding: "12px 22px", borderRadius: 999, border: "1px solid rgba(244,241,234,.14)", background: "rgba(244,241,234,.04)" }}>
     {dot ? <span style={{ width: 9, height: 9, borderRadius: 9, background: SUNSET }} /> : null}{text}
   </div>
 );
 
-const Ground: React.FC = () => (
+export const Ground: React.FC = () => (
   <AbsoluteFill style={{ background: `radial-gradient(ellipse 70% 55% at 50% 112%, rgba(255,107,53,.10), transparent 70%), radial-gradient(ellipse 120% 90% at 50% 40%, #0E0C0B, ${GROUND} 70%)` }} />
 );
 
