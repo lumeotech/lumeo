@@ -8,6 +8,14 @@ import { AGENT_CHAIN, briefFor, cleanSymbol, txUrl, type ChainEvent } from "./ag
  */
 
 export const SITE = "https://lumeo.technology";
+
+/**
+ * The public past burn Lumeo uses for every demo: /try and Design open with it, /check draws it, and the sample
+ * visuals in Lumeo's own posts carry its QR. A visitor who scans or drops one of those lands on this burn, so the
+ * pages say it is the example instead of leaving them on a figure that is not theirs.
+ */
+export const EXAMPLE_TX = "0x81813c19bbe2cb8bdd8884510f321e531264e5050d02e39adb4f6380f15fbd13";
+export const isExampleTx = (tx: string) => tx.trim().toLowerCase() === EXAMPLE_TX;
 export const proofPath = (tx: string) => `/p/${tx.toLowerCase()}`;
 export const proofUrl = (tx: string) => `${SITE}${proofPath(tx)}`;
 /** A tx hash short enough for an image: 0x8181…bd13. */

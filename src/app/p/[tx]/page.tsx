@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { LuArrowRight, LuBookOpen, LuExternalLink, LuFlame, LuHouse, LuScanLine, LuShieldCheck, LuSparkles } from "react-icons/lu";
+import { LuArrowRight, LuBookOpen, LuExternalLink, LuFlame, LuHouse, LuInfo, LuScanLine, LuShieldCheck, LuSparkles } from "react-icons/lu";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import BadgeSnippet from "@/components/proof/BadgeSnippet";
 import CheckFile from "@/components/proof/CheckFile";
 import { AGENT_CHAIN, isTxHash } from "@/lib/agent";
-import { type Proof, type ProofEvent } from "@/lib/proof";
+import { isExampleTx, type Proof, type ProofEvent } from "@/lib/proof";
 import { allow, clientIp } from "@/lib/rate";
 import { proofError, readProof } from "@/server/agent/proof";
 
@@ -88,6 +88,17 @@ export default async function ProofPage({ params }: Params) {
           </h1>
           <p className="text-muted-foreground">This page reads the transaction from the chain, not from the image. If a visual shows a different number, the visual is wrong.</p>
         </div>
+
+        {isExampleTx(tx) && (
+          <section role="note" className="space-y-3 rounded-2xl bg-sky-400/[0.06] p-5 text-sm ring-1 ring-sky-400/25">
+            <p className="flex items-center gap-2 font-semibold"><LuInfo aria-hidden="true" className="size-4 text-sky-300" />This is Lumeo&apos;s example transaction</p>
+            <p className="text-muted-foreground">A public past burn that Lumeo uses in its demos: /try and Design open with it, and the sample visuals in Lumeo&apos;s own posts carry its QR code. If you scanned or dropped one of those, this is where it points. It says nothing about your image.</p>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/check" className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 text-xs font-medium ring-1 ring-white/10 hover:bg-white/[0.1]"><LuScanLine aria-hidden="true" className="size-3.5" />Check your own image</Link>
+              <Link href="/studio" className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 text-xs font-medium ring-1 ring-white/10 hover:bg-white/[0.1]"><LuSparkles aria-hidden="true" className="size-3.5" />Make visuals with your brand</Link>
+            </div>
+          </section>
+        )}
 
         {"error" in r ? (
           <p className="rounded-2xl bg-amber-400/[0.06] p-5 text-sm ring-1 ring-amber-400/25">{r.error}</p>

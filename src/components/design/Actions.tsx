@@ -26,7 +26,7 @@ import LanguagePanel from "./LanguagePanel";
 import ChartPanel from "./ChartPanel";
 import { dayLabel, weekCsv, weekFiles, weekFrames, type WeekHandoff } from "@/lib/design/calendar";
 
-const EXAMPLE_TX = "0x81813c19bbe2cb8bdd8884510f321e531264e5050d02e39adb4f6380f15fbd13";
+import { EXAMPLE_TX } from "@/lib/proof";
 
 function Btn({ onClick, disabled, children, primary, busy }: { onClick: () => void; disabled?: boolean; children: React.ReactNode; primary?: boolean; busy?: boolean }) {
   return (

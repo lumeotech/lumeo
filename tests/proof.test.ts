@@ -111,3 +111,12 @@ test("a receipt names the transaction its words came from", async () => {
   const typed = await makeReceipt({ file: "a.png", blob: new Blob(["x"]), layout: { id: "a", variant: "stack", format: "square", width: 1, height: 1, checks: [] }, kit: { name: "k", colors: [], logoSrc: null }, background: { source: "drawn", style: "glow", seed: 1 } });
   assert.equal("source" in typed, false);
 });
+
+test("the example transaction is recognised in any case, and other hashes are not", async () => {
+  const { EXAMPLE_TX, isExampleTx } = await import("../src/lib/proof.ts");
+  assert.ok(isExampleTx(EXAMPLE_TX));
+  assert.ok(isExampleTx(EXAMPLE_TX.toUpperCase().replace("0X", "0x")));
+  assert.ok(isExampleTx(` ${EXAMPLE_TX} `));
+  assert.equal(isExampleTx(EXAMPLE_TX.replace(/.$/, "4")), false);
+  assert.equal(isExampleTx("0x" + "0".repeat(64)), false);
+});

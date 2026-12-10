@@ -3,13 +3,13 @@
 import jsQR from "jsqr";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { LuCircleCheck, LuCircleX, LuExternalLink, LuImageUp, LuLoaderCircle, LuScanLine, LuScanText, LuShieldCheck, LuShieldQuestion, LuTriangleAlert } from "react-icons/lu";
+import { LuCircleCheck, LuCircleX, LuExternalLink, LuImageUp, LuInfo, LuLoaderCircle, LuScanLine, LuScanText, LuShieldCheck, LuShieldQuestion, LuTriangleAlert } from "react-icons/lu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AGENT_CHAIN, isTxHash } from "@/lib/agent";
 import { proofTxFromQr, qrHost, regionsFor } from "@/lib/check";
 import { judge, readingsOf, showValue, type Reading, type Verdict } from "@/lib/figure-read";
-import { proofPath, type Proof, type ProofEvent } from "@/lib/proof";
+import { isExampleTx, proofPath, type Proof, type ProofEvent } from "@/lib/proof";
 import { cn } from "@/lib/utils";
 
 /**
@@ -205,6 +205,7 @@ export default function CheckImage() {
             <p>Visuals Lumeo makes from a transaction carry a small QR code. It holds the address of the proof page for that transaction.</p>
             <p>This page finds the code, reads that transaction from {AGENT_CHAIN.name} and shows the figure the image must read. Then it reads the figure printed on the image and tells you whether the two match: a doctored screenshot with the real code is caught.</p>
             <p className="text-muted-foreground">A phone camera can open the same proof page straight from the screen. On a computer, open the image full size before you take the screenshot.</p>
+            <p className="text-muted-foreground">This page checks images, it does not make them. To make visuals with your own logo and colors, <Link href="/studio" className="text-foreground underline underline-offset-4">open Studio</Link>.</p>
           </section>
         )}
         {state.step === "reading" && (
@@ -215,6 +216,7 @@ export default function CheckImage() {
             <p className="flex items-center gap-2 font-semibold"><LuShieldQuestion className="size-4 text-amber-300" />No proof code found</p>
             <p className="text-muted-foreground">Try a sharper or larger screenshot (open the image full size first), or crop closer to the code. Visuals made before the code was added carry the proof line instead (&ldquo;Checked on {AGENT_CHAIN.name}: lumeo.technology/p/…&rdquo;): paste its transaction below.</p>
             <p className="text-muted-foreground">No code and no proof line means the figure on the image was not checked by Lumeo.</p>
+            <p className="text-muted-foreground">Wanted to make a visual from your own image? This page only checks Lumeo visuals. <Link href="/studio" className="text-foreground underline underline-offset-4">Studio</Link> makes them, with your logo and colors.</p>
           </section>
         )}
         {state.step === "other" && (
@@ -227,6 +229,12 @@ export default function CheckImage() {
           <section className="space-y-4 rounded-3xl bg-card p-5 ring-1 ring-emerald-400/25">
             <p className="flex items-center gap-2 font-mono text-xs tracking-wider text-emerald-300 uppercase"><LuShieldCheck className="size-3.5" />Proof code found</p>
             <p className="text-xs text-muted-foreground">It points to transaction <span className="font-mono text-foreground">{state.found.tx.slice(0, 10)}…{state.found.tx.slice(-4)}</span>. Read from {AGENT_CHAIN.name} just now:</p>
+            {isExampleTx(state.found.tx) && !example && (
+              <div role="note" className="space-y-1 rounded-2xl bg-sky-400/[0.06] p-3 text-sm ring-1 ring-sky-400/25">
+                <p className="flex items-center gap-2 font-semibold"><LuInfo className="size-4 text-sky-300" />This is one of Lumeo&apos;s demo visuals</p>
+                <p className="text-muted-foreground">Its code points to the example burn Lumeo uses in its demos and sample posts, not to anything of yours. To make visuals with your own brand, <Link href="/studio" className="text-foreground underline underline-offset-4">open Studio</Link>.</p>
+              </div>
+            )}
             {state.error && <p className="rounded-2xl bg-amber-400/[0.06] p-3 text-sm ring-1 ring-amber-400/25">{state.error}</p>}
             {!proof && !state.error && <p className="flex items-center gap-2 text-sm"><LuLoaderCircle className="size-4 animate-spin" />Reading the chain…</p>}
             {proof && proof.events.length === 0 && <p className="text-sm">That transaction has no burn or mint of a token, so no figure on this image can be right.</p>}

@@ -11,7 +11,7 @@ import { FORMATS, type FormatId } from "@/lib/formats";
 import { SAMPLE_KIT, type ColorRole, type Kit } from "@/lib/kit";
 import { BG_STYLES, planLayouts, type BgStyle, type Layout } from "@/lib/layout";
 import { parseAnnouncement } from "@/lib/parse";
-import { proofLine, proofPath, proofUrl, sourceOf, withProofLink, type Proof, type ProofEvent } from "@/lib/proof";
+import { EXAMPLE_TX, proofLine, proofPath, proofUrl, sourceOf, withProofLink, type Proof, type ProofEvent } from "@/lib/proof";
 import { makeReceipt, type Receipt } from "@/lib/receipt";
 import { STARTER_KITS } from "@/lib/starter-kits";
 import { layoutToSvg } from "@/lib/svg";
@@ -31,8 +31,6 @@ import { canMake3d, layoutToVideo } from "../video";
  * link (/p/<tx>).
  */
 
-/** A real past burn on Robinhood Chain, so a first visit is never empty. */
-export const EXAMPLE_TX = "0x81813c19bbe2cb8bdd8884510f321e531264e5050d02e39adb4f6380f15fbd13";
 const ROLES: ColorRole[] = ["ground", "accent", "text", "extra"];
 const TEXT_FORMATS = FORMATS.filter((f) => f.text);
 const verb = (e: ProofEvent) => (e.kind === "burn" ? "burned" : "minted");
