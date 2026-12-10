@@ -90,7 +90,17 @@ export function drawLayout(ctx: CanvasRenderingContext2D, l: Layout, a: Assets, 
     ctx.fillStyle = g;
     ctx.fillRect(r.x, r.y, r.w, r.h);
   };
-  const paint = (x: Layer) => (x.type === "fill" ? fill(x) : x.type === "gradient" ? gradient(x) : null);
+  const drawPath = (layer: Extract<Layer, { type: "path" }>) => {
+    const shape = new Path2D(layer.d), base = ctx.globalAlpha;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    if (layer.fill) { ctx.globalAlpha = base * layer.opacity * layer.fillOpacity; ctx.fillStyle = layer.fill; ctx.fill(shape); }
+    if (layer.stroke && layer.strokeWidth > 0) { ctx.globalAlpha = base * layer.opacity; ctx.strokeStyle = layer.stroke; ctx.lineWidth = layer.strokeWidth; ctx.stroke(shape); }
+    ctx.restore();
+  };
+  // Backgrounds are fills, gradients and (grid, halftone) paths.
+  const paint = (x: Layer) => (x.type === "fill" ? fill(x) : x.type === "gradient" ? gradient(x) : x.type === "path" ? drawPath(x) : null);
   /** Runs draw() with a pose applied: alpha, offset, scale about (cx, cy), and a wipe across [x0, x0 + w]. */
   const posed = (p: LayerPose | undefined, cx: number, cy: number, wipe: [number, number] | null, draw: () => void) => {
     if (!p) return draw();
@@ -150,15 +160,7 @@ export function drawLayout(ctx: CanvasRenderingContext2D, l: Layout, a: Assets, 
       });
     } else if (layer.type === "path") {
       const [cx, cy] = centre(layer.rect);
-      posed(p, cx, cy, null, () => {
-        const shape = new Path2D(layer.d), base = ctx.globalAlpha;
-        ctx.save();
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        if (layer.fill) { ctx.globalAlpha = base * layer.opacity * layer.fillOpacity; ctx.fillStyle = layer.fill; ctx.fill(shape); }
-        if (layer.stroke && layer.strokeWidth > 0) { ctx.globalAlpha = base * layer.opacity; ctx.strokeStyle = layer.stroke; ctx.lineWidth = layer.strokeWidth; ctx.stroke(shape); }
-        ctx.restore();
-      });
+      posed(p, cx, cy, null, () => drawPath(layer));
     } else if (layer.type === "logo") {
       const [cx, cy] = centre(layer.rect);
       posed(p, cx, cy, null, () => ctx.drawImage(a.logo, layer.rect.x, layer.rect.y, layer.rect.w, layer.rect.h));

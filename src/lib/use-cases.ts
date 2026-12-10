@@ -24,6 +24,7 @@ export const USE_CASES: UseCase[] = [
   { slug: "recap-card", title: "Recap card", when: "The week or month as three or four tiles, one glance.", format: "square", line: "Orbit · November recap · 12 releases, 3 partners", seed: 9, card: "recap" },
   { slug: "leaderboard", title: "Leaderboard", when: "The wallets that received the most in the last hour, shortened, pools left out, provable from the chain.", format: "square", line: "Orbit · top receivers, last hour", seed: 4, card: "leaderboard" },
   { slug: "countdown", title: "Countdown", when: "Days to a launch, a listing or an AMA, with the date and time in UTC.", format: "story", line: "Orbit · Mainnet launch in 3 days", seed: 6, card: "countdown" },
+  { slug: "partnership-card", title: "Partnership card", when: "Both logos in one lockup, your clear space kept, and the news in a few words.", format: "post-16x9", line: "Orbit × Northwind · One wallet, two apps", seed: 11, card: "partnership" },
   { slug: "monthly-recap", title: "Monthly recap", when: "The month in one visual: what shipped, what grew, what is next.", format: "link-preview", line: "November recap: 12 releases, 3 partners, 1 new chain", seed: 9 },
 ];
 

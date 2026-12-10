@@ -60,3 +60,31 @@ test("cards are not planned for the logo mark, and every text format at least pl
   const passing = FORMATS.filter((f) => f.text).map((f) => [f.id, planCard(SAMPLE_KIT, f, pnlSpec(VERIFIED)).filter((l) => l.pass).length] as const);
   assert.ok(passing.filter(([, n]) => n > 0).length >= 4, JSON.stringify(passing));
 });
+
+test("styles: glass, grain, ticker, badge and the 3D logo slot keep every card at six passing checks", async () => {
+  const { cardExample } = await import("../src/lib/card-examples.ts");
+  const { partnershipSpec, PARTNERSHIP_EXAMPLE } = await import("../src/lib/data-cards.ts");
+  const ART = { src: "data:image/png;base64,iVBORw0KGgo=", aspect: 1.2 };
+  const p = partnershipSpec(PARTNERSHIP_EXAMPLE, { src: "data:image/png;base64,iVBORw0KGgo=", aspect: 2.4, name: "Northwind" });
+  assert.ok(!("error" in p));
+  const specs = [...(["pnl", "milestone", "stats", "recap", "leaderboard", "countdown"] as const).map((t) => [t, cardExample(t)!] as const), ["partnership", p as ReturnType<typeof pnlSpec>] as const];
+  const styles = [{ panel: "solid" as const }, { panel: "glass" as const, grain: true, ticker: true, sticker: "Live", art: ART }];
+  for (const kit of [SAMPLE_KIT, LIGHT]) for (const id of ["post-16x9", "square", "story"] as const) for (const [name, spec] of specs) for (const st of styles) {
+    const ls = planCard(kit, formatById(id)!, spec, 1, st);
+    assert.ok(ls.length >= 1, `${name} ${kit.name} ${id} ${JSON.stringify(Object.keys(st))}: no layout`);
+    for (const l of ls) assert.ok(l.pass, `${name} ${kit.name} ${id} ${l.variant}: ${l.checks.filter((c) => !c.pass).map((c) => c.detail).join("; ")}`);
+  }
+  const rich = planCard(SAMPLE_KIT, formatById("square")!, cardExample("recap")!, 1, styles[1])[0];
+  assert.ok(rich.layers.some((x) => x.type === "image" && x.opacity < 0.2), "grain");
+  assert.ok(rich.layers.some((x) => x.type === "text" && x.block.lines[0].text === "LIVE"), "badge");
+  assert.ok(rich.layers.some((x) => x.type === "text" && x.block.lines[0].text.includes("  ●  ")), "ticker");
+  assert.ok(rich.layers.some((x) => x.type === "image" && x.src === ART.src), "3D logo in the empty slot");
+  const lock = planCard(SAMPLE_KIT, formatById("post-16x9")!, p as ReturnType<typeof pnlSpec>)[0];
+  assert.ok(lock.layers.some((x) => x.type === "text" && x.block.lines[0].text === "×"), "partner lockup");
+});
+
+test("paths move with their frame in Design: absolute commands shift, relative ones stay", async () => {
+  const { translatePath } = await import("../src/lib/layout.ts");
+  assert.equal(translatePath("M1 2L3 4H5V6a1 1 0 1 0 2 0ZQ1 1 2 2", 10, 20), "M11 22L13 24H15V26a1 1 0 1 0 2 0ZQ11 21 12 22");
+  assert.equal(translatePath("M1.5 -2", 0, 0), "M1.5 -2");
+});

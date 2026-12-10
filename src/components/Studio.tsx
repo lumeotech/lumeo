@@ -66,7 +66,7 @@ const FONTS: { key: FontKey; label: string; cssVar: string }[] = [
   { key: "mono", label: "JetBrains Mono", cssVar: "var(--font-jetbrains)" },
 ];
 const PRESETS = ["Weekend update: v2 is live", "New release: faster exports for every format", "The docs are live: how Lumeo keeps one brand", "Community call this Friday"];
-const STYLE_LABEL: Record<BgStyle, string> = { glow: "Glow", mesh: "Mesh", horizon: "Horizon", orbit: "Orbit", calm: "Calm" };
+const STYLE_LABEL: Record<BgStyle, string> = { glow: "Glow", mesh: "Mesh", horizon: "Horizon", orbit: "Orbit", calm: "Calm", aurora: "Aurora", grid: "Grid", halftone: "Halftone" };
 const STORE_KEY = "lumeo.kits.v2";
 const LEGACY_KEY = "lumeo.studio.v1";
 const CONSENT = "lumeo.consent.v1";

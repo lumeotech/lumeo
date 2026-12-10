@@ -1,7 +1,7 @@
 import { signalColor } from "../cards.ts";
 import { contrast, hexToRgb, luminance } from "../color.ts";
 import type { Kit } from "../kit.ts";
-import { mockBackground, type Layer, type Layout, type Rect } from "../layout.ts";
+import { mockBackground, translatePath, type Layer, type Layout, type Rect } from "../layout.ts";
 import { ASCENT, absRect, fontOf, paintHex, safeOf, textLines, type Doc, type FrameNode, type Node, type TextNode } from "./model.ts";
 
 /**
@@ -90,6 +90,7 @@ export function flattenFrame(d: Doc, kit: Kit, frameId: string, opts: { skip?: S
 export const inflate = (r: Rect, d: number): Rect => ({ x: r.x - d, y: r.y - d, w: r.w + 2 * d, h: r.h + 2 * d });
 
 function shift(x: Layer, dx: number, dy: number): Layer {
+  if (x.type === "path") return { ...x, d: translatePath(x.d, dx, dy), rect: { ...x.rect, x: x.rect.x + dx, y: x.rect.y + dy } };
   if ("rect" in x) return { ...x, rect: { ...x.rect, x: x.rect.x + dx, y: x.rect.y + dy } } as Layer;
   return x;
 }

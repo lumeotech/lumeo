@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 
 export const FONT_NAME: Record<FontKey, string> = { display: "Bricolage Grotesque", text: "Instrument Sans", mono: "JetBrains Mono" };
 const ROLE_NAME: Record<ColorRole, string> = { ground: "Ground", accent: "Accent", text: "Text", extra: "Extra" };
-const SCENE_NAME: Record<BgStyle, string> = { glow: "Glow", mesh: "Mesh", horizon: "Horizon", orbit: "Orbit", calm: "Calm" };
+const SCENE_NAME: Record<BgStyle, string> = { glow: "Glow", mesh: "Mesh", horizon: "Horizon", orbit: "Orbit", calm: "Calm", aurora: "Aurora", grid: "Grid", halftone: "Halftone" };
 
 export function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
   return (

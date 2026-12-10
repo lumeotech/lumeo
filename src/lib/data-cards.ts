@@ -128,7 +128,7 @@ export function recapSpec(r: RecapInput): CardSpec | { error: string } {
   };
 }
 
-export type CountdownInput = { project: string; event: string; at: string };
+export type CountdownInput = { project: string; event: string; at: string; people?: { src: string | null; name: string; role: string }[] };
 export const COUNTDOWN_EXAMPLE = (now: Date): CountdownInput => {
   const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 3, 18, 0));
   return { project: "Orbit", event: "Mainnet launch", at: d.toISOString().slice(0, 16) };
@@ -155,6 +155,34 @@ export function countdownSpec(c: CountdownInput, now: Date): CardSpec | { error:
     hero,
     sub: clean(c.event, 40) || "Launch",
     tiles: [{ label: "Date", value: `${DAYS[at.getUTCDay()]} ${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]}` }, { label: "Time", value: `${hh}:${mm} UTC` }],
+    people: (c.people ?? []).map((p) => ({ src: p.src, name: clean(p.name, 24), role: clean(p.role, 28) })).filter((p) => p.name).slice(0, 3),
     proof: { line: "", qr: null },
   };
+}
+
+// ---- Partnership: two logos and what it means -------------------------------------------------------------------
+
+export type PartnershipInput = { project: string; partner: string; line: string; detail: string; date: string };
+export const PARTNERSHIP_EXAMPLE: PartnershipInput = { project: "Orbit", partner: "Northwind", line: "One wallet, two apps", detail: "Trade on Orbit from your Northwind wallet", date: "From 12 Dec" };
+
+/** The partner's logo after the kit logo (a lockup), the news in words, and when. Words only: no proof line. */
+export function partnershipSpec(p: PartnershipInput, logo: { src: string; aspect: number; name: string } | null): CardSpec | { error: string } {
+  const line = clean(p.line, 48);
+  if (!line) return { error: "Say what the partnership is, in a few words." };
+  if (!logo) return { error: "Add the partner's logo (PNG or SVG)." };
+  return {
+    kicker: `${clean(p.project, 20) || "Project"} × ${clean(p.partner, 20) || logo.name} · Partnership`,
+    hero: line, heroLines: 2,
+    sub: clean(p.detail, 80) || null,
+    partner: logo,
+    footer: clean(p.date, 24) || null,
+    proof: { line: "", qr: null },
+  };
+}
+
+/** A made-up partner mark for examples: the name set in a plain wordmark, in one of the kit's colors. */
+export function exampleMark(name: string, color: string): { src: string; aspect: number; name: string } {
+  const w = 40 + name.length * 26;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="64" viewBox="0 0 ${w} 64"><circle cx="24" cy="32" r="18" fill="none" stroke="${color}" stroke-width="7"/><text x="54" y="44" font-family="Arial, sans-serif" font-size="34" font-weight="700" fill="${color}">${name.replace(/[<>&"]/g, "")}</text></svg>`;
+  return { src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, aspect: w / 64, name };
 }

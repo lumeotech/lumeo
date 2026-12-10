@@ -23,7 +23,7 @@ test("use cases: the eight common crypto posts, each with a layout that passes e
 
 test("use cases: every card type example plans a passing card, and Make this opens that card in Studio", () => {
   const cards = USE_CASES.filter((c) => c.card);
-  assert.deepEqual(cards.map((c) => c.card).sort(), ["countdown", "leaderboard", "milestone", "pnl", "recap", "stats"]);
+  assert.deepEqual(cards.map((c) => c.card).sort(), ["countdown", "leaderboard", "milestone", "partnership", "pnl", "recap", "stats"]);
   for (const c of cards) {
     assert.equal(studioLink(c), `/studio?card=${c.card}`);
     const spec = cardExample(c.card!);

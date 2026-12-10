@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { LuCheck, LuClipboardCopy, LuDownload, LuPenTool, LuX } from "react-icons/lu";
 import { toast } from "sonner";
-import { CARD_LABEL, planCard, type CardSpec, type CardType } from "@/lib/cards";
+import { CARD_LABEL, DEFAULT_STYLE, planCard, type CardSpec, type CardStyle, type CardType } from "@/lib/cards";
+import { BG_STYLES, type BgStyle } from "@/lib/layout";
+import { colorOf, textPair } from "@/lib/kit";
 import { formatById, type FormatId } from "@/lib/formats";
 import { palette as paletteOf, type Kit } from "@/lib/kit";
 import type { Layout } from "@/lib/layout";
@@ -36,8 +38,21 @@ export default function CardStudio({ type, kit, stored, bg, startTyped, classNam
   const [formatId, setFormatId] = useState<FormatId>("post-16x9");
   const [selected, setSelected] = useState(0);
   const [receipts, setReceipts] = useState<Receipt[] | null>(null);
+  const [look, setLook] = useState<Omit<CardStyle, "art"> & { logo3d: boolean }>({ ...DEFAULT_STYLE, logo3d: false });
+  const [scene, setScene] = useState<BgStyle>(bg.style ?? "glow");
+  const [art, setArt] = useState<CardStyle["art"]>(null);
+  // The 3D logo is made from the kit's own logo file, in the browser, when it is switched on.
+  useEffect(() => {
+    if (!look.logo3d || !kit.logo.src) { setArt(null); return; }
+    let live = true;
+    import("./extrude").then(({ extrudeLogo }) => extrudeLogo(kit.logo.src, kit.logo.aspect, colorOf(kit, "accent") ?? textPair(kit).text, textPair(kit).ground))
+      .then((a) => { if (live) setArt(a); }).catch(() => { if (live) setArt(null); });
+    return () => { live = false; };
+  }, [look.logo3d, kit]);
+  const style = useMemo((): Partial<CardStyle> => ({ panel: look.panel, grain: look.grain, ticker: look.ticker, sticker: look.sticker?.trim() || null, art }), [look, art]);
+  bg = { ...bg, style: scene };
   const format = formatById(formatId)!;
-  const layouts = useMemo(() => (spec ? planCard(kit, format, spec, bg.seed) : []), [kit, format, spec, bg.seed]);
+  const layouts = useMemo(() => (spec ? planCard(kit, format, spec, bg.seed, style) : []), [kit, format, spec, bg.seed, style]);
   const sel = layouts[Math.min(selected, Math.max(0, layouts.length - 1))] ?? null;
   const tall = format.height > format.width;
   const name = (l: Layout) => `${slug(stored.name)}-${type}-${l.format}-${l.variant}.png`;
@@ -100,6 +115,29 @@ export default function CardStudio({ type, kit, stored, bg, startTyped, classNam
       <aside className="space-y-4 border-t border-white/10 bg-white/[0.02] p-5 lg:border-t-0 lg:border-l">
         <h3 className="font-heading text-sm font-bold">{CARD_LABEL[type]} card</h3>
         <CardForm type={type} onSpec={setSpec} startTyped={startTyped} />
+        <div className="space-y-2 border-t border-white/10 pt-4">
+          <p className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase">Style</p>
+          <div className="grid grid-cols-2 gap-1 rounded-full bg-black/30 p-1 ring-1 ring-white/10" role="radiogroup" aria-label="Panel">
+            {(["glass", "solid"] as const).map((p) => (
+              <button key={p} type="button" role="radio" aria-checked={look.panel === p} onClick={() => setLook({ ...look, panel: p })} className={cn("rounded-full py-1 text-[11px] capitalize transition", look.panel === p ? "bg-white text-black" : "text-muted-foreground hover:text-foreground")}>{p} panel</button>
+            ))}
+          </div>
+          {([["grain", "Grain"], ["ticker", "Ticker tape"], ["logo3d", "3D logo (cards without a chart)"]] as const).map(([k, l]) => (
+            <label key={k} className="flex items-center gap-2 text-[11px] text-muted-foreground">
+              <input type="checkbox" checked={look[k]} onChange={(e) => setLook({ ...look, [k]: e.target.checked })} className="accent-orange-500" />{l}
+            </label>
+          ))}
+          <label className="block space-y-1 text-[10px] text-muted-foreground">Badge (optional)
+            <input value={look.sticker ?? ""} maxLength={14} placeholder="Live, New, Verified…" onChange={(e) => setLook({ ...look, sticker: e.target.value })} className="h-8 w-full rounded-md bg-white/[0.05] px-2 text-xs ring-1 ring-white/10 outline-none focus:ring-orange-400/50" />
+          </label>
+          <p className="text-[10px] text-muted-foreground">Background</p>
+          <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Card background">
+            {BG_STYLES.map((st) => (
+              <button key={st} type="button" role="radio" aria-checked={scene === st} onClick={() => setScene(st)} disabled={!!bg.imageUrl}
+                className={cn("rounded-full px-2.5 py-1 text-[11px] capitalize ring-1 transition disabled:opacity-40", scene === st ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "text-muted-foreground ring-white/10 hover:text-foreground")}>{st}</button>
+            ))}
+          </div>
+        </div>
         <div className="grid grid-cols-2 gap-1.5 border-t border-white/10 pt-4">
           <button type="button" disabled={!sel?.pass} onClick={() => sel && void download(sel)} className="col-span-2 flex h-9 items-center justify-center gap-1.5 rounded-full bg-white text-xs font-semibold text-black transition hover:bg-white/90 disabled:opacity-40"><LuDownload className="size-3.5" />Download PNG</button>
           <button type="button" disabled={!sel?.pass} onClick={() => sel && void copy(sel)} className="flex h-8 items-center justify-center gap-1.5 rounded-full text-xs ring-1 ring-white/15 transition hover:bg-white/[0.06] disabled:opacity-40"><LuClipboardCopy className="size-3.5" />Copy</button>

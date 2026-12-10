@@ -7,7 +7,7 @@ import { isAddress } from "@/lib/agent";
 import type { CardSpec } from "@/lib/cards";
 import { BUCKETS, chartPath, CHART_METRICS, EXAMPLE_TOKEN, METRIC_LABEL, WINDOWS, type ChartMetric } from "@/lib/chart";
 import {
-  countdownSpec, COUNTDOWN_EXAMPLE, leaderboardSpec, milestoneSpec, MILESTONE_EXAMPLE, recapSpec, RECAP_EXAMPLE, receivedBy, statsSpec, topPath, topWallets, TOP_CANDIDATES,
+  countdownSpec, COUNTDOWN_EXAMPLE, partnershipSpec, PARTNERSHIP_EXAMPLE, type PartnershipInput, leaderboardSpec, milestoneSpec, MILESTONE_EXAMPLE, recapSpec, RECAP_EXAMPLE, receivedBy, statsSpec, topPath, topWallets, TOP_CANDIDATES,
   type CountdownInput, type MilestoneInput, type RecapInput,
 } from "@/lib/data-cards";
 import { cn } from "@/lib/utils";
@@ -174,8 +174,72 @@ export function CountdownForm({ onSpec }: { onSpec: (s: CardSpec | null) => void
         <label className="space-y-1 text-[10px] text-muted-foreground">What happens<input value={c.event} maxLength={40} onChange={(e) => set({ ...c, event: e.target.value })} className={field} /></label>
       </div>
       <label className="block space-y-1 text-[10px] text-muted-foreground">When (UTC)<input type="datetime-local" value={c.at} onChange={(e) => set({ ...c, at: e.target.value })} className={field} /></label>
+      <Speakers people={c.people ?? []} onChange={(people) => set({ ...c, people })} />
       {error && <p role="alert" className="text-[11px] text-amber-300">{error}</p>}
       <p className={note}>Days are counted to the date in UTC, from today: make the card on the day you post it.</p>
+    </div>
+  );
+}
+
+function PictureInput({ label, onPick, has }: { label: string; onPick: (p: { src: string; aspect: number } | null) => void; has: boolean }) {
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div className="space-y-1">
+      <label className="flex h-8 cursor-pointer items-center justify-center rounded-md text-[11px] ring-1 ring-white/15 transition hover:bg-white/[0.06]">
+        {has ? `Change ${label.toLowerCase()}` : label}
+        <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="sr-only" onChange={async (e) => {
+          const f = e.target.files?.[0]; e.target.value = "";
+          if (!f) return;
+          try { setError(null); const { readPicture } = await import("./extrude"); onPick(await readPicture(f)); } catch (err) { setError((err as Error).message); }
+        }} />
+      </label>
+      {has && <button type="button" onClick={() => onPick(null)} className="text-[10px] text-muted-foreground underline underline-offset-2">Remove</button>}
+      {error && <p role="alert" className="text-[11px] text-amber-300">{error}</p>}
+    </div>
+  );
+}
+
+/** Partnership: the partner's logo after yours, a ×, and the news in a few words. */
+export function PartnershipForm({ onSpec }: { onSpec: (s: CardSpec | null) => void }) {
+  const [p, setP] = useState<PartnershipInput>(PARTNERSHIP_EXAMPLE);
+  const [logo, setLogo] = useState<{ src: string; aspect: number } | null>(null);
+  const made = useMemo(() => partnershipSpec(p, logo ? { ...logo, name: p.partner } : null), [p, logo]);
+  useEffect(() => { onSpec("error" in made ? null : made); }, [made, onSpec]);
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-1.5">
+        {([["project", "You"], ["partner", "Partner"]] as const).map(([k, l]) => (
+          <label key={k} className="space-y-1 text-[10px] text-muted-foreground">{l}<input value={p[k]} maxLength={20} onChange={(e) => setP({ ...p, [k]: e.target.value })} className={field} /></label>
+        ))}
+      </div>
+      <PictureInput label="Add the partner's logo" has={!!logo} onPick={setLogo} />
+      {([["line", "The news, in a few words", 48], ["detail", "One more line (optional)", 80], ["date", "When (optional)", 24]] as const).map(([k, l, n]) => (
+        <label key={k} className="block space-y-1 text-[10px] text-muted-foreground">{l}<input value={p[k]} maxLength={n} onChange={(e) => setP({ ...p, [k]: e.target.value })} className={field} /></label>
+      ))}
+      {"error" in made && <p role="alert" className="text-[11px] text-amber-300">{made.error}</p>}
+      <p className={note}>Use the partner&apos;s logo with their permission. Your logo stays the kit file, with its clear space.</p>
+    </div>
+  );
+}
+
+/** Up to three speakers for a countdown (an AMA, a launch call): name, role, and a photo or initials. */
+function Speakers({ people, onChange }: { people: NonNullable<CountdownInput["people"]>; onChange: (p: NonNullable<CountdownInput["people"]>) => void }) {
+  return (
+    <div className="space-y-1.5">
+      <p className="text-[10px] text-muted-foreground">Speakers (optional, up to three)</p>
+      {people.map((s, i) => (
+        <div key={i} className="space-y-1 rounded-md bg-white/[0.03] p-1.5 ring-1 ring-white/10">
+          <div className="grid grid-cols-2 gap-1.5">
+            <input aria-label={`Speaker ${i + 1} name`} value={s.name} maxLength={24} placeholder="Name" onChange={(e) => onChange(people.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} className={field} />
+            <input aria-label={`Speaker ${i + 1} role`} value={s.role} maxLength={28} placeholder="Role" onChange={(e) => onChange(people.map((x, j) => (j === i ? { ...x, role: e.target.value } : x)))} className={field} />
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <PictureInput label="Photo" has={!!s.src} onPick={(pic) => onChange(people.map((x, j) => (j === i ? { ...x, src: pic?.src ?? null } : x)))} />
+            <button type="button" onClick={() => onChange(people.filter((_, j) => j !== i))} className="h-8 rounded-md text-[11px] text-muted-foreground ring-1 ring-white/10 hover:text-foreground">Remove speaker</button>
+          </div>
+        </div>
+      ))}
+      {people.length < 3 && <button type="button" onClick={() => onChange([...people, { src: null, name: "", role: "" }])} className="h-8 w-full rounded-md text-[11px] ring-1 ring-white/15 hover:bg-white/[0.06]">Add a speaker</button>}
     </div>
   );
 }

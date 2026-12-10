@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 
 const ICONS: Record<string, IconType> = {
   launch: LuRocket, "weekly-update": LuCalendar, partnership: LuHandshake, milestone: LuPartyPopper,
-  listing: LuStore, pnl: LuChartColumn, "milestone-card": LuPartyPopper, stats: LuChartColumn, "recap-card": LuCalendar, leaderboard: LuUsers, countdown: LuTimer, ama: LuMic, "feature-release": LuMegaphone, "monthly-recap": LuChartColumn,
+  listing: LuStore, pnl: LuChartColumn, "milestone-card": LuPartyPopper, stats: LuChartColumn, "recap-card": LuCalendar, "partnership-card": LuHandshake, leaderboard: LuUsers, countdown: LuTimer, ama: LuMic, "feature-release": LuMegaphone, "monthly-recap": LuChartColumn,
 };
 
 /** Real engine output: planned by the same layout engine Studio uses, with Lumeo's sample kit. */

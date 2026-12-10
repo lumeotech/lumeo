@@ -432,6 +432,23 @@ export function planLayouts(kit: Kit, f: Format, p: Parsed | null, seed: number,
   }).filter((l): l is Layout => l !== null);
 }
 
+/** A path moved by (dx, dy): absolute commands are shifted, relative ones (lowercase) stay as they are. */
+export function translatePath(d: string, dx: number, dy: number): string {
+  if (!dx && !dy) return d;
+  const r = (v: number) => String(Math.round(v * 10) / 10);
+  return d.replace(/([MLHVQTCSAZmlhvqtcsaz])([^MLHVQTCSAZmlhvqtcsaz]*)/g, (_, cmd: string, args: string) => {
+    if (cmd !== cmd.toUpperCase() || cmd === "Z") return cmd + args;
+    const n = (args.match(/-?\d*\.?\d+(?:e-?\d+)?/gi) ?? []).map(Number);
+    const out = n.map((v, i) => {
+      if (cmd === "H") return r(v + dx);
+      if (cmd === "V") return r(v + dy);
+      if (cmd === "A") return i % 7 === 5 ? r(v + dx) : i % 7 === 6 ? r(v + dy) : String(v);
+      return r(v + (i % 2 ? dy : dx));
+    });
+    return cmd + out.join(" ");
+  });
+}
+
 /** A path layer as a standalone SVG picture of its rect (Design places card graphics as pictures). */
 export function pathSvgUrl(x: PathLayer): string {
   const esc = (s: string) => s.replace(/[<>&"]/g, "");
@@ -444,7 +461,7 @@ export const qrLayerOf = (l: Layout) => l.layers.find((x): x is QrLayer => x.typ
 
 // ---- mock background -------------------------------------------------------------------------------------------
 
-export const BG_STYLES = ["glow", "mesh", "horizon", "orbit", "calm"] as const;
+export const BG_STYLES = ["glow", "mesh", "horizon", "orbit", "calm", "aurora", "grid", "halftone"] as const;
 export type BgStyle = (typeof BG_STYLES)[number];
 
 /**
@@ -455,6 +472,9 @@ export type BgStyle = (typeof BG_STYLES)[number];
  * - horizon: a band of light rising from the bottom edge with a low sun.
  * - orbit: thin concentric rings around an off-centre point.
  * - calm: the ground with one faint glow, for text-first posts.
+ * - aurora: wide soft bands of the accent and second color across the upper half (update 33).
+ * - grid: a floor grid in perspective running to a glowing horizon.
+ * - halftone: a dot screen that grows from one corner, over a soft glow.
  */
 export function mockBackground(palette: string[], W: number, H: number, seed: number, style: BgStyle = "glow"): Layer[] {
   let s = seed >>> 0 || 1;
@@ -489,6 +509,40 @@ export function mockBackground(palette: string[], W: number, H: number, seed: nu
     return [base, radial(cx, cy, big * 0.9, accent, 0.35), ...rings, { type: "fill", shape: "circle", rect: glow(cx, cy, r0 * 0.9), color: accent, opacity: 0.85, radius: 0 }];
   }
   if (style === "calm") return [base, radial(W * (0.8 + rnd() * 0.2), H * (rnd() * 0.3), big * 1.2, accent, 0.22)];
+  const f1 = (v: number) => Math.round(v * 10) / 10;
+  const path = (name: string, d: string, o: Partial<PathLayer>): Layer => ({ type: "path", name, d, rect: { x: 0, y: 0, w: W, h: H }, fill: null, fillOpacity: 1, stroke: null, strokeWidth: 0, opacity: 1, ...o });
+  if (style === "aurora") {
+    const band = (cy: number, w: number, h: number, cx: number, color: string, a: number): Layer => ({ type: "gradient", rect: { x: cx - w / 2, y: cy - h / 2, w, h }, color, dir: "r", stops: [[0, a], [0.45, a * 0.45], [0.8, a * 0.08], [1, 0]] });
+    return [base,
+      band(H * (0.18 + rnd() * 0.1), W * 1.5, H * 0.42, W * (0.3 + rnd() * 0.2), accent, 0.62),
+      band(H * (0.38 + rnd() * 0.1), W * 1.3, H * 0.34, W * (0.6 + rnd() * 0.2), second, 0.5),
+      band(H * (0.1 + rnd() * 0.08), W * 0.9, H * 0.24, W * (0.75 + rnd() * 0.2), accent, 0.38),
+      { type: "gradient", rect: { x: 0, y: H * 0.55, w: W, h: H * 0.45 }, color: ground, dir: "y", stops: [[0, 0], [1, 0.7]] },
+    ];
+  }
+  if (style === "grid") {
+    const hy = H * (0.36 + rnd() * 0.1), vx = W * (0.4 + rnd() * 0.2), sw = Math.max(1.5, Math.min(W, H) / 380);
+    let d = "";
+    for (let i = -14; i <= 14; i++) { const bx = vx + i * W * 0.11; d += `M${f1(vx)} ${f1(hy)}L${f1(vx + (bx - vx) * 3)} ${f1(H + (H - hy) * 2)}`; }
+    for (let k = 1; k <= 14; k++) { const t = (k / 14) ** 2.2, yy = hy + (H - hy) * t; d += `M0 ${f1(yy)}H${W}`; }
+    return [base,
+      radial(vx, hy, big * 1.1, accent, 0.55),
+      path("Grid", d, { stroke: accent, strokeWidth: sw, opacity: 0.5 }),
+      { type: "gradient", rect: { x: 0, y: hy - H * 0.08, w: W, h: H * 0.24 }, color: ground, dir: "y", stops: [[0, 0], [0.33, 0.85], [1, 0]] },
+      radial(W - vx, hy * 0.4, big * 0.8, second, 0.3),
+    ];
+  }
+  if (style === "halftone") {
+    const step = big / 46, cx = rnd() < 0.5 ? W : 0, cy = rnd() < 0.5 ? 0 : H, far = Math.hypot(W, H) * 0.75;
+    let d = "";
+    for (let y = step / 2; y < H; y += step) for (let x = step / 2; x < W; x += step) {
+      const k = 1 - Math.hypot(x - cx, y - cy) / far;
+      if (k <= 0.04) continue;
+      const r = step * 0.46 * k ** 1.3;
+      d += `M${f1(x - r)} ${f1(y)}a${f1(r)} ${f1(r)} 0 1 0 ${f1(2 * r)} 0a${f1(r)} ${f1(r)} 0 1 0 ${f1(-2 * r)} 0Z`;
+    }
+    return [base, radial(cx, cy, big * 1.3, second, 0.4), path("Halftone", d, { fill: accent, opacity: 0.42 })];
+  }
   const d1 = big * (1.1 + rnd() * 0.2), d2 = big * (0.9 + rnd() * 0.2);
   return [
     base,
