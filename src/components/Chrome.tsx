@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { IconType } from "react-icons";
 import { FaGithub, FaXTwitter } from "react-icons/fa6";
-import { LuActivity, LuArrowRight, LuBadgeCheck, LuArrowUpRight, LuBookOpen, LuLayoutGrid, LuLock, LuMenu, LuRocket, LuScanLine, LuShieldCheck, LuSparkles, LuWorkflow } from "react-icons/lu";
+import { LuActivity, LuArrowRight, LuBadgeCheck, LuArrowUpRight, LuBookOpen, LuLayoutDashboard, LuLayoutGrid, LuLock, LuMenu, LuRocket, LuScanLine, LuShieldCheck, LuSparkles, LuWorkflow } from "react-icons/lu";
 import ContractAddress from "@/components/ContractAddress";
 import InstallApp from "@/components/pwa/InstallApp";
 import { Button } from "@/components/ui/button";
@@ -47,6 +47,11 @@ export function SiteHeader({ here, links, cta }: { here?: string; links: NavLink
               </Link>
             </Button>
           ))}
+          {here !== "dashboard" && (
+            <Button variant="ghost" size="sm" className="group rounded-full text-muted-foreground hover:text-foreground" asChild>
+              <Link href="/dashboard"><LuLayoutDashboard aria-hidden="true" className="transition-colors group-hover:text-orange-300" />Dashboard</Link>
+            </Button>
+          )}
           <InstallApp />
           <ContractAddress variant="nav" className="ml-1" />
           <XLink />
@@ -80,6 +85,9 @@ export function SiteHeader({ here, links, cta }: { here?: string; links: NavLink
                   <FaXTwitter aria-hidden="true" className="size-4 text-muted-foreground transition-colors group-hover:text-foreground" />
                   {SITE.xHandle}
                 </a>
+                <Button variant="ghost" className="group justify-start" asChild>
+                  <Link href="/dashboard"><LuLayoutDashboard aria-hidden="true" className="text-muted-foreground transition-colors group-hover:text-orange-300" />Dashboard</Link>
+                </Button>
                 <InstallApp full className="justify-start" />
                 <ContractAddress variant="menu" className="mt-2" />
                 <Button className="mt-2" asChild>
@@ -99,7 +107,7 @@ type FooterItem = { href?: string; label: string; icon: IconType };
 /** Footer with link columns and an oversized muted wordmark (after Watermelon UI footer-16). */
 export function SiteFooter() {
   const cols: { title: string; items: FooterItem[] }[] = [
-    { title: "Product", items: [{ href: "/#how", label: "How it works", icon: LuWorkflow }, { href: "/use-cases", label: "Use cases", icon: LuLayoutGrid }, { href: "/hub", label: "Official Hub", icon: LuBadgeCheck }, { href: "/#status", label: "Status", icon: LuActivity }, { href: "/try", label: "Try a transaction", icon: LuSparkles }, { href: "/check", label: "Check an image", icon: LuScanLine }, { href: "/audit", label: "Brand audit", icon: LuShieldCheck }] },
+    { title: "Product", items: [{ href: "/#how", label: "How it works", icon: LuWorkflow }, { href: "/use-cases", label: "Use cases", icon: LuLayoutGrid }, { href: "/dashboard", label: "Dashboard", icon: LuLayoutDashboard }, { href: "/hub", label: "Official Hub", icon: LuBadgeCheck }, { href: "/#status", label: "Status", icon: LuActivity }, { href: "/try", label: "Try a transaction", icon: LuSparkles }, { href: "/check", label: "Check an image", icon: LuScanLine }, { href: "/audit", label: "Brand audit", icon: LuShieldCheck }] },
     { title: "Docs", items: [{ href: "/docs#overview", label: "Overview", icon: LuBookOpen }, { href: "/docs#pipeline", label: "Generation pipeline", icon: LuSparkles }, { href: "/docs#brand-lock", label: "Brand lock checks", icon: LuShieldCheck }, { href: SITE.releasesUrl, label: "Releases", icon: LuRocket }] },
     { title: "Contact", items: [{ href: SITE.xUrl, label: SITE.xHandle, icon: FaXTwitter }, { href: SITE.githubUrl, label: "GitHub", icon: FaGithub }, { href: "/privacy", label: "Privacy", icon: LuLock }] },
   ];

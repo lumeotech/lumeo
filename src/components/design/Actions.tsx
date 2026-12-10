@@ -27,6 +27,8 @@ import { Section } from "./Panels";
 import WeekPlanner from "./WeekPlanner";
 import LanguagePanel from "./LanguagePanel";
 import ChartPanel from "./ChartPanel";
+import MyTemplatesPanel from "./MyTemplatesPanel";
+import { kept } from "../account/local";
 import { dayLabel, weekCsv, weekFiles, weekFrames, type WeekHandoff } from "@/lib/design/calendar";
 
 import { EXAMPLE_TX } from "@/lib/proof";
@@ -100,7 +102,7 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix }: { doc
         file = `${base}${kind === "3d" ? "-3d" : ""}.${v.ext}`;
       }
       saveBlob(blob, file);
-      setReceipt(await makeReceipt({ file, blob, layout: l, kit: { name: kit.name, colors: kitPalette(kit), logoSrc: kit.logo.src || null }, background: { source: "drawn", style: frame.scene ?? "none", seed: frame.seed }, source: chainSourceOf(doc, frame.id) }));
+      setReceipt(kept(l, "post")(await makeReceipt({ file, blob, layout: l, kit: { name: kit.name, colors: kitPalette(kit), logoSrc: kit.logo.src || null }, background: { source: "drawn", style: frame.scene ?? "none", seed: frame.seed }, source: chainSourceOf(doc, frame.id) })));
     } catch (e) {
       setError((e as Error).message || "The export failed.");
     } finally {
@@ -326,6 +328,7 @@ export function LumeoPanel({ doc, kit, frameId, weekHandoff, onWeekHandoffUsed, 
           {FORMATS.filter((f) => f.text).map((f) => <option key={f.id} value={f.id}>{f.name} · {f.width} × {f.height}</option>)}
         </select>
       </Section>
+      <MyTemplatesPanel doc={doc} kit={kit} frameId={frameId} idea={idea} onAdd={(r) => { onChange(r.doc); onSelect([r.id]); onFocus([r.id]); }} />
       <Section title="Templates">
         <div className="flex flex-wrap gap-1.5">
           {POST_TEMPLATES.map((t) => (

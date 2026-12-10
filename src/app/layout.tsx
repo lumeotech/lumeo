@@ -4,6 +4,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import SpotlightTracker from "@/components/motion/SpotlightTracker";
 import RegisterSw from "@/components/pwa/RegisterSw";
+import AccountSync from "@/components/account/AccountSync";
 import { SITE } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import "./globals.css";
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <TooltipProvider delayDuration={150}>{children}</TooltipProvider>
         <SpotlightTracker />
         <RegisterSw />
+        <AccountSync />
         <Toaster position="bottom-center" theme="dark" />
       </body>
     </html>

@@ -66,14 +66,14 @@ export type ImageLayer = { type: "image"; rect: Rect; src: string; radius: numbe
  */
 export type QrLayer = { type: "qr"; rect: Rect; data: string; dark: string; light: string; hidden?: boolean };
 export type Check = { name: string; pass: boolean; detail: string; onFail: "discard" | "re-plan" | "scrim" };
-/** Studio layouts (stack to stat), the logo mark, and the card types (card, poster, story). */
-export type Variant = "stack" | "center" | "panel" | "float" | "badge" | "quote" | "stat" | "mark" | "card" | "poster" | "story";
+/** Studio layouts (stack to stat), the logo mark, the card types (card, poster, story) and a team's own template (mine, update 37). */
+export type Variant = "stack" | "center" | "panel" | "float" | "badge" | "quote" | "stat" | "mark" | "card" | "poster" | "story" | "mine";
 /** The layouts a text format gets, in the order the engine plans them. */
 export const TEXT_VARIANTS = ["stack", "center", "panel", "float", "badge", "quote", "stat"] as const;
 export type TextVariant = (typeof TEXT_VARIANTS)[number];
 export const VARIANT_LABEL: Record<Variant, string> = {
   stack: "Stack", center: "Center", panel: "Panel", float: "Floating card", badge: "Badge", quote: "Quote", stat: "Big number", mark: "Mark",
-  card: "Card", poster: "Poster", story: "Story",
+  card: "Card", poster: "Poster", story: "Story", mine: "My template",
 };
 export type Layout = {
   id: string;

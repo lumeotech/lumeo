@@ -19,6 +19,8 @@ import { FORMATS, formatById, type Format } from "@/lib/formats";
 import { SAMPLE_KIT, palette as paletteOf, type ColorRole, type FontKey, type Kit } from "@/lib/kit";
 import { BG_LABEL, BG_STYLES, planLayouts, VARIANT_LABEL, type Layout } from "@/lib/layout";
 import { POST_TEMPLATES } from "@/lib/templates";
+import { templateLayout, type MyTemplate } from "@/lib/my-templates";
+import { kept, loadTemplates, LOCAL_CHANGE } from "./account/local";
 import { dominantColors, suggestKit } from "@/lib/palette-extract";
 import { MAX_TEXT, parseAnnouncement, type Parsed } from "@/lib/parse";
 import { features, rank } from "@/lib/ranker";
@@ -234,6 +236,17 @@ export default function Studio() {
     const q = new URLSearchParams(window.location.search).get("card");
     if (q && (CARD_TYPES as readonly string[]).includes(q) && READY_CARDS.includes(q as CardType)) { setCardType(q as CardType); setCardTyped(true); }
   }, []);
+  // My templates (update 37): a team's own layouts, read from its posts or saved in Design; one can lead the plans.
+  const [mine, setMine] = useState<MyTemplate[]>([]);
+  const [mineId, setMineId] = useState<string | null>(null);
+  useEffect(() => {
+    const read = () => setMine(loadTemplates());
+    read();
+    const q = new URLSearchParams(window.location.search).get("template");
+    if (q && loadTemplates().some((t) => t.id === q)) { setMineId(q); setWantVariant("mine"); }
+    window.addEventListener(LOCAL_CHANGE, read);
+    return () => window.removeEventListener(LOCAL_CHANGE, read);
+  }, []);
   const [logoColors, setLogoColors] = useState<string[] | null>(null);
   const pollRef = useRef<number | null>(null);
   const jobIdRef = useRef<string | null>(null);
@@ -317,8 +330,11 @@ export default function Studio() {
   const proofQr = fromChain && qrOn ? proofUrl(fromChain.tx) : null;
   const layouts = useMemo(() => {
     if (format.text && !parsed.value) return [];
-    return rank(planLayouts(kit, format, format.text ? parsed.value : null, seed, { proof: proofText, qr: proofQr }));
-  }, [kit, format, parsed.value, seed, proofText, proofQr]);
+    const planned = rank(planLayouts(kit, format, format.text ? parsed.value : null, seed, { proof: proofText, qr: proofQr }));
+    const t = mineId && format.text && !proofText ? mine.find((x) => x.id === mineId) : null;
+    const own = t ? templateLayout(t, kit, text, format.id) : null;
+    return own ? [own, ...planned] : planned;
+  }, [kit, format, parsed.value, seed, proofText, proofQr, mineId, mine, text]);
   const sel = layouts[Math.min(selected, Math.max(0, layouts.length - 1))];
   // Leaving the plan (new kit, format, sentence or variation) ends an edit.
   useEffect(() => { setEditing(false); setEdited(null); }, [sel?.id, view]);
@@ -532,7 +548,7 @@ export default function Studio() {
       const file = await renderFile(l, bg, (p) => { if (id !== undefined && p - last > 0.05) { last = p; toast.loading(`Rendering video ${Math.round(p * 100)}%`, { id }); } });
       const fname = fileName(name, file.ext);
       saveBlob(file.blob, fname);
-      setReceipts({ items: [await receiptFor(l, fname, file.blob)], zip: null });
+      setReceipts({ items: [kept(l, "post")(await receiptFor(l, fname, file.blob))], zip: null });
       setExported(true);
       toast.success("Downloaded", { id, description: isVideo ? `${videoSize(l, depth3d ? "3d" : "flat").width} × ${videoSize(l, depth3d ? "3d" : "flat").height} ${file.ext.toUpperCase()}${depth3d ? " 3D" : ""} · ${motion.seconds} s` : `${l.width * exportOpts.scale} × ${l.height * exportOpts.scale} ${ext.toUpperCase()}` });
       if (consent && sel && l.format === format.id) {
@@ -565,7 +581,7 @@ export default function Studio() {
         const file = await renderFile(it.layout, b, isVideo ? (p) => toast.loading(`Rendering video ${n + 1} of ${items.length} · ${Math.round(p * 100)}%`, { id }) : undefined);
         const fname = fileName(it.name, file.ext);
         files.push({ name: fname, blob: file.blob });
-        receiptList.push(await receiptFor(it.layout, fname, file.blob, b));
+        receiptList.push(kept(it.layout, "post")(await receiptFor(it.layout, fname, file.blob, b)));
       }
       const zipFile = `${slug(k.name)}-${zipName}.zip`;
       saveBlob(await zipBlobs([...files, { name: "receipts.json", blob: new Blob([receiptJson(receiptList)], { type: "application/json" }) }]), zipFile);
@@ -931,6 +947,19 @@ export default function Studio() {
                 </div>
               )}
               <Textarea id="sentence" value={text} maxLength={MAX_TEXT} onChange={(e) => setDoc({ text: e.target.value })} aria-label="Your announcement" placeholder="What are you announcing?" className="min-h-24 border-0 bg-white/[0.05] shadow-none ring-1 ring-white/10 focus-visible:ring-orange-400/50" />
+              {mine.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-[11px] text-muted-foreground">My templates · your own layout for this sentence</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {mine.map((t) => (
+                      <button key={t.id} type="button" aria-pressed={mineId === t.id} onClick={() => { const on = mineId !== t.id; setMineId(on ? t.id : null); setWantVariant(on ? "mine" : null); if (!on) setSelected(0); }}
+                        className={cn("rounded-full px-2.5 py-1 text-[11px] ring-1 transition", mineId === t.id ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "bg-white/[0.04] text-muted-foreground ring-white/10 hover:bg-white/[0.08] hover:text-foreground")}>
+                        {t.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="space-y-1.5">
                 <p className="text-[11px] text-muted-foreground">Templates · a starting sentence with its layout and background</p>
                 <div className="flex flex-wrap gap-1.5">

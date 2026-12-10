@@ -17,6 +17,7 @@ import LayoutSvg from "../LayoutSvg";
 import ReceiptCard from "../ReceiptCard";
 import { layoutToBlob, type Background } from "../render";
 import CardForm from "./CardForm";
+import { kept } from "../account/local";
 
 export const CARD_HANDOFF = "lumeo.design.card";
 export type CardHandoff = { kit: StoredKit; layout: Layout; name: string };
@@ -61,7 +62,7 @@ export default function CardStudio({ type, kit, stored, bg, startTyped, classNam
     try {
       const blob = await layoutToBlob(l, kit.logo.src, bg, { type: "png", scale: 1 });
       saveBlob(blob, name(l));
-      setReceipts([await makeReceipt({ file: name(l), blob, layout: l, kit: { name: stored.name, colors: paletteOf(kit), logoSrc: kit.logo.src || null }, background: { source: "drawn", style: bg.style ?? "glow", seed: bg.seed } })]);
+      setReceipts([kept(l, "card")(await makeReceipt({ file: name(l), blob, layout: l, kit: { name: stored.name, colors: paletteOf(kit), logoSrc: kit.logo.src || null }, background: { source: "drawn", style: bg.style ?? "glow", seed: bg.seed } }))]);
       toast.success("Downloaded", { description: `${l.width} × ${l.height} PNG, with its receipt below` });
     } catch (e) { toast.error((e as Error).message); }
   }

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { LuCircleCheck, LuCircleMinus, LuCircleX, LuImageUp, LuLoaderCircle, LuPenTool, LuSparkles, LuTrash2, LuX } from "react-icons/lu";
+import { LuCircleCheck, LuCircleMinus, LuCircleX, LuImageUp, LuLayoutTemplate, LuLoaderCircle, LuPenTool, LuSparkles, LuTrash2, LuX } from "react-icons/lu";
 import { auditImage, overall, remakeHref, safeBox, sentenceOf, textLines, type AuditResult, type LogoHit, type Px } from "@/lib/audit";
 import { activeKitId, kitChoices, STUDIO_STORE_KEY, type KitChoice } from "@/lib/design/kits";
 import type { OcrLine } from "@/lib/figure-read";
@@ -10,7 +10,9 @@ import { FORMATS } from "@/lib/formats";
 import { SAMPLE_KIT, type Kit } from "@/lib/kit";
 import { planLayouts } from "@/lib/layout";
 import { parseAnnouncement } from "@/lib/parse";
+import { readPost, templateFromPost } from "@/lib/my-templates";
 import { cn } from "@/lib/utils";
+import { TEMPLATE_HANDOFF } from "../account/local";
 import { KitSwitcher } from "../KitSwitcher";
 import { readText } from "../proof/ocr";
 import { layoutToBlob } from "../render";
@@ -80,7 +82,7 @@ function Overlay({ item, r }: { item: Item; r: AuditResult }) {
   );
 }
 
-function ItemCard({ item, r, kitReady, kitId, onRemove }: { item: Item; r: AuditResult | null; kitReady: boolean; kitId: string | null; onRemove: () => void }) {
+function ItemCard({ item, r, kitReady, kitId, onRemove, onTemplate }: { item: Item; r: AuditResult | null; kitReady: boolean; kitId: string | null; onRemove: () => void; onTemplate: () => void }) {
   const sentence = r ? sentenceOf(r.lines) : null;
   const busy = !item.error && (!item.lines || !kitReady);
   return (
@@ -127,12 +129,18 @@ function ItemCard({ item, r, kitReady, kitId, onRemove }: { item: Item; r: Audit
                 </ul>
               ) : <p className="mt-1 text-muted-foreground">No text the reader was sure of.</p>}
             </details>
+            <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={onTemplate} className="inline-flex h-8 items-center gap-2 rounded-lg bg-white/[0.06] px-3 text-xs font-medium ring-1 ring-white/10 transition hover:bg-white/[0.1]">
+              <LuLayoutTemplate aria-hidden="true" className="size-3.5" />Make it my template
+              <span className="font-normal text-muted-foreground">· its layout, in your kit, for future posts</span>
+            </button>
             {!r.onBrand && sentence && (
               <Link href={remakeHref(sentence, r.format.id, kitId)} className="inline-flex h-8 items-center gap-2 rounded-lg bg-orange-400/15 px-3 text-xs font-medium text-orange-200 ring-1 ring-orange-400/30 transition hover:bg-orange-400/25">
                 <LuPenTool className="size-3.5" />Fix it in /design
                 <span className="font-normal text-orange-200/70">· remade with the kit as a {r.format.name}</span>
               </Link>
             )}
+            </div>
           </>
         )}
       </div>
@@ -201,6 +209,13 @@ export default function BrandAudit() {
     return i.lines && !i.error && hit !== undefined ? auditImage(i.px, i.lines, hit, kit) : null;
   }), [items, kit, kitKey]);
   const done = results.filter((r): r is AuditResult => !!r);
+
+  // My templates (update 37): the post's layout read from its pixels (an estimate), reviewed in /design before it is saved.
+  const toTemplate = (item: Item, r: AuditResult) => {
+    const template = templateFromPost(readPost(item.px, r.lines, r.logo?.box ?? null), kit, item.name.replace(/\.[a-z0-9]+$/i, ""));
+    try { sessionStorage.setItem(TEMPLATE_HANDOFF, JSON.stringify({ template, kitId: choice?.id ?? null })); } catch { setNote("This browser blocks storage, so the template cannot be opened in Design."); return; }
+    window.location.assign("/design");
+  };
   const total = overall(done);
 
   const onDrop = (e: DragEvent) => {
@@ -255,12 +270,13 @@ export default function BrandAudit() {
 
       {items.length > 0 && (
         <ul className="space-y-3">
-          {items.map((i, n) => <ItemCard key={i.id} item={i} r={results[n]} kitReady={i.logos[kitKey] !== undefined} kitId={choice?.id ?? null} onRemove={() => remove(i.id)} />)}
+          {items.map((i, n) => <ItemCard key={i.id} item={i} r={results[n]} kitReady={i.logos[kitKey] !== undefined} kitId={choice?.id ?? null} onRemove={() => remove(i.id)} onTemplate={() => results[n] && toTemplate(i, results[n]!)} />)}
         </ul>
       )}
       <p className="text-xs leading-relaxed text-muted-foreground">
         An audit is an estimate from the pixels: text is read by OCR and the logo is matched by its shape, so a recolored or very small logo can be missed and blurry text misread.
         Colors count when they are kit colors or blends of two of them. The first image loads the reader (about 15 MB, once).
+        &quot;Make it my template&quot; reads a post&apos;s layout the same way, so it is an estimate too: use it only for your team&apos;s own posts. The image is not kept; the template holds only where things go, in your kit.
       </p>
     </div>
   );

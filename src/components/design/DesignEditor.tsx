@@ -6,7 +6,9 @@ import {
   LuCircle, LuFolderOpen, LuFrame, LuHand, LuImagePlus, LuMinus, LuMousePointer2, LuPlus, LuRedo2, LuSave, LuScan, LuShapes, LuSquare, LuType, LuUndo2,
 } from "react-icons/lu";
 import { decodeRemake } from "@/lib/audit";
-import { layoutToFrame, planFrame } from "@/lib/design/adapt";
+import { layoutToFrame, nextSpot, planFrame } from "@/lib/design/adapt";
+import { cleanTemplate, exampleSentence, templateToFrame } from "@/lib/my-templates";
+import { loadTemplates, TEMPLATE_HANDOFF } from "../account/local";
 import { autoFixFrame, checkAll, checkFrame } from "@/lib/design/checks";
 import { designFile, parseDesign, validImageSrc } from "@/lib/design/file";
 import { canRedo, canUndo, commit, redo, seal, startHistory, undo, type History } from "@/lib/design/history";
@@ -272,6 +274,35 @@ export default function DesignEditor() {
       setSelection([out.id]);
       pendingFocus.current = [out.id];
       flash("Card opened in Design: every figure, the chart and the proof QR are layers you can edit.");
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
+  // My templates (update 37): a post read in /audit (sessionStorage), or a saved template opened from the dashboard
+  // (#template=<id>), arrives as a new frame with its own words, to review and save on the Lumeo tab.
+  const templated = useRef(false);
+  useEffect(() => {
+    if (!ready || templated.current) return;
+    templated.current = true;
+    let h: { template?: unknown; kitId?: string | null } | null = null;
+    try {
+      const raw = sessionStorage.getItem(TEMPLATE_HANDOFF);
+      if (raw) { sessionStorage.removeItem(TEMPLATE_HANDOFF); h = JSON.parse(raw); }
+    } catch { /* storage blocked */ }
+    const fromHash = /^#template=([\w-]{1,40})$/.exec(window.location.hash)?.[1];
+    const t = h ? cleanTemplate(h.template) : fromHash ? loadTemplates().find((x) => x.id === fromHash) ?? null : null;
+    if (fromHash) window.history.replaceState(null, "", window.location.pathname);
+    if (!t) return;
+    const own = h?.kitId ? allKits.find((c) => c.id === h.kitId) : null;
+    if (own) setKitId(own.id);
+    const k = own?.kit ?? kit;
+    void document.fonts.ready.then(() => {
+      const out = templateToFrame(doc, k, t, exampleSentence(t), nextSpot(doc), t.name);
+      if (!out) return flash("That template could not be laid out.");
+      change(out.doc);
+      setSelection([out.id]);
+      pendingFocus.current = [out.id];
+      setTab("lumeo");
+      flash(h ? "Read from your post (an estimate): fix the slots, then save it as your template on the Lumeo tab." : `Opened ${t.name}: edit it like any frame.`);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
