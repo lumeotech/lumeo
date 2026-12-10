@@ -19,7 +19,7 @@ export default function UseCasesPage() {
       <main className="mx-auto max-w-6xl px-4 pt-14 sm:px-6">
         <p className="flex items-center gap-2 font-mono text-xs tracking-wider text-muted-foreground uppercase"><LuUsers aria-hidden="true" className="size-3.5 text-orange-300" />Use cases</p>
         <h1 className="mt-4 max-w-3xl font-heading text-4xl leading-[0.95] font-extrabold tracking-[-0.04em] sm:text-6xl">What your project posts, <span className="text-sunset-live">ready in its brand.</span></h1>
-        <p className="mt-5 max-w-2xl text-lg text-muted-foreground">The eight posts crypto projects make most often. Each sample below is real output: one sentence, laid out by the Lumeo engine with its sample kit and passing all six brand checks. Make this opens it in Studio with the same words and format; switch to your own kit and export.</p>
+        <p className="mt-5 max-w-2xl text-lg text-muted-foreground">The posts crypto projects make most often, and the cards they share. Each sample below is real output from the Lumeo engine with its sample kit, passing all six brand checks: one sentence, or a card type built around a figure. Make this opens it in Studio; switch to your own kit and export.</p>
         <UseCaseGrid cases={USE_CASES} className="mt-12" />
         <div className="mt-12 rounded-3xl bg-gradient-to-b from-white/[0.07] to-white/[0.02] p-6 ring-1 ring-white/10 sm:p-8">
           <p className="font-heading text-2xl font-extrabold tracking-tight">Is your news a transaction?</p>

@@ -1,4 +1,5 @@
 import { formatById, type FormatId } from "../formats.ts";
+import { pathSvgUrl } from "../layout.ts";
 import { planLayouts } from "../layout.ts";
 import { parseAnnouncement } from "../parse.ts";
 import { proofLine, proofUrl } from "../proof.ts";
@@ -50,6 +51,9 @@ export function layoutToFrame(d: Doc, kit: Kit, l: Layout, at: { x: number; y: n
       n = makeNode(kit, { type: "qr", data: x.data, w: x.rect.w }, x.rect.x, x.rect.y, frame.id);
     } else if (x.type === "image") {
       n = { ...makeNode(kit, { type: "image", src: x.src, w: x.rect.w, h: x.rect.h }, x.rect.x, x.rect.y, frame.id), radius: x.radius, opacity: x.opacity } as Node;
+    } else if (x.type === "path" && !x.hidden && !x.decor) {
+      // Card graphics (charts, rules, badges) arrive as placed pictures in their kit colors: move, resize or delete them.
+      n = { ...makeNode(kit, { type: "image", src: pathSvgUrl(x), w: x.rect.w, h: x.rect.h }, x.rect.x, x.rect.y, frame.id), radius: 0, opacity: 1, name: x.name } as Node;
     } else if (x.type === "text" && !x.hidden) {
       const b = x.block;
       const text = b.lines.map((ln) => ln.text).join(" ");
@@ -62,6 +66,7 @@ export function layoutToFrame(d: Doc, kit: Kit, l: Layout, at: { x: number; y: n
         // A template's label is one short line that never wraps, so it keeps its own width.
         w: b.role === "label" ? b.box.w : b.anchor === "middle" ? Math.max(b.box.w, Math.min(b.box.w + b.size * 0.3, 2 * Math.min(b.lines[0].x - l.safe.x, l.safe.x + l.safe.w - b.lines[0].x))) : Math.max(b.box.w, Math.min(b.box.w + b.size * 0.3, l.safe.x + l.safe.w - b.box.x)),
         name: b.role === "headline" ? (source ? "Chain figure" : "Headline") : b.role === "proof" ? "Proof line" : b.role === "label" ? "Label" : "Supporting line",
+        ...(b.signal ? { signal: b.signal } : {}),
       };
       if (b.anchor === "middle") t.x = b.lines[0].x - t.w / 2;
       n = t;

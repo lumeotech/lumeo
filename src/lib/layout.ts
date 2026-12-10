@@ -22,6 +22,8 @@ export type TextBlock = {
    * own type (the badge's kicker, the quote mark, the big number), placed by the engine and locked in the editor.
    */
   role: "headline" | "support" | "proof" | "label";
+  /** Cards: a gain or loss figure in signal green or red (tuned per kit to pass contrast); Design keeps it. */
+  signal?: "gain" | "loss";
   font: FontKey;
   weight: number;
   size: number;
@@ -40,7 +42,15 @@ export type Layer =
   | { type: "logo"; rect: Rect }
   | QrLayer
   | ImageLayer
+  | PathLayer
   | { type: "text"; block: TextBlock; hidden?: boolean };
+/**
+ * A vector graphic in kit colors (cards, update 31): a chart line, bars, a panel's edge, a badge shape. `d` is an SVG
+ * path in layout pixels; `rect` bounds it (for checks, motion and the editor, where it becomes a placed graphic).
+ */
+export type PathLayer = { type: "path"; rect: Rect; d: string; fill: string | null; fillOpacity: number; stroke: string | null; strokeWidth: number; opacity: number; name: string; hidden?: boolean;
+  /** A hairline that only frames other layers (a panel's edge): Design leaves it out, so it never counts as a picture under text. */
+  decor?: boolean };
 /** A placed picture (the design editor's image layers), drawn to cover its rect like CSS object-fit: cover. */
 export type ImageLayer = { type: "image"; rect: Rect; src: string; radius: number; opacity: number };
 /**
@@ -50,12 +60,14 @@ export type ImageLayer = { type: "image"; rect: Rect; src: string; radius: numbe
  */
 export type QrLayer = { type: "qr"; rect: Rect; data: string; dark: string; light: string; hidden?: boolean };
 export type Check = { name: string; pass: boolean; detail: string; onFail: "discard" | "re-plan" | "scrim" };
-export type Variant = "stack" | "center" | "panel" | "card" | "badge" | "quote" | "stat" | "mark";
+/** Studio layouts (stack to stat), the logo mark, and the card types (card, poster, story). */
+export type Variant = "stack" | "center" | "panel" | "float" | "badge" | "quote" | "stat" | "mark" | "card" | "poster" | "story";
 /** The layouts a text format gets, in the order the engine plans them. */
-export const TEXT_VARIANTS = ["stack", "center", "panel", "card", "badge", "quote", "stat"] as const;
+export const TEXT_VARIANTS = ["stack", "center", "panel", "float", "badge", "quote", "stat"] as const;
 export type TextVariant = (typeof TEXT_VARIANTS)[number];
 export const VARIANT_LABEL: Record<Variant, string> = {
-  stack: "Stack", center: "Center", panel: "Panel", card: "Card", badge: "Badge", quote: "Quote", stat: "Big number", mark: "Mark",
+  stack: "Stack", center: "Center", panel: "Panel", float: "Floating card", badge: "Badge", quote: "Quote", stat: "Big number", mark: "Mark",
+  card: "Card", poster: "Poster", story: "Story",
 };
 export type Layout = {
   id: string;
@@ -347,8 +359,8 @@ function planVariant(variant: TextVariant, kit: Kit, f: Format, p: Parsed, seed:
       logo = logoRect(kit, f, safe, "start");
       const top = logo.y + logo.h + kit.rules.logoClearSpace * logo.h * 2;
       area = { x: safe.x, y: top + safe.h * shrink, w: safe.w * (wide ? (variant === "stat" ? 0.58 : 0.62) : 1), h: safe.y + safe.h - top - safe.h * shrink };
-    } else if (variant === "card") {
-      // card: an opaque rounded card in the kit ground, floating on the scene; logo and text sit inside it.
+    } else if (variant === "float") {
+      // float: an opaque rounded card in the kit ground, floating on the scene; logo and text sit inside it.
       card = wide ? { x: safe.x, y: safe.y, w: safe.w * 0.62, h: safe.h }
         : { x: safe.x, y: safe.y + safe.h * (H > W ? 0.4 : 0.3), w: safe.w, h: safe.h * (H > W ? 0.6 : 0.7) };
       const pad = Math.min(card.w, card.h) * (wide ? 0.1 : 0.08);
@@ -513,7 +525,7 @@ function planVariant(variant: TextVariant, kit: Kit, f: Format, p: Parsed, seed:
     }
     const lc = labelContrast as { ratio: number; how: string } | null;
     if (lc && lc.ratio < contrastInfo.ratio) contrastInfo = lc;
-    if (accent && (variant === "stack" || variant === "panel" || variant === "card")) {
+    if (accent && (variant === "stack" || variant === "panel" || variant === "float")) {
       const hb = text.blocks[0].box;
       out.push({ type: "fill", shape: "rect", rect: { x: hb.x, y: hb.y - H * 0.035, w: Math.min(hb.w, W * 0.05), h: Math.max(4, H * 0.008) }, color: accent, opacity: 1, radius: 2 });
     }
@@ -587,15 +599,39 @@ export function planLayouts(kit: Kit, f: Format, p: Parsed | null, seed: number,
   }).filter((l): l is Layout => l !== null);
 }
 
+/** A path moved by (dx, dy): absolute commands are shifted, relative ones (lowercase) stay as they are. */
+export function translatePath(d: string, dx: number, dy: number): string {
+  if (!dx && !dy) return d;
+  const r = (v: number) => String(Math.round(v * 10) / 10);
+  return d.replace(/([MLHVQTCSAZmlhvqtcsaz])([^MLHVQTCSAZmlhvqtcsaz]*)/g, (_, cmd: string, args: string) => {
+    if (cmd !== cmd.toUpperCase() || cmd === "Z") return cmd + args;
+    const n = (args.match(/-?\d*\.?\d+(?:e-?\d+)?/gi) ?? []).map(Number);
+    const out = n.map((v, i) => {
+      if (cmd === "H") return r(v + dx);
+      if (cmd === "V") return r(v + dy);
+      if (cmd === "A") return i % 7 === 5 ? r(v + dx) : i % 7 === 6 ? r(v + dy) : String(v);
+      return r(v + (i % 2 ? dy : dx));
+    });
+    return cmd + out.join(" ");
+  });
+}
+
+/** A path layer as a standalone SVG picture of its rect (Design places card graphics as pictures). */
+export function pathSvgUrl(x: PathLayer): string {
+  const esc = (s: string) => s.replace(/[<>&"]/g, "");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${x.rect.w}" height="${x.rect.h}" viewBox="${x.rect.x} ${x.rect.y} ${x.rect.w} ${x.rect.h}"><path d="${esc(x.d)}" fill="${x.fill ?? "none"}" fill-opacity="${x.fillOpacity}" stroke="${x.stroke ?? "none"}" stroke-width="${x.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" opacity="${x.opacity}"/></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
 /** The proof QR layer of a layout, if it has one. */
 export const qrLayerOf = (l: Layout) => l.layers.find((x): x is QrLayer => x.type === "qr") ?? null;
 
 // ---- mock background -------------------------------------------------------------------------------------------
 
-export const BG_STYLES = ["glow", "mesh", "horizon", "orbit", "calm", "grid", "dots", "spotlight", "bands", "split"] as const;
+export const BG_STYLES = ["glow", "mesh", "horizon", "orbit", "calm", "aurora", "grid", "halftone", "spotlight", "bands", "split"] as const;
 export type BgStyle = (typeof BG_STYLES)[number];
 export const BG_LABEL: Record<BgStyle, string> = {
-  glow: "Glow", mesh: "Mesh", horizon: "Horizon", orbit: "Orbit", calm: "Calm", grid: "Grid", dots: "Dots", spotlight: "Spotlight", bands: "Bands", split: "Split",
+  glow: "Glow", mesh: "Mesh", horizon: "Horizon", orbit: "Orbit", calm: "Calm", aurora: "Aurora", grid: "Grid", halftone: "Halftone", spotlight: "Spotlight", bands: "Bands", split: "Split",
 };
 
 /**
@@ -606,8 +642,9 @@ export const BG_LABEL: Record<BgStyle, string> = {
  * - horizon: a band of light rising from the bottom edge with a low sun.
  * - orbit: thin concentric rings around an off-centre point.
  * - calm: the ground with one faint glow, for text-first posts.
- * - grid: a fine blueprint grid under one glow, for product and docs posts.
- * - dots: a field of dots in one corner, fading out, with a glow behind it.
+ * - aurora: wide soft bands of the accent and second color across the upper half (update 33).
+ * - grid: a floor grid in perspective running to a glowing horizon.
+ * - halftone: a dot screen that grows from one corner, over a soft glow.
  * - spotlight: a tall beam of light from the top edge.
  * - bands: stacked bands of light rising from the bottom, a little retro.
  * - split: two tones with a hard edge, one side washed in the accent.
@@ -645,27 +682,42 @@ export function mockBackground(palette: string[], W: number, H: number, seed: nu
     return [base, radial(cx, cy, big * 0.9, accent, 0.35), ...rings, { type: "fill", shape: "circle", rect: glow(cx, cy, r0 * 0.9), color: accent, opacity: 0.85, radius: 0 }];
   }
   if (style === "calm") return [base, radial(W * (0.8 + rnd() * 0.2), H * (rnd() * 0.3), big * 1.2, accent, 0.22)];
+  const f1 = (v: number) => Math.round(v * 10) / 10;
+  const path = (name: string, d: string, o: Partial<PathLayer>): Layer => ({ type: "path", name, d, rect: { x: 0, y: 0, w: W, h: H }, fill: null, fillOpacity: 1, stroke: null, strokeWidth: 0, opacity: 1, ...o });
+  if (style === "aurora") {
+    const band = (cy: number, w: number, h: number, cx: number, color: string, a: number): Layer => ({ type: "gradient", rect: { x: cx - w / 2, y: cy - h / 2, w, h }, color, dir: "r", stops: [[0, a], [0.45, a * 0.45], [0.8, a * 0.08], [1, 0]] });
+    return [base,
+      band(H * (0.18 + rnd() * 0.1), W * 1.5, H * 0.42, W * (0.3 + rnd() * 0.2), accent, 0.62),
+      band(H * (0.38 + rnd() * 0.1), W * 1.3, H * 0.34, W * (0.6 + rnd() * 0.2), second, 0.5),
+      band(H * (0.1 + rnd() * 0.08), W * 0.9, H * 0.24, W * (0.75 + rnd() * 0.2), accent, 0.38),
+      { type: "gradient", rect: { x: 0, y: H * 0.55, w: W, h: H * 0.45 }, color: ground, dir: "y", stops: [[0, 0], [1, 0.7]] },
+    ];
+  }
+  if (style === "grid") {
+    const hy = H * (0.36 + rnd() * 0.1), vx = W * (0.4 + rnd() * 0.2), sw = Math.max(1.5, Math.min(W, H) / 380);
+    let d = "";
+    for (let i = -14; i <= 14; i++) { const bx = vx + i * W * 0.11; d += `M${f1(vx)} ${f1(hy)}L${f1(vx + (bx - vx) * 3)} ${f1(H + (H - hy) * 2)}`; }
+    for (let k = 1; k <= 14; k++) { const t = (k / 14) ** 2.2, yy = hy + (H - hy) * t; d += `M0 ${f1(yy)}H${W}`; }
+    return [base,
+      radial(vx, hy, big * 1.1, accent, 0.55),
+      path("Grid", d, { stroke: accent, strokeWidth: sw, opacity: 0.5 }),
+      { type: "gradient", rect: { x: 0, y: hy - H * 0.08, w: W, h: H * 0.24 }, color: ground, dir: "y", stops: [[0, 0], [0.33, 0.85], [1, 0]] },
+      radial(W - vx, hy * 0.4, big * 0.8, second, 0.3),
+    ];
+  }
+  if (style === "halftone") {
+    const step = big / 46, cx = rnd() < 0.5 ? W : 0, cy = rnd() < 0.5 ? 0 : H, far = Math.hypot(W, H) * 0.75;
+    let d = "";
+    for (let y = step / 2; y < H; y += step) for (let x = step / 2; x < W; x += step) {
+      const k = 1 - Math.hypot(x - cx, y - cy) / far;
+      if (k <= 0.04) continue;
+      const r = step * 0.46 * k ** 1.3;
+      d += `M${f1(x - r)} ${f1(y)}a${f1(r)} ${f1(r)} 0 1 0 ${f1(2 * r)} 0a${f1(r)} ${f1(r)} 0 1 0 ${f1(-2 * r)} 0Z`;
+    }
+    return [base, radial(cx, cy, big * 1.3, second, 0.4), path("Halftone", d, { fill: accent, opacity: 0.42 })];
+  }
   const small = Math.min(W, H);
   const line = (r: Rect, color: string, opacity: number): Layer => ({ type: "fill", shape: "rect", rect: r, color, opacity, radius: 0 });
-  if (style === "grid") {
-    const step = small / (7 + Math.floor(rnd() * 3)), t = Math.max(1, small * 0.002);
-    const ox = rnd() * step, oy = rnd() * step;
-    const out: Layer[] = [base, radial(W * (0.7 + rnd() * 0.25), H * (0.2 + rnd() * 0.3), big * 1.1, accent, 0.4)];
-    for (let x = ox; x < W; x += step) out.push(line({ x: x - t / 2, y: 0, w: t, h: H }, second, 0.16));
-    for (let y = oy; y < H; y += step) out.push(line({ x: 0, y: y - t / 2, w: W, h: t }, second, 0.16));
-    out.push({ type: "gradient", rect: { x: 0, y: 0, w: W, h: H }, color: ground, dir: "r", stops: [[0, 0], [0.6, 0.2], [1, 0.75]] });
-    return out;
-  }
-  if (style === "dots") {
-    const step = small / 14, d = step * 0.16;
-    const cx = W * (0.75 + rnd() * 0.15), cy = H * (0.15 + rnd() * 0.2), reach = small * 0.75;
-    const out: Layer[] = [base, radial(cx, cy, big * 1.0, accent, 0.35)];
-    for (let y = step / 2; y < H; y += step) for (let x = step / 2; x < W; x += step) {
-      const k = 1 - Math.hypot(x - cx, y - cy) / reach;
-      if (k > 0.05) out.push({ type: "fill", shape: "circle", rect: glow(x, y, d * (0.6 + k * 0.8)), color: k > 0.5 ? accent : second, opacity: Math.round(k * 55) / 100, radius: 0 });
-    }
-    return out;
-  }
   if (style === "spotlight") {
     const cx = W * (0.55 + rnd() * 0.3);
     return [base,

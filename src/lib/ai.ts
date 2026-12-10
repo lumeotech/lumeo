@@ -119,7 +119,7 @@ Rules:
 - Keep every number, version, date, amount and ticker exactly as the person wrote it. Never invent a number.
 - The headline must fit the character limit given. The supporting line is optional and short.
 - Directions must differ in angle (for example: the news itself, the benefit, the invitation), not just in wording.
-- variant: "stack" for punchy news, "center" for calm or premium moments, "panel" when the text needs to stand apart from a busy scene, "card" for events and recaps, "badge" for releases and short news with a label, "quote" for a line someone said, "stat" only when the sentence has a number worth showing very large.
+- variant: "stack" for punchy news, "center" for calm or premium moments, "panel" when the text needs to stand apart from a busy scene, "float" for events and recaps, "badge" for releases and short news with a label, "quote" for a line someone said, "stat" only when the sentence has a number worth showing very large.
 - mood describes only the abstract background (light, color temperature, depth). No objects, no people, no text.`;
 
 export async function brief(idea: string, format: { name: string; maxChars: number }, brand?: string): Promise<Brief> {

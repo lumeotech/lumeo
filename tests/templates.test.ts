@@ -20,7 +20,7 @@ const asKit = (s: (typeof STARTER_KITS)[number]): Kit => ({
 });
 const KITS: Kit[] = [SAMPLE_KIT, ...STARTER_KITS.map(asKit)];
 const TEXT_FORMATS = FORMATS.filter((f) => f.text);
-const NEW = ["card", "badge", "quote", "stat"] as const;
+const NEW = ["float", "badge", "quote", "stat"] as const;
 const SIX = ["Logo integrity", "Clear space", "Color accuracy", "Text contrast", "Safe area", "Text limits"];
 const LINES = [
   "Version 2.0 is live: exports are 40% faster", "Community call: this Friday at 17:00 UTC", "The docs are live", "Weekend update: v2 is live",
@@ -28,7 +28,7 @@ const LINES = [
 ];
 const why = (l: Layout) => l.checks.filter((c) => !c.pass).map((c) => c.detail).join("; ");
 
-test("the new layouts (card, badge, quote, big number) pass all six checks for every kit, format and sentence", () => {
+test("the new layouts (floating card, badge, quote, big number) pass all six checks for every kit, format and sentence", () => {
   for (const kit of KITS) for (const f of TEXT_FORMATS) for (const line of LINES) {
     const ls = planLayouts(kit, f, parseAnnouncement(line), 3);
     for (const v of NEW) {
@@ -71,7 +71,7 @@ test("templates are short, unique and plain", () => {
     assert.ok(BG_STYLES.includes(t.style) && TEXT_VARIANTS.includes(t.variant), t.id);
     assert.doesNotMatch(`${t.name} ${t.note} ${t.sentence}`, /\p{Extended_Pictographic}|burn|holder|idlex|token/iu, t.id);
   }
-  assert.deepEqual(Object.keys(VARIANT_LABEL).sort(), [...TEXT_VARIANTS, "mark"].sort());
+  for (const v of [...TEXT_VARIANTS, "mark"] as const) assert.ok(VARIANT_LABEL[v], v);
   assert.deepEqual(Object.keys(BG_LABEL).sort(), [...BG_STYLES].sort());
 });
 
@@ -127,9 +127,13 @@ test("every background is built from the kit palette only, the same for the same
   for (const style of BG_STYLES) for (const f of TEXT_FORMATS) {
     const a = mockBackground(pal, f.width, f.height, 5, style);
     assert.deepEqual(a, mockBackground(pal, f.width, f.height, 5, style), style);
-    assert.ok(a.length >= 2 && a.length < 400, `${style} ${f.id}: ${a.length} layers`);
+    assert.ok(a.length >= 2 && a.length < 100, `${style} ${f.id}: ${a.length} layers`);
     for (const x of a) {
-      assert.ok(x.type === "fill" || x.type === "gradient", style);
+      assert.ok(x.type === "fill" || x.type === "gradient" || x.type === "path", style);
+      if (x.type === "path") {
+        for (const c of [x.fill, x.stroke]) if (c) assert.ok(pal.includes(c.toUpperCase()), `${style}: ${c} is a kit color`);
+        continue;
+      }
       if (x.type !== "fill" && x.type !== "gradient") continue;
       assert.ok(pal.includes(x.color.toUpperCase()), `${style}: ${x.color} is a kit color`);
       assert.ok([x.rect.x, x.rect.y, x.rect.w, x.rect.h].every(Number.isFinite) && x.rect.w > 0 && x.rect.h > 0, style);

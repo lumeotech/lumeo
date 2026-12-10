@@ -13,7 +13,7 @@ const CONCURRENCY = 6;
 const BEHIND = 30;
 
 let id = 0;
-async function call<T>(method: string, params: unknown[], signal?: AbortSignal, prefer = 0): Promise<T> {
+export async function call<T>(method: string, params: unknown[], signal?: AbortSignal, prefer = 0): Promise<T> {
   let last: unknown = null;
   for (let i = 0; i < RPCS.length; i++) {
     const url = RPCS[(prefer + i) % RPCS.length];
@@ -67,6 +67,12 @@ export async function latestSpec(token: string, blocks: number, metric: ChartMet
 
 /** Every Transfer log of the token in the spec's blocks, then the chart. `onProgress` gets 0–1. */
 export async function readChart(spec: ChartSpec, opts: { onProgress?: (p: number) => void; signal?: AbortSignal } = {}): Promise<ChartData> {
+  const r = await readTransfers(spec, opts);
+  return { spec, token: r.token, time: r.time, ...bucketize(spec, r.logs) };
+}
+
+/** Every Transfer log of the token in the spec's blocks, with the token and the blocks' times (cards, update 32). */
+export async function readTransfers(spec: ChartSpec, opts: { onProgress?: (p: number) => void; signal?: AbortSignal } = {}): Promise<{ token: TokenMeta; time: { from: number; to: number }; logs: TransferLog[] }> {
   if (!validSpec(spec)) throw new Error("That chart link is not valid.");
   const [token, tFrom, tTo] = await Promise.all([tokenMeta(spec.token, opts.signal), blockTime(spec.from, opts.signal), blockTime(spec.to, opts.signal)]);
   const ranges = steps(spec);
@@ -89,5 +95,15 @@ export async function readChart(spec: ChartSpec, opts: { onProgress?: (p: number
     }
   };
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, ranges.length) }, () => worker()));
-  return { spec, token, time: { from: tFrom, to: tTo }, ...bucketize(spec, logs) };
+  return { token, time: { from: tFrom, to: tTo }, logs };
+}
+
+/** Which of these addresses hold code (pools, routers, other contracts) at the given block. */
+export async function contractsAmong(addresses: string[], block: number, signal?: AbortSignal): Promise<Set<string>> {
+  const out = new Set<string>();
+  await Promise.all(addresses.map(async (a) => {
+    const code = await call<string>("eth_getCode", [a, hex(block)], signal);
+    if (code && code !== "0x") out.add(a.toLowerCase());
+  }));
+  return out;
 }

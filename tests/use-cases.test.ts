@@ -5,15 +5,30 @@ import { SAMPLE_KIT } from "../src/lib/kit.ts";
 import { planLayouts } from "../src/lib/layout.ts";
 import { parseAnnouncement } from "../src/lib/parse.ts";
 import { readStudioPrefill, studioLink, USE_CASES } from "../src/lib/use-cases.ts";
+import { planCard } from "../src/lib/cards.ts";
+import { cardExample } from "../src/lib/card-examples.ts";
+
+const SENTENCES = USE_CASES.filter((c) => !c.card);
 
 test("use cases: the eight common crypto posts, each with a layout that passes every check in its format", () => {
-  assert.equal(USE_CASES.length, 8);
-  assert.equal(new Set(USE_CASES.map((c) => c.slug)).size, 8);
-  for (const c of USE_CASES) {
+  assert.equal(SENTENCES.length, 8);
+  assert.equal(new Set(USE_CASES.map((c) => c.slug)).size, USE_CASES.length);
+  for (const c of SENTENCES) {
     const f = formatById(c.format);
     assert.ok(f, c.format);
     const ls = planLayouts(SAMPLE_KIT, f!, parseAnnouncement(c.line), c.seed);
     assert.ok(ls.some((l) => l.pass), `${c.slug}: no passing layout in ${c.format}`);
+  }
+});
+
+test("use cases: every card type example plans a passing card, and Make this opens that card in Studio", () => {
+  const cards = USE_CASES.filter((c) => c.card);
+  assert.deepEqual(cards.map((c) => c.card).sort(), ["countdown", "leaderboard", "milestone", "partnership", "pnl", "recap", "stats"]);
+  for (const c of cards) {
+    assert.equal(studioLink(c), `/studio?card=${c.card}`);
+    const spec = cardExample(c.card!);
+    assert.ok(spec, c.slug);
+    assert.ok(planCard(SAMPLE_KIT, formatById(c.format)!, spec!, c.seed).some((l) => l.pass), c.slug);
   }
 });
 
@@ -23,7 +38,7 @@ test("use cases: example projects only, no ticker, prices, tokenomics or burn", 
 });
 
 test("Make this: the Studio link carries the words and format, and Studio reads them back", () => {
-  for (const c of USE_CASES) {
+  for (const c of SENTENCES) {
     const link = studioLink(c);
     assert.ok(link.startsWith("/studio?"));
     assert.deepEqual(readStudioPrefill(link.slice("/studio".length)), { text: c.line, formatId: c.format });

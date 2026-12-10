@@ -57,6 +57,9 @@ export default function LayoutSvg({ layout: l, logoSrc, bg, showGuides = false, 
             </g>
           );
         }
+        if (layer.type === "path") {
+          return <path key={i} d={layer.d} fill={layer.fill ?? "none"} fillOpacity={layer.fillOpacity} stroke={layer.stroke ?? "none"} strokeWidth={layer.strokeWidth} strokeLinecap="round" strokeLinejoin="round" opacity={layer.opacity} />;
+        }
         if (layer.type === "logo") {
           const r = layer.rect;
           return <image key={i} href={logoSrc} x={r.x} y={r.y} width={r.w} height={r.h} preserveAspectRatio="xMidYMid meet" />;

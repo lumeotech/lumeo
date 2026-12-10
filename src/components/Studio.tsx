@@ -45,6 +45,9 @@ import ReceiptCard from "./ReceiptCard";
 import AgentPanel from "./AgentPanel";
 import { MOTION_LABEL, MOTION_PRESETS, VIDEO_SECONDS, type MotionPreset, type VideoSeconds } from "@/lib/motion";
 import Workspace from "./Workspace";
+import CardStudio from "./cards/CardStudio";
+import { READY_CARDS } from "./cards/CardForm";
+import { CARD_LABEL, CARD_TYPES, type CardType } from "@/lib/cards";
 
 /**
  * Lumeo Studio (preview). Everything runs in the browser: brand kits, layout plans, brand checks and export.
@@ -221,6 +224,13 @@ export default function Studio() {
   const [directions, setDirections] = useState<Direction[]>([]);
   const [aiError, setAiError] = useState<string | null>(null);
   const [wantVariant, setWantVariant] = useState<string | null>(null);
+  /** Card type (update 31): Announcement is the sentence flow below; the others open the card studio. */
+  const [cardType, setCardType] = useState<CardType>("announcement");
+  const [cardTyped, setCardTyped] = useState(false);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("card");
+    if (q && (CARD_TYPES as readonly string[]).includes(q) && READY_CARDS.includes(q as CardType)) { setCardType(q as CardType); setCardTyped(true); }
+  }, []);
   const [logoColors, setLogoColors] = useState<string[] | null>(null);
   const pollRef = useRef<number | null>(null);
   const jobIdRef = useRef<string | null>(null);
@@ -624,6 +634,15 @@ export default function Studio() {
         <div className="absolute inset-x-0 bottom-0 h-0.5 bg-white/[0.04]"><div className="h-full bg-[linear-gradient(90deg,#ffb627,#ff6b35,#e0348c,#7b3fe4)] transition-all duration-700" style={{ width: `${(reached / steps.length) * 100}%` }} /></div>
       </div>
 
+      <div className="flex items-center gap-2 overflow-x-auto border-b border-white/10 px-4 py-2.5 sm:px-5" role="radiogroup" aria-label="Card type">
+        <span className="shrink-0 font-mono text-[10px] tracking-wider text-muted-foreground uppercase">Card type</span>
+        {READY_CARDS.map((t) => (
+          <button key={t} type="button" role="radio" aria-checked={cardType === t} onClick={() => { setCardType(t); setCardTyped(false); }}
+            className={cn("shrink-0 rounded-full px-3 py-1 text-xs ring-1 transition", cardType === t ? "bg-white text-black ring-white" : "text-muted-foreground ring-white/10 hover:bg-white/[0.06] hover:text-foreground")}>
+            {CARD_LABEL[t]}
+          </button>
+        ))}
+      </div>
       <div className="grid lg:grid-cols-[300px_minmax(0,1fr)_320px]">
         {/* 1. brand kit */}
         <aside className="space-y-6 border-b border-white/10 bg-white/[0.02] p-5 lg:border-r lg:border-b-0">
@@ -738,8 +757,9 @@ export default function Studio() {
           <Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" onClick={resetKit}><LuRotateCcw className="size-3.5" />Reset this kit to the sample</Button>
         </aside>
 
+        {cardType !== "announcement" && <CardStudio key={cardType} type={cardType} kit={kit} stored={k} bg={bg} startTyped={cardTyped} className="lg:col-span-2" />}
         {/* canvas */}
-        <div id="studio-canvas" className="flex min-h-[600px] min-w-0 scroll-mt-20 flex-col bg-dots">
+        <div id="studio-canvas" hidden={cardType !== "announcement"} className="flex min-h-[600px] min-w-0 scroll-mt-20 flex-col bg-dots">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-white/10 px-4 py-3 sm:px-5">
             <div className="flex rounded-full bg-black/30 p-1 ring-1 ring-white/10" role="tablist" aria-label="View">
               {([["one", "This format", LuSquare], ["all", "All formats", LuGrid2X2], ["batch", "Batch", LuRows3]] as const).map(([v, label, Icon]) => (
@@ -831,7 +851,7 @@ export default function Studio() {
         </div>
 
         {/* 2. format, 3. sentence, export */}
-        <aside className="space-y-6 border-t border-white/10 bg-white/[0.02] p-5 lg:border-t-0 lg:border-l">
+        <aside hidden={cardType !== "announcement"} className="space-y-6 border-t border-white/10 bg-white/[0.02] p-5 lg:border-t-0 lg:border-l">
           <Step n={2} title="Format" aside={<span className="font-mono text-[10px] text-muted-foreground">{format.width} × {format.height}</span>}>
             <div className="grid grid-cols-2 gap-1.5">
               {FORMATS.map((f) => <FormatTile key={f.id} f={f} active={f.id === formatId} onClick={() => { setDoc({ formatId: f.id }); setSelected(0); if (view === "all") setView("one"); }} />)}

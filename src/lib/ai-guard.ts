@@ -8,14 +8,14 @@ import { FIGURE } from "./parse.ts";
  * operation outside its bounds is rejected before it touches the canvas.
  */
 
-export const VARIANTS = ["stack", "center", "panel", "card", "badge", "quote", "stat"] as const;
+export const VARIANTS = ["stack", "center", "panel", "float", "badge", "quote", "stat"] as const;
 
 export const BriefSchema = z.object({
   directions: z.array(z.object({
     name: z.string().describe("Two or three words naming the creative direction"),
     headline: z.string().describe("The headline, in the brand's voice"),
     support: z.string().nullable().describe("An optional short supporting line, or null"),
-    variant: z.enum(VARIANTS).describe("stack: logo top, text bottom left. center: centred and calm. panel: text on a solid panel beside the scene. card: text on a rounded card floating on the scene. badge: a small label above the headline. quote: a large quote mark above the words. stat: one number from the sentence, very large"),
+    variant: z.enum(VARIANTS).describe("stack: logo top, text bottom left. center: centred and calm. panel: text on a solid panel beside the scene. float: text on a rounded card floating on the scene. badge: a small label above the headline. quote: a large quote mark above the words. stat: one number from the sentence, very large"),
     mood: z.string().describe("A few words for the background mood, e.g. 'calm dusk glow'"),
     why: z.string().describe("One sentence on why this direction fits the announcement"),
   })),

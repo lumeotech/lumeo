@@ -1,0 +1,75 @@
+import type { CardSpec } from "./cards.ts";
+import { heldText, NOT_ADVICE, NOT_CHECKED, pctText, pnlProofLine, pnlUrl, priceText, shortAddr, signedUnits, type Asset, type Pnl } from "./pnl.ts";
+
+/**
+ * What a PnL card says (update 31), from the chain or typed by its maker. Pure: the card is planned from these words
+ * by the card engine, and the same words go on the proof page.
+ */
+
+export type PnlWords = {
+  token: string; quote: string;
+  pct: string; pnl: string; usd: string | null;
+  entry: string; exit: string; held: string;
+  wallet: string | null; date: string; series: number[]; gain: boolean;
+  /** Set when every figure came from the chain: the trades' proof link. */
+  proof: { url: string; line: string } | null;
+};
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const dayText = (unix: number) => { const d = new Date(unix * 1000); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+export const usdText = (e6: bigint) => { const s = signedUnits(e6, 6, 2); return s.replace(/^([+-]?)/, "$1$"); };
+
+/** Words for a verified card from the chain's numbers. `showWallet` false leaves the wallet off (it is shortened otherwise). */
+export function verifiedWords(r: { pnl: Pnl; token: Asset; quote: Asset; usdE6: bigint | null; series: number[]; hashes: string[] }, showWallet = true): PnlWords {
+  const p = r.pnl, q = r.quote, t = r.token;
+  return {
+    token: t.symbol, quote: q.symbol,
+    pct: pctText(p.bps100), pnl: signedUnits(p.net, q.decimals, q.decimals >= 18 ? 4 : 2), usd: r.usdE6 !== null ? usdText(r.usdE6) : null,
+    entry: priceText(p.cost, q.decimals, p.bought, t.decimals), exit: priceText(p.proceeds, q.decimals, p.sold, t.decimals), held: heldText(p.closed - p.opened),
+    wallet: showWallet ? shortAddr(p.wallet) : null, date: dayText(p.closed), series: r.series, gain: p.net >= 0n,
+    proof: { url: pnlUrl(r.hashes), line: pnlProofLine(r.hashes) },
+  };
+}
+
+export type ManualInput = { token: string; quote: string; entry: string; exit: string; amount: string; held: string; date: string };
+/** The example typed mode starts from (and /use-cases shows): a made-up project, made-up numbers. */
+export const PNL_EXAMPLE: ManualInput = { token: "ORBIT", quote: "ETH", entry: "0.0012", exit: "0.0019", amount: "250000", held: "3d 4h", date: "9 Dec 2026" };
+
+/** Cut toward zero to `places` decimals, with thousands grouped. */
+function cut(v: number, places: number): string {
+  const f = 10 ** places, t = Math.trunc(Math.abs(v) * f) / f;
+  const [w, d = ""] = t.toFixed(places).split(".");
+  const body = `${w.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}${d.replace(/0+$/, "") ? `.${d.replace(/0+$/, "")}` : ""}`;
+  return `${v < 0 ? "-" : v > 0 ? "+" : ""}${body}`;
+}
+const num = (s: string) => Number(s.replace(/[, ]/g, ""));
+
+/** Words for a typed card: the maker's own numbers, marked as not checked, with no QR. Null when a number is not one. */
+export function manualWords(m: ManualInput): PnlWords | { error: string } {
+  const entry = num(m.entry), exit = num(m.exit), amount = num(m.amount);
+  if (!(entry > 0) || !(exit > 0) || !(amount > 0)) return { error: "Entry, exit and amount are positive numbers." };
+  const pnl = (exit - entry) * amount, pct = (exit / entry - 1) * 100;
+  const clean = (s: string, n: number) => s.replace(/[^A-Za-z0-9$]/g, "").slice(0, n);
+  return {
+    token: clean(m.token, 12) || "TOKEN", quote: clean(m.quote, 8) || "ETH",
+    pct: `${cut(pct, 2)}%`, pnl: cut(pnl, Math.abs(pnl) >= 100 ? 2 : 4), usd: null,
+    entry: m.entry.trim(), exit: m.exit.trim(), held: m.held.trim().slice(0, 16), wallet: null, date: m.date.trim().slice(0, 20),
+    // Only the maker's two numbers: a straight line from entry to exit, nothing in between is invented.
+    series: [entry, exit], gain: pnl >= 0, proof: null,
+  };
+}
+
+/** The card: kicker, the signed return, the PnL, the price line, entry/exit/held, wallet and date, proof, disclaimer. */
+export function pnlSpec(w: PnlWords): CardSpec {
+  const signal = w.gain ? "gain" : "loss";
+  return {
+    kicker: `${w.token} · Realized PnL`,
+    hero: w.pct, heroSignal: signal,
+    sub: `${w.pnl} ${w.quote}${w.usd ? ` · ≈ ${w.usd}` : ""}`, subSignal: signal,
+    chart: w.series.length >= 2 ? { kind: "line", series: w.series, signal } : null,
+    tiles: [{ label: "Entry", value: w.entry }, { label: "Exit", value: w.exit }, ...(w.held ? [{ label: "Held", value: w.held }] : [])],
+    footer: [w.wallet, w.date].filter(Boolean).join(" · ") || null,
+    proof: w.proof ? { line: w.proof.line, qr: w.proof.url } : { line: NOT_CHECKED, qr: null },
+    disclaimer: NOT_ADVICE,
+  };
+}

@@ -59,6 +59,7 @@ test("every background style uses only kit colors and starts with the ground", (
     assert.ok(ls.length >= 2, st);
     assert.ok(ls[0].type === "fill" && ls[0].color === pal[0], st);
     for (const x of ls) if (x.type === "fill" || x.type === "gradient") assert.ok(pal.includes(x.color), `${st} ${x.color}`);
+    for (const x of ls) if (x.type === "path") for (const col of [x.fill, x.stroke]) assert.ok(col === null || pal.includes(col), `${st} ${col}`);
     assert.deepEqual(ls, mockBackground(pal, 1600, 900, 3, st));
   }
 });

@@ -51,7 +51,7 @@ test("layouts pass the brand check for the sample kit in every text format", () 
   for (const f of FORMATS.filter((x) => x.text)) {
     const ls = planLayouts(SAMPLE_KIT, f, p, 1);
     // Every layout but the big number always; the big number when the figure can be shown larger than the headline.
-    assert.deepEqual(ls.map((l) => l.variant).filter((v) => v !== "stat"), ["stack", "center", "panel", "card", "badge", "quote"], f.id);
+    assert.deepEqual(ls.map((l) => l.variant).filter((v) => v !== "stat"), ["stack", "center", "panel", "float", "badge", "quote"], f.id);
     for (const l of ls) assert.ok(l.pass, `${f.id} ${l.variant}: ${l.checks.filter((c) => !c.pass).map((c) => c.detail).join("; ")}`);
     // Same input, same layout.
     assert.deepEqual(ls, planLayouts(SAMPLE_KIT, f, p, 1));
