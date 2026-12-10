@@ -38,18 +38,29 @@ export type TextBlock = {
   dir?: "rtl";
   lines: Line[];
   box: Rect;
+  /** Two or more colors swept across the words, left to right (the kit's accent into extra, update 37). */
+  sweep?: string[];
+};
+/**
+ * Effects of a Design layer (update 37): a turn about a pivot, a soft drop shadow and an outline, drawn the same way by
+ * the SVG preview, the SVG export and the PNG canvas. Studio's own plans never set them.
+ */
+export type Fx = {
+  rotate?: { deg: number; cx: number; cy: number };
+  shadow?: { color: string; alpha: number; blur: number; dy: number };
+  stroke?: { color: string; width: number; opacity: number };
 };
 /** A gradient of one color whose opacity changes along x or y; `stops` are [offset 0..1, opacity 0..1]. */
-export type GradientLayer = { type: "gradient"; rect: Rect; color: string; dir: "x" | "y" | "r"; stops: [number, number][] };
+export type GradientLayer = { type: "gradient"; rect: Rect; color: string; dir: "x" | "y" | "r"; stops: [number, number][]; fx?: Fx };
 export type Layer =
   | { type: "background" }
-  | { type: "fill"; shape: "rect" | "circle"; rect: Rect; color: string; opacity: number; radius: number; user?: boolean; hidden?: boolean }
+  | { type: "fill"; shape: "rect" | "circle"; rect: Rect; color: string; opacity: number; radius: number; user?: boolean; hidden?: boolean; fx?: Fx; sweep?: string[] }
   | GradientLayer
   | { type: "logo"; rect: Rect }
   | QrLayer
   | ImageLayer
   | PathLayer
-  | { type: "text"; block: TextBlock; hidden?: boolean };
+  | { type: "text"; block: TextBlock; hidden?: boolean; fx?: Fx };
 /**
  * A vector graphic in kit colors (cards, update 31): a chart line, bars, a panel's edge, a badge shape. `d` is an SVG
  * path in layout pixels; `rect` bounds it (for checks, motion and the editor, where it becomes a placed graphic).
@@ -58,7 +69,7 @@ export type PathLayer = { type: "path"; rect: Rect; d: string; fill: string | nu
   /** A hairline that only frames other layers (a panel's edge): Design leaves it out, so it never counts as a picture under text. */
   decor?: boolean };
 /** A placed picture (the design editor's image layers), drawn to cover its rect like CSS object-fit: cover. */
-export type ImageLayer = { type: "image"; rect: Rect; src: string; radius: number; opacity: number };
+export type ImageLayer = { type: "image"; rect: Rect; src: string; radius: number; opacity: number; fx?: Fx };
 /**
  * The proof QR on visuals made from a transaction: a tile in the kit's own text/ground pair (dark modules on the
  * lighter of the two) whose code opens the proof page. `rect` is the whole tile, quiet zone included; its side is a
@@ -73,7 +84,7 @@ export const TEXT_VARIANTS = ["stack", "center", "panel", "float", "badge", "quo
 export type TextVariant = (typeof TEXT_VARIANTS)[number];
 export const VARIANT_LABEL: Record<Variant, string> = {
   stack: "Stack", center: "Center", panel: "Panel", float: "Floating card", badge: "Badge", quote: "Quote", stat: "Big number", mark: "Mark",
-  card: "Card", poster: "Poster", story: "Story", mine: "My template",
+  card: "Card", poster: "Poster", story: "Story", mine: "Template",
 };
 export type Layout = {
   id: string;
@@ -89,6 +100,23 @@ export type Layout = {
   checks: Check[];
   pass: boolean;
 };
+
+/** A point turned by an effect's rotation (degrees about its pivot). */
+export function turnPoint(x: number, y: number, r: Fx["rotate"]): [number, number] {
+  if (!r || !r.deg) return [x, y];
+  const t = (r.deg * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t), dx = x - r.cx, dy = y - r.cy;
+  return [r.cx + dx * c - dy * s, r.cy + dx * s + dy * c];
+}
+
+/** The axis-aligned box a turned rect covers (the rect itself when nothing turns). */
+export function fxBounds(rect: Rect, fx: Fx | undefined): Rect {
+  const r = fx?.rotate;
+  if (!r || !r.deg) return rect;
+  const pts = [[rect.x, rect.y], [rect.x + rect.w, rect.y], [rect.x, rect.y + rect.h], [rect.x + rect.w, rect.y + rect.h]].map(([x, y]) => turnPoint(x, y, r));
+  const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
 
 // ---- text measuring --------------------------------------------------------------------------------------------
 

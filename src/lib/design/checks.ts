@@ -1,7 +1,7 @@
 import { blend, contrast, hexToRgb, type RGB } from "../color.ts";
 import { formatById } from "../formats.ts";
 import type { Kit } from "../kit.ts";
-import type { Check, Layer, Layout, Rect } from "../layout.ts";
+import { fxBounds, type Check, type Layer, type Layout, type Rect } from "../layout.ts";
 import { flattenFrame, inflate, qrColors } from "./flatten.ts";
 import {
   absRect, ancestors, hasPaint, insideRect, overlaps, rootFrameOf, safeOf, type ChainSource, type Doc, type FrameNode, type Node, type Paint, type TextNode,
@@ -78,6 +78,13 @@ export function worstContrastUnder(l: Layout, index: number, box: Rect, color: s
   return worst;
 }
 
+/** A text's worst contrast: for a color sweep, the worst of every color in it (each part of the words must read). */
+export function textContrast(l: Layout, i: number): number {
+  const x = l.layers[i];
+  if (x.type !== "text") return Infinity;
+  return Math.min(...(x.block.sweep ?? [x.block.color]).map((c) => worstContrastUnder(l, i, x.block.box, c)));
+}
+
 // ---- the six checks --------------------------------------------------------------------------------------------
 
 export function checkFrame(d: Doc, kit: Kit, frameId: string): FrameReport {
@@ -85,7 +92,8 @@ export function checkFrame(d: Doc, kit: Kit, frameId: string): FrameReport {
   const node = (i: number) => (owners[i] ? d.nodes[owners[i]!] : null);
   const idx = (t: Layer["type"]) => l.layers.map((x, i) => (x.type === t ? i : -1)).filter((i) => i >= 0);
   const texts = idx("text"), logos = idx("logo"), qrs = idx("qr"), images = idx("image");
-  const rectOf = (i: number) => { const x = l.layers[i]; return x.type === "text" ? inkBox(x) : (x as Extract<Layer, { rect: Rect }>).rect; };
+  // A turned layer counts with the box it really covers (update 37).
+  const rectOf = (i: number) => { const x = l.layers[i]; return x.type === "text" ? fxBounds(inkBox(x), x.fx) : fxBounds((x as Extract<Layer, { rect: Rect }>).rect, "fx" in x ? x.fx : undefined); };
   const checks: DesignCheck[] = [];
 
   // 1. Logo integrity: the kit file at the kit's own ratio.
@@ -126,7 +134,7 @@ export function checkFrame(d: Doc, kit: Kit, frameId: string): FrameReport {
   for (const i of texts) {
     const x = l.layers[i];
     if (x.type !== "text") continue;
-    const r = worstContrastUnder(l, i, x.block.box, x.block.color);
+    const r = textContrast(l, i);
     if (r < kit.rules.minTextContrast) { lowIds.push(owners[i]!); if (!low || r < low.ratio) low = { id: owners[i]!, ratio: r }; }
   }
   const qc = qrColors(kit);
@@ -149,7 +157,7 @@ export function checkFrame(d: Doc, kit: Kit, frameId: string): FrameReport {
     const t = low ? d.nodes[low.id] as TextNode : null;
     checks.push(fail("Text contrast", low ? `"${(t?.text ?? "").slice(0, 24)}" is ${low.ratio.toFixed(2)}:1 over what is under it (kit minimum ${kit.rules.minTextContrast}:1)` : "the kit's text and ground are too close for the proof QR to scan", lowIds, "scrim"));
   } else if (texts.length) {
-    const min = Math.min(...texts.map((i) => { const x = l.layers[i]; return x.type === "text" ? worstContrastUnder(l, i, x.block.box, x.block.color) : Infinity; }));
+    const min = Math.min(...texts.map((i) => { const x = l.layers[i]; return x.type === "text" ? textContrast(l, i) : Infinity; }));
     checks.push(pass("Text contrast", `lowest ${min.toFixed(2)}:1, measured under every text (kit minimum ${kit.rules.minTextContrast}:1)`, "scrim"));
   } else checks.push(pass("Text contrast", "no text in this frame", "scrim"));
 
@@ -208,8 +216,8 @@ function descendantsOf(d: Doc, id: string): string[] {
 }
 
 function paintsOf(n: Node): Paint[] {
-  if (n.type === "frame") return n.fill ? [n.fill] : [];
-  if (n.type === "rect" || n.type === "ellipse") return [n.fill];
+  if (n.type === "frame") return [...(n.fill ? [n.fill] : []), ...(n.stroke ? [n.stroke.paint] : [])];
+  if (n.type === "rect" || n.type === "ellipse") return n.stroke ? [n.fill, n.stroke.paint] : [n.fill];
   if (n.type === "text") return [n.color];
   return [];
 }
@@ -309,6 +317,12 @@ export function autoFixFrame(d: Doc, kit: Kit, frameId: string): Doc {
         }
         for (const id of c.nodes) {
           if (out.nodes[id]?.type !== "text") continue;
+          // A color sweep that does not read turns into one kit color first.
+          if ((out.nodes[id] as TextNode).sweep) {
+            out = updateNode(out, kit, id, { sweep: false } as Partial<TextNode>);
+            // Its own color alone may read: then it keeps it.
+            if (!checkFrame(out, kit, frameId).checks.find((x) => x.name === "Text contrast")?.nodes?.includes(id)) continue;
+          }
           const best = bestTextPaint(out, kit, frameId, id);
           if (best.ratio >= kit.rules.minTextContrast) out = updateNode(out, kit, id, { color: best.paint } as Partial<TextNode>);
           else out = addScrim(out, kit, frameId, id);

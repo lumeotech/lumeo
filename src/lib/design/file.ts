@@ -2,7 +2,7 @@ import { CHART_URL } from "../chart.ts";
 import { formatById } from "../formats.ts";
 import { BG_STYLES, type BgStyle } from "../layout.ts";
 import { isAddress, isTxHash } from "../agent.ts";
-import { WEIGHTS, type AutoLayout, type ChainSource, type Doc, type Fade, type Node, type Paint } from "./model.ts";
+import { WEIGHTS, type AutoLayout, type ChainSource, type Doc, type Fade, type Stroke, type Node, type Paint } from "./model.ts";
 
 /**
  * Saving and opening designs. A `.lumeo` file is JSON: the document and, optionally, the kit it was made with (the
@@ -33,6 +33,14 @@ function fade(v: unknown): Fade | null {
   return { dir: f.dir, stops };
 }
 
+/** An outline in a kit color, 0 to 40 px wide. */
+function stroke(v: unknown): Stroke | null {
+  const k = v as Stroke;
+  if (!k || typeof k !== "object" || !PAINTS.includes(k.paint)) return null;
+  const width = num(k.width, 0, 40, 0);
+  return width > 0 ? { paint: k.paint, width, opacity: num(k.opacity, 0, 1, 1) } : null;
+}
+
 function autoLayout(v: unknown): AutoLayout | null {
   const a = v as AutoLayout;
   if (!a || (a.dir !== "row" && a.dir !== "column")) return null;
@@ -45,39 +53,43 @@ function source(v: unknown): ChainSource | undefined {
   return { tx: s.tx.toLowerCase(), exact: s.exact, figure: s.figure.slice(0, 40), mustRead: str(s.mustRead, 80, s.figure), block: typeof s.block === "number" ? s.block : null, ...(isAddress(s.token) ? { token: s.token } : {}), kind: s.kind === "proof" ? "proof" : "figure" };
 }
 
-function cleanNode(id: string, v: unknown): Node | null {
+/** One stored node, checked field by field (also how a template's nodes are read back, update 37). */
+export function cleanNode(id: string, v: unknown): Node | null {
   const n = v as Record<string, unknown>;
   if (!n || typeof n !== "object") return null;
   const base = {
     id, name: str(n.name, 80, "Layer"), parent: isId(n.parent) ? n.parent : null,
     x: num(n.x, -1e6, 1e6, 0), y: num(n.y, -1e6, 1e6, 0), w: num(n.w, 1, 20000, 100), h: num(n.h, 1, 20000, 100),
     opacity: num(n.opacity, 0, 1, 1), ...(n.hidden === true ? { hidden: true } : {}), ...(n.locked === true ? { locked: true } : {}),
+    ...(typeof n.rotate === "number" && n.rotate ? { rotate: num(n.rotate, -180, 180, 0) } : {}),
+    ...(typeof n.shadow === "number" && n.shadow > 0 ? { shadow: num(n.shadow, 0, 1, 0) } : {}),
   };
+  const st = stroke(n.stroke), lined = st ? { stroke: st } : {};
   switch (n.type) {
     case "frame":
       return {
         ...base, type: "frame", format: typeof n.format === "string" && formatById(n.format) ? formatById(n.format)!.id : null,
         fill: n.fill === null ? null : paint(n.fill, "ground"), scene: BG_STYLES.includes(n.scene as BgStyle) ? (n.scene as BgStyle) : null,
-        seed: Math.round(num(n.seed, 1, 1e9, 1)), radius: num(n.radius, 0, 5000, 0), layout: autoLayout(n.layout),
+        seed: Math.round(num(n.seed, 1, 1e9, 1)), radius: num(n.radius, 0, 5000, 0), layout: autoLayout(n.layout), ...lined,
         children: Array.isArray(n.children) ? n.children.filter(isId) : [],
         ...(typeof n.day === "string" && isDay(n.day) ? { day: n.day } : {}),
       };
     case "text": {
       const src = source(n.source);
       return {
-        ...base, type: "text", text: str(n.text, 2000, "Text"), font: n.font === "body" ? "body" : "display", size: num(n.size, 4, 1000, 48),
+        ...base, type: "text", text: str(n.text, 2000, "Text"), font: n.font === "body" || n.font === "mono" ? n.font : "display", size: num(n.size, 4, 1000, 48),
         weight: WEIGHTS.includes(n.weight as 400) ? (n.weight as 400) : 700, color: paint(n.color, "text"), align: n.align === "middle" ? "middle" : "start",
         lineHeight: num(n.lineHeight, 0.7, 3, 1.1), letterSpacing: num(n.letterSpacing, -0.2, 1, 0), role: n.role === "body" ? "body" : "headline", ...(n.autoWidth === true ? { autoWidth: true } : {}),
-        ...(src ? { source: src } : {}),
+        ...(src ? { source: src } : {}), ...(n.sweep === true ? { sweep: true } : {}),
       };
     }
     case "rect":
     case "ellipse": {
       const f = fade(n.fade);
-      return { ...base, type: n.type, fill: paint(n.fill, "accent"), radius: num(n.radius, 0, 5000, 0), ...(f ? { fade: f } : {}) };
+      return { ...base, type: n.type, fill: paint(n.fill, "accent"), radius: num(n.radius, 0, 5000, 0), ...(f ? { fade: f } : {}), ...lined, ...(n.sweep === true ? { sweep: true } : {}) };
     }
     case "image":
-      return validImageSrc(n.src) ? { ...base, type: "image", src: n.src, radius: num(n.radius, 0, 5000, 0) } : null;
+      return validImageSrc(n.src) ? { ...base, type: "image", src: n.src, radius: num(n.radius, 0, 5000, 0), ...lined } : null;
     case "logo":
       return { ...base, type: "logo" };
     case "qr":

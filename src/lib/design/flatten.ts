@@ -1,9 +1,9 @@
 import { signalColor } from "../cards.ts";
 import { contrast, hexToRgb, luminance } from "../color.ts";
 import type { Kit } from "../kit.ts";
-import { measure, mockBackground, translatePath, type Layer, type Layout, type Rect } from "../layout.ts";
+import { measure, mockBackground, translatePath, turnPoint, type Fx, type Layer, type Layout, type Rect } from "../layout.ts";
 import { isRtl } from "../scripts.ts";
-import { ASCENT, absRect, fontOf, paintHex, safeOf, textLines, type Doc, type FrameNode, type Node, type TextNode } from "./model.ts";
+import { ASCENT, absRect, fontOf, paintHex, safeOf, sweepPaints, textLines, type Doc, type FrameNode, type Node, type Stroke, type TextNode } from "./model.ts";
 
 /**
  * A top-level frame as a studio Layout: every visible node becomes a layer in paint order, in the frame's own
@@ -37,7 +37,23 @@ export function textBlockOf(kit: Kit, t: TextNode, at: { x: number; y: number })
     font: fontOf(kit, t.font), weight: t.weight, size: t.size, letterSpacing: t.letterSpacing, color: (t.signal && signalColor(kit, t.signal)) || paintHex(kit, t.color), anchor: t.align, ...(t.signal ? { signal: t.signal } : {}),
     lines: lines.map((text, i) => ({ text, x: rtl ? at.x + t.w - measure(text, t.size, font, t.letterSpacing) : x, y: at.y + t.size * ASCENT + i * t.size * t.lineHeight })),
     box: { x: at.x, y: at.y, w: t.w, h: t.h },
+    ...(t.sweep && !t.signal ? { sweep: sweepPaints(kit).map((p) => paintHex(kit, p)) } : {}),
   };
+}
+
+type Turn = Fx["rotate"];
+/** The darker of the kit's text and ground: shadows stay in the kit. */
+export const shadowHex = (kit: Kit) => { const a = paintHex(kit, "text"), b = paintHex(kit, "ground"); return luminance(hexToRgb(a)) <= luminance(hexToRgb(b)) ? a : b; };
+/** A node's own turn combined with the one its frames give it (a frame turns its content about the frame's centre). */
+const turnOf = (n: Node, r: Rect, inherited: Turn): Turn =>
+  n.rotate ? (inherited ? { ...inherited, deg: inherited.deg + n.rotate } : { deg: n.rotate, cx: r.x + r.w / 2, cy: r.y + r.h / 2 }) : inherited;
+function fxOf(kit: Kit, n: Node, r: Rect, turn: Turn, opts: { shadow?: boolean; stroke?: Stroke | null } = {}): Fx | undefined {
+  const fx: Fx = {};
+  if (turn && turn.deg) fx.rotate = turn;
+  const s = opts.shadow ? Math.max(0, Math.min(1, n.shadow ?? 0)) : 0;
+  if (s > 0) { const blur = Math.max(8, Math.min(160, Math.max(r.w, r.h) * 0.1 * s)); fx.shadow = { color: shadowHex(kit), alpha: 0.3 * s, blur, dy: blur * 0.4 }; }
+  if (opts.stroke && opts.stroke.width > 0) fx.stroke = { color: paintHex(kit, opts.stroke.paint), width: opts.stroke.width, opacity: opts.stroke.opacity };
+  return Object.keys(fx).length ? fx : undefined;
 }
 
 export function flattenFrame(d: Doc, kit: Kit, frameId: string, opts: { skip?: Set<string> } = {}): Flat {
@@ -49,33 +65,42 @@ export function flattenFrame(d: Doc, kit: Kit, frameId: string, opts: { skip?: S
   const push = (x: Layer, owner: string | null) => { layers.push(x); owners.push(owner); };
   const qr = qrColors(kit);
 
-  const visit = (id: string) => {
+  const visit = (id: string, inherited: Turn = undefined) => {
     const n: Node = d.nodes[id];
     if (!n || n.hidden || opts.skip?.has(id)) return;
     const a = absRect(d, id);
     const r: Rect = { x: a.x - origin.x, y: a.y - origin.y, w: a.w, h: a.h };
+    const root = id === frameId;
+    const turn = root ? undefined : turnOf(n, r, inherited);
+    const fx = (o?: { shadow?: boolean; stroke?: Stroke | null }) => { const f = fxOf(kit, n, r, turn, o); return f ? { fx: f } : {}; };
+    // The logo and the proof QR move with a turning frame but stay upright: the kit file is never redrawn at an angle.
+    const upright = (): Rect => { const [cx, cy] = turnPoint(r.x + r.w / 2, r.y + r.h / 2, turn); return { ...r, x: cx - r.w / 2, y: cy - r.h / 2 }; };
     switch (n.type) {
       case "frame":
-        if (n.fill) push({ type: "fill", shape: "rect", rect: r, color: paintHex(kit, n.fill), opacity: n.opacity, radius: id === frameId ? 0 : n.radius }, id);
+        if (n.fill) push({ type: "fill", shape: "rect", rect: r, color: paintHex(kit, n.fill), opacity: n.opacity, radius: root ? 0 : n.radius, ...(root ? {} : fx({ shadow: true, stroke: n.stroke })) }, id);
+        else if (!root && (n.shadow || n.stroke)) push({ type: "fill", shape: "rect", rect: r, color: paintHex(kit, "ground"), opacity: 0, radius: n.radius, ...fx({ shadow: false, stroke: n.stroke }) }, id);
         if (n.scene) for (const x of mockBackground(palette, r.w, r.h, n.seed, n.scene)) push(shift(x, r.x, r.y), id);
-        n.children.forEach(visit);
+        n.children.forEach((c) => visit(c, turn));
         return;
       case "rect":
       case "ellipse":
-        if (n.fade) { push({ type: "gradient", rect: r, color: paintHex(kit, n.fill), dir: n.fade.dir, stops: n.fade.stops.map(([o, a]) => [o, a * n.opacity]) }, id); return; }
-        push({ type: "fill", shape: n.type === "ellipse" ? "circle" : "rect", rect: r, color: paintHex(kit, n.fill), opacity: n.opacity, radius: n.type === "rect" ? Math.min(n.radius, r.w / 2, r.h / 2) : 0 }, id);
+        if (n.fade) { push({ type: "gradient", rect: r, color: paintHex(kit, n.fill), dir: n.fade.dir, stops: n.fade.stops.map(([o, a]) => [o, a * n.opacity]), ...fx() }, id); return; }
+        push({
+          type: "fill", shape: n.type === "ellipse" ? "circle" : "rect", rect: r, color: paintHex(kit, n.fill), opacity: n.opacity, radius: n.type === "rect" ? Math.min(n.radius, r.w / 2, r.h / 2) : 0,
+          ...fx({ shadow: true, stroke: n.stroke }), ...(n.sweep ? { sweep: sweepPaints(kit).map((p) => paintHex(kit, p)) } : {}),
+        }, id);
         return;
       case "image":
-        push({ type: "image", rect: r, src: n.src, radius: Math.min(n.radius, r.w / 2, r.h / 2), opacity: n.opacity }, id);
+        push({ type: "image", rect: r, src: n.src, radius: Math.min(n.radius, r.w / 2, r.h / 2), opacity: n.opacity, ...fx({ shadow: true, stroke: n.stroke }) }, id);
         return;
       case "logo":
-        push({ type: "logo", rect: r }, id);
+        push({ type: "logo", rect: upright() }, id);
         return;
       case "qr":
-        push({ type: "qr", rect: r, data: n.data, dark: qr.dark, light: qr.light }, id);
+        push({ type: "qr", rect: upright(), data: n.data, dark: qr.dark, light: qr.light }, id);
         return;
       case "text":
-        push({ type: "text", block: textBlockOf(kit, n, { x: r.x, y: r.y }) }, id);
+        push({ type: "text", block: textBlockOf(kit, n, { x: r.x, y: r.y }), ...fx() }, id);
         return;
     }
   };

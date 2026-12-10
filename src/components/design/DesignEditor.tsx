@@ -7,7 +7,7 @@ import {
 } from "react-icons/lu";
 import { decodeRemake } from "@/lib/audit";
 import { layoutToFrame, nextSpot, planFrame } from "@/lib/design/adapt";
-import { cleanTemplate, exampleSentence, templateToFrame } from "@/lib/my-templates";
+import { cleanTemplate, exampleSentence, fillPhotoSlot, templateToFrame } from "@/lib/my-templates";
 import { loadTemplates, TEMPLATE_HANDOFF } from "../account/local";
 import { autoFixFrame, checkAll, checkFrame } from "@/lib/design/checks";
 import { designFile, parseDesign, validImageSrc } from "@/lib/design/file";
@@ -283,7 +283,7 @@ export default function DesignEditor() {
   useEffect(() => {
     if (!ready || templated.current) return;
     templated.current = true;
-    let h: { template?: unknown; kitId?: string | null } | null = null;
+    let h: { template?: unknown; kitId?: string | null; photo?: unknown } | null = null;
     try {
       const raw = sessionStorage.getItem(TEMPLATE_HANDOFF);
       if (raw) { sessionStorage.removeItem(TEMPLATE_HANDOFF); h = JSON.parse(raw); }
@@ -298,7 +298,8 @@ export default function DesignEditor() {
     void document.fonts.ready.then(() => {
       const out = templateToFrame(doc, k, t, exampleSentence(t), nextSpot(doc), t.name);
       if (!out) return flash("That template could not be laid out.");
-      change(out.doc);
+      const photo = typeof h?.photo === "string" && h.photo.startsWith("data:image/") ? h.photo : null;
+      change(photo ? fillPhotoSlot(out.doc, out.id, photo) : out.doc);
       setSelection([out.id]);
       pendingFocus.current = [out.id];
       setTab("lumeo");

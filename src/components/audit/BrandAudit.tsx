@@ -212,8 +212,21 @@ export default function BrandAudit() {
 
   // My templates (update 37): the post's layout read from its pixels (an estimate), reviewed in /design before it is saved.
   const toTemplate = (item: Item, r: AuditResult) => {
-    const template = templateFromPost(readPost(item.px, r.lines, r.logo?.box ?? null), kit, item.name.replace(/\.[a-z0-9]+$/i, ""));
-    try { sessionStorage.setItem(TEMPLATE_HANDOFF, JSON.stringify({ template, kitId: choice?.id ?? null })); } catch { setNote("This browser blocks storage, so the template cannot be opened in Design."); return; }
+    const reading = readPost(item.px, r.lines, r.logo?.box ?? null);
+    const template = templateFromPost(reading, kit, item.name.replace(/\.[a-z0-9]+$/i, ""));
+    // The post's own picture goes into its photo slot in Design; it only travels inside this browser.
+    const b = reading.background.photo;
+    let photo: string | null = null;
+    if (b && b.x1 - b.x0 >= 8 && b.y1 - b.y0 >= 8) {
+      const c = document.createElement("canvas");
+      c.width = Math.round(b.x1 - b.x0); c.height = Math.round(b.y1 - b.y0);
+      c.getContext("2d")?.drawImage(item.canvas, Math.round(b.x0), Math.round(b.y0), c.width, c.height, 0, 0, c.width, c.height);
+      photo = c.toDataURL("image/jpeg", 0.86);
+    }
+    const save = (h: object) => sessionStorage.setItem(TEMPLATE_HANDOFF, JSON.stringify(h));
+    try {
+      try { save({ template, kitId: choice?.id ?? null, photo }); } catch { save({ template, kitId: choice?.id ?? null }); }
+    } catch { setNote("This browser blocks storage, so the template cannot be opened in Design."); return; }
     window.location.assign("/design");
   };
   const total = overall(done);

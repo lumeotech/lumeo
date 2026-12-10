@@ -196,7 +196,7 @@ export default function Dashboard() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate font-medium">{t.name}</p>
-                      <p className="text-xs text-muted-foreground">{formatById(t.format)?.name} · {t.source === "post" ? "read from your post" : "saved from Design"}</p>
+                      <p className="text-xs text-muted-foreground">{formatById(t.format)?.name} · {t.source === "post" ? "read from your post" : t.source === "lumeo" ? "a Lumeo ad template" : "saved from Design"}</p>
                     </div>
                     <button type="button" onClick={() => removeTemplate(t.id)} aria-label={`Delete the ${t.name} template`} className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-white/[0.06] hover:text-rose-300"><LuTrash2 aria-hidden="true" className="size-4" /></button>
                   </div>

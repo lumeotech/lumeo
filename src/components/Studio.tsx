@@ -20,6 +20,7 @@ import { SAMPLE_KIT, palette as paletteOf, type ColorRole, type FontKey, type Ki
 import { BG_LABEL, BG_STYLES, planLayouts, VARIANT_LABEL, type Layout } from "@/lib/layout";
 import { POST_TEMPLATES } from "@/lib/templates";
 import { templateLayout, type MyTemplate } from "@/lib/my-templates";
+import { AD_TEMPLATES } from "@/lib/ad-templates";
 import { kept, loadTemplates, LOCAL_CHANGE } from "./account/local";
 import { dominantColors, suggestKit } from "@/lib/palette-extract";
 import { MAX_TEXT, parseAnnouncement, type Parsed } from "@/lib/parse";
@@ -244,7 +245,7 @@ export default function Studio() {
     const read = () => setMine(loadTemplates());
     read();
     const q = new URLSearchParams(window.location.search).get("template");
-    if (q && loadTemplates().some((t) => t.id === q)) { setMineId(q); setWantVariant("mine"); }
+    if (q && [...loadTemplates(), ...AD_TEMPLATES].some((t) => t.id === q)) { setMineId(q); setWantVariant("mine"); }
     window.addEventListener(LOCAL_CHANGE, read);
     return () => window.removeEventListener(LOCAL_CHANGE, read);
   }, []);
@@ -332,7 +333,7 @@ export default function Studio() {
   const layouts = useMemo(() => {
     if (format.text && !parsed.value) return [];
     const planned = rank(planLayouts(kit, format, format.text ? parsed.value : null, seed, { proof: proofText, qr: proofQr }));
-    const t = mineId && format.text && !proofText ? mine.find((x) => x.id === mineId) : null;
+    const t = mineId && format.text && !proofText ? [...mine, ...AD_TEMPLATES].find((x) => x.id === mineId) : null;
     const own = t ? templateLayout(t, kit, text, format.id) : null;
     return own ? [own, ...planned] : planned;
   }, [kit, format, parsed.value, seed, proofText, proofQr, mineId, mine, text]);
@@ -970,11 +971,11 @@ export default function Studio() {
                 </div>
               )}
               <Textarea id="sentence" value={text} maxLength={MAX_TEXT} onChange={(e) => setDoc({ text: e.target.value })} aria-label="Your announcement" placeholder="What are you announcing?" className="min-h-24 border-0 bg-white/[0.05] shadow-none ring-1 ring-white/10 focus-visible:ring-orange-400/50" />
-              {mine.length > 0 && (
-                <div className="space-y-1.5">
-                  <p className="text-[11px] text-muted-foreground">My templates · your own layout for this sentence</p>
+              {[{ list: mine, label: "My templates · your own layout for this sentence" }, { list: AD_TEMPLATES, label: "Ad templates · cards, a swept last word and a link pill, in your kit" }].map((g) => g.list.length > 0 && (
+                <div key={g.label} className="space-y-1.5">
+                  <p className="text-[11px] text-muted-foreground">{g.label}</p>
                   <div className="flex flex-wrap gap-1.5">
-                    {mine.map((t) => (
+                    {g.list.map((t) => (
                       <button key={t.id} type="button" aria-pressed={mineId === t.id} onClick={() => { const on = mineId !== t.id; setMineId(on ? t.id : null); setWantVariant(on ? "mine" : null); if (!on) setSelected(0); }}
                         className={cn("rounded-full px-2.5 py-1 text-[11px] ring-1 transition", mineId === t.id ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "bg-white/[0.04] text-muted-foreground ring-white/10 hover:bg-white/[0.08] hover:text-foreground")}>
                         {t.name}
@@ -982,7 +983,7 @@ export default function Studio() {
                     ))}
                   </div>
                 </div>
-              )}
+              ))}
               <div className="space-y-1.5">
                 <p className="text-[11px] text-muted-foreground">Templates · a starting sentence with its layout and background</p>
                 <div className="flex flex-wrap gap-1.5">

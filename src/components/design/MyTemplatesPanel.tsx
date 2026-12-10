@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { LuLayoutTemplate, LuSave } from "react-icons/lu";
 import { nextSpot } from "@/lib/design/adapt";
 import type { Doc, FrameNode } from "@/lib/design/model";
 import { formatById } from "@/lib/formats";
 import type { Kit } from "@/lib/kit";
-import { exampleSentence, frameToTemplate, templateToFrame, type MyTemplate } from "@/lib/my-templates";
+import { AD_TEMPLATES } from "@/lib/ad-templates";
+import { exampleSentence, frameToTemplate, templateLayout, templateToFrame, type MyTemplate } from "@/lib/my-templates";
+import LayoutSvg from "../LayoutSvg";
 import { addTemplate, loadTemplates, LOCAL_CHANGE } from "../account/local";
 import { Section } from "./Panels";
 
@@ -44,6 +46,8 @@ export default function MyTemplatesPanel({ doc, kit, frameId, idea, onAdd }: { d
   }
 
   return (
+    <>
+    <AdTemplates kit={kit} onUse={use} />
     <Section title="My templates">
       {list.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
@@ -65,6 +69,31 @@ export default function MyTemplatesPanel({ doc, kit, frameId, idea, onAdd }: { d
       {note && <p role="status" className="text-[11px] text-orange-200">{note}</p>}
       <p className="text-[11px] leading-relaxed text-muted-foreground">
         A template keeps where the headline, supporting line, figure, logo and photo go, in your kit. Name the texts “Headline slot”, “Supporting line slot” or “Figure slot” in Layers to choose which words go where. Pictures are not kept: they become a photo slot.
+      </p>
+    </Section>
+    </>
+  );
+}
+
+/** Lumeo's ad templates, drawn in this kit with their own words, so the choice is made by looking. */
+function AdTemplates({ kit, onUse }: { kit: Kit; onUse: (t: MyTemplate) => void }) {
+  const previews = useMemo(() => AD_TEMPLATES.map((t) => ({ t, l: templateLayout(t, kit, exampleSentence(t)) })), [kit]);
+  const palette = kit.colors.map((c) => c.value);
+  return (
+    <Section title="Ad templates">
+      <div className="grid grid-cols-2 gap-2">
+        {previews.map(({ t, l }) => (
+          <button key={t.id} type="button" onClick={() => onUse(t)} aria-label={`New frame from the ${t.name} ad template`}
+            className="group space-y-1 rounded-lg p-1 text-left ring-1 ring-white/10 transition hover:bg-white/[0.04] hover:ring-orange-400/40 focus-visible:ring-orange-400/60 focus-visible:outline-none">
+            <div className="overflow-hidden rounded-md">
+              {l ? <LayoutSvg layout={l} logoSrc={kit.logo.src} bg={{ imageUrl: null, palette, seed: 1 }} label={`${t.name} preview`} /> : <div className="aspect-video bg-white/[0.04]" />}
+            </div>
+            <span className="block truncate px-0.5 text-[11px] text-muted-foreground group-hover:text-foreground">{t.name}</span>
+          </button>
+        ))}
+      </div>
+      <p className="text-[11px] leading-relaxed text-muted-foreground">
+        Cards, a lifted window, the last word in your kit's colors and a link pill. The sentence below fills the slots; every part stays editable, and the six checks still apply.
       </p>
     </Section>
   );

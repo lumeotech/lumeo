@@ -277,6 +277,7 @@ export function DesignPanel({ doc, kit, selection, onChange }: { doc: Doc; kit: 
           <p className="flex items-start gap-2 text-xs text-muted-foreground"><LuLock className="mt-0.5 size-3.5 shrink-0" />The kit&apos;s own file at its own ratio ({kit.logo.aspect.toFixed(2)}). It cannot be redrawn, recolored or stretched.</p>
         </Section>
       )}
+      {nodes.every((x) => x.type !== "logo" && x.type !== "qr" && x.parent !== null) && <EffectsPanel kit={kit} nodes={nodes} set={set} />}
       {nodes.length === 1 && n.type === "qr" && (
         <Section title="Proof QR">
           <p className="text-xs text-muted-foreground">Opens <span className="font-mono text-foreground/80">{n.data.replace("https://", "").slice(0, 34)}…</span>, drawn in the kit&apos;s text and ground pair. Keep text off it.</p>
@@ -347,6 +348,44 @@ function FramePanel({ doc, kit, f, onChange }: { doc: Doc; kit: Kit; f: FrameNod
   );
 }
 
+/**
+ * Effects (update 37): turn, soft shadow, outline and the kit's color sweep, the pieces of the ad look. A top-level frame,
+ * the logo and the proof QR have none: the post itself never turns and the kit file is never redrawn.
+ */
+function EffectsPanel({ kit, nodes, set }: { kit: Kit; nodes: Node[]; set: (p: Patch, group?: string) => void }) {
+  const n = nodes[0];
+  const stroke = "stroke" in n ? n.stroke ?? null : null;
+  const canStroke = nodes.every((x) => x.type === "rect" || x.type === "ellipse" || x.type === "image" || x.type === "frame");
+  const canSweep = nodes.every((x) => x.type === "text" || x.type === "rect" || x.type === "ellipse");
+  const sweep = "sweep" in n && !!n.sweep;
+  return (
+    <Section title="Effects">
+      <div className="grid grid-cols-2 gap-1.5">
+        <Num label="Turn °" value={n.rotate ?? 0} step={0.5} onCommit={(v) => set({ rotate: Math.max(-180, Math.min(180, v)) || undefined } as Patch)} title="Rotation in degrees about the layer's centre" />
+        {n.type !== "text" && <Num label="Shadow" value={Math.round((n.shadow ?? 0) * 100)} min={0} onCommit={(v) => set({ shadow: Math.max(0, Math.min(100, v)) / 100 || undefined } as Patch)} title="Soft drop shadow, 0 to 100, in the kit's darkest color" />}
+      </div>
+      {canStroke && (
+        <div className="space-y-1">
+          <span className="text-[11px] text-muted-foreground">Outline</span>
+          <Swatches kit={kit} allowNone value={stroke?.paint ?? null} onPick={(p) => set({ stroke: p ? { paint: p, width: stroke?.width ?? 2, opacity: stroke?.opacity ?? 0.5 } : null } as Patch)} />
+          {stroke && (
+            <div className="grid grid-cols-2 gap-1.5">
+              <Num label="Width" value={stroke.width} min={0} step={0.5} onCommit={(width) => set({ stroke: width > 0 ? { ...stroke, width: Math.min(40, width) } : null } as Patch)} />
+              <Num label="Opacity" value={Math.round(stroke.opacity * 100)} min={0} onCommit={(v) => set({ stroke: { ...stroke, opacity: Math.max(0, Math.min(100, v)) / 100 } } as Patch)} />
+            </div>
+          )}
+        </div>
+      )}
+      {canSweep && (
+        <label className="flex items-center justify-between gap-2 text-xs">
+          <span>Kit color sweep <span className="text-muted-foreground">(accent into {kit.colors.some((c) => c.role === "extra") ? "extra" : "text"})</span></span>
+          <input type="checkbox" checked={sweep} onChange={(e) => set({ sweep: e.target.checked || undefined } as Patch)} className="size-4 accent-orange-500" />
+        </label>
+      )}
+    </Section>
+  );
+}
+
 function TextPanel({ kit, t, many, set }: { kit: Kit; t: TextNode; many: boolean; set: (p: Patch, group?: string) => void }) {
   const [draft, setDraft] = useState(t.text);
   useEffect(() => setDraft(t.text), [t.text, t.id]);
@@ -360,8 +399,9 @@ function TextPanel({ kit, t, many, set }: { kit: Kit; t: TextNode; many: boolean
         <textarea value={draft} rows={3} dir="auto" onChange={(e) => { setDraft(e.target.value); set({ text: e.target.value } as Patch, `text-${t.id}`); }}
           className="w-full resize-y rounded-md bg-white/[0.05] px-2 py-1.5 text-xs ring-1 ring-white/10 outline-none focus:ring-orange-400/50" />
       ))}
-      <Seg label="Typeface" value={t.font} onChange={(font) => set({ font, letterSpacing: font === "display" ? -0.02 : 0, lineHeight: font === "display" ? 1.05 : 1.3 } as Patch)}
-        options={[["display", `Display · ${FONT_NAME[fontOf(kit, "display")]}`], ["body", `Body · ${FONT_NAME[fontOf(kit, "body")]}`]] as const} />
+      <Seg label="Typeface" value={t.font} onChange={(font) => set({ font, letterSpacing: font === "display" ? -0.02 : font === "mono" ? 0.04 : 0, lineHeight: font === "display" ? 1.05 : 1.3 } as Patch)}
+        options={[["display", "Display"], ["body", "Body"], ["mono", "Mono"]] as const} />
+      <p className="text-[11px] text-muted-foreground">{FONT_NAME[fontOf(kit, t.font)]}{t.font === "mono" ? ", for tags, labels and URLs" : ""}</p>
       <div className="grid grid-cols-2 gap-1.5">
         <Num label="Size" value={t.size} min={4} onCommit={(size) => set({ size } as Patch)} />
         <label className="flex h-8 items-center gap-1.5 rounded-md bg-white/[0.05] px-2">

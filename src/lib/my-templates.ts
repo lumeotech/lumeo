@@ -7,42 +7,51 @@ import { BG_STYLES, statFigure, type BgStyle, type Layout } from "./layout.ts";
 import { parseAnnouncement } from "./parse.ts";
 import { adaptFrame } from "./design/adapt.ts";
 import { autoFixFrame, checkFrame, minTextSize } from "./design/checks.ts";
+import { cleanNode } from "./design/file.ts";
 import { flattenFrame } from "./design/flatten.ts";
-import { absRect, emptyDoc, safeOf, textHeight, textLines, WEIGHTS, type Doc, type FontRole, type FrameNode, type Node, type Paint, type TextNode, type Weight } from "./design/model.ts";
+import {
+  absRect, emptyDoc, newNodeId, safeOf, textHeight, textLines, textNaturalWidth, WEIGHTS, type Doc, type FontRole, type FrameNode, type Node, type Paint, type ShapeNode, type TextNode, type Weight,
+} from "./design/model.ts";
 import { addNode, makeNode, normalize } from "./design/ops.ts";
 
 /**
  * My templates (update 37): a team's own post becomes its template. The brand audit's readings of one uploaded image
  * (text lines with their boxes, the kit logo, the background) become a layout in the kit's colors and type: where
  * the headline, supporting line and figure go, how big and how aligned, where the logo sits, and whether the ground
- * is solid, a gradient or a photo (which becomes a photo slot). The image itself is never kept: a template is only
- * geometry and kit roles, in the pixels of its X format. Any /design frame can be saved the same way, which is how a
- * read template is reviewed and fixed. Everything here is pure; the page keeps the list in this browser.
+ * is solid, a gradient or a photo (which becomes a photo slot). Any /design frame can be saved the same way, which is
+ * how a read template is reviewed and fixed, and how Lumeo's own ad templates are made (src/lib/ad-templates.ts).
+ *
+ * A template is a frame's layers as Design nodes in kit roles (so cards, effects and paint order survive), with the
+ * texts that take the sentence named as slots. Pictures are never kept: an image becomes a photo slot. Everything
+ * here is pure; the page keeps the list in this browser (and the account, when signed in).
  */
 
-export type SlotRole = "headline" | "body" | "figure" | "fixed";
-export type TplText = {
-  role: SlotRole; x: number; y: number; w: number; h: number; size: number; weight: Weight; color: Paint; align: "start" | "middle";
-  font: FontRole; lineHeight: number;
-  /** The words of a fixed text (a handle, a URL); for the other roles the words the post had, as an example. */
-  text: string;
+export type SlotRole = "headline" | "headlineEnd" | "body" | "figure" | "link" | "fixed";
+export const SLOT_NAME: Record<Exclude<SlotRole, "fixed">, string> = {
+  headline: "Headline slot", headlineEnd: "Headline end slot", body: "Supporting line slot", figure: "Figure slot", link: "Link slot",
 };
-export type TplShape = { shape: "rect" | "ellipse"; x: number; y: number; w: number; h: number; fill: Paint; opacity: number; radius: number; photo: boolean };
+const SLOT_BY_NAME = Object.fromEntries(Object.entries(SLOT_NAME).map(([k, v]) => [v, k])) as Record<string, Exclude<SlotRole, "fixed">>;
+/** The slot a layer is, by its name (a text named "Headline slot" takes the headline, and so on). */
+export const slotOf = (n: Node): SlotRole => (n.type === "text" && SLOT_BY_NAME[n.name]) || "fixed";
+export const PHOTO_SLOT = "Photo slot";
+/** How far a slot's text may grow before it shrinks to fit. */
+export type Room = { w: number; h: number };
 export type MyTemplate = {
-  v: 1; id: string; name: string; format: FormatId; fill: Paint; scene: BgStyle | null;
-  logo: { x: number; y: number; w: number } | null; texts: TplText[]; shapes: TplShape[]; created: number; source: "post" | "design";
+  v: 2; id: string; name: string; format: FormatId; fill: Paint | null; scene: BgStyle | null;
+  /** The frame's layers in paint order, positions relative to their parent (top level: to the frame). */
+  nodes: Record<string, Node>; children: string[]; room: Record<string, Room>;
+  created: number; source: "post" | "design" | "lumeo";
 };
 
 export const MY_TEMPLATES_KEY = "lumeo.templates.v1";
 export const MAX_TEMPLATES = 24;
-export const SLOT_NAME: Record<Exclude<SlotRole, "fixed">, string> = { headline: "Headline slot", body: "Supporting line slot", figure: "Figure slot" };
-export const PHOTO_SLOT = "Photo slot";
+export const MAX_TEMPLATE_NODES = 120;
 export const newTemplateId = () => `tpl_${Math.random().toString(36).slice(2, 10)}`;
 
 // ---- reading a post -------------------------------------------------------------------------------------------
 
 export type PostBackground = { ground: string; gradient: boolean; photo: Box | null };
-export type PostReading = { width: number; height: number; lines: TextLine[]; inks: (string | null)[]; logo: Box | null; background: PostBackground };
+export type PostReading = { width: number; height: number; lines: TextLine[]; inks: (string | null)[]; sweeps: boolean[]; logo: Box | null; background: PostBackground };
 
 const GRID = 16;
 const hex = (c: RGB) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
@@ -108,8 +117,20 @@ export function readPost(px: Px, lines: TextLine[], logo: Box | null): PostReadi
   return {
     width: px.width, height: px.height, lines, logo,
     inks: lines.map((l) => boxContrast(px, l.box)?.ink ?? null),
+    sweeps: lines.map((l) => isSweep(px, l.box)),
     background: readBackground(px, [...lines.map((l) => l.box), ...(logo ? [logo] : [])]),
   };
+}
+
+/** A line whose ink runs from one strong color to another across it (a gradient headline, as in the ads). */
+function isSweep(px: Px, b: Box): boolean {
+  const w = b.x1 - b.x0;
+  if (w < 40) return false;
+  const left = boxContrast(px, { ...b, x1: b.x0 + w * 0.22 })?.ink, right = boxContrast(px, { ...b, x0: b.x1 - w * 0.22 })?.ink;
+  if (!left || !right) return false;
+  const l = hexToRgb(left), r = hexToRgb(right);
+  const chroma = (c: RGB) => Math.max(...c) - Math.min(...c);
+  return chroma(l) > 70 && chroma(r) > 70 && Math.hypot(l[0] - r[0], l[1] - r[1], l[2] - r[2]) > 90;
 }
 
 /** The kit role nearest to a color. */
@@ -171,10 +192,23 @@ const fitRoom = (r: R, size: number, lines: number): R => ({ ...r, y: r.y - size
 
 const nearestWeight = (w: number): Weight => WEIGHTS.reduce((a, b) => (Math.abs(b - w) < Math.abs(a - w) ? b : a));
 
+/** A post text before it becomes a node: its slot, its box (with room to grow) and its type. */
+type PlainText = {
+  role: SlotRole; x: number; y: number; w: number; h: number; size: number; weight: Weight; color: Paint; align: "start" | "middle";
+  font: FontRole; lineHeight: number; letterSpacing: number; sweep: boolean; text: string;
+};
+
+const textNode = (id: string, parent: string | null, t: Omit<PlainText, "role" | "h"> & { name: string; h?: number; role: "headline" | "body" }): TextNode => ({
+  id, parent, name: t.name, type: "text", x: t.x, y: t.y, w: t.w, h: t.h ?? t.size * 1.2, opacity: 1, text: t.text, font: t.font, size: t.size, weight: t.weight, color: t.color,
+  align: t.align, lineHeight: t.lineHeight, letterSpacing: t.letterSpacing, role: t.role, ...(t.sweep ? { sweep: true } : {}),
+});
+
 /**
- * One read post as a template in the kit. The largest text is the headline, a short number on its own the figure,
- * the next largest block the supporting line, the rest fixed text (a handle, a URL). Sizes are scaled to the X format
- * the image matches; colors go to the nearest kit role. An estimate: the person reviews it in /design.
+ * One read post as a template in the kit. The largest text is the headline (its last line its own "end" slot when
+ * the post set it in another color or a gradient, as ads do), a short number on its own the figure, the sentence
+ * under the headline the supporting line, the rest fixed text (a handle, a URL); a short line in capitals is a mono
+ * kicker. Sizes are scaled to the X format the image matches; colors go to the nearest kit role, a gradient to the
+ * kit's sweep. A picture area becomes a photo slot drawn as a card. An estimate: the person reviews it in /design.
  */
 export function templateFromPost(r: PostReading, kit: Kit, name: string, now = Date.now()): MyTemplate {
   const f = matchFormat(r.width, r.height).format;
@@ -185,8 +219,8 @@ export function templateFromPost(r: PostReading, kit: Kit, name: string, now = D
   // Words inside the photo (a screenshot, a mockup) are part of the picture, not the post's own text.
   const ph = r.background.photo;
   const inPhoto = (b: Box) => !!ph && Math.max(0, Math.min(b.x1, ph.x1) - Math.max(b.x0, ph.x0)) * Math.max(0, Math.min(b.y1, ph.y1) - Math.max(b.y0, ph.y0)) > 0.6 * (b.x1 - b.x0) * (b.y1 - b.y0);
-  const kept = r.lines.map((l, i) => ({ l, ink: r.inks[i] })).filter((x) => !inPhoto(x.l.box));
-  const blocks = groupLines(kept.map((x) => x.l));
+  const kept = r.lines.map((l, i) => ({ l, ink: r.inks[i], sweep: r.sweeps[i] ?? false })).filter((x) => !inPhoto(x.l.box));
+  let blocks = groupLines(kept.map((x) => x.l));
   const roles: SlotRole[] = blocks.map(() => "fixed");
   const fig = blocks.findIndex((b) => b.text.length <= 12 && FIGURE_ONLY.test(b.text));
   if (fig >= 0) roles[fig] = "figure";
@@ -198,12 +232,24 @@ export function templateFromPost(r: PostReading, kit: Kit, name: string, now = D
   const below = head ? words.filter((i) => blocks[i].box.y0 >= head.y1 - 2).sort((a, b) => blocks[a].box.y0 - blocks[b].box.y0) : [];
   const body = below[0] ?? words[0];
   if (body !== undefined) roles[body] = "body";
+  // The headline's last line in its own color or a gradient (the ad look) is the headline's end slot.
+  const hb = roles.indexOf("headline");
+  if (hb >= 0 && blocks[hb].lines.length >= 2) {
+    const ls = blocks[hb].lines, last = kept[ls[ls.length - 1]], first = kept[ls[0]];
+    const differs = last.sweep || (!!last.ink && !!first.ink && nearestRole(kit, last.ink) !== nearestRole(kit, first.ink));
+    if (differs) {
+      const a = blockOf(kept.map((x) => x.l), ls.slice(0, -1)), b = blockOf(kept.map((x) => x.l), ls.slice(-1));
+      blocks = [...blocks.slice(0, hb), a, b, ...blocks.slice(hb + 1)];
+      roles.splice(hb, 1, "headline", "headlineEnd");
+    }
+  }
 
   const safe = safeOf({ w: f.width, h: f.height, format: f.id } as FrameNode);
   const photo = r.background.photo ? toR(r.background.photo) : null;
   const logoR = r.logo ? toR(r.logo) : null;
   const rects = blocks.map((b) => toR(b.box));
-  let texts: TplText[] = blocks.slice(0, 8).map((b, i) => {
+  const headSize = hb >= 0 ? blocks[hb].height * sy * 1.25 : Infinity;
+  let texts: PlainText[] = blocks.slice(0, 10).map((b, i) => {
     const ls = b.lines.map((j) => kept[j].l);
     const rr = rects[i];
     const cx = rr.x + rr.w / 2;
@@ -215,10 +261,14 @@ export function templateFromPost(r: PostReading, kit: Kit, name: string, now = D
     const role = roles[i];
     const others = [...rects.filter((_, j) => j !== i), ...(logoR ? [logoR] : []), ...(photo ? [photo] : [])];
     const ink = kept[b.lines[0]].ink;
-    const big = role === "headline" || role === "figure";
+    const big = role === "headline" || role === "headlineEnd" || role === "figure";
+    // A short line in capitals, well under the headline's size: the kicker or tag, set in mono and spaced.
+    const kicker = role === "fixed" && b.text.length <= 32 && /\p{Lu}/u.test(b.text) && b.text === b.text.toUpperCase() && size < headSize * 0.4;
+    const sweep = b.lines.some((j) => kept[j].sweep) && (big || role === "body");
     return {
-      role, ...fitRoom(room(rr, align, others, safe), size, ls.length), size, weight: nearestWeight(big ? 800 : 500), color: ink ? nearestRole(kit, ink) : "text", align,
-      font: big ? "display" : "body", lineHeight: ls.length > 1 ? Math.min(1.6, Math.max(0.9, ((ls[1].box.y0 - ls[0].box.y0) * sy) / size)) : big ? 1.05 : 1.3,
+      role, ...fitRoom(room(rr, align, others, safe), size, ls.length), size, weight: nearestWeight(big ? 800 : kicker ? 500 : 500), color: ink ? nearestRole(kit, ink) : "text", align,
+      font: big ? "display" : kicker ? "mono" : "body", letterSpacing: big ? -0.02 : kicker ? 0.16 : 0, sweep,
+      lineHeight: ls.length > 1 ? Math.min(1.6, Math.max(0.9, ((ls[1].box.y0 - ls[0].box.y0) * sy) / size)) : big ? 1.05 : 1.3,
       text: b.text.slice(0, 120),
     };
   });
@@ -227,7 +277,7 @@ export function templateFromPost(r: PostReading, kit: Kit, name: string, now = D
   texts = texts.filter((t) => t.role !== "fixed" || (t.text.match(/[\p{L}\p{N}]/gu) ?? []).length >= 3);
   if (logoR) {
     const c = kit.rules.logoClearSpace * logoR.h;
-    const hit = (t: TplText) => t.x < logoR.x + logoR.w + c && logoR.x - c < t.x + t.w && t.y < logoR.y + logoR.h + c && logoR.y - c < t.y + t.h;
+    const hit = (t: PlainText) => t.x < logoR.x + logoR.w + c && logoR.x - c < t.x + t.w && t.y < logoR.y + logoR.h + c && logoR.y - c < t.y + t.h;
     texts = texts.filter((t) => t.role !== "fixed" || !hit(t));
     for (const t of texts) {
       if (!hit(t)) continue;
@@ -241,58 +291,155 @@ export function templateFromPost(r: PostReading, kit: Kit, name: string, now = D
       }
     }
   }
-  const shapes: TplShape[] = photo ? [{ shape: "rect", ...photo, fill: fill === "accent" ? "text" : "accent", opacity: 0.35, radius: 0, photo: true }] : [];
-  return { v: 1, id: newTemplateId(), name: name.trim().slice(0, 40) || "My template", format: f.id, fill, scene, logo: logoR ? { x: logoR.x, y: logoR.y, w: logoR.w } : null, texts, shapes, created: now, source: "post" };
+
+  const nodes: Record<string, Node> = {};
+  const children: string[] = [];
+  const room_: Record<string, Room> = {};
+  let k = 0;
+  const put = (n: Node) => { nodes[n.id] = n; children.push(n.id); };
+  if (photo) {
+    // A picture inside the post is a card: rounded, lifted by a soft shadow and edged in the kit's text color. A
+    // picture that runs off the edge stays a plain area.
+    const bleeds = photo.x <= 2 || photo.y <= 2 || photo.x + photo.w >= f.width - 2 || photo.y + photo.h >= f.height - 2;
+    // A card is opaque (the ground, as the ads' white card on paper) so its shadow reads; an edge-to-edge area is a tint.
+    const card: ShapeNode = bleeds
+      ? { id: `t${k++}`, parent: null, name: PHOTO_SLOT, type: "rect", ...photo, opacity: 0.08, fill: fill === "text" ? "ground" : "text", radius: 0 }
+      : { id: `t${k++}`, parent: null, name: PHOTO_SLOT, type: "rect", ...photo, opacity: 1, fill: "ground", radius: Math.round(Math.min(f.width, f.height) * 0.025),
+        shadow: 0.6, stroke: { paint: "text", width: 2, opacity: 0.12 } };
+    put(card);
+  }
+  if (logoR) put({ id: `t${k++}`, parent: null, name: "Logo", type: "logo", x: logoR.x, y: logoR.y, w: logoR.w, h: logoR.w / kit.logo.aspect, opacity: 1 });
+  for (const t of texts) {
+    const id = `t${k++}`;
+    put(textNode(id, null, { ...t, name: t.role === "fixed" ? "Text" : SLOT_NAME[t.role], role: t.role === "body" || (t.role === "fixed" && !t.sweep && t.size < headSize * 0.5) ? "body" : "headline" }));
+    if (t.role !== "fixed") room_[id] = { w: t.w, h: t.h };
+  }
+  return { v: 2, id: newTemplateId(), name: name.trim().slice(0, 40) || "My template", format: f.id, fill, scene, nodes, children, room: room_, created: now, source: "post" };
+}
+
+function blockOf(lines: TextLine[], idx: number[]): Block {
+  const ls = idx.map((i) => lines[i]);
+  return {
+    lines: idx, height: Math.max(...ls.map((l) => l.height)), text: ls.map((l) => l.text).join(" "),
+    box: { x0: Math.min(...ls.map((l) => l.box.x0)), y0: Math.min(...ls.map((l) => l.box.y0)), x1: Math.max(...ls.map((l) => l.box.x1)), y1: Math.max(...ls.map((l) => l.box.y1)) },
+  };
 }
 
 // ---- a template as a frame, and back ----------------------------------------------------------------------------
 
+const textsOf = (t: MyTemplate) => Object.values(t.nodes).filter((n): n is TextNode => n.type === "text");
+const hasSlot = (t: MyTemplate, r: SlotRole) => textsOf(t).some((n) => slotOf(n) === r);
+
 /** A sentence that fills the template's slots with the words its post had (for previews and a first frame). */
 export function exampleSentence(t: MyTemplate): string {
-  const w = (r: SlotRole) => t.texts.find((x) => x.role === r)?.text.trim() ?? "";
-  const head = [w("figure"), w("headline")].filter(Boolean).join(" ") || "Your headline";
-  const body = w("body");
-  return (body ? `${head.replace(/[:.]$/, "")}: ${body}` : head).slice(0, 160);
+  const w = (r: SlotRole) => textsOf(t).find((x) => slotOf(x) === r)?.text.trim() ?? "";
+  const head = [w("figure"), w("headline"), w("headlineEnd")].filter(Boolean).join(" ") || "Your headline";
+  const body = w("body"), link = w("link");
+  return [body ? `${head.replace(/[:.]$/, "")}: ${body}` : head, link].filter(Boolean).join(" ").slice(0, 160);
 }
 
-/** The words for each slot from one sentence: headline, supporting line, and the figure (taken out of the headline). */
-export function slotWords(sentence: string, hasFigureSlot: boolean): { headline: string; body: string | null; figure: string | null } {
-  const p = parseAnnouncement(sentence);
-  const figure = hasFigureSlot ? statFigure(p) : null;
+/** A domain or link in a sentence (lumeo.technology/studio, https://x.com/team). */
+const LINK = /\b(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s]*)?/i;
+
+export type SlotWords = { headline: string; headlineEnd: string | null; body: string | null; figure: string | null; link: string | null };
+/**
+ * The words for each slot from one sentence: the headline (its last word or two in the end slot, when the template
+ * has one), the supporting line, the figure (taken out of the headline) and a link (taken out of the sentence).
+ */
+export function slotWords(sentence: string, has: { figure?: boolean; end?: boolean; link?: boolean } = {}): SlotWords {
+  let s = sentence, link: string | null = null;
+  const m = has.link ? s.match(LINK) : null;
+  if (m && m.index !== undefined) {
+    link = m[0].replace(/^https?:\/\//i, "").replace(/[/.,]+$/, "");
+    s = `${s.slice(0, m.index)} ${s.slice(m.index + m[0].length)}`.replace(/\s+/g, " ").replace(/[\s:,;-]+$/, "").trim() || s;
+  }
+  const p = parseAnnouncement(s);
+  const figure = has.figure ? statFigure(p) : null;
   let headline = p.headline;
   if (figure) {
     const without = headline.replace(figure, "").replace(/\s+/g, " ").replace(/^[\s:,.-]+|[\s:,-]+$/g, "");
     if ((without.match(/[\p{L}]/gu) ?? []).length >= 3) headline = without;
   }
-  return { headline, body: p.support, figure };
+  let headlineEnd: string | null = null;
+  if (has.end) {
+    const ws = headline.split(" ");
+    // The last word, or the last two when the last is short ("is live", "v2 is out").
+    const n = ws.length >= 3 && ws[ws.length - 1].replace(/[^\p{L}\p{N}]/gu, "").length <= 3 ? 2 : 1;
+    if (ws.length > n) { headlineEnd = ws.slice(-n).join(" "); headline = ws.slice(0, -n).join(" "); }
+  }
+  return { headline, headlineEnd, body: p.support, figure, link };
 }
 
+/** Fixed words may carry the kit's name: {brand} as written, {BRAND} in capitals. */
+const fillTokens = (s: string, kit: Kit) => s.replace(/\{brand\}/g, kit.name).replace(/\{BRAND\}/g, kit.name.toUpperCase());
+
 /**
- * A template as a new frame in `kit` with `sentence` in its slots, at `at`. Each text keeps its slot's size unless
- * the words need more room, then it shrinks (never under the format's minimum). A slot with no words (no supporting
- * line, no figure) is left out. Then the six checks run and Auto-fix repairs what the new words break.
+ * A template as a new frame in `kit` with `sentence` in its slots, at `at`. Each slot keeps its type size unless
+ * the words need more room than the slot has, then it shrinks (never under the format's minimum). A slot with no
+ * words is left out, and so is a group that only held it (a link pill without a link). Then the six checks run and
+ * Auto-fix repairs what the new words break.
  */
 export function templateToFrame(d: Doc, kit: Kit, t: MyTemplate, sentence: string, at: { x: number; y: number }, name?: string): { doc: Doc; id: string } | null {
-  let words: ReturnType<typeof slotWords>;
-  try { words = slotWords(sentence, t.texts.some((x) => x.role === "figure")); } catch { return null; }
+  let words: SlotWords;
+  try { words = slotWords(sentence, { figure: hasSlot(t, "figure"), end: hasSlot(t, "headlineEnd"), link: hasSlot(t, "link") }); } catch { return null; }
+  // A sentence without a number: its headline takes the figure's place, so the big slot is not left empty.
+  if (hasSlot(t, "figure") && !words.figure && words.headline && !words.headlineEnd) words = { ...words, figure: words.headline, headline: "" };
+  const wordFor = (r: SlotRole): string | null => (r === "fixed" ? null : words[r]);
   const frame = makeNode(kit, { type: "frame", format: t.format, name: name ?? t.name, fill: t.fill, scene: t.scene }, at.x, at.y, null) as FrameNode;
   let out = addNode(d, kit, frame);
-  for (const s of t.shapes) {
-    const n = { ...makeNode(kit, { type: s.shape, w: s.w, h: s.h, fill: s.fill }, s.x, s.y, frame.id), opacity: s.opacity, radius: s.radius } as Node;
-    if (s.photo) n.name = PHOTO_SLOT;
-    out = addNode(out, kit, n);
+  const skip = new Set<string>();
+  for (const n of textsOf(t)) if (slotOf(n) !== "fixed" && !wordFor(slotOf(n))) skip.add(n.id);
+  const textsUnder = (id: string): TextNode[] => {
+    const n = t.nodes[id];
+    return n?.type === "frame" ? n.children.flatMap((c) => (t.nodes[c]?.type === "text" ? [t.nodes[c] as TextNode] : textsUnder(c))) : [];
+  };
+  for (const n of Object.values(t.nodes)) {
+    if (n.type !== "frame") continue;
+    const ts = textsUnder(n.id);
+    if (ts.length && ts.every((x) => skip.has(x.id))) skip.add(n.id);
   }
-  if (t.logo) out = addNode(out, kit, makeNode(kit, { type: "logo", w: t.logo.w }, t.logo.x, t.logo.y, frame.id));
   const min = minTextSize(frame);
-  for (const s of t.texts) {
-    const text = s.role === "headline" ? words.headline : s.role === "body" ? words.body : s.role === "figure" ? words.figure : s.text;
-    if (!text) continue;
-    const n = makeNode(kit, { type: "text", text, size: s.size, font: s.font, weight: s.weight, role: s.role === "headline" || s.role === "figure" ? "headline" : "body", color: s.color, w: s.w }, s.x, s.y, frame.id) as TextNode;
-    const node: TextNode = { ...n, align: s.align, lineHeight: s.lineHeight, letterSpacing: s.font === "display" ? -0.02 : 0, name: s.role === "fixed" ? "Text" : SLOT_NAME[s.role] };
-    while (node.size > min && textHeight(node, textLines(kit, node).length) > s.h * 1.02) node.size = Math.max(min, Math.floor(node.size * 0.94));
-    node.h = textHeight(node, textLines(kit, node).length);
-    out = addNode(out, kit, node);
-  }
+  const place = (tid: string, parent: string) => {
+    const n = t.nodes[tid];
+    if (!n || skip.has(tid)) return;
+    const id = newNodeId();
+    if (n.type === "frame") {
+      out = addNode(out, kit, { ...n, id, parent, children: [] });
+      n.children.forEach((c) => place(c, id));
+      return;
+    }
+    if (n.type === "logo") { out = addNode(out, kit, { ...n, id, parent, h: n.w / kit.logo.aspect }); return; }
+    if (n.type === "text") {
+      const role = slotOf(n);
+      const node: TextNode = { ...n, id, parent, text: role === "fixed" ? fillTokens(n.text, kit) : wordFor(role)! };
+      const rm = t.room[tid];
+      if (rm) {
+        node.w = rm.w;
+        node.autoWidth = false;
+        while (node.size > min && textHeight(node, textLines(kit, node).length) > rm.h * 1.02) node.size = Math.max(min, Math.floor(node.size * 0.94));
+        // No lone word on the last line: narrow the box (same number of lines) until a word moves down to keep it company.
+        const count = textLines(kit, node).length;
+        const lone = () => { const ls = textLines(kit, node); return ls.length > 1 && !ls[ls.length - 1].includes(" "); };
+        for (let w = rm.w; lone() && w > rm.w * 0.55; ) {
+          w = Math.floor(w * 0.96);
+          const narrower = { ...node, w };
+          if (textLines(kit, narrower).length !== count) break;
+          node.w = w;
+        }
+      }
+      if (node.autoWidth) node.w = Math.ceil(textNaturalWidth(kit, node) + 2);
+      else if (role === "fixed") {
+        // Fixed words read from a post keep to one line in the kit's typeface when it runs a little wider than the post's.
+        const nat = Math.ceil(textNaturalWidth(kit, node) + 2);
+        if (nat > node.w && nat <= node.w * 1.6) { if (node.align === "middle") node.x -= (nat - node.w) / 2; node.w = nat; }
+      }
+      node.h = textHeight(node, textLines(kit, node).length);
+      out = addNode(out, kit, node);
+      return;
+    }
+    out = addNode(out, kit, { ...n, id, parent } as Node);
+  };
+  t.children.forEach((c) => place(c, frame.id));
   out = normalize(out, kit);
   if (!checkFrame(out, kit, frame.id).pass) out = autoFixFrame(out, kit, frame.id);
   return { doc: out, id: frame.id };
@@ -300,42 +447,53 @@ export function templateToFrame(d: Doc, kit: Kit, t: MyTemplate, sentence: strin
 
 /**
  * A /design frame as a template (how a read template is reviewed, and how any frame becomes one). Texts named as
- * slots keep their role; without named slots the first headline-role text is the headline and the first body text
- * the supporting line; other texts stay fixed. Pictures become photo slots: the picture itself is not kept.
+ * slots keep their role; with no named slots the first headline-role text is the headline and the first body text
+ * the supporting line; other texts stay fixed. A picture becomes a photo slot in its place, with its effects: the
+ * picture itself is not kept. The proof QR is left out (it belongs to one transaction).
  */
 export function frameToTemplate(d: Doc, kit: Kit, frameId: string, name: string, now = Date.now()): MyTemplate | null {
   const frame = d.nodes[frameId];
   if (!frame || frame.type !== "frame" || !frame.format) return null;
   const o = absRect(d, frameId);
-  const kids: Node[] = [];
-  const walk = (id: string) => { for (const c of (d.nodes[id] as FrameNode).children) { const n = d.nodes[c]; if (!n || n.hidden) continue; kids.push(n); if (n.type === "frame") walk(c); } };
+  const all: Node[] = [];
+  const walk = (id: string) => { for (const c of (d.nodes[id] as FrameNode).children) { const n = d.nodes[c]; if (!n || n.hidden) continue; all.push(n); if (n.type === "frame") walk(c); } };
   walk(frameId);
+  const texts = all.filter((n): n is TextNode => n.type === "text");
+  const named = texts.some((n) => slotOf(n) !== "fixed");
+  const head = named ? null : texts.find((n) => n.role === "headline" && !n.source);
+  const body = named ? null : texts.find((n) => n.role === "body" && n !== head && !n.source);
   const rel = (n: Node): R => { const a = absRect(d, n.id); return { x: a.x - o.x, y: a.y - o.y, w: a.w, h: a.h }; };
-  const textNodes = kids.filter((n): n is TextNode => n.type === "text");
-  const byName = (s: string) => textNodes.find((n) => n.name === s);
-  const head = byName(SLOT_NAME.headline) ?? textNodes.find((n) => n.role === "headline" && n.name !== SLOT_NAME.figure);
-  const body = byName(SLOT_NAME.body) ?? textNodes.find((n) => n.role === "body" && n !== head);
-  const fig = byName(SLOT_NAME.figure);
   const safe = safeOf(frame);
-  const rects = kids.filter((n) => n.type !== "frame").map((n) => ({ n, r: rel(n) }));
-  const texts: TplText[] = textNodes.slice(0, 8).map((n) => {
-    const role: SlotRole = n === head ? "headline" : n === body ? "body" : n === fig ? "figure" : "fixed";
-    const r = rel(n);
-    return {
-      role, ...(role === "fixed" ? r : room(r, n.align, rects.filter((x) => x.n !== n).map((x) => x.r), safe)),
-      size: n.size, weight: n.weight, color: n.color, align: n.align, font: n.font, lineHeight: n.lineHeight, text: n.text.slice(0, 120),
-    };
-  });
-  const shapes: TplShape[] = kids.flatMap((n): TplShape[] => {
-    const r = rel(n);
-    if (n.type === "rect" || n.type === "ellipse") return [{ shape: n.type, ...r, fill: n.fill, opacity: n.opacity, radius: n.radius, photo: n.name === PHOTO_SLOT }];
-    if (n.type === "image") return [{ shape: "rect", ...r, fill: "accent", opacity: 0.35, radius: n.radius, photo: true }];
-    return [];
-  }).slice(0, 12);
-  const logo = kids.find((n) => n.type === "logo");
+  const obstacles = all.filter((n) => n.type !== "frame").map((n) => ({ n, r: rel(n) }));
+  const nodes: Record<string, Node> = {};
+  const room_: Record<string, Room> = {};
+  let k = 0;
+  const copy = (id: string, parent: string | null): string | null => {
+    const n = d.nodes[id];
+    if (!n || n.hidden || n.type === "qr" || k >= MAX_TEMPLATE_NODES) return null;
+    const tid = `t${k++}`;
+    if (n.type === "frame") {
+      nodes[tid] = { ...n, id: tid, parent, children: [], day: undefined } as FrameNode;
+      (nodes[tid] as FrameNode).children = n.children.map((c) => copy(c, tid)).filter((c): c is string => !!c);
+    } else if (n.type === "image") {
+      nodes[tid] = { id: tid, parent, name: PHOTO_SLOT, type: "rect", x: n.x, y: n.y, w: n.w, h: n.h, opacity: 0.1, fill: "text", radius: n.radius,
+        ...(n.rotate ? { rotate: n.rotate } : {}), ...(n.shadow ? { shadow: n.shadow } : {}), ...(n.stroke ? { stroke: n.stroke } : {}) };
+    } else if (n.type === "text") {
+      const { source: _s, signal: _g, ...plain } = n;
+      void _s; void _g;
+      const nm = n === head ? SLOT_NAME.headline : n === body ? SLOT_NAME.body : n.name;
+      nodes[tid] = { ...plain, id: tid, parent, name: nm, autoWidth: false };
+      if (SLOT_BY_NAME[nm]) {
+        // A slot on the frame itself may grow into the free space beside and below it; one inside a card keeps its box.
+        room_[tid] = parent === null && !n.rotate ? (({ w, h }) => ({ w, h }))(room(rel(n), n.align, obstacles.filter((x) => x.n !== n).map((x) => x.r), safe)) : { w: n.w, h: n.h * 1.1 };
+      }
+    } else nodes[tid] = { ...n, id: tid, parent } as Node;
+    return tid;
+  };
+  const children = frame.children.map((c) => copy(c, null)).filter((c): c is string => !!c);
   return {
-    v: 1, id: newTemplateId(), name: name.trim().slice(0, 40) || "My template", format: frame.format, fill: frame.fill ?? "ground", scene: frame.scene,
-    logo: logo ? { x: rel(logo).x, y: rel(logo).y, w: logo.w } : null, texts, shapes, created: now, source: "design",
+    v: 2, id: newTemplateId(), name: name.trim().slice(0, 40) || "My template", format: frame.format, fill: frame.fill, scene: frame.scene,
+    nodes, children, room: room_, created: now, source: "design",
   };
 }
 
@@ -359,43 +517,45 @@ export function templateLayout(t: MyTemplate, kit: Kit, sentence: string, format
 
 // ---- storage ----------------------------------------------------------------------------------------------------
 
-const ROLES: SlotRole[] = ["headline", "body", "figure", "fixed"];
 const PAINTS: Paint[] = ["ground", "accent", "text", "extra"];
 const num = (v: unknown, lo: number, hi: number): number | null => (typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi ? v : null);
-const paint = (v: unknown): Paint => (PAINTS.includes(v as Paint) ? (v as Paint) : "text");
 
-/** One template from storage, a file or the account, checked field by field. Null when it cannot be trusted. */
+/** One template from storage, a file or the account, checked node by node. Null when it cannot be trusted. */
 export function cleanTemplate(v: unknown): MyTemplate | null {
   const t = v as Partial<MyTemplate>;
-  if (!t || typeof t !== "object" || t.v !== 1) return null;
+  if (!t || typeof t !== "object" || t.v !== 2) return null;
   const f = typeof t.format === "string" ? formatById(t.format) : null;
-  if (!f?.text || !Array.isArray(t.texts) || !Array.isArray(t.shapes)) return null;
-  const W = f.width * 2, H = f.height * 2;
-  const box = (o: Record<string, unknown>) => {
-    const x = num(o.x, -W, W), y = num(o.y, -H, H), w = num(o.w, 1, W), h = num(o.h, 1, H);
-    return x === null || y === null || w === null || h === null ? null : { x, y, w, h };
+  if (!f?.text || !t.nodes || typeof t.nodes !== "object" || !Array.isArray(t.children)) return null;
+  const raw: Record<string, Node> = {};
+  for (const [id, v] of Object.entries(t.nodes).slice(0, MAX_TEMPLATE_NODES)) {
+    if (!/^[\w-]{1,48}$/.test(id)) continue;
+    const n = cleanNode(id, v);
+    // Templates hold no pictures, no proof QR and no chain figures: those belong to one post.
+    if (!n || n.type === "image" || n.type === "qr") continue;
+    if (n.type === "text") { delete n.source; delete n.signal; }
+    if (n.type === "frame") delete n.day;
+    raw[id] = n;
+  }
+  const nodes: Record<string, Node> = {};
+  const seen = new Set<string>();
+  const walk = (id: string, parent: string | null): boolean => {
+    if (seen.has(id) || !raw[id]) return false;
+    seen.add(id);
+    const n = { ...raw[id], parent } as Node;
+    if (n.type === "frame") n.children = n.children.filter((c) => walk(c, id));
+    nodes[id] = n;
+    return true;
   };
-  const texts = t.texts.slice(0, 8).flatMap((raw): TplText[] => {
-    const o = raw as unknown as Record<string, unknown>;
-    const b = box(o), size = num(o.size, 6, 600), lh = num(o.lineHeight, 0.7, 3);
-    if (!b || !size || !lh || !ROLES.includes(o.role as SlotRole) || typeof o.text !== "string") return [];
-    return [{
-      role: o.role as SlotRole, ...b, size, lineHeight: lh, weight: WEIGHTS.includes(o.weight as Weight) ? (o.weight as Weight) : 700, color: paint(o.color),
-      align: o.align === "middle" ? "middle" : "start", font: o.font === "body" ? "body" : "display", text: o.text.slice(0, 120),
-    }];
-  });
-  const shapes = t.shapes.slice(0, 12).flatMap((raw): TplShape[] => {
-    const o = raw as unknown as Record<string, unknown>;
-    const b = box(o);
-    if (!b) return [];
-    return [{ shape: o.shape === "ellipse" ? "ellipse" : "rect", ...b, fill: paint(o.fill), opacity: num(o.opacity, 0, 1) ?? 1, radius: num(o.radius, 0, 5000) ?? 0, photo: o.photo === true }];
-  });
-  const lg = t.logo as Record<string, unknown> | null | undefined;
-  const logo = lg && num(lg.x, -W, W) !== null && num(lg.y, -H, H) !== null && num(lg.w, 4, W) ? { x: lg.x as number, y: lg.y as number, w: lg.w as number } : null;
+  const children = t.children.filter((id): id is string => typeof id === "string" && walk(id, null));
+  const room_: Record<string, Room> = {};
+  for (const [id, r] of Object.entries((t.room ?? {}) as Record<string, Room>)) {
+    const w = num(r?.w, 1, f.width * 2), h = num(r?.h, 1, f.height * 2);
+    if (nodes[id]?.type === "text" && w && h) room_[id] = { w, h };
+  }
   return {
-    v: 1, id: typeof t.id === "string" && /^[\w-]{1,40}$/.test(t.id) ? t.id : newTemplateId(), name: typeof t.name === "string" && t.name.trim() ? t.name.trim().slice(0, 40) : "My template",
-    format: f.id, fill: PAINTS.includes(t.fill as Paint) ? (t.fill as Paint) : "ground", scene: BG_STYLES.includes(t.scene as BgStyle) ? (t.scene as BgStyle) : null,
-    logo, texts, shapes, created: num(t.created, 0, 1e14) ?? 0, source: t.source === "design" ? "design" : "post",
+    v: 2, id: typeof t.id === "string" && /^[\w-]{1,40}$/.test(t.id) ? t.id : newTemplateId(), name: typeof t.name === "string" && t.name.trim() ? t.name.trim().slice(0, 40) : "My template",
+    format: f.id, fill: t.fill === null ? null : PAINTS.includes(t.fill as Paint) ? (t.fill as Paint) : "ground", scene: BG_STYLES.includes(t.scene as BgStyle) ? (t.scene as BgStyle) : null,
+    nodes, children, room: room_, created: num(t.created, 0, 1e14) ?? 0, source: t.source === "design" || t.source === "lumeo" ? t.source : "post",
   };
 }
 
@@ -420,3 +580,20 @@ export function mergeTemplates(a: MyTemplate[], b: MyTemplate[]): MyTemplate[] {
   return [...byId.values()].sort((x, y) => y.created - x.created).slice(0, MAX_TEMPLATES);
 }
 
+/**
+ * Puts a picture into a frame's photo slot: the slot becomes an image in the same place with the same turn, shadow,
+ * outline and corner radius. Used when a post read in /audit opens in /design with its own picture (which stays in
+ * this browser). Returns the doc unchanged when the frame has no photo slot.
+ */
+export function fillPhotoSlot(doc: Doc, frameId: string, src: string): Doc {
+  const find = (id: string): ShapeNode | null => {
+    const n = doc.nodes[id];
+    if (!n) return null;
+    if (n.type === "rect" && n.name === PHOTO_SLOT) return n;
+    return n.type === "frame" ? n.children.reduce<ShapeNode | null>((hit, c) => hit ?? find(c), null) : null;
+  };
+  const slot = find(frameId);
+  if (!slot) return doc;
+  const { fill: _f, sweep: _s, fade: _d, ...rest } = slot;
+  return { ...doc, nodes: { ...doc.nodes, [slot.id]: { ...rest, type: "image", name: "Photo", src, opacity: 1 } as Node } };
+}

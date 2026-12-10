@@ -1,19 +1,43 @@
 "use client";
 
 import { useEffect, useId } from "react";
-import { qrModule, type GradientLayer, type Layer, type Layout } from "@/lib/layout";
+import { qrModule, type Fx, type GradientLayer, type Layer, type Layout } from "@/lib/layout";
 import { qrFor, qrPathD } from "@/lib/qr";
 import { cn } from "@/lib/utils";
 import { svgText, withScriptFallback } from "@/lib/scripts";
 import { FONT_VAR, backgroundLayers, type Background } from "./render";
 import { loadScriptFonts } from "./script-fonts";
 
+const strokeProps = (fx: Fx | undefined) => (fx?.stroke ? { stroke: fx.stroke.color, strokeWidth: fx.stroke.width, strokeOpacity: fx.stroke.opacity } : {});
+
+/** A layer's effects (update 37): turned about its pivot and casting its shadow. */
+function FxG({ fx, id, children }: { fx: Fx | undefined; id: string; children: React.ReactNode }) {
+  if (!fx || (!fx.rotate?.deg && !fx.shadow)) return <>{children}</>;
+  return <g transform={fx.rotate?.deg ? `rotate(${fx.rotate.deg} ${fx.rotate.cx} ${fx.rotate.cy})` : undefined} filter={fx.shadow ? `url(#${id}s)` : undefined}>{children}</g>;
+}
+
+function FxDefs({ x, id }: { x: Layer; id: string }) {
+  const fx = "fx" in x ? x.fx : undefined;
+  const sweep = x.type === "fill" ? x.sweep : x.type === "text" ? x.block.sweep : undefined;
+  return (
+    <>
+      {fx?.shadow && (
+        <filter id={`${id}s`} x="-50%" y="-50%" width="200%" height="200%">
+          <feDropShadow dx={0} dy={fx.shadow.dy} stdDeviation={fx.shadow.blur / 2} floodColor={fx.shadow.color} floodOpacity={fx.shadow.alpha} />
+        </filter>
+      )}
+      {sweep && <linearGradient id={`${id}w`} x1="0" y1="0" x2="1" y2="0">{sweep.map((c, i) => <stop key={i} offset={sweep.length > 1 ? i / (sweep.length - 1) : 0} stopColor={c} />)}</linearGradient>}
+    </>
+  );
+}
+
 function Paint({ x, id }: { x: Layer; id: string }) {
   if (x.type === "fill") {
+    const fill = x.sweep ? `url(#${id}w)` : x.color;
     if (x.shape === "circle") {
-      return <ellipse cx={x.rect.x + x.rect.w / 2} cy={x.rect.y + x.rect.h / 2} rx={x.rect.w / 2} ry={x.rect.h / 2} fill={x.color} fillOpacity={x.opacity} />;
+      return <ellipse cx={x.rect.x + x.rect.w / 2} cy={x.rect.y + x.rect.h / 2} rx={x.rect.w / 2} ry={x.rect.h / 2} fill={fill} fillOpacity={x.opacity} {...strokeProps(x.fx)} />;
     }
-    return <rect x={x.rect.x} y={x.rect.y} width={x.rect.w} height={x.rect.h} rx={x.radius} fill={x.color} fillOpacity={x.opacity} />;
+    return <rect x={x.rect.x} y={x.rect.y} width={x.rect.w} height={x.rect.h} rx={x.radius} fill={fill} fillOpacity={x.opacity} {...strokeProps(x.fx)} />;
   }
   if (x.type === "gradient") return <rect x={x.rect.x} y={x.rect.y} width={x.rect.w} height={x.rect.h} fill={`url(#${id})`} />;
   return null;
@@ -48,18 +72,19 @@ export default function LayoutSvg({ layout: l, logoSrc, bg, showGuides = false, 
   const gid = (i: number) => `g${uid}-${i}`;
   return (
     <svg viewBox={`0 0 ${l.width} ${l.height}`} role="img" aria-label={label} xmlns="http://www.w3.org/2000/svg" className={cn("block h-auto w-full", className)}>
-      <defs>{all.map((x, i) => x.type === "gradient" && <Grad key={i} x={x} id={gid(i)} />)}</defs>
+      <defs>{all.map((x, i) => <g key={i}>{x.type === "gradient" && <Grad x={x} id={gid(i)} />}<FxDefs x={x} id={gid(i)} /></g>)}</defs>
       {back === "image" && <image href={bg.imageUrl!} x={0} y={0} width={l.width} height={l.height} preserveAspectRatio="xMidYMid slice" />}
       {all.map((layer, i) => {
         if ("hidden" in layer && layer.hidden) return null;
-        if (layer.type === "fill" || layer.type === "gradient") return <Paint key={i} x={layer} id={gid(i)} />;
+        if (layer.type === "fill" || layer.type === "gradient") return <FxG key={i} fx={layer.fx} id={gid(i)}><Paint x={layer} id={gid(i)} /></FxG>;
         if (layer.type === "image") {
           const r = layer.rect;
           return (
-            <g key={i}>
+            <FxG key={i} fx={layer.fx} id={gid(i)}>
               <clipPath id={`${gid(i)}c`}><rect x={r.x} y={r.y} width={r.w} height={r.h} rx={layer.radius} /></clipPath>
               <image href={layer.src} x={r.x} y={r.y} width={r.w} height={r.h} opacity={layer.opacity} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${gid(i)}c)`} />
-            </g>
+              {layer.fx?.stroke && <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={layer.radius} fill="none" {...strokeProps(layer.fx)} />}
+            </FxG>
           );
         }
         if (layer.type === "path") {
@@ -81,10 +106,10 @@ export default function LayoutSvg({ layout: l, logoSrc, bg, showGuides = false, 
         if (layer.type === "text") {
           const b = layer.block, t = svgText(b), words = b.lines.map((ln) => ln.text).join(" ");
           return (
-            <text key={i} fill={b.color} fontSize={b.size} fontWeight={b.weight} letterSpacing={`${t.letterSpacing}em`}
+            <FxG key={i} fx={layer.fx} id={gid(i)}><text fill={b.sweep ? `url(#${gid(i)}w)` : b.color} fontSize={b.size} fontWeight={b.weight} letterSpacing={`${t.letterSpacing}em`}
               textAnchor={t.anchor} style={{ fontFamily: withScriptFallback(`var(${FONT_VAR[b.font]})`, words) }}>
               {t.lines.map((ln, j) => <tspan key={j} x={ln.x} y={ln.y}>{ln.text}</tspan>)}
-            </text>
+            </text></FxG>
           );
         }
         return null;

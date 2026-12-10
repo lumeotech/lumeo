@@ -13,7 +13,8 @@ import { measure, wrap, type BgStyle, type Rect } from "../layout.ts";
  */
 
 export type Paint = ColorRole;
-export type FontRole = "display" | "body";
+/** The kit's display and body faces, and mono for labels, tags and URLs (the same JetBrains Mono on every kit). */
+export type FontRole = "display" | "body" | "mono";
 export type Weight = 400 | 500 | 600 | 700 | 800;
 export const WEIGHTS: Weight[] = [400, 500, 600, 700, 800];
 
@@ -33,7 +34,13 @@ type Base = {
   opacity: number;
   hidden?: boolean;
   locked?: boolean;
+  /** Degrees about the node's centre (update 37). A frame turns everything in it, about its own centre. The logo never turns. */
+  rotate?: number;
+  /** A soft drop shadow, 0 to 1, in the darker of the kit's text and ground (update 37). */
+  shadow?: number;
 };
+/** An outline in a kit color (update 37): chips, cards and window edges. */
+export type Stroke = { paint: Paint; width: number; opacity: number };
 
 export type FrameNode = Base & {
   type: "frame";
@@ -44,6 +51,7 @@ export type FrameNode = Base & {
   scene: BgStyle | null;
   seed: number;
   radius: number;
+  stroke?: Stroke | null;
   layout: AutoLayout | null;
   children: string[];
   /** The day this frame is planned for in the content calendar (YYYY-MM-DD), when it is part of a week. */
@@ -66,11 +74,13 @@ export type TextNode = Base & {
   source?: ChainSource;
   /** A card's gain or loss figure: drawn in signal green or red, tuned to the kit (update 31). */
   signal?: "gain" | "loss";
+  /** The kit's color sweep (accent to extra) across the words instead of one color (update 37), as the ads' last line. */
+  sweep?: boolean;
 };
 /** A fill that fades: one kit color whose opacity changes along x, y or outward (`stops` are [offset, opacity]). */
 export type Fade = { dir: "x" | "y" | "r"; stops: [number, number][] };
-export type ShapeNode = Base & { type: "rect" | "ellipse"; fill: Paint; radius: number; fade?: Fade | null };
-export type ImageNode = Base & { type: "image"; src: string; radius: number };
+export type ShapeNode = Base & { type: "rect" | "ellipse"; fill: Paint; radius: number; fade?: Fade | null; stroke?: Stroke | null; sweep?: boolean };
+export type ImageNode = Base & { type: "image"; src: string; radius: number; stroke?: Stroke | null };
 /** The kit logo file, always at the kit's own ratio. */
 export type LogoNode = Base & { type: "logo" };
 /** The proof QR: opens a proof page; drawn in the kit's text and ground pair. */
@@ -142,7 +152,10 @@ export function paintHex(kit: Kit, p: Paint): string {
 }
 
 export const hasPaint = (kit: Kit, p: Paint) => kit.colors.some((k) => k.role === p);
-export const fontOf = (kit: Kit, f: FontRole): FontKey => (f === "display" ? kit.type.display : kit.type.text);
+export const fontOf = (kit: Kit, f: FontRole): FontKey => (f === "display" ? kit.type.display : f === "mono" ? "mono" : kit.type.text);
+
+/** The kit's color sweep: accent into extra, or accent into text for a three-color kit. */
+export const sweepPaints = (kit: Kit): [Paint, Paint] => ["accent", hasPaint(kit, "extra") ? "extra" : "text"];
 
 // ---- text ------------------------------------------------------------------------------------------------------
 

@@ -1,7 +1,7 @@
 "use client";
 
 import type { FontKey } from "@/lib/kit";
-import { mockBackground, qrModule, type BgStyle, type GradientLayer, type Layer, type Layout } from "@/lib/layout";
+import { mockBackground, qrModule, type BgStyle, type Fx, type GradientLayer, type Layer, type Layout } from "@/lib/layout";
 import { qrFor, qrRuns } from "@/lib/qr";
 import type { Frame, LayerPose } from "@/lib/motion";
 import { isRtl, trackingFor, withScriptFallback } from "@/lib/scripts";
@@ -72,15 +72,51 @@ const centre = (r: { x: number; y: number; w: number; h: number }) => [r.x + r.w
  * layer is drawn at its pose; without one, the still layout is drawn exactly as planned.
  */
 export function drawLayout(ctx: CanvasRenderingContext2D, l: Layout, a: Assets, bg: Background, frame?: Frame) {
-  const fill = (x: Extract<Layer, { type: "fill" }>) => {
-    ctx.globalAlpha *= x.opacity;
-    ctx.fillStyle = x.color;
+  /** A left-to-right sweep of colors across [x0, x1] (the kit's accent into extra). */
+  const sweepOf = (colors: string[], x0: number, x1: number) => {
+    const g = ctx.createLinearGradient(x0, 0, Math.max(x1, x0 + 1), 0);
+    colors.forEach((c, i) => g.addColorStop(colors.length > 1 ? i / (colors.length - 1) : 0, c));
+    return g;
+  };
+  /** Runs draw() turned about the effect's pivot, casting its shadow, then strokes outline() (update 37). */
+  const withFx = (fx: Fx | undefined, draw: () => void, outline?: () => void) => {
+    if (!fx) return draw();
+    ctx.save();
+    const r = fx.rotate;
+    if (r?.deg) { ctx.translate(r.cx, r.cy); ctx.rotate((r.deg * Math.PI) / 180); ctx.translate(-r.cx, -r.cy); }
+    if (fx.shadow) {
+      // Shadow sizes are in device pixels, outside the transform: scale them with the context (zoom, 2x export).
+      const m = ctx.getTransform(), k = Math.hypot(m.a, m.b);
+      ctx.shadowColor = rgba(fx.shadow.color, fx.shadow.alpha);
+      ctx.shadowBlur = fx.shadow.blur * k;
+      ctx.shadowOffsetY = fx.shadow.dy * k;
+    }
+    draw();
+    ctx.shadowColor = "transparent";
+    if (fx.stroke && outline) {
+      ctx.globalAlpha = fx.stroke.opacity;
+      ctx.strokeStyle = fx.stroke.color;
+      ctx.lineWidth = fx.stroke.width;
+      outline();
+    }
+    ctx.restore();
+  };
+  const fillPath = (x: Extract<Layer, { type: "fill" }>) => {
     ctx.beginPath();
     if (x.shape === "circle") ctx.ellipse(x.rect.x + x.rect.w / 2, x.rect.y + x.rect.h / 2, x.rect.w / 2, x.rect.h / 2, 0, 0, Math.PI * 2);
     else ctx.roundRect(x.rect.x, x.rect.y, x.rect.w, x.rect.h, x.radius);
-    ctx.fill();
   };
-  const gradient = (x: GradientLayer) => {
+  const fill = (x: Extract<Layer, { type: "fill" }>) => {
+    const base = ctx.globalAlpha;
+    withFx(x.fx, () => {
+      ctx.globalAlpha = base * x.opacity;
+      ctx.fillStyle = x.sweep ? sweepOf(x.sweep, x.rect.x, x.rect.x + x.rect.w) : x.color;
+      fillPath(x);
+      ctx.fill();
+    }, () => { ctx.globalAlpha *= base; fillPath(x); ctx.stroke(); });
+  };
+  const gradient = (x: GradientLayer) => withFx(x.fx, () => gradientFill(x));
+  const gradientFill = (x: GradientLayer) => {
     const r = x.rect;
     if (x.dir === "r") {
       // An ellipse filling the rect, like SVG radialGradient in objectBoundingBox units.
@@ -159,13 +195,19 @@ export function drawLayout(ctx: CanvasRenderingContext2D, l: Layout, a: Assets, 
         // object-fit: cover inside the rect, clipped to its rounded corners.
         const r = layer.rect, s = Math.max(r.w / img.naturalWidth, r.h / img.naturalHeight);
         const w = img.naturalWidth * s, h = img.naturalHeight * s;
-        ctx.save();
-        ctx.globalAlpha *= layer.opacity;
-        ctx.beginPath();
-        ctx.roundRect(r.x, r.y, r.w, r.h, layer.radius);
-        ctx.clip();
-        ctx.drawImage(img, r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h);
-        ctx.restore();
+        const base = ctx.globalAlpha;
+        const outline = () => { ctx.globalAlpha *= base; ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, layer.radius); ctx.stroke(); };
+        withFx(layer.fx, () => {
+          ctx.globalAlpha = base * layer.opacity;
+          // The shadow is cast by the picture's own rounded rect, before the clip that would cut it off.
+          if (layer.fx?.shadow) { ctx.fillStyle = layer.fx.shadow.color; ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, layer.radius); ctx.fill(); ctx.shadowColor = "transparent"; }
+          ctx.save();
+          ctx.beginPath();
+          ctx.roundRect(r.x, r.y, r.w, r.h, layer.radius);
+          ctx.clip();
+          ctx.drawImage(img, r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h);
+          ctx.restore();
+        }, outline);
       });
     } else if (layer.type === "path") {
       const [cx, cy] = centre(layer.rect);
@@ -188,8 +230,15 @@ export function drawLayout(ctx: CanvasRenderingContext2D, l: Layout, a: Assets, 
     } else if (layer.type === "text") {
       const b = layer.block;
       ctx.save();
+      const turn = layer.fx?.rotate;
+      if (turn?.deg) { ctx.translate(turn.cx, turn.cy); ctx.rotate((turn.deg * Math.PI) / 180); ctx.translate(-turn.cx, -turn.cy); }
       ctx.font = blockFont(b, a.family);
       ctx.fillStyle = b.color;
+      if (b.sweep) {
+        // One sweep across the whole block, as CSS background-clip: text over the widest line.
+        const spans = b.lines.map((ln) => { const w = ctx.measureText(ln.text).width; const x0 = b.anchor === "middle" ? ln.x - w / 2 : b.dir === "rtl" ? b.box.x + b.box.w - w : ln.x; return [x0, x0 + w]; });
+        ctx.fillStyle = sweepOf(b.sweep, Math.min(...spans.map((q) => q[0])), Math.max(...spans.map((q) => q[1])));
+      }
       // Right to left (update 34): an Arabic line runs rtl; a block of an rtl composition sits flush right in its box.
       const flushRight = b.dir === "rtl" && b.anchor === "start";
       ctx.textAlign = b.anchor === "middle" ? "center" : flushRight ? "right" : "left";
