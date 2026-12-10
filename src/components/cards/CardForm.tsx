@@ -8,7 +8,8 @@ import PnlForm from "./PnlForm";
 export const READY_CARDS: CardType[] = ["announcement", "pnl", "milestone", "stats", "recap", "leaderboard", "countdown", "partnership"];
 
 /** The inputs for one card type; reports the card it describes (or null while it is incomplete). */
-export default function CardForm({ type, onSpec, compact, startTyped }: { type: CardType; onSpec: (s: CardSpec | null) => void; compact?: boolean; startTyped?: boolean }) {
+/** markColor: the kit's text color, for the example partner mark shown until a real logo is added. */
+export default function CardForm({ type, onSpec, compact, startTyped, markColor = "#888888" }: { type: CardType; onSpec: (s: CardSpec | null) => void; compact?: boolean; startTyped?: boolean; markColor?: string }) {
   switch (type) {
     case "pnl": return <PnlForm onSpec={onSpec} compact={compact} startTyped={startTyped} />;
     case "milestone": return <MilestoneForm onSpec={onSpec} />;
@@ -16,7 +17,7 @@ export default function CardForm({ type, onSpec, compact, startTyped }: { type: 
     case "recap": return <RecapForm onSpec={onSpec} />;
     case "leaderboard": return <LeaderboardForm onSpec={onSpec} />;
     case "countdown": return <CountdownForm onSpec={onSpec} />;
-    case "partnership": return <PartnershipForm onSpec={onSpec} />;
+    case "partnership": return <PartnershipForm onSpec={onSpec} markColor={markColor} />;
     default: return null;
   }
 }

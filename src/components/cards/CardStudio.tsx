@@ -114,7 +114,7 @@ export default function CardStudio({ type, kit, stored, bg, startTyped, classNam
       </div>
       <aside className="space-y-4 border-t border-white/10 bg-white/[0.02] p-5 lg:border-t-0 lg:border-l">
         <h3 className="font-heading text-sm font-bold">{CARD_LABEL[type]} card</h3>
-        <CardForm type={type} onSpec={setSpec} startTyped={startTyped} />
+        <CardForm type={type} onSpec={setSpec} startTyped={startTyped} markColor={textPair(kit).text} />
         <div className="space-y-2 border-t border-white/10 pt-4">
           <p className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase">Style</p>
           <div className="grid grid-cols-2 gap-1 rounded-full bg-black/30 p-1 ring-1 ring-white/10" role="radiogroup" aria-label="Panel">

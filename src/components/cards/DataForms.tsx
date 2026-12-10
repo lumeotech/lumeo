@@ -7,7 +7,7 @@ import { isAddress } from "@/lib/agent";
 import type { CardSpec } from "@/lib/cards";
 import { BUCKETS, chartPath, CHART_METRICS, EXAMPLE_TOKEN, METRIC_LABEL, WINDOWS, type ChartMetric } from "@/lib/chart";
 import {
-  countdownSpec, COUNTDOWN_EXAMPLE, partnershipSpec, PARTNERSHIP_EXAMPLE, type PartnershipInput, leaderboardSpec, milestoneSpec, MILESTONE_EXAMPLE, recapSpec, RECAP_EXAMPLE, receivedBy, statsSpec, topPath, topWallets, TOP_CANDIDATES,
+  countdownSpec, COUNTDOWN_EXAMPLE, exampleMark, partnershipSpec, PARTNERSHIP_EXAMPLE, type PartnershipInput, leaderboardSpec, milestoneSpec, MILESTONE_EXAMPLE, recapSpec, RECAP_EXAMPLE, receivedBy, statsSpec, topPath, topWallets, TOP_CANDIDATES,
   type CountdownInput, type MilestoneInput, type RecapInput,
 } from "@/lib/data-cards";
 import { cn } from "@/lib/utils";
@@ -200,10 +200,11 @@ function PictureInput({ label, onPick, has }: { label: string; onPick: (p: { src
 }
 
 /** Partnership: the partner's logo after yours, a ×, and the news in a few words. */
-export function PartnershipForm({ onSpec }: { onSpec: (s: CardSpec | null) => void }) {
+export function PartnershipForm({ onSpec, markColor }: { onSpec: (s: CardSpec | null) => void; markColor: string }) {
   const [p, setP] = useState<PartnershipInput>(PARTNERSHIP_EXAMPLE);
   const [logo, setLogo] = useState<{ src: string; aspect: number } | null>(null);
-  const made = useMemo(() => partnershipSpec(p, logo ? { ...logo, name: p.partner } : null), [p, logo]);
+  // Until the partner's own logo is added, an example wordmark in the kit's text color stands in, so there is a card to see.
+  const made = useMemo(() => partnershipSpec(p, logo ? { ...logo, name: p.partner } : exampleMark(p.partner.trim() || "Partner", markColor)), [p, logo, markColor]);
   useEffect(() => { onSpec("error" in made ? null : made); }, [made, onSpec]);
   return (
     <div className="space-y-2">
@@ -213,6 +214,7 @@ export function PartnershipForm({ onSpec }: { onSpec: (s: CardSpec | null) => vo
         ))}
       </div>
       <PictureInput label="Add the partner's logo" has={!!logo} onPick={setLogo} />
+      {!logo && <p className={note}>Showing an example mark until you add the partner&apos;s logo.</p>}
       {([["line", "The news, in a few words", 48], ["detail", "One more line (optional)", 80], ["date", "When (optional)", 24]] as const).map(([k, l, n]) => (
         <label key={k} className="block space-y-1 text-[10px] text-muted-foreground">{l}<input value={p[k]} maxLength={n} onChange={(e) => setP({ ...p, [k]: e.target.value })} className={field} /></label>
       ))}

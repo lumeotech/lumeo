@@ -11,7 +11,7 @@ import type { FrameReport } from "@/lib/design/checks";
 import { flattenFrame, kitPalette } from "@/lib/design/flatten";
 import { rootFrameOf, type ChainSource, type Doc, type FrameNode, type TextNode } from "@/lib/design/model";
 import { FORMATS, formatById, type FormatId } from "@/lib/formats";
-import type { Kit } from "@/lib/kit";
+import { textPair, type Kit } from "@/lib/kit";
 import type { Layout } from "@/lib/layout";
 import type { ProofEvent } from "@/lib/proof";
 import { makeReceipt, shortHash, type Receipt } from "@/lib/receipt";
@@ -336,7 +336,7 @@ export function LumeoPanel({ doc, kit, frameId, weekHandoff, onWeekHandoffUsed, 
         <select value={cardType} onChange={(e) => { setCardType(e.target.value as CardType); setCardSpec(null); }} className="h-8 w-full rounded-md bg-white/[0.05] px-2 text-xs ring-1 ring-white/10 outline-none" aria-label="Card type">
           {READY_CARDS.filter((t) => t !== "announcement").map((t) => <option key={t} value={t}>{CARD_LABEL[t]}</option>)}
         </select>
-        <CardForm key={cardType} type={cardType} onSpec={setCardSpec} compact />
+        <CardForm key={cardType} type={cardType} onSpec={setCardSpec} compact markColor={textPair(kit).text} />
         <Btn primary disabled={!cardSpec} onClick={addCard}><LuLayoutTemplate className="size-3.5" />Add as a frame</Btn>
       </Section>
       <WeekPlanner doc={doc} kit={kit} format={format} handoff={weekHandoff} onHandoffUsed={onWeekHandoffUsed} onChange={onChange} onSelect={onSelect} onFocus={onFocus} />
