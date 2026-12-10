@@ -105,7 +105,12 @@ export function vaultChain(meter: Meter): VaultChain {
     const key = (raw.startsWith("0x") ? raw : `0x${raw}`) as Hex;
     if (!/^0x[0-9a-fA-F]{64}$/.test(key)) throw new Error(`DISTRIBUTOR_KEY is not 64 hex characters (it has ${key.length - 2})`);
     const wallet = createWalletClient({ chain, transport, account: privateKeyToAccount(key) });
-    const { request } = await pub.simulateContract({ account: wallet.account, address: vault!, abi: VAULT_ABI, functionName, args: args as never });
+    // The sender leads the error: the log keeps only its start, and a wrong key shows up as the wrong address.
+    const { request } = await pub
+      .simulateContract({ account: wallet.account, address: vault!, abi: VAULT_ABI, functionName, args: args as never })
+      .catch((e: Error & { shortMessage?: string }) => {
+        throw new Error(`${functionName} from ${wallet.account.address}: ${e.shortMessage ?? e.message}`);
+      });
     const hash = await wallet.writeContract(request as never);
     const receipt = await pub.waitForTransactionReceipt({ hash, timeout: 60_000 });
     if (receipt.status !== "success") throw new Error(`${functionName} reverted: ${hash}`);
