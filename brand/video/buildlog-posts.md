@@ -720,6 +720,30 @@ lumeo.technology/hub
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
 
+## 36. What is Lumeo
+
+Picked by the owner ("mempermudah orang memahami apa itu Lumeo"). Live since 2026-12-11 (Worker version efa51fcb, from
+origin/main 0bf609a). One 16:9 video in the light ad look (src/Update36.tsx, entry src/index-36.tsx), 41 s, CA as a
+chip on the end card. Recorded on lumeo.technology with scripts/record-update36.mjs; the header's CA chip is hidden.
+- Home: the hero's one-line answer, the "What is Lumeo" section (the same three posts in three ready-made kits and in
+  one kit, real engine output) and the five words it explains.
+- Studio: a fresh visitor does the first-run guide (upload a logo, write one sentence, download a checked PNG) and each
+  step ticks on camera.
+
+### 36. What is Lumeo
+Video `lumeo-update-36-what-is-lumeo.mp4`.
+
+```
+What is Lumeo? The site now answers in one line: a brand studio for teams that post every day.
+
+Set your logo, colors and type once. Write what happened in one sentence. Download a post in your brand that passed six checks first. When the news is onchain, the figure comes from Robinhood Chain with a QR to its proof.
+
+The home page now shows the same three posts made with three different kits and with one kit, and explains the five words the site uses. Studio walks first-time visitors through the three steps.
+
+lumeo.technology/studio
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
 ## Paused: 2 (do not post)
 
 The owner paused update 2 (real backgrounds on GPU nodes) on 2026-12-08: no post for it. The draft video
