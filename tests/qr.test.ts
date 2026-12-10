@@ -161,7 +161,7 @@ test("every kit and text format gets the proof QR in every layout, and every che
     const colors = kit.colors.map((c) => c.value.toUpperCase());
     for (const f of FORMATS.filter((x) => x.text)) {
       const ls = planLayouts(kit, f, sentence, 3, { proof: proofLine(TX), qr: URL_ });
-      assert.equal(ls.length, 3, `${kit.name} ${f.id}: three layouts`);
+      assert.ok(ls.length >= 6, `${kit.name} ${f.id}: every layout`);
       for (const l of ls) {
         const where = `${kit.name} ${f.id} ${l.variant}`;
         assert.ok(l.pass, `${where}: ${l.checks.filter((c) => !c.pass).map((c) => c.detail).join("; ")}`);

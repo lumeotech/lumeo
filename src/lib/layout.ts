@@ -17,8 +17,11 @@ import { QUIET, qrFor } from "./qr.ts";
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Line = { text: string; x: number; y: number };
 export type TextBlock = {
-  /** proof: the small "Checked on Robinhood Chain" line under visuals made from a transaction. */
-  role: "headline" | "support" | "proof";
+  /**
+   * proof: the small "Checked on Robinhood Chain" line under visuals made from a transaction. label: a template's
+   * own type (the badge's kicker, the quote mark, the big number), placed by the engine and locked in the editor.
+   */
+  role: "headline" | "support" | "proof" | "label";
   font: FontKey;
   weight: number;
   size: number;
@@ -47,7 +50,13 @@ export type ImageLayer = { type: "image"; rect: Rect; src: string; radius: numbe
  */
 export type QrLayer = { type: "qr"; rect: Rect; data: string; dark: string; light: string; hidden?: boolean };
 export type Check = { name: string; pass: boolean; detail: string; onFail: "discard" | "re-plan" | "scrim" };
-export type Variant = "stack" | "center" | "panel" | "mark";
+export type Variant = "stack" | "center" | "panel" | "card" | "badge" | "quote" | "stat" | "mark";
+/** The layouts a text format gets, in the order the engine plans them. */
+export const TEXT_VARIANTS = ["stack", "center", "panel", "card", "badge", "quote", "stat"] as const;
+export type TextVariant = (typeof TEXT_VARIANTS)[number];
+export const VARIANT_LABEL: Record<Variant, string> = {
+  stack: "Stack", center: "Center", panel: "Panel", card: "Card", badge: "Badge", quote: "Quote", stat: "Big number", mark: "Mark",
+};
 export type Layout = {
   id: string;
   variant: Variant;
@@ -146,7 +155,7 @@ function proofFit(text: string, w: number, f: Format, font: FontKey): number | n
  * Headline (and supporting line, when it fits) laid out in `area`, aligned to its bottom or middle. With `proof`, a
  * one-line proof link goes last, inside the same text box, so the scrim, the safe area and the contrast check cover it.
  */
-function planText(p: Parsed, area: Rect, color: string, anchor: "start" | "middle", valign: "bottom" | "middle", f: Format, kit: Kit, proof: string | null = null): TextPlan | null {
+function planText(p: Parsed, area: Rect, color: string, anchor: "start" | "middle", valign: "bottom" | "middle", f: Format, kit: Kit, proof: string | null = null, headScale = 1): TextPlan | null {
   const wide = f.width / f.height > 1.5;
   // The full line first; where it is too wide, the short form ("Proof: lumeo.technology/p/…").
   const proofText = proof ? [proof, proof.replace(/^Checked on [^:]+: /, "Proof: ")].find((t) => proofFit(t, area.w, f, kit.type.text) !== null) ?? null : null;
@@ -155,7 +164,7 @@ function planText(p: Parsed, area: Rect, color: string, anchor: "start" | "middl
   area = { ...area, h: area.h - proofRoom };
   if (area.h <= 0) return null;
   const head = fit(p.headline, area, {
-    start: f.height * (wide ? 0.22 : 0.12), min: f.height * (wide ? 0.07 : 0.045), maxLines: wide ? 2 : 4, lh: 1.0, font: kit.type.display, ls: -0.02,
+    start: f.height * (wide ? 0.22 : 0.12) * headScale, min: f.height * (wide ? 0.07 : 0.045), maxLines: wide ? 2 : 4, lh: 1.0, font: kit.type.display, ls: -0.02,
   });
   if (!head) return null;
   const headH = head.lines.length * head.size;
@@ -224,10 +233,10 @@ function logoRect(kit: Kit, f: Format, safe: Rect, align: "start" | "middle", sc
   return { x: align === "middle" ? safe.x + (safe.w - w) / 2 : safe.x, y: safe.y, w, h };
 }
 
-function checksFor(kit: Kit, f: Format, p: Parsed | null, safe: Rect, logo: Rect, clear: Rect, text: TextPlan | null, contrastInfo: { ratio: number; how: string } | null, qr: Rect | null = null): Check[] {
+function checksFor(kit: Kit, f: Format, p: Parsed | null, safe: Rect, logo: Rect, clear: Rect, text: TextPlan | null, contrastInfo: { ratio: number; how: string } | null, qr: Rect | null = null, pieces: Rect[] | null = null): Check[] {
   const out: Check[] = [];
   out.push({ name: "Logo integrity", pass: true, onFail: "discard", detail: `kit file placed at its own ratio ${kit.logo.aspect.toFixed(2)}, not generated` });
-  out.push(clearSpaceCheck(kit, text ? [text.box] : [], clear, qr));
+  out.push(clearSpaceCheck(kit, pieces ?? (text ? [text.box] : []), clear, qr));
   out.push({ name: "Color accuracy", pass: true, onFail: "discard", detail: "flat brand areas use exact kit values" });
   if (contrastInfo) {
     const ok = contrastInfo.ratio >= kit.rules.minTextContrast;
@@ -279,22 +288,74 @@ function scrimFor(text: string, ground: string, min: number) {
   return { alpha: 1, ratio: contrast(text, ground), how: "on an opaque kit-ground scrim (a soft one was not enough)" };
 }
 
-function planVariant(variant: Exclude<Variant, "mark">, kit: Kit, f: Format, p: Parsed, seed: number, proof: string | null, qr: QrPlan | null = null): Layout | null {
+/**
+ * The figure a big-number layout shows: the first number in the sentence that reads as a quantity on its own (not
+ * part of a word like "v2", not a clock time like "17:00", not a numbered item like "03"). A clear quantity ("40%",
+ * "1,000", "3x", "$5k") wins over a plain number ("2.0"). Kept exactly as typed.
+ */
+export function statFigure(p: Parsed): string | null {
+  const text = `${p.headline} ${p.support ?? ""}`;
+  const ok = p.figures.filter((fig) => {
+    const i = text.indexOf(fig);
+    if (i < 0 || /^0\d/.test(fig)) return false;
+    const before = text[i - 1] ?? " ", after = text.slice(i + fig.length, i + fig.length + 2);
+    return !/[A-Za-z:.]/.test(before) && !/^:\d/.test(after);
+  });
+  return ok.find((fig) => /%|[kKmMbBx]$|,\d|^\$/.test(fig)) ?? ok[0] ?? null;
+}
+
+/** A short kicker for the badge when the sentence has no short lead of its own. */
+export function badgeWord(text: string): string {
+  const t = text.toLowerCase();
+  if (/\bhiring\b|\bjoin (us|the team)\b/.test(t)) return "Hiring";
+  if (/\b(call|space|meetup|ama|workshop|stream|event|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/.test(t)) return "Event";
+  if (/\b(docs?|guide|tutorial|how to)\b/.test(t)) return "Docs";
+  if (/\brecap\b|\bthis (week|month)\b/.test(t)) return "Recap";
+  if (/\b(release|released|version|launch|launched|new)\b|\bv\d/.test(t)) return "New";
+  if (/\blive\b|\bout now\b/.test(t)) return "Live";
+  return "Update";
+}
+
+/** The kit color with the best contrast on `fill`. */
+function bestOn(kit: Kit, fill: string) {
+  let best = { color: kit.colors[0].value, ratio: 0 };
+  for (const c of kit.colors) {
+    const r = contrast(c.value, fill);
+    if (r > best.ratio) best = { color: c.value, ratio: r };
+  }
+  return best;
+}
+
+function planVariant(variant: TextVariant, kit: Kit, f: Format, p: Parsed, seed: number, proof: string | null, qr: QrPlan | null = null): Layout | null {
   const W = f.width, H = f.height;
   const safe: Rect = { x: W * f.safe.left, y: H * f.safe.top, w: W * (1 - f.safe.left - f.safe.right), h: H * (1 - f.safe.top - f.safe.bottom) };
   const { text: textColor, ground } = textPair(kit);
   const accent = colorOf(kit, "accent");
   const wide = W / H > 1.5;
 
+  const short = Math.min(W, H);
+  const fig = variant === "stat" ? statFigure(p) : null;
+  if (variant === "stat" && !fig) return null;
+
   // Up to two tries: if text would touch the logo's clear space, the text area shrinks and the plan runs again.
   for (let attempt = 0; attempt < 2; attempt++) {
     const shrink = attempt * 0.12;
     let logo: Rect, area: Rect, anchor: "start" | "middle" = "start", valign: "bottom" | "middle" = "bottom";
-    let panel: Rect | null = null;
-    if (variant === "stack") {
+    let panel: Rect | null = null, card: Rect | null = null;
+    let words = p;
+    if (variant === "stack" || variant === "badge" || variant === "quote" || variant === "stat") {
       logo = logoRect(kit, f, safe, "start");
       const top = logo.y + logo.h + kit.rules.logoClearSpace * logo.h * 2;
-      area = { x: safe.x, y: top + safe.h * shrink, w: safe.w * (wide ? 0.62 : 1), h: safe.y + safe.h - top - safe.h * shrink };
+      area = { x: safe.x, y: top + safe.h * shrink, w: safe.w * (wide ? (variant === "stat" ? 0.58 : 0.62) : 1), h: safe.y + safe.h - top - safe.h * shrink };
+    } else if (variant === "card") {
+      // card: an opaque rounded card in the kit ground, floating on the scene; logo and text sit inside it.
+      card = wide ? { x: safe.x, y: safe.y, w: safe.w * 0.62, h: safe.h }
+        : { x: safe.x, y: safe.y + safe.h * (H > W ? 0.4 : 0.3), w: safe.w, h: safe.h * (H > W ? 0.6 : 0.7) };
+      const pad = Math.min(card.w, card.h) * (wide ? 0.1 : 0.08);
+      const cSafe: Rect = { x: card.x + pad, y: card.y + pad, w: card.w - 2 * pad, h: card.h - 2 * pad };
+      logo = logoRect(kit, f, cSafe, "start", 0.85);
+      const top = logo.y + logo.h + kit.rules.logoClearSpace * logo.h * 2;
+      area = { x: cSafe.x, y: top + cSafe.h * shrink, w: cSafe.w, h: cSafe.y + cSafe.h - top - cSafe.h * shrink };
     } else if (variant === "center") {
       logo = logoRect(kit, f, safe, "middle", 0.85);
       const top = logo.y + logo.h + kit.rules.logoClearSpace * logo.h * 2;
@@ -315,12 +376,113 @@ function planVariant(variant: Exclude<Variant, "mark">, kit: Kit, f: Format, p: 
     let qrRect: Rect | null = null;
     if (qr) ({ qrRect, area } = placeQr(variant, wide, safe, area, anchor, qr));
     const clear = inset(logo, kit.rules.logoClearSpace * logo.h);
-    const text = area.h > 0 ? planText(p, area, textColor, anchor, valign, f, kit, proof) : null;
+    const fullScrim = variant === "center" || variant === "quote" || variant === "stat";
+    const s = scrimFor(textColor, ground, kit.rules.minTextContrast);
+
+    // A template's own type above the text (the badge, the quote mark, the big number in tall formats): its room
+    // comes off the top of the text area, and it is placed right above the text once the text is planned.
+    let kicker: { h: number; gap: number; size: number } | null = null;
+    let kickerText = fig ?? "";
+    let figCol: Rect | null = null;
+    let mark: { size: number; w: number; x: number; top: number; bottom: number } | null = null;
+    if (variant === "badge") {
+      const size = Math.max(16, Math.round(short * 0.04));
+      const lead = !!p.support && p.headline.length <= 24 && p.support.length <= f.maxChars && measure(p.headline.toUpperCase(), size, kit.type.text, 0.08) + size * 1.8 <= area.w;
+      kickerText = (lead ? p.headline : badgeWord(`${p.headline} ${p.support ?? ""}`)).toUpperCase();
+      if (lead) words = { ...p, headline: p.support!, support: null };
+      kicker = { h: size * 2, gap: size * 0.9, size };
+    } else if (variant === "quote") {
+      // A hanging quote mark: large, in its own column left of the words, its top level with the headline's.
+      kickerText = "“";
+      // Its column is at least one em wide, as the design editor measures any text layer.
+      const size = Math.round(H * (wide ? 0.2 : 0.11)), w = Math.max(measure(kickerText, size, kit.type.display, 0), size), gap = size * 0.06;
+      mark = { size, w, x: area.x, top: area.y, bottom: area.y + area.h };
+      area = { ...area, x: area.x + w + gap, w: area.w - w - gap };
+    } else if (variant === "stat") {
+      const unit = measure(kickerText, 1, kit.type.display, -0.03);
+      if (wide) {
+        // Wide formats: the number stands in its own column on the right, clear of the proof QR.
+        const x0 = safe.x + safe.w * 0.64;
+        const bottom = qrRect && qr ? qrRect.y - qr.module * 3 : safe.y + safe.h;
+        figCol = { x: x0, y: safe.y, w: safe.x + safe.w - x0, h: bottom - safe.y };
+      } else {
+        const size = Math.min(area.w / unit, (area.h * 0.42) / 0.82, H * 0.3);
+        // Digits sit on the baseline; the gap keeps the em box the design editor measures (0.2 below it) off the text.
+        kicker = { h: size * 0.82, gap: size * 0.18, size };
+      }
+    }
+    if (kicker) area = { ...area, y: area.y + kicker.h + kicker.gap, h: area.h - kicker.h - kicker.gap };
+
+    const text = area.h > 0 ? planText(words, area, textColor, anchor, valign, f, kit, proof, variant === "stat" ? 0.6 : 1) : null;
     if (!text) return null;
+
+    // The template's own pieces: fills drawn under the text, label blocks drawn with it.
+    const extraFills: Layer[] = [];
+    const labels: TextBlock[] = [];
+    let labelContrast: { ratio: number; how: string } | null = null;
+    const head = text.blocks[0];
+    const inAccent = (what: string) => {
+      const ratio = accent ? worstContrastOnScrim(accent, ground, s.alpha) : 0;
+      if (accent && ratio >= kit.rules.minTextContrast) {
+        labelContrast = { ratio, how: `${what} in the kit accent, worst case over any pixel` };
+        return accent;
+      }
+      return textColor;
+    };
+    if (variant === "badge" && kicker) {
+      const size = kicker.size, padX = size * 0.9;
+      const pill: Rect = { x: text.box.x, y: text.box.y - kicker.gap - kicker.h, w: measure(kickerText, size, kit.type.text, 0.08) + 2 * padX, h: kicker.h };
+      const fillColor = accent ?? textColor;
+      const on = bestOn(kit, fillColor);
+      let labelColor = on.color;
+      extraFills.push({ type: "fill", shape: "rect", rect: pill, color: fillColor, opacity: 1, radius: pill.h / 2 });
+      if (on.ratio >= kit.rules.minTextContrast) labelContrast = { ratio: on.ratio, how: "label on the badge" };
+      else {
+        // Outlined badge: the kit ground inside a ring of the accent, so the label keeps the kit's text pair.
+        const b = Math.max(2, size * 0.12);
+        extraFills.push({ type: "fill", shape: "rect", rect: { x: pill.x + b, y: pill.y + b, w: pill.w - 2 * b, h: pill.h - 2 * b }, color: ground, opacity: 1, radius: pill.h / 2 - b });
+        labelColor = textColor;
+        labelContrast = { ratio: contrast(textColor, ground), how: "label on an outlined badge in the kit ground" };
+      }
+      labels.push({
+        role: "label", font: kit.type.text, weight: 700, size, letterSpacing: 0.08, color: labelColor, anchor: "start",
+        lines: [{ text: kickerText, x: pill.x + padX, y: pill.y + kicker.h / 2 + size * 0.36 }], box: pill,
+      });
+    } else if (variant === "quote" && mark) {
+      // Ink tops level: the headline's capitals start about 0.08 em under its box, the mark's ink 0.72 em above its
+      // baseline. Its box is its em box (0.8 above the baseline, 0.2 below), kept inside the text area.
+      const baseline = Math.min(Math.max(head.box.y + head.size * 0.08 + mark.size * 0.72, mark.top + mark.size * 0.8), mark.bottom - mark.size * 0.2);
+      labels.push({
+        role: "label", font: kit.type.display, weight: 800, size: mark.size, letterSpacing: 0, color: inAccent("quote mark"), anchor: "start",
+        lines: [{ text: kickerText, x: mark.x, y: baseline }], box: { x: mark.x, y: baseline - mark.size * 0.8, w: mark.w, h: mark.size },
+      });
+    } else if (variant === "stat") {
+      const unit = measure(kickerText, 1, kit.type.display, -0.03);
+      let size: number, box: Rect, x: number, anchorF: "start" | "middle";
+      if (figCol) {
+        size = Math.floor(Math.min(figCol.w / unit, (figCol.h * 0.9) / 0.82, H * 0.5));
+        const w = unit * size, h = size * 0.82;
+        x = figCol.x + figCol.w / 2;
+        box = { x: x - w / 2, y: figCol.y + (figCol.h - h) / 2, w, h };
+        anchorF = "middle";
+      } else {
+        size = Math.floor(kicker!.size);
+        box = { x: text.box.x, y: text.box.y - kicker!.gap - kicker!.h, w: unit * size, h: kicker!.h };
+        x = box.x;
+        anchorF = "start";
+      }
+      // A number no bigger than the headline is not a big-number layout.
+      if (size < head.size * 1.25) return null;
+      labels.push({ role: "label", font: kit.type.display, weight: 800, size, letterSpacing: -0.03, color: inAccent("big number"), anchor: anchorF, lines: [{ text: kickerText, x, y: box.y + size * 0.78 }], box });
+    }
+    const allText: TextPlan = labels.length ? { blocks: text.blocks, box: union([text.box, ...labels.map((b) => b.box)]) } : text;
 
     const out: Layer[] = [{ type: "background" }];
     let contrastInfo: { ratio: number; how: string };
-    if (panel) {
+    if (card) {
+      out.push({ type: "fill", shape: "rect", rect: card, color: ground, opacity: 1, radius: Math.round(short * 0.03) });
+      contrastInfo = { ratio: contrast(textColor, ground), how: "on the kit ground card" };
+    } else if (panel) {
       // A soft fade from the panel into the scene, then the panel itself.
       const fade = wide ? W * 0.12 : H * 0.12;
       out.push(wide
@@ -329,19 +491,18 @@ function planVariant(variant: Exclude<Variant, "mark">, kit: Kit, f: Format, p: 
       out.push({ type: "fill", shape: "rect", rect: panel, color: ground, opacity: 1, radius: 0 });
       contrastInfo = { ratio: contrast(textColor, ground), how: "on the kit ground panel" };
     } else {
-      const s = scrimFor(textColor, ground, kit.rules.minTextContrast);
       const pad = Math.max(text.blocks[0].size * 0.5, H * 0.04);
-      if (variant === "center") {
+      if (fullScrim) {
         out.push({ type: "fill", shape: "rect", rect: { x: 0, y: 0, w: W, h: H }, color: ground, opacity: s.alpha, radius: 0 });
       } else if (wide) {
         // Horizontal scrim: solid behind logo and text, fading out to the right.
-        const solid = Math.max(text.box.x + text.box.w, logo.x + logo.w) + pad;
+        const solid = Math.max(allText.box.x + allText.box.w, logo.x + logo.w) + pad;
         const w = Math.min(W, solid + W * 0.28);
         out.push({ type: "gradient", rect: { x: 0, y: 0, w, h: H }, color: ground, dir: "x", stops: [[0, s.alpha], [solid / w, s.alpha], [1, 0]] });
       } else {
         // Vertical scrim: a light veil under the logo, clear in the middle, solid behind the text.
         const logoEnd = (logo.y + logo.h + pad) / H;
-        const textStart = (text.box.y - pad) / H;
+        const textStart = (allText.box.y - pad) / H;
         const veil = Math.min(s.alpha, 0.7);
         out.push({
           type: "gradient", rect: { x: 0, y: 0, w: W, h: H }, color: ground, dir: "y",
@@ -350,15 +511,19 @@ function planVariant(variant: Exclude<Variant, "mark">, kit: Kit, f: Format, p: 
       }
       contrastInfo = { ratio: s.ratio, how: s.how };
     }
-    if (accent && variant !== "center") {
+    const lc = labelContrast as { ratio: number; how: string } | null;
+    if (lc && lc.ratio < contrastInfo.ratio) contrastInfo = lc;
+    if (accent && (variant === "stack" || variant === "panel" || variant === "card")) {
       const hb = text.blocks[0].box;
       out.push({ type: "fill", shape: "rect", rect: { x: hb.x, y: hb.y - H * 0.035, w: Math.min(hb.w, W * 0.05), h: Math.max(4, H * 0.008) }, color: accent, opacity: 1, radius: 2 });
     }
+    out.push(...extraFills);
     out.push({ type: "logo", rect: logo });
     if (qr && qrRect) out.push({ type: "qr", rect: qrRect, data: qr.data, dark: qr.dark, light: qr.light });
+    for (const b of labels) out.push({ type: "text", block: b });
     for (const b of text.blocks) out.push({ type: "text", block: b });
 
-    const checks = checksFor(kit, f, p, safe, logo, clear, text, contrastInfo, qrRect);
+    const checks = checksFor(kit, f, words, safe, logo, clear, allText, contrastInfo, qrRect, labels.length ? [text.box, ...labels.map((b) => b.box)] : null);
     const clearOk = checks.find((c) => c.name === "Clear space")!.pass;
     if (!clearOk && attempt === 0) continue;
     return finish({ variant, format: f.id, width: W, height: H, ground, usesBackground: true, layers: out, safe, logoClear: clear, checks }, seed);
@@ -372,7 +537,7 @@ function planVariant(variant: Exclude<Variant, "mark">, kit: Kit, f: Format, p: 
  * square formats put it top-right for stack and panel (opposite the logo, above the text) and bottom-centre for the
  * centred layout, whose text area then ends above it.
  */
-function placeQr(variant: Exclude<Variant, "mark">, wide: boolean, safe: Rect, area: Rect, anchor: "start" | "middle", qr: QrPlan): { qrRect: Rect; area: Rect } {
+function placeQr(variant: TextVariant, wide: boolean, safe: Rect, area: Rect, anchor: "start" | "middle", qr: QrPlan): { qrRect: Rect; area: Rect } {
   const T = qr.side, gap = qr.module * 3;
   const right = Math.floor(safe.x + safe.w - T), bottom = Math.floor(safe.y + safe.h - T);
   if (wide) {
@@ -415,7 +580,7 @@ export function planLayouts(kit: Kit, f: Format, p: Parsed | null, seed: number,
     return grounds.slice(0, 3).map((g) => planMark(kit, f, g, seed));
   }
   const qr = qrPlanFor(kit, f, opts.qr);
-  return (["stack", "center", "panel"] as const).map((v) => {
+  return TEXT_VARIANTS.map((v) => {
     const withQr = qr ? planVariant(v, kit, f, p, seed, opts.proof ?? null, qr) : null;
     if (withQr?.pass) return withQr;
     return planVariant(v, kit, f, p, seed, opts.proof ?? null) ?? withQr;
@@ -427,8 +592,11 @@ export const qrLayerOf = (l: Layout) => l.layers.find((x): x is QrLayer => x.typ
 
 // ---- mock background -------------------------------------------------------------------------------------------
 
-export const BG_STYLES = ["glow", "mesh", "horizon", "orbit", "calm"] as const;
+export const BG_STYLES = ["glow", "mesh", "horizon", "orbit", "calm", "grid", "dots", "spotlight", "bands", "split"] as const;
 export type BgStyle = (typeof BG_STYLES)[number];
+export const BG_LABEL: Record<BgStyle, string> = {
+  glow: "Glow", mesh: "Mesh", horizon: "Horizon", orbit: "Orbit", calm: "Calm", grid: "Grid", dots: "Dots", spotlight: "Spotlight", bands: "Bands", split: "Split",
+};
 
 /**
  * Preview backgrounds: a seeded scene from the kit palette that stands in for the GPU render. Every style is built
@@ -438,6 +606,11 @@ export type BgStyle = (typeof BG_STYLES)[number];
  * - horizon: a band of light rising from the bottom edge with a low sun.
  * - orbit: thin concentric rings around an off-centre point.
  * - calm: the ground with one faint glow, for text-first posts.
+ * - grid: a fine blueprint grid under one glow, for product and docs posts.
+ * - dots: a field of dots in one corner, fading out, with a glow behind it.
+ * - spotlight: a tall beam of light from the top edge.
+ * - bands: stacked bands of light rising from the bottom, a little retro.
+ * - split: two tones with a hard edge, one side washed in the accent.
  */
 export function mockBackground(palette: string[], W: number, H: number, seed: number, style: BgStyle = "glow"): Layer[] {
   let s = seed >>> 0 || 1;
@@ -472,6 +645,49 @@ export function mockBackground(palette: string[], W: number, H: number, seed: nu
     return [base, radial(cx, cy, big * 0.9, accent, 0.35), ...rings, { type: "fill", shape: "circle", rect: glow(cx, cy, r0 * 0.9), color: accent, opacity: 0.85, radius: 0 }];
   }
   if (style === "calm") return [base, radial(W * (0.8 + rnd() * 0.2), H * (rnd() * 0.3), big * 1.2, accent, 0.22)];
+  const small = Math.min(W, H);
+  const line = (r: Rect, color: string, opacity: number): Layer => ({ type: "fill", shape: "rect", rect: r, color, opacity, radius: 0 });
+  if (style === "grid") {
+    const step = small / (7 + Math.floor(rnd() * 3)), t = Math.max(1, small * 0.002);
+    const ox = rnd() * step, oy = rnd() * step;
+    const out: Layer[] = [base, radial(W * (0.7 + rnd() * 0.25), H * (0.2 + rnd() * 0.3), big * 1.1, accent, 0.4)];
+    for (let x = ox; x < W; x += step) out.push(line({ x: x - t / 2, y: 0, w: t, h: H }, second, 0.16));
+    for (let y = oy; y < H; y += step) out.push(line({ x: 0, y: y - t / 2, w: W, h: t }, second, 0.16));
+    out.push({ type: "gradient", rect: { x: 0, y: 0, w: W, h: H }, color: ground, dir: "r", stops: [[0, 0], [0.6, 0.2], [1, 0.75]] });
+    return out;
+  }
+  if (style === "dots") {
+    const step = small / 14, d = step * 0.16;
+    const cx = W * (0.75 + rnd() * 0.15), cy = H * (0.15 + rnd() * 0.2), reach = small * 0.75;
+    const out: Layer[] = [base, radial(cx, cy, big * 1.0, accent, 0.35)];
+    for (let y = step / 2; y < H; y += step) for (let x = step / 2; x < W; x += step) {
+      const k = 1 - Math.hypot(x - cx, y - cy) / reach;
+      if (k > 0.05) out.push({ type: "fill", shape: "circle", rect: glow(x, y, d * (0.6 + k * 0.8)), color: k > 0.5 ? accent : second, opacity: Math.round(k * 55) / 100, radius: 0 });
+    }
+    return out;
+  }
+  if (style === "spotlight") {
+    const cx = W * (0.55 + rnd() * 0.3);
+    return [base,
+      { type: "gradient", rect: { x: cx - W * 0.5, y: -H * 0.9, w: W, h: H * 2.1 }, color: accent, dir: "r", stops: [[0, 0.7], [0.3, 0.32], [0.65, 0.08], [1, 0]] },
+      { type: "gradient", rect: { x: cx - W * 0.22, y: -H * 0.4, w: W * 0.44, h: H * 1.2 }, color: second, dir: "r", stops: [[0, 0.5], [0.5, 0.15], [1, 0]] },
+      { type: "gradient", rect: { x: 0, y: H * 0.7, w: W, h: H * 0.3 }, color: ground, dir: "y", stops: [[0, 0], [1, 0.6]] },
+    ];
+  }
+  if (style === "bands") {
+    const n = 5, top = H * (0.45 + rnd() * 0.1), bh = (H - top) / (n * 1.6);
+    const out: Layer[] = [base, radial(W * (0.6 + rnd() * 0.3), H, big * 0.9, accent, 0.45)];
+    for (let k = 0; k < n; k++) out.push(line({ x: 0, y: top + k * bh * 1.6, w: W, h: bh * (0.5 + k * 0.15) }, k % 2 ? second : accent, 0.12 + k * 0.07));
+    return out;
+  }
+  if (style === "split") {
+    const wide = W >= H, at = wide ? W * (0.55 + rnd() * 0.15) : H * (0.35 + rnd() * 0.15);
+    return [base,
+      wide ? line({ x: at, y: 0, w: W - at, h: H }, accent, 0.22) : line({ x: 0, y: 0, w: W, h: at }, accent, 0.22),
+      radial(wide ? at : W * 0.8, wide ? H * 0.3 : at, big * 0.8, second, 0.4),
+      wide ? line({ x: at - small * 0.004, y: 0, w: small * 0.008, h: H }, accent, 0.6) : line({ x: 0, y: at - small * 0.004, w: W, h: small * 0.008 }, accent, 0.6),
+    ];
+  }
   const d1 = big * (1.1 + rnd() * 0.2), d2 = big * (0.9 + rnd() * 0.2);
   return [
     base,

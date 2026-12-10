@@ -255,7 +255,7 @@ export default function Docs() {
                 ["colors", "2 to 4 hex values in role order: ground, accent, text, extra. Not needed with kit."],
                 ["fonts", "Optional. headline and body: display, text or mono."],
                 ["logo", "Optional. An https link or a base64 SVG/PNG data URL, with its width ÷ height. Placed by reference, never fetched by Lumeo."],
-                ["style", "Optional. glow, mesh, horizon, orbit or calm."],
+                ["style", "Optional. glow, mesh, horizon, orbit, calm, grid, dots, spotlight, bands or split."],
                 ["include", "Optional. [\"svg\"] (default), [\"plan\"] for the raw layer plan, or both."],
               ]} />
               <p><strong>From a transaction.</strong> Send <code>tx</code> instead of <code>text</code> and the agent&apos;s rules write the sentence: a burn or mint on Robinhood Chain, its amount cut to two decimals and never rounded up. The JSON answer adds <code>event</code> (kind, figure, exact amount, token, block, explorer link and proof link); an SVG answer carries it in <code>x-lumeo-event</code> and the proof link in <code>x-lumeo-proof</code>. The visual prints a proof line and a QR code, both pointing to <code>/p/&lt;tx&gt;</code>; send <code>&quot;proofLine&quot;: false</code> or <code>&quot;proofQr&quot;: false</code> to leave either off. A transaction with no burn or mint answers <code>422</code>.</p>

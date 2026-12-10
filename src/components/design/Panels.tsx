@@ -12,12 +12,11 @@ import { alignNodes, distributeNodes, type Align } from "@/lib/design/snap";
 import { WEIGHTS, fontOf, type Doc, type Fade, type FrameNode, type Node, type Paint, type ShapeNode, type TextNode } from "@/lib/design/model";
 import { FORMATS, type FormatId } from "@/lib/formats";
 import type { ColorRole, FontKey, Kit } from "@/lib/kit";
-import { BG_STYLES, type BgStyle } from "@/lib/layout";
+import { BG_LABEL, BG_STYLES, type BgStyle } from "@/lib/layout";
 import { cn } from "@/lib/utils";
 
 export const FONT_NAME: Record<FontKey, string> = { display: "Bricolage Grotesque", text: "Instrument Sans", mono: "JetBrains Mono" };
 const ROLE_NAME: Record<ColorRole, string> = { ground: "Ground", accent: "Accent", text: "Text", extra: "Extra" };
-const SCENE_NAME: Record<BgStyle, string> = { glow: "Glow", mesh: "Mesh", horizon: "Horizon", orbit: "Orbit", calm: "Calm" };
 
 export function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
   return (
@@ -319,7 +318,7 @@ function FramePanel({ doc, kit, f, onChange }: { doc: Doc; kit: Kit; f: FrameNod
             <select value={f.scene ?? ""} onChange={(e) => one({ scene: (e.target.value || null) as BgStyle | null } as Patch)}
               className="h-8 min-w-0 flex-1 rounded-md bg-white/[0.05] px-2 text-xs ring-1 ring-white/10 outline-none">
               <option value="">None</option>
-              {BG_STYLES.map((s) => <option key={s} value={s}>{SCENE_NAME[s]}</option>)}
+              {BG_STYLES.map((s) => <option key={s} value={s}>{BG_LABEL[s]}</option>)}
             </select>
             <button type="button" disabled={!f.scene} onClick={() => one({ seed: 1 + Math.floor(Math.random() * 99999) } as Patch)} className="h-8 rounded-md px-2.5 text-xs text-muted-foreground ring-1 ring-white/10 hover:text-foreground disabled:opacity-40">Shuffle</button>
           </div>

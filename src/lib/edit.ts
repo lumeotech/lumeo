@@ -29,7 +29,8 @@ export function editables(l: Layout): Editable[] {
   l.layers.forEach((x, index) => {
     if (x.type === "fill" && x.user) out.push({ index, kind: "shape", rect: x.rect, hidden: !!x.hidden });
     if (x.type === "logo") out.push({ index, kind: "logo", rect: x.rect, hidden: false });
-    if (x.type === "text") out.push({ index, kind: x.block.role, rect: x.block.box, hidden: !!x.hidden });
+    // A template's label (badge, quote mark, big number) is part of the template and stays where the engine put it.
+    if (x.type === "text" && x.block.role !== "label") out.push({ index, kind: x.block.role, rect: x.block.box, hidden: !!x.hidden });
   });
   return out;
 }

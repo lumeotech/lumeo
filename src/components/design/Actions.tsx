@@ -10,7 +10,8 @@ import { flattenFrame, kitPalette } from "@/lib/design/flatten";
 import { rootFrameOf, type ChainSource, type Doc, type FrameNode, type TextNode } from "@/lib/design/model";
 import { FORMATS, formatById, type FormatId } from "@/lib/formats";
 import type { Kit } from "@/lib/kit";
-import type { Layout } from "@/lib/layout";
+import { TEXT_VARIANTS, VARIANT_LABEL, type Layout } from "@/lib/layout";
+import { POST_TEMPLATES, type PostTemplate } from "@/lib/templates";
 import type { ProofEvent } from "@/lib/proof";
 import { makeReceipt, shortHash, type Receipt } from "@/lib/receipt";
 import { layoutToSvg } from "@/lib/svg";
@@ -258,14 +259,24 @@ export function LumeoPanel({ doc, kit, frameId, weekHandoff, onWeekHandoffUsed, 
     setError(null);
     let d = doc;
     const ids: string[] = [];
-    for (const v of ["stack", "center", "panel"]) {
-      const r = planFrame(d, kit, idea, format, { variant: v, name: `${formatById(format)!.name} · ${v}` });
+    for (const v of TEXT_VARIANTS) {
+      const r = planFrame(d, kit, idea, format, { variant: v, strict: true, name: `${formatById(format)!.name} · ${VARIANT_LABEL[v]}` });
       if (r) { d = r.doc; ids.push(r.id); }
     }
     if (!ids.length) { setError("That sentence does not fit this format. Try a shorter one."); return; }
     onChange(d);
     onSelect(ids);
     onFocus(ids);
+  }
+
+  function fromTemplate(t: PostTemplate) {
+    setError(null);
+    const r = planFrame(doc, kit, t.sentence, format, { variant: t.variant, scene: t.style, name: `${formatById(format)!.name} · ${t.name}` });
+    if (!r) { setError("That template does not fit this format."); return; }
+    setIdea(t.sentence);
+    onChange(r.doc);
+    onSelect([r.id]);
+    onFocus([r.id]);
   }
 
   async function readChain(hash: string) {
@@ -297,6 +308,17 @@ export function LumeoPanel({ doc, kit, frameId, weekHandoff, onWeekHandoffUsed, 
         <select value={format} onChange={(e) => setFormat(e.target.value as FormatId)} className="h-8 w-full rounded-md bg-white/[0.05] px-2 text-xs ring-1 ring-white/10 outline-none">
           {FORMATS.filter((f) => f.text).map((f) => <option key={f.id} value={f.id}>{f.name} · {f.width} × {f.height}</option>)}
         </select>
+      </Section>
+      <Section title="Templates">
+        <div className="flex flex-wrap gap-1.5">
+          {POST_TEMPLATES.map((t) => (
+            <button key={t.id} type="button" onClick={() => fromTemplate(t)} title={`${t.note}: ${t.sentence}`}
+              className="rounded-full bg-white/[0.04] px-2.5 py-1 text-[11px] text-muted-foreground ring-1 ring-white/10 transition hover:bg-white/[0.08] hover:text-foreground">
+              {t.name}
+            </button>
+          ))}
+        </div>
+        <p className="text-[11px] text-muted-foreground">A new frame in your kit with a starting sentence, its layout and background. Change the words on the canvas.</p>
       </Section>
       <Section title="AI art director" aside={ai === false ? <span className="text-[10px] text-muted-foreground">AI off here</span> : null}>
         <textarea value={idea} onChange={(e) => setIdea(e.target.value)} rows={2} maxLength={600} placeholder="One sentence: what are you announcing?"

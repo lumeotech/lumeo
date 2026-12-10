@@ -43,4 +43,29 @@ export const STARTER_KITS: StarterKit[] = [
     colors: ["#FFFFFF", "#0057FF", "#0A0A0A", "#FFC700"], display: "display", body: "text",
     logo: { src: "/kits/signal.svg", aspect: 1, name: "signal.svg" },
   },
+  {
+    id: "sunset", name: "Sunset", note: "Warm and glowing, for launches and milestones",
+    colors: ["#2B1328", "#FF7A3D", "#FFF3EA", "#FFC857"], display: "display", body: "text",
+    logo: { src: "/kits/sunset.svg", aspect: 1, name: "sunset.svg" },
+  },
+  {
+    id: "ocean", name: "Ocean", note: "Cool and clear, for docs and how-tos",
+    colors: ["#062A3F", "#36C5F0", "#EEF8FC", "#2EC4B6"], display: "display", body: "text",
+    logo: { src: "/kits/ocean.svg", aspect: 1, name: "ocean.svg" },
+  },
+  {
+    id: "mono", name: "Mono", note: "Black, white and grey, for engineering notes",
+    colors: ["#111111", "#D4D4D4", "#FAFAFA", "#737373"], display: "display", body: "mono",
+    logo: { src: "/kits/mono.svg", aspect: 1, name: "mono.svg" },
+  },
+  {
+    id: "candy", name: "Candy", note: "Light and playful, for community and fun posts",
+    colors: ["#FFF1F6", "#D6336C", "#2A0B1C", "#7048E8"], display: "display", body: "text",
+    logo: { src: "/kits/candy.svg", aspect: 1, name: "candy.svg" },
+  },
+  {
+    id: "lime", name: "Lime", note: "Dark with a sharp green, for stats and shipping logs",
+    colors: ["#0E1410", "#B8F03C", "#F2F7EC", "#3BA776"], display: "display", body: "mono",
+    logo: { src: "/kits/lime.svg", aspect: 1, name: "lime.svg" },
+  },
 ];

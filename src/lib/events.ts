@@ -1,4 +1,5 @@
 import { FORMATS as ALL_FORMATS } from "./formats.ts";
+import { TEXT_VARIANTS } from "./layout.ts";
 
 /**
  * The shape of an opt-in studio event (POST /api/events): every allowed field has a type and a size, so a stored row
@@ -11,7 +12,7 @@ export const DAILY_TOTAL = 5_000;
 
 const KINDS = new Set(["download", "download-all"]);
 const FORMATS = new Set<string>(ALL_FORMATS.map((f) => f.id));
-const VARIANTS = new Set(["stack", "center", "panel", "mark"]);
+const VARIANTS = new Set<string>([...TEXT_VARIANTS, "mark"]);
 
 const int = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
 const num = (v: unknown) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 1e6;

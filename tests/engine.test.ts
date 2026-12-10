@@ -50,7 +50,8 @@ test("layouts pass the brand check for the sample kit in every text format", () 
   const p = parseAnnouncement("Dev burn 03: 1,000,000 $SMPL");
   for (const f of FORMATS.filter((x) => x.text)) {
     const ls = planLayouts(SAMPLE_KIT, f, p, 1);
-    assert.equal(ls.length, 3, f.id);
+    // Every layout but the big number always; the big number when the figure can be shown larger than the headline.
+    assert.deepEqual(ls.map((l) => l.variant).filter((v) => v !== "stat"), ["stack", "center", "panel", "card", "badge", "quote"], f.id);
     for (const l of ls) assert.ok(l.pass, `${f.id} ${l.variant}: ${l.checks.filter((c) => !c.pass).map((c) => c.detail).join("; ")}`);
     // Same input, same layout.
     assert.deepEqual(ls, planLayouts(SAMPLE_KIT, f, p, 1));

@@ -17,7 +17,8 @@ import { contrast, isHex } from "@/lib/color";
 import { editables } from "@/lib/edit";
 import { FORMATS, formatById, type Format } from "@/lib/formats";
 import { SAMPLE_KIT, palette as paletteOf, type ColorRole, type FontKey, type Kit } from "@/lib/kit";
-import { BG_STYLES, planLayouts, type BgStyle, type Layout } from "@/lib/layout";
+import { BG_LABEL, BG_STYLES, planLayouts, VARIANT_LABEL, type Layout } from "@/lib/layout";
+import { POST_TEMPLATES } from "@/lib/templates";
 import { dominantColors, suggestKit } from "@/lib/palette-extract";
 import { MAX_TEXT, parseAnnouncement, type Parsed } from "@/lib/parse";
 import { features, rank } from "@/lib/ranker";
@@ -62,8 +63,6 @@ const FONTS: { key: FontKey; label: string; cssVar: string }[] = [
   { key: "text", label: "Instrument Sans", cssVar: "var(--font-text)" },
   { key: "mono", label: "JetBrains Mono", cssVar: "var(--font-jetbrains)" },
 ];
-const PRESETS = ["Weekend update: v2 is live", "New release: faster exports for every format", "The docs are live: how Lumeo keeps one brand", "Community call this Friday"];
-const STYLE_LABEL: Record<BgStyle, string> = { glow: "Glow", mesh: "Mesh", horizon: "Horizon", orbit: "Orbit", calm: "Calm" };
 const STORE_KEY = "lumeo.kits.v2";
 const LEGACY_KEY = "lumeo.studio.v1";
 const CONSENT = "lumeo.consent.v1";
@@ -74,7 +73,7 @@ const SAMPLE: StoredKit = {
   id: "kit_sample", name: "Lumeo sample", colors: [...SAMPLE_KIT.colors.map((c) => c.value), "#7B3FE4"], useExtra: false,
   logo: { ...SAMPLE_KIT.logo, name: "lumeo-icon.svg" }, display: "display", body: "text",
 };
-const DEFAULT_DOC: Doc = { text: PRESETS[0], formatId: "post-16x9", style: "glow" };
+const DEFAULT_DOC: Doc = { text: "Weekend update: v2 is live", formatId: "post-16x9", style: "glow" };
 const DEFAULT_STORE: Store = { kits: [SAMPLE], activeId: SAMPLE.id, doc: DEFAULT_DOC };
 
 /** How an edited layout differs from its plan: per layer, offsets as a share of the format and a scale factor. */
@@ -764,7 +763,7 @@ export default function Studio() {
             {BG_STYLES.map((st) => (
               <button key={st} type="button" role="radio" aria-checked={style === st} onClick={() => setDoc({ style: st })} disabled={!!jobState?.imageUrl}
                 className={cn("shrink-0 rounded-full px-3 py-1 text-xs ring-1 transition disabled:opacity-40", style === st ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "text-muted-foreground ring-white/10 hover:bg-white/[0.06] hover:text-foreground")}>
-                {STYLE_LABEL[st]}
+                {BG_LABEL[st]}
               </button>
             ))}
           </div>
@@ -781,11 +780,11 @@ export default function Studio() {
                     <button key={l.id} type="button" onClick={() => setSelected(i)} onDoubleClick={() => { setSelected(i); setEditing(true); }} className="group flex min-w-0 flex-col gap-2 text-left" aria-pressed={sel?.id === l.id} title="Click to select, double-click to edit">
                       <span className={cn("flex items-center gap-1.5 font-mono text-[10px] capitalize", sel?.id === l.id ? "text-orange-300" : "text-muted-foreground")}>
                         {l.pass ? <LuCheck className="size-3 text-emerald-400" /> : <LuX className="size-3 text-red-400" />}
-                        {l.variant}
+                        {VARIANT_LABEL[l.variant]}
                         {i === 0 && l.pass && <span className="ml-1 flex items-center gap-1 rounded-full bg-orange-400/15 px-1.5 py-0.5 text-[9px] tracking-wider text-orange-300 uppercase"><LuSparkles className="size-2.5" />Recommended</span>}
                       </span>
                       <span className={cn("block overflow-hidden rounded-lg transition duration-300", tallPreview && "mx-auto w-full max-w-[260px] sm:max-w-none", sel?.id === l.id ? "ring-2 ring-orange-400 ring-offset-2 ring-offset-[#0f0d0c]" : "ring-1 ring-white/10 group-hover:ring-white/30 motion-safe:group-hover:-translate-y-0.5")}>
-                        <LayoutSvg layout={l} logoSrc={kit.logo.src} bg={bg} showGuides={guides} label={`${format.name} layout, ${l.variant}`} />
+                        <LayoutSvg layout={l} logoSrc={kit.logo.src} bg={bg} showGuides={guides} label={`${format.name} layout, ${VARIANT_LABEL[l.variant]}`} />
                       </span>
                     </button>
                   ))}
@@ -807,7 +806,7 @@ export default function Studio() {
                     </div>
                     {layout ? (
                       <span className={cn("block overflow-hidden rounded-lg ring-1 ring-white/10 transition duration-300 group-hover:ring-white/30", f.width / f.height < 1 && "w-full max-w-[220px]")}>
-                        <LayoutSvg layout={layout} logoSrc={kit.logo.src} bg={bg} showGuides={guides} label={`${f.name}, ${layout.variant}`} />
+                        <LayoutSvg layout={layout} logoSrc={kit.logo.src} bg={bg} showGuides={guides} label={`${f.name}, ${VARIANT_LABEL[layout.variant]}`} />
                       </span>
                     ) : (
                       <span className="grid aspect-video place-items-center rounded-lg bg-white/[0.03] p-4 text-center text-xs text-muted-foreground ring-1 ring-white/10">{parsed.error ?? `The headline is too long for this format (${headLen}/${f.maxChars} characters)`}</span>
@@ -875,12 +874,16 @@ export default function Studio() {
                 </div>
               )}
               <Textarea id="sentence" value={text} maxLength={MAX_TEXT} onChange={(e) => setDoc({ text: e.target.value })} aria-label="Your announcement" placeholder="What are you announcing?" className="min-h-24 border-0 bg-white/[0.05] shadow-none ring-1 ring-white/10 focus-visible:ring-orange-400/50" />
-              <div className="flex flex-wrap gap-1.5">
-                {PRESETS.map((p) => (
-                  <button key={p} type="button" onClick={() => setDoc({ text: p })} className="rounded-full bg-white/[0.04] px-2.5 py-1 text-[11px] text-muted-foreground ring-1 ring-white/10 transition hover:bg-white/[0.08] hover:text-foreground">
-                    {p.split(":")[0]}
-                  </button>
-                ))}
+              <div className="space-y-1.5">
+                <p className="text-[11px] text-muted-foreground">Templates · a starting sentence with its layout and background</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {POST_TEMPLATES.map((t) => (
+                    <button key={t.id} type="button" onClick={() => { setDoc({ text: t.sentence, style: t.style }); setWantVariant(t.variant); }} title={`${t.note}: ${t.sentence}`}
+                      className={cn("rounded-full px-2.5 py-1 text-[11px] ring-1 transition", text === t.sentence ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "bg-white/[0.04] text-muted-foreground ring-white/10 hover:bg-white/[0.08] hover:text-foreground")}>
+                      {t.name}
+                    </button>
+                  ))}
+                </div>
               </div>
               {parsed.value && format.text && (
                 <p className="text-[11px] leading-relaxed text-muted-foreground">
@@ -913,7 +916,7 @@ export default function Studio() {
             {view === "one" && sel && active && (
               <>
                 <div className="flex items-center justify-between">
-                  <p className="text-sm font-semibold capitalize">{sel.variant} layout{edited ? " · edited" : ""}</p>
+                  <p className="text-sm font-semibold">{VARIANT_LABEL[sel.variant]} layout{edited ? " · edited" : ""}</p>
                   <span className={cn("rounded-full px-2 py-0.5 font-mono text-[10px]", active.pass ? "bg-emerald-400/10 text-emerald-300" : "bg-red-400/10 text-red-300")}>
                     {active.checks.filter((c) => c.pass).length}/{active.checks.length} checks
                   </span>

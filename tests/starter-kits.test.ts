@@ -17,8 +17,8 @@ const asKit = (s: (typeof STARTER_KITS)[number]): Kit => ({
   colors: s.colors.map((value, i) => ({ role: ROLES[i], value })), type: { display: s.display, text: s.body },
 });
 
-test("there are three to five ready-made kits with unique ids and names", () => {
-  assert.ok(STARTER_KITS.length >= 3 && STARTER_KITS.length <= 5);
+test("there are three to ten ready-made kits with unique ids and names", () => {
+  assert.ok(STARTER_KITS.length >= 3 && STARTER_KITS.length <= 10);
   assert.equal(new Set(STARTER_KITS.map((k) => k.id)).size, STARTER_KITS.length);
   assert.equal(new Set(STARTER_KITS.map((k) => k.name)).size, STARTER_KITS.length);
 });
