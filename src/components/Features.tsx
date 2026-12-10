@@ -95,15 +95,15 @@ function SentencePreview() {
 }
 
 const STEPS = [
-  { n: "01", icon: LuPalette, tag: "Once per project", title: "Lock your brand", body: "Upload the logo, choose up to four colors and one or two typefaces. Every visual is checked against them.", preview: KitPreview },
-  { n: "02", icon: LuType, tag: "Every time something happens", title: "Say what happened, or paste a tx", body: "Type one sentence. Or paste a Robinhood Chain transaction, and the figure comes from the chain itself.", preview: SentencePreview },
-  { n: "03", icon: LuLayoutTemplate, tag: "Ready to post", title: "Post it, with proof", body: "Download the passing layout in the format you need. A transaction visual carries a QR to its proof page.", preview: FormatPreview },
+  { n: "01", icon: LuPalette, tag: "Once per project", title: "Set your brand once", body: "Upload your logo. Lumeo reads its colors; keep up to four and pick one or two typefaces. Every post is checked against them.", preview: KitPreview },
+  { n: "02", icon: LuType, tag: "Every time something happens", title: "Write what happened", body: "One sentence, like \"v2 is live\". Or pick a card type, or paste a Robinhood Chain transaction and the figure comes from the chain itself.", preview: SentencePreview },
+  { n: "03", icon: LuLayoutTemplate, tag: "Ready to post", title: "Download a checked post", body: "Pick a layout that passed the six checks, in the format you need. A figure from the chain carries a QR to its proof page.", preview: FormatPreview },
 ];
 
 export function HowItWorks() {
   return (
     <section id="how" className="mx-auto max-w-6xl scroll-mt-24 px-6 pt-24">
-      <SectionHead eyebrow="How it works" title="Three steps, one brand." lede="Something happens, an on-brand visual comes out, ready to post and provable." center icon={LuWorkflow} />
+      <SectionHead eyebrow="How it works" title="Three steps, one brand." lede="From your logo to a post you can publish, in three steps." center icon={LuWorkflow} />
       <ol className="relative mt-14 grid gap-5 md:grid-cols-3">
         <span aria-hidden="true" className="absolute top-4 right-[16%] left-[16%] hidden h-px bg-gradient-to-r from-orange-400/0 via-orange-400/40 to-violet-500/0 md:block" />
         {STEPS.map((s, i) => (

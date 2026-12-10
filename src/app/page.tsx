@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { LuBookOpen, LuUsers, LuArrowRight, LuClapperboard, LuLayoutGrid, LuPlay, LuScanEye, LuShieldCheck, LuWandSparkles, LuWorkflow } from "react-icons/lu";
+import { LuBookOpen, LuUsers, LuArrowRight, LuClapperboard, LuLayoutGrid, LuPlay, LuShieldCheck, LuWandSparkles, LuWorkflow } from "react-icons/lu";
 import ComputeStack from "@/components/ComputeStack";
 import ContractAddress from "@/components/ContractAddress";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import HeroScene from "@/components/HeroScene";
 import { AiFeatures, BrandLock, HowItWorks, Roadmap, SectionHead, StudioFeatures } from "@/components/Features";
 import MakeCheckProve from "@/components/MakeCheckProve";
+import WhatIsLumeo from "@/components/WhatIsLumeo";
 import UseCaseGrid from "@/components/UseCaseGrid";
 import FormatPicker from "@/components/FormatPicker";
 import KitCanvas from "@/components/KitCanvas";
@@ -25,7 +26,7 @@ export default function Home() {
         links={[
           { href: "/use-cases", label: "Use cases", icon: LuUsers },
           { href: "#trailer", label: "Trailer", icon: LuClapperboard },
-          { href: "#how", label: "How it works", icon: LuWorkflow },
+          { href: "#what-is", label: "What is Lumeo", icon: LuWorkflow },
           { href: "#formats", label: "Formats", icon: LuLayoutGrid },
           { href: "/try", label: "Try a transaction", icon: LuShieldCheck },
           { href: "/docs", label: "Docs", icon: LuBookOpen },
@@ -51,8 +52,9 @@ export default function Home() {
             <Enter delay={0.08}><h1 data-hero-title className="mx-auto w-fit font-heading text-[clamp(44px,7vw,108px)] leading-[0.92] font-extrabold tracking-[-0.045em]">
               Everything you show.<br /><span className="text-sunset-live">On-brand. Provable.</span>
             </h1></Enter>
+            <Enter delay={0.11}><p data-hero-keep className="mx-auto mt-5 w-fit max-w-2xl font-heading text-xl leading-snug font-semibold tracking-tight text-balance sm:text-2xl">Lumeo is a brand studio for teams that post every day.</p></Enter>
             <Enter delay={0.14}><ol data-hero-keep aria-label="How Lumeo works" className="mt-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-2 font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
-              {["Lock your brand", "Say what happened, or paste a tx", "Post it, with proof"].map((s, i) => (
+              {["Set your brand once", "Write what happened", "Download a checked post"].map((s, i) => (
                 <li key={s} className="flex items-center gap-2">
                   {i > 0 && <LuArrowRight aria-hidden="true" className="size-3 text-orange-300" />}
                   <span className="rounded-full bg-card px-3 py-1.5 ring-1 ring-white/10"><span className="text-orange-300">{i + 1}</span> {s}</span>
@@ -64,16 +66,16 @@ export default function Home() {
           <div className="grid gap-8 md:grid-cols-2 md:items-end md:text-left">
             <Enter delay={0.2} className="mx-auto max-w-md md:mx-0">
               <div data-hero-keep>
-              <p className="font-heading text-2xl leading-tight font-semibold tracking-tight sm:text-[28px]">Something happens.<br /><span className="text-muted-foreground">It is on your feed, with proof.</span></p>
+              <p className="font-heading text-2xl leading-tight font-semibold tracking-tight sm:text-[28px]">One kit, every post.<br /><span className="text-muted-foreground">On brand, checked, with proof.</span></p>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Lumeo turns what your project does into banners, posts and headers in your locked brand, checked before export. When the news is a transaction, the figure comes from the chain and a QR lets anyone check it.
+                Add your logo, colors and type. Lumeo turns each update into posts, cards and stories in that brand, and checks every one six ways before you download it. When the news is onchain, the figure is read from Robinhood Chain and a QR lets anyone check it.
               </p>
               </div>
             </Enter>
             <Enter delay={0.26} className="flex flex-col items-center gap-3 md:items-end">
               <div data-hero-keep className="flex flex-wrap items-center justify-center gap-3 md:justify-end">
                 <Button size="lg" className="h-11 rounded-full px-6" asChild>
-                  <Link href="/studio"><LuWandSparkles />Try the studio <LuArrowRight className={arrow} /></Link>
+                  <Link href="/studio"><LuWandSparkles />Start with your logo <LuArrowRight className={arrow} /></Link>
                 </Button>
                 <Button size="lg" variant="secondary" className="h-11 rounded-full bg-card px-6 shadow-sm ring-1 ring-white/10 hover:bg-white/[0.08]" asChild>
                   <Link href="/use-cases"><LuLayoutGrid />See use cases</Link>
@@ -98,6 +100,10 @@ export default function Home() {
         <p className="mt-3 text-center text-xs text-muted-foreground">Sample posts made with Lumeo&apos;s own brand kit. Logo and text are placed by the layout engine; the backgrounds here are mock gradients, not GPU output.</p>
       </Enter>
 
+      <WhatIsLumeo />
+
+      <HowItWorks />
+
       <MakeCheckProve />
 
       {/* trailer */}
@@ -109,17 +115,6 @@ export default function Home() {
       <AiFeatures />
 
       <ComputeStack />
-
-      {/* problem */}
-      <section className="mx-auto max-w-6xl px-4 sm:px-6">
-        <Reveal className="spot rounded-3xl bg-glow px-6 py-16 text-white ring-1 ring-white/10 sm:px-14 sm:py-20">
-          <p className="flex items-center gap-2 font-mono text-xs tracking-wider text-white/50 uppercase"><LuScanEye aria-hidden="true" className="size-3.5 text-orange-300" />The problem</p>
-          <h2 className="mt-4 max-w-4xl font-heading text-4xl leading-[0.96] font-extrabold tracking-[-0.04em] sm:text-6xl">General generators forget your logo by the second image.</h2>
-          <p className="mt-6 max-w-2xl text-lg text-white/70">A busy project posts a new visual almost every day: a release, an update, an event. Each one has to look like the last. Lumeo keeps the logo, colors and type fixed and changes only what the announcement needs.</p>
-        </Reveal>
-      </section>
-
-      <HowItWorks />
 
       {/* formats */}
       <section id="formats" className="mx-auto max-w-6xl scroll-mt-24 px-6 pt-24">

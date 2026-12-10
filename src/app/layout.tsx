@@ -16,7 +16,7 @@ const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], variab
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
   title: "Lumeo",
-  description: "Lumeo: everything your project shows the world, on-brand and provable. Lock your brand, say what happened or paste a transaction, and post an on-brand visual with proof.",
+  description: "Lumeo is a brand studio for teams that post every day. Set your logo, colors and type once, and every post, card and story comes out on brand, checked six ways, with proof from Robinhood Chain when the news is onchain.",
   icons: { icon: { url: "/lumeo-icon.svg", type: "image/svg+xml" }, apple: { url: "/icons/apple-touch-icon.png", sizes: "180x180" } },
   // Installable as an app (update 25): a static manifest and service worker in public/, no Worker route.
   manifest: "/manifest.webmanifest",

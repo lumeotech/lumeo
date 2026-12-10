@@ -27,7 +27,7 @@ export default function StudioPage() {
               Preview · still building
             </p>
             <h1 className="font-heading text-4xl leading-[0.95] font-extrabold tracking-[-0.04em] sm:text-6xl">Lumeo <span className="text-sunset-live">Studio</span></h1>
-            <p className="text-lg text-muted-foreground">Set your brand kit, pick a format and write one sentence. Every layout is checked before you can download it.</p>
+            <p className="text-lg text-muted-foreground">Add your logo and colors once, write what happened, and download posts in your brand. Every layout passes six brand checks before you can download it.</p>
           </div>
           <ul className="flex flex-wrap gap-2">
             {FACTS.map((f) => (

@@ -70,6 +70,7 @@ const FONTS: { key: FontKey; label: string; cssVar: string }[] = [
 const STORE_KEY = "lumeo.kits.v2";
 const LEGACY_KEY = "lumeo.studio.v1";
 const CONSENT = "lumeo.consent.v1";
+const WELCOME = "lumeo.studio.welcome.v1"; // the first-run guide (update 36), "done" once closed
 const POLL_MS = 3000;
 const POLL_MAX_MS = 4 * 60_000;
 
@@ -208,6 +209,7 @@ export default function Studio() {
   const [edited, setEdited] = useState<Layout | null>(null);
   const [consent, setConsent] = useState(false);
   const [exported, setExported] = useState(false);
+  const [welcome, setWelcome] = useState(false);
   const [exportOpts, setExportOpts] = useState<{ type: "png" | "jpeg" | "mp4"; scale: 1 | 2 }>({ type: "png", scale: 1 });
   const [motion, setMotion] = useState<{ preset: MotionPreset; seconds: VideoSeconds; depth: VideoDepth }>({ preset: "rise", seconds: 5, depth: "flat" });
   const [videoOk, setVideoOk] = useState(true);
@@ -266,7 +268,7 @@ export default function Studio() {
       }
     }
     setStore(s);
-    try { setConsent(localStorage.getItem(CONSENT) === "yes"); } catch { /* ignore */ }
+    try { setConsent(localStorage.getItem(CONSENT) === "yes"); setWelcome(localStorage.getItem(WELCOME) !== "done"); } catch { /* ignore */ }
     setReady(true);
     fetch("/api/compute/status").then((r) => r.json()).then((x) => setStatus({ mode: x.mode, models: Array.isArray(x.models) ? x.models : null })).catch(() => setStatus(null));
     fetch("/api/ai/brief").then((r) => r.json()).then((x) => { setAiOn(!!x.configured); if (!x.configured) setMode("write"); }).catch(() => setMode("write"));
@@ -609,6 +611,18 @@ export default function Studio() {
     { label: "Export", done: exported, note: exported ? "done" : ext.toUpperCase() },
   ];
   const reached = steps.filter((x) => x.done).length;
+  // First-run guide: start from the visitor's own brand. A sample or ready-made logo does not count as theirs.
+  const ownLogo = k.logo.src !== SAMPLE.logo.src && !STARTER_KITS.some((s) => s.logo.src === k.logo.src);
+  const closeWelcome = () => { setWelcome(false); try { localStorage.setItem(WELCOME, "done"); } catch { /* ignore */ } };
+  const toSentence = () => {
+    setCardType("announcement");
+    requestAnimationFrame(() => { const el = document.getElementById("sentence"); el?.scrollIntoView({ behavior: "smooth", block: "center" }); el?.focus({ preventScroll: true }); });
+  };
+  const guide = [
+    { label: "Add your logo", note: "SVG or PNG. Lumeo reads its colors; press Apply to use them.", done: ownLogo, action: "Upload logo", onClick: () => fileRef.current?.click() },
+    { label: "Write what happened", note: "One sentence, like “v2 is live”. Lumeo lays it out in your brand.", done: text !== DEFAULT_DOC.text && !!parsed.value, action: "Write it", onClick: toSentence },
+    { label: "Download a checked post", note: "Only layouts that pass the six brand checks can be downloaded.", done: exported },
+  ];
 
   return (
     <>
@@ -617,6 +631,28 @@ export default function Studio() {
         onClose={() => setEditing(false)} onChange={onEdit} onDownload={(l) => void downloadOne(l)} onCopy={(l) => void copyOne(l)} />
     )}
     <div className="overflow-hidden rounded-3xl bg-card shadow-[0_40px_120px_-50px_rgba(255,107,53,0.35)] ring-1 ring-white/10">
+      {welcome && (
+        <section aria-label="Getting started" className="relative border-b border-white/10 bg-orange-400/[0.05] px-4 py-4 sm:px-5">
+          <button type="button" onClick={closeWelcome} aria-label="Close the getting started guide" className="absolute top-3 right-3 grid size-8 place-items-center rounded-full text-muted-foreground transition hover:bg-white/[0.06] hover:text-foreground"><LuX className="size-4" /></button>
+          <p className="pr-10 font-heading text-lg font-bold tracking-tight">New here? Make your first post in your own brand.</p>
+          <p className="mt-0.5 pr-10 text-sm text-muted-foreground">Set your logo once and every post after it matches. Everything stays in this browser.</p>
+          <ol className="mt-3 grid gap-2 md:grid-cols-3">
+            {guide.map((g, i) => (
+              <li key={g.label} className={cn("flex items-start gap-3 rounded-2xl p-3 ring-1", g.done ? "bg-emerald-400/[0.06] ring-emerald-400/25" : "bg-white/[0.03] ring-white/10")}>
+                <span className={cn("grid size-6 shrink-0 place-items-center rounded-full font-mono text-[11px]", g.done ? "bg-emerald-400 text-[#0b0a0a]" : "bg-orange-400/15 text-orange-300")}>{g.done ? <LuCheck className="size-3.5" aria-label="Done" /> : i + 1}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium">{g.label}</span>
+                  <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{g.note}</span>
+                  {g.onClick && !g.done && <Button size="sm" variant={i === 0 ? "default" : "secondary"} className="mt-2 h-8 rounded-full px-3 text-xs" onClick={g.onClick}>{g.action}</Button>}
+                </span>
+              </li>
+            ))}
+          </ol>
+          <button type="button" onClick={closeWelcome} className="mt-3 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+            {guide.every((g) => g.done) ? "Done, hide this guide" : "Skip for now and try the sample kit"}
+          </button>
+        </section>
+      )}
       {/* progress: where the person is in the flow */}
       <div className="relative border-b border-white/10 bg-white/[0.02] px-4 py-3 sm:px-5">
         <ol className="relative z-10 grid grid-cols-5 gap-1 sm:gap-2">
