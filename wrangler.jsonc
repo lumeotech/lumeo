@@ -20,11 +20,12 @@
   "triggers": { "crons": ["*/5 * * * *"] },
   // Vault job, once a LumeoVault is deployed: VAULT_ADDRESS, LUMEO_START_BLOCK, QUOTER_V2, optional CHAIN_RPC_URL,
   // USDG_PAYOUT_FEE, LUMEO_USDG_FEE, SWAP_SLIPPAGE_BPS, VAULT_EXCLUDE (contracts/VAULT.md).
-  // VAULT_ADDRESS: the LumeoVault deployed 2026-12-08 (genesis 2026-12-08 00:00 UTC). LUMEO_START_BLOCK still to add:
-  // until then the tick answers "LUMEO_START_BLOCK not set" and does nothing, while /api/vault/rule already works.
+  // VAULT_ADDRESS: the LumeoVault deployed 2026-12-08 in block 132819186 (genesis 2026-12-08 00:00 UTC).
+  // LUMEO_START_BLOCK: the block $LUMEO was deployed in (132268412, 2026-12-07 12:57 UTC), read from the chain.
   "vars": {
     "NEXT_PUBLIC_LUMEO_CA": "0x5be717bedbd31be918e7ba830da24b851055454d",
-    "VAULT_ADDRESS": "0xcbfd4a9F3D5B5898A996379e2758b4F4DA7FC512"
+    "VAULT_ADDRESS": "0xcbfd4a9F3D5B5898A996379e2758b4F4DA7FC512",
+    "LUMEO_START_BLOCK": "132268412"
   },
   "minify": true,
   "observability": { "enabled": true }
