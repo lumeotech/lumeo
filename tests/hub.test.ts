@@ -203,3 +203,22 @@ test("a Hub's title and description name the domain that was verified, not only 
   assert.match(m.description, /uniswap\.attacker-owned\.xyz/);
   assert.doesNotMatch(m.description, /Uniswap's official/);
 });
+
+test("posts are dated by the server when first checked (update 35); the date stays, and the owner cannot set it", async () => {
+  const w = world();
+  const key = newOwnerKey();
+  w.txt.set("_lumeo.orbit.xyz", ownerRecord("orbit", await hashKey(key)));
+  const first = new Date("2026-12-01T10:00:00Z"), later = new Date("2026-12-09T08:00:00Z");
+  const post = { tx: TX, text: "1,250,000.75 ORBIT moved: on Robinhood Chain", format: "post-16x9", figure: "", added: "2020-01-01T00:00:00Z" };
+  const pub = await publish({ slug: "orbit", domain: "orbit.xyz", key, content: content({ posts: [post as never] }) }, { ...w.deps, now: () => first });
+  assert.ok(pub.ok);
+  assert.equal(pub.ok && pub.hub.posts[0].added, first.toISOString(), "the owner's date is ignored");
+  const next = await update({ slug: "orbit", key, content: content({ posts: [{ ...post, added: "2030-01-01T00:00:00Z" } as never, { tx: TX2, text: "42 new partners: welcome", format: "square", figure: "" }] }) }, { ...w.deps, now: () => later });
+  assert.ok(next.ok);
+  assert.deepEqual(next.ok && next.hub.posts.map((p) => p.added), [first.toISOString(), later.toISOString()]);
+  // A Hub saved before dates were kept: its posts stay undated rather than getting a made-up date.
+  const row = w.rows.get("orbit")!;
+  row.posts = row.posts.map(({ added: _a, ...p }) => p);
+  const old = await update({ slug: "orbit", key, content: content({ posts: row.posts as never }) }, { ...w.deps, now: () => later });
+  assert.deepEqual(old.ok && old.hub.posts.map((p) => p.added ?? null), [null, null]);
+});

@@ -47,19 +47,23 @@ export async function domainProof(domain: string, slug: string, keyHash: string,
   return null;
 }
 
-/** New or changed posts are checked against the chain; posts already on the Hub keep their checked figure. */
-async function checkPosts(next: HubPost[], prev: HubPost[], events: Deps["events"]): Promise<HubPost[] | string> {
+/**
+ * New or changed posts are checked against the chain; posts already on the Hub keep their checked figure and the day
+ * they were added. A new post is dated now, by the server (the owner cannot set the date): the trust panel's trend.
+ */
+async function checkPosts(next: HubPost[], prev: HubPost[], events: Deps["events"], now: string): Promise<HubPost[] | string> {
   const fresh = next.filter((p) => !prev.some((q) => q.tx === p.tx && q.text === p.text && q.figure));
   if (fresh.length > MAX_NEW_POSTS) return `add at most ${MAX_NEW_POSTS} new posts at a time`;
   const out: HubPost[] = [];
   for (const p of next) {
     const old = prev.find((q) => q.tx === p.tx && q.text === p.text && q.figure);
-    if (old) { out.push({ ...p, figure: old.figure }); continue; }
+    if (old) { const { added: _a, ...q } = p; out.push(old.added ? { ...q, figure: old.figure, added: old.added } : { ...q, figure: old.figure }); continue; }
     let evs: { exact: string }[];
     try { evs = await events(p.tx); } catch { return `could not read ${p.tx.slice(0, 10)}… on Robinhood Chain right now: try again in a minute`; }
     const figure = postFigure(p.text, evs);
     if (!figure) return `"${p.text.slice(0, 50)}" does not carry the exact figure of its transaction (${p.tx.slice(0, 10)}…)`;
-    out.push({ ...p, figure });
+    const { added: _a, ...q } = p;
+    out.push({ ...q, figure, added: now });
   }
   return out;
 }
@@ -81,9 +85,9 @@ export async function publish(input: { slug: string; domain: string; key: string
   const keyHash = await hashKey(input.key);
   const via = await domainProof(domain, slug, keyHash, d.fetch, content.record.deployer);
   if (!via) return fail(403, `No owner record found. Add the TXT record at _lumeo.${domain} or the meta tag on https://${domain}/${content.record.deployer ? " (with the deployer in it)" : ""}, wait a minute, then verify again.`);
-  const posts = await checkPosts(content.posts, bySlug?.posts ?? [], d.events);
-  if (typeof posts === "string") return fail(422, posts);
   const now = (d.now?.() ?? new Date()).toISOString();
+  const posts = await checkPosts(content.posts, bySlug?.posts ?? [], d.events, now);
+  if (typeof posts === "string") return fail(422, posts);
   const hub: StoredHub = { ...content, posts, slug, domain, keyHash, verifiedAt: now, updatedAt: now };
   await d.store.save(hub);
   const { keyHash: _k, ...pub } = hub;
@@ -98,9 +102,10 @@ export async function update(input: { slug: string; key: string; content: unknow
   const content = cleanContent(input.content);
   if (typeof content === "string") return fail(400, content);
   if (content.record.deployer && content.record.deployer !== cur.record?.deployer) return fail(403, "To add or change the deployer, put it in the domain's owner record and use Verify and publish again.");
-  const posts = await checkPosts(content.posts, cur.posts, d.events);
+  const now = (d.now?.() ?? new Date()).toISOString();
+  const posts = await checkPosts(content.posts, cur.posts, d.events, now);
   if (typeof posts === "string") return fail(422, posts);
-  const hub: StoredHub = { ...cur, ...(content as HubContent), posts, updatedAt: (d.now?.() ?? new Date()).toISOString() };
+  const hub: StoredHub = { ...cur, ...(content as HubContent), posts, updatedAt: now };
   await d.store.save(hub);
   const { keyHash: _k, ...pub } = hub;
   return { ok: true, hub: pub };

@@ -15,7 +15,7 @@ exists and the missing parts are recorded on lumeo.technology.
 
 Every video is 16:9 (owner, 2026-12-08: never 1:1).
 
-Posting order: 1, 7, 8, 9, 3, 10, 4, 5, 6, 11, 12, 13, 16, 17 + 18 + 19, 20 + 23, then 21, 24 and 22 one at a time (the owner chose single posts over the thread), then 25, then 26, 27, 27b, 28 and 30, and 29 once the Telegram bot is switched on. Update 2 is paused by the owner: no post.
+Posting order: 1, 7, 8, 9, 3, 10, 4, 5, 6, 11, 12, 13, 16, 17 + 18 + 19, 20 + 23, then 21, 24 and 22 one at a time (the owner chose single posts over the thread), then 25, then 26, 27, 27b, 28 and 30, and 29 once the Telegram bot is switched on, then 35 once it is deployed. Update 2 is paused by the owner: no post.
 
 ## 1. The AI art director is live
 
@@ -666,6 +666,32 @@ Your posts now go out in 14 languages, Japanese, Korean, Chinese, Hindi, Thai an
 Each script gets a matching typeface next to your brand's, Arabic reads right to left, and figures stay exactly as on the original. Make every language from Studio in one step and download them as one ZIP.
 
 lumeo.technology/studio
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+## 35. On brand, with proof (on every Hub)
+
+Picked by the owner after a reply on X said consistent visuals plus verifiable evidence build lasting trust. Brand studio
+first, then proof. Not live yet: post it only after the owner has deployed update 35. One 16:9 video in the light ad look
+(src/Update35.tsx, entry src/index-35.tsx), CA as a chip on the end card.
+- No project has published a Hub yet, so it was recorded on the demo Hub of a local preview of the same code, and every
+  section's badge says "Demo Hub · local preview of lumeo.technology". Its posts are real WETH mints on Robinhood Chain
+  (never a burn), added through the Hub's own API, so the figures were read from the chain.
+- The panel shows two counts in plain words, never a "trust score": posts on brand (Design's six checks on every post,
+  the check that fails most, the last 30 days) and posts with proof (each links to its /p page; Lumeo's example burn
+  never counts). Share it as a PNG or SVG, or embed it.
+
+### 35. On brand, with proof
+Video `lumeo-update-35-on-brand.mp4`.
+
+```
+Every Hub on Lumeo now opens with two counts: how many of the project's posts are on brand, and how many carry proof.
+
+On brand means the post passes the six checks in its kit. The card shows which check fails most and the last 30 days. With proof means its figure was checked on Robinhood Chain, and each one links to its proof page.
+
+Two counts you can check post by post, not a score. Share the card or embed it on your site.
+
+lumeo.technology/hub
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
 
