@@ -494,7 +494,38 @@ lumeo.technology/studio
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
 
-## Explainer: what Lumeo is for (post before the next update)
+## Demo: what Lumeo is for (cinematic, post this one)
+
+The owner's direction on 2026-12-10: the "what Lumeo is for" video as a calm, premium product demo, kept colorful, with a
+post in a plain demo voice. Video `lumeo-demo.mp4` (composition `Demo`, entry src/index-demo.tsx, render with
+--gl=angle), 16:9. Near-black ground, a chrome 3D burst with a slow sunset light sweep on the open and the close, serif
+titles (Instrument Serif) with italic sublines, mono chips, real recordings in a dark floating window, and one serif
+italic subtitle per shot. Core first: the kit, the kit library, one sentence, the AI art director's three directions,
+every X format, six checks, Auto-fix in Design. Then the proof layer: a Robinhood Chain transaction (the WETH mint of
+the explainer, never a burn), the exact figure and proof QR, /p reading it again, and /check passing the honest image
+and catching a copy with one digit changed (0.23 made 0.83, the real QR kept; the copy was made for the demo and never
+posted). Then where it runs (the desktop app, 3D video from Design), one line "Coming next: what you ship becomes a post
+on its own", and the end card with the link and the CA chip. Recorded on lumeo.technology on 2026-12-10; the kit
+library, Auto-fix, the taskbar and the 3D export reuse the recordings of updates 18, 9, 25 and the Design update.
+This replaces the light explainer below for posting.
+
+Post:
+
+```
+Lumeo is a brand studio for teams that post every day.
+
+In this demo, a project locks its logo, colors and type once, writes one sentence about its news, and Lumeo's AI art director answers with three directions, laid out for every X format, each passing six brand checks before export. When the news is onchain, a pasted Robinhood Chain transaction becomes a visual with the exact figure and a proof QR. Anyone who scans it sees the transaction read again, and a copy with one digit changed is caught on /check.
+
+Get started at lumeo.technology/studio
+```
+
+First reply:
+
+```
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+## Explainer: what Lumeo is for (light version, replaced by the demo above)
 
 For people who still don't get what Lumeo does. Video `lumeo-what-it-is-for.mp4` (composition `Explainer`, entry
 src/index-explain.tsx), 38.6 s, 16:9, light ad look, CA chip on the end card only. Frame 0 is the hook ("You ship
