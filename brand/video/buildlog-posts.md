@@ -494,6 +494,36 @@ lumeo.technology/studio
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
 
+## Explainer: what Lumeo is for (post before the next update)
+
+For people who still don't get what Lumeo does. Video `lumeo-what-it-is-for.mp4` (composition `Explainer`, entry
+src/index-explain.tsx), 38.6 s, 16:9, light ad look, CA chip on the end card only. Frame 0 is the hook ("You ship
+every day. Nobody sees it."). Recorded on lumeo.technology on 2026-12-10: the kit and one sentence in Studio, a
+transaction on /try and its proof page /p. The transaction is a WETH mint on Robinhood Chain (someone wrapping ETH,
+0.23 WETH, block 134,286,745), never a burn; the recipient's address is blurred on the proof page. Where it runs today:
+Studio, Design, the desktop app, /check. No Hub, Remix, Autopilot or bot in this one.
+
+The main post leads with the hook and carries no link (X shows fewer people posts with links); the link and the CA go
+in the first reply, posted right after.
+
+Post:
+
+```
+You ship every day. Nobody sees it.
+
+Lumeo turns what you ship into on-brand posts. Lock your brand once, say what happened or paste a transaction, and get a visual that passes six brand checks, with a proof QR anyone can check against the chain.
+
+For crypto projects and builders who post every day.
+```
+
+First reply:
+
+```
+Runs in your browser: lumeo.technology/studio
+
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
 ## 26 to 30: Hub, Build Record, Remix, Telegram, Autopilot (one video each)
 
 Live on lumeo.technology since 2026-12-09 (Worker d72ed7cd; tech session: updates-26-29-report.md). One 16:9 video per
