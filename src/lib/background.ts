@@ -57,3 +57,23 @@ export function listedMicroUsdg(p: Pick<ImageJobParams, "model" | "width" | "hei
   if (p.model === "sdxl") return Math.max(4_000, Math.round((12_000 * p.width * p.height * p.steps) / (1024 * 1024 * 25)));
   return Math.max(1_000, Math.round((4_000 * p.width * p.height * p.steps) / (512 * 512 * 20)));
 }
+
+/**
+ * Workers AI, the labelled fallback (GPU nodes go first): FLUX.1 schnell takes only a prompt and a step count (no size,
+ * seed or negative prompt) and answers with one 1024² JPEG as base64 within the same request. About 58 neurons an
+ * image at 4 steps, so the free 10,000 neurons a day cover about 170 backgrounds; wide formats crop the middle.
+ */
+export const WORKERS_AI_MODEL = "@cf/black-forest-labs/flux-1-schnell";
+export const WORKERS_AI_STEPS = 4;
+
+/** The model's whole input: the job's prompt with the negative prompt folded in, since FLUX.1 schnell has none. */
+export function fluxInput(p: Pick<ImageJobParams, "prompt">) {
+  return { prompt: `${p.prompt}, no letters, no logos, no people`.slice(0, 2048), steps: WORKERS_AI_STEPS };
+}
+
+/** The base64 JPEG from the model's answer, or null when it is anything else (base64 of a JPEG starts with /9j/). */
+export function fluxImage(out: unknown): string | null {
+  const image = (out as { image?: unknown } | null)?.image;
+  if (typeof image !== "string" || image.length < 1000 || image.length > 8_000_000) return null;
+  return image.startsWith("/9j/") && /^[A-Za-z0-9+/]+={0,2}$/.test(image) ? image : null;
+}

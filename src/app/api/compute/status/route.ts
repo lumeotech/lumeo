@@ -1,24 +1,15 @@
 import { NextResponse } from "next/server";
-import { gpunodeConfig, listModels } from "@/lib/gpunode";
+import { networkStatus } from "@/server/compute/network";
 
-/** GET /api/compute/status: which mode runs, and the image models GpuNode lists with how many nodes offer them now. */
+/**
+ * GET /api/compute/status: which renderer runs (GPU nodes first, Workers AI only as a labelled fallback), the image
+ * models on GPU nodes with how many nodes offer each now, and Lumeo's own jobs: how many were verified, the median
+ * time from filing to verified, and the latest receipts.
+ */
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const cfg = gpunodeConfig();
-  const base = {
-    mode: cfg.mode,
-    webhook: cfg.webhookSecret ? "configured" : "not configured",
-    liveGeneration: cfg.mode === "mock" ? "mock" : cfg.accessCode ? "needs access code" : "off: LUMEO_ACCESS_CODE not set",
-  };
-  const headers = { "cache-control": "public, s-maxage=30, stale-while-revalidate=60" };
-  try {
-    const m = await listModels();
-    const models = m.data
-      .filter((x) => x.gpunode.kind === "image")
-      .map((x) => ({ id: x.id, unit: x.gpunode.unit, nodesOnline: x.gpunode.nodes_online }));
-    return NextResponse.json({ ...base, models }, { headers });
-  } catch {
-    return NextResponse.json({ ...base, models: null, error: "could not read the model list" }, { headers });
-  }
+  const s = await networkStatus();
+  const errors = [s.mode === "live" && !s.models ? "could not read the model list" : null, !s.lumeo ? "could not read Lumeo's jobs" : null].filter(Boolean);
+  return NextResponse.json(errors.length ? { ...s, error: errors.join("; ") } : s, { headers: { "cache-control": "public, s-maxage=30, stale-while-revalidate=60" } });
 }

@@ -1,16 +1,22 @@
-import { randomUUID, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { backgroundJob, type ImageModel } from "@/lib/background";
+import { WORKERS_AI_MODEL, backgroundJob, type ImageModel } from "@/lib/background";
 import { FORMATS, formatById } from "@/lib/formats";
-import { GpuNodeError, gpunodeConfig, submitImageJob } from "@/lib/gpunode";
+import { GpuNodeError, gpunodeConfig } from "@/lib/gpunode";
 import { cleanPalette } from "@/lib/kit";
 import { parseAnnouncement, type Parsed } from "@/lib/parse";
+import { renderWithWorkersAi, workersAi } from "@/lib/workers-ai";
+import { fileBackground, teamOf } from "@/server/compute/jobs";
+import { jobDeps } from "@/server/compute/store";
 
 /**
  * POST /api/generate {format, text, palette, model?, seed?}
  *
- * Files the background job and returns at once. Only the palette, format size and seed leave the server: the logo and
- * the headline stay with the layout engine. Without GPUNODE_API_KEY this runs in mock mode and makes no GpuNode call.
+ * GPU nodes first: a verified job with the same params is served again (no new job), otherwise one job is filed within
+ * the team's daily quota and the answer comes at once; the studio then polls /api/generate/{id}. Only when GPU nodes
+ * are not configured or cannot take the job (an empty Compute Pass, the network down) does Workers AI render it, and
+ * that answer says so (provider "workers-ai", fallback true). Only the palette, format size and seed leave the server:
+ * the logo and the headline stay with the layout engine. With neither, this runs in mock mode and renders nothing.
  */
 export const maxDuration = 15;
 
@@ -41,34 +47,51 @@ export async function POST(req: NextRequest) {
   const model: ImageModel = body.model === "sd15" ? "sd15" : "sdxl";
   const seed = Number.isInteger(body.seed) && (body.seed as number) >= 0 ? (body.seed as number) >>> 0 : Math.floor(Math.random() * 0xffff_ffff);
   const cfg = gpunodeConfig();
+  const ai = workersAi();
+  const mode = cfg.mode === "live" || ai ? "live" : "mock";
 
   // A token logo is the mark on a solid kit color: nothing for a GPU to do.
-  if (!format.text) return json({ mode: cfg.mode, id: null, status: "none", parsed, seed, job: null });
+  if (!format.text) return json({ mode, id: null, status: "none", parsed, seed, job: null });
 
   const params = backgroundJob(palette, format, model, seed);
   const job = {
     model: params.model, width: params.width, height: params.height, steps: params.steps, seed: params.seed, prompt: params.prompt,
   };
 
-  if (cfg.mode === "mock") {
+  if (mode === "mock") {
     return json({
       mode: "mock", id: `mock_${seed}`, status: "verified", parsed, seed, job,
-      note: "Mock mode: GPUNODE_API_KEY is not set, so no GPU job was filed and nothing was charged.",
+      note: "Mock mode: no GPU node key and no Workers AI binding, so nothing was rendered and nothing was charged.",
     });
   }
-  if (!cfg.accessCode) return json({ error: "Live generation is off: set LUMEO_ACCESS_CODE so only the team can spend the Compute Pass." }, 503);
-  if (!sameCode(req.headers.get("x-lumeo-access") ?? "", cfg.accessCode)) return json({ error: "access code required for live generation" }, 401);
+  if (!cfg.accessCode) return json({ error: "Live generation is off: set LUMEO_ACCESS_CODE so only the team can spend on renders." }, 503);
+  const code = req.headers.get("x-lumeo-access") ?? "";
+  if (!sameCode(code, cfg.accessCode)) return json({ error: "access code required for live generation" }, 401);
 
-  try {
-    const sub = await submitImageJob(params, `lumeo-${randomUUID()}`);
-    return json({ mode: "live", id: sub.jobId, status: sub.status, parsed, seed, job }, 202);
-  } catch (e) {
-    if (e instanceof GpuNodeError) {
-      // 402: the Compute Pass is empty or the key's cap is reached. A 401 from GpuNode is our key's problem, not the caller's.
-      const status = e.status === 402 ? 402 : e.status === 400 ? 400 : 502;
-      return json({ error: `compute: ${e.message}` }, status);
+  let gpuError = cfg.mode === "live" ? "" : "GPU nodes are not configured";
+  let gpuStatus = 502;
+  if (cfg.mode === "live") {
+    try {
+      const r = await fileBackground(jobDeps(), params, await teamOf(code));
+      if (r.kind === "quota") return json({ error: `Daily GPU limit reached (${r.limit} backgrounds ${r.scope === "team" ? "for this team" : "for Lumeo"}). It resets at 00:00 UTC.` }, 429);
+      return json({ mode: "live", provider: "gpu-nodes", id: r.row.id, status: r.row.status, cached: r.kind === "cached", parsed, seed, job }, r.kind === "cached" ? 200 : 202);
+    } catch (e) {
+      if (e instanceof GpuNodeError && e.status === 400) return json({ error: `compute: ${e.message}` }, 400);
+      // 402 (empty Compute Pass or key cap), 401 (our key), 5xx or no answer: Workers AI may take it below.
+      gpuError = e instanceof GpuNodeError ? `compute: ${e.message}` : "could not reach compute";
+      if (e instanceof GpuNodeError && e.status === 402) gpuStatus = 402;
+      console.error("[generate] GPU nodes:", gpuError, e instanceof GpuNodeError ? e.status : e);
     }
-    console.error("[generate]", e);
-    return json({ error: "could not reach compute" }, 502);
+  }
+
+  if (!ai) return json({ error: gpuError }, gpuStatus);
+  try {
+    const imageUrl = await renderWithWorkersAi(ai, params);
+    return json({
+      mode: "live", provider: "workers-ai", fallback: true, fallbackReason: gpuError, id: null, status: "done", done: true, imageUrl, parsed, seed,
+      job: { model: WORKERS_AI_MODEL, width: 1024, height: 1024, seed: params.seed, prompt: params.prompt },
+    });
+  } catch (e) {
+    return json({ error: `${gpuError}; Workers AI fallback: ${(e as Error).message}` }, 502);
   }
 }

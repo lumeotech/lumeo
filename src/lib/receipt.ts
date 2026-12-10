@@ -19,7 +19,11 @@ export type Receipt = {
   layout: { id: string; variant: string };
   checks: { name: string; pass: boolean }[];
   kit: { name: string; colors: string[]; logoSha256: string | null };
-  background: { source: "drawn"; style: string; seed: number } | { source: "gpu"; job: string | null; sha256: string | null };
+  /** gpu: a job verified on GPU nodes, with its public receipt page. workers-ai: the labelled fallback renderer. */
+  background:
+    | { source: "drawn"; style: string; seed: number }
+    | { source: "gpu"; job: string | null; sha256: string | null; model?: string; receipt?: string }
+    | { source: "workers-ai"; model: string; sha256: string | null };
   /** Present when the words came from a chain event: chain id 4663, the tx, its block, the token and the exact amount. */
   source?: ChainSource;
   created: string;

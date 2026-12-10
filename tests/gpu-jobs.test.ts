@@ -1,0 +1,152 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { WORKERS_AI_MODEL, backgroundJob, fluxImage, fluxInput } from "../src/lib/background.ts";
+import { formatById } from "../src/lib/formats.ts";
+import { sha256Hex } from "../src/lib/receipt.ts";
+import { applyEvent, cacheKey, dailyLimits, fileBackground, median, memoryJobStore, readJob, teamOf, type JobDeps, type Network } from "../src/server/compute/jobs.ts";
+
+const params = (seed = 7) => backgroundJob(["#0D1B2A", "#3DDC97"], formatById("post-16x9")!, "sdxl", seed);
+const PNG = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
+const id = (n: number) => "0x" + n.toString(16).padStart(64, "0");
+
+/** A fake network: jobs get ids in order; `states` says what a read of each job answers. */
+function fakeNet(over: Partial<Network> = {}) {
+  let n = 0;
+  const calls = { submit: 0, job: 0, output: 0 };
+  const states = new Map<string, { status: string; outputUrl: string | null; note: string | null }>();
+  const net: Network = {
+    async submit() { calls.submit++; return { jobId: id(++n), status: "queued" }; },
+    async job(j) { calls.job++; return states.get(j) ?? { status: "running", outputUrl: null, note: null }; },
+    async output() { calls.output++; return PNG; },
+    ...over,
+  };
+  return { net, calls, states };
+}
+
+const at = (iso: string) => () => new Date(iso);
+
+test("a webhook settles the job: verified gets Lumeo's own SHA-256 of the output, redelivery changes nothing", async () => {
+  const { net, calls } = fakeNet();
+  const d: JobDeps = { store: memoryJobStore(), net, now: at("2026-12-11T10:00:00Z") };
+  const f = await fileBackground(d, params(), "code:a");
+  assert.equal(f.kind, "filed");
+  const jobId = f.kind === "filed" ? f.row.id : "";
+
+  d.now = at("2026-12-11T10:00:12Z");
+  assert.deepEqual(await applyEvent(d, { id: jobId, status: "verified", output_url: "https://out.example/a.png" }), { known: true, status: "verified" });
+  const row = (await d.store.get(jobId))!;
+  assert.equal(row.outputSha256, await sha256Hex(PNG));
+  assert.equal(row.endedAt, "2026-12-11T10:00:12.000Z");
+
+  await applyEvent(d, { id: jobId, status: "verified", output_url: "https://out.example/a.png" });
+  assert.equal(calls.output, 1, "the output is hashed once");
+  assert.equal(calls.submit, 1);
+  // The studio's read answers from the store, without asking the network.
+  assert.equal((await readJob(d, jobId))!.status, "verified");
+  assert.equal(calls.job, 0);
+  assert.deepEqual(await applyEvent(d, { id: id(99), status: "verified" }), { known: false }, "jobs Lumeo did not file here are skipped");
+  assert.deepEqual(await applyEvent(d, null), { known: false });
+});
+
+test("failed, disputed or refunded: filed again once, and the retry's failure ends it", async () => {
+  for (const bad of ["failed", "disputed", "refunded"]) {
+    const { net, calls, states } = fakeNet();
+    const d: JobDeps = { store: memoryJobStore(), net };
+    const f = await fileBackground(d, params(), "code:a");
+    const first = f.kind === "filed" ? f.row.id : "";
+    await applyEvent(d, { id: first, status: bad, note: "node went away" });
+    const old = (await d.store.get(first))!;
+    assert.equal(old.status, bad);
+    assert.ok(old.retriedAs && old.retriedAs.startsWith("0x"), `${bad}: a retry was filed`);
+    assert.equal(calls.submit, 2);
+    // A second delivery of the same event, or the studio's poll, files nothing more.
+    await applyEvent(d, { id: first, status: bad });
+    assert.equal((await readJob(d, first))!.retriedAs, old.retriedAs);
+    assert.equal(calls.submit, 2);
+    // The retry fails too: no third job.
+    states.set(old.retriedAs!, { status: "failed", outputUrl: null, note: null });
+    const r = (await readJob(d, old.retriedAs!))!;
+    assert.equal(r.status, "failed");
+    assert.equal(r.retryOf, first);
+    assert.equal(calls.submit, 2);
+  }
+});
+
+test("a submit that fails with a 5xx is tried once more; a 4xx is not", async () => {
+  let tries = 0;
+  const flaky = fakeNet({ async submit() { if (++tries === 1) throw Object.assign(new Error("503"), { status: 503 }); return { jobId: id(5), status: "queued" }; } });
+  const f = await fileBackground({ store: memoryJobStore(), net: flaky.net }, params(), "code:a");
+  assert.equal(f.kind, "filed");
+  assert.equal(tries, 2);
+
+  let paid = 0;
+  const empty = fakeNet({ async submit() { paid++; throw Object.assign(new Error("Compute Pass empty"), { status: 402 }); } });
+  await assert.rejects(fileBackground({ store: memoryJobStore(), net: empty.net }, params(), "code:a"), /Compute Pass/);
+  assert.equal(paid, 1);
+});
+
+test("identical jobs are served from the cache: same palette, size and seed, no new job", async () => {
+  const { net, calls } = fakeNet();
+  const d: JobDeps = { store: memoryJobStore(), net };
+  const f = await fileBackground(d, params(7), "code:a");
+  const first = f.kind === "filed" ? f.row.id : "";
+  // Not cached before it is verified with an output.
+  assert.equal((await fileBackground(d, params(7), "code:a")).kind, "filed");
+  await applyEvent(d, { id: first, status: "verified", output_url: "https://out.example/a.png" });
+  const again = await fileBackground(d, params(7), "code:b");
+  assert.equal(again.kind, "cached");
+  assert.equal(again.kind === "cached" && again.row.id, first);
+  assert.equal(calls.submit, 2);
+  assert.equal((await fileBackground(d, params(8), "code:a")).kind, "filed", "another seed is another job");
+  assert.equal(await cacheKey(params(7)), await cacheKey(params(7)));
+  assert.notEqual(await cacheKey(params(7)), await cacheKey(params(8)));
+});
+
+test("daily quota per team and for the deployment, reset at 00:00 UTC", async () => {
+  const { net } = fakeNet();
+  const d: JobDeps = { store: memoryJobStore(), net, now: at("2026-12-11T23:00:00Z") };
+  const limits = { perTeam: 2, total: 3 };
+  assert.equal((await fileBackground(d, params(1), "code:a", limits)).kind, "filed");
+  assert.equal((await fileBackground(d, params(2), "code:a", limits)).kind, "filed");
+  assert.deepEqual(await fileBackground(d, params(3), "code:a", limits), { kind: "quota", scope: "team", limit: 2 });
+  assert.equal((await fileBackground(d, params(4), "code:b", limits)).kind, "filed");
+  assert.deepEqual(await fileBackground(d, params(5), "code:c", limits), { kind: "quota", scope: "total", limit: 3 });
+  d.now = at("2026-12-12T00:00:01Z");
+  assert.equal((await fileBackground(d, params(6), "code:a", limits)).kind, "filed");
+
+  assert.deepEqual(dailyLimits({}), { perTeam: 40, total: 200 });
+  assert.deepEqual(dailyLimits({ GPU_DAILY_JOBS: "5", GPU_DAILY_TOTAL: "x" }), { perTeam: 5, total: 200 });
+  assert.match(await teamOf("secret code"), /^code:[0-9a-f]{16}$/);
+  assert.ok(!(await teamOf("secret code")).includes("secret"));
+});
+
+test("stats: verified count, median seconds from filing to verified, newest first", async () => {
+  const { net } = fakeNet();
+  const d: JobDeps = { store: memoryJobStore(), net };
+  for (const [i, secs] of [[1, 10], [2, 30], [3, 20]] as const) {
+    d.now = at("2026-12-11T10:00:00Z");
+    const f = await fileBackground(d, params(i), "code:a");
+    d.now = () => new Date(Date.parse("2026-12-11T10:00:00Z") + secs * 1000 + i);
+    await applyEvent(d, { id: f.kind === "filed" ? f.row.id : "", status: "verified", output_url: "https://out.example/x.png" });
+  }
+  const s = await d.store.stats(2);
+  assert.equal(s.verified, 3);
+  assert.ok(Math.abs(s.medianSeconds! - 20) < 0.01);
+  assert.equal(s.recent.length, 2);
+  assert.equal(s.recent[0].params.seed, 2, "the one verified last comes first");
+  assert.equal(median([]), null);
+  assert.equal(median([4, 1, 3, 2]), 2.5);
+});
+
+test("Workers AI fallback input is the job's prompt only, and only a base64 JPEG comes back", () => {
+  const job = params();
+  const input = fluxInput(job);
+  assert.deepEqual(Object.keys(input).sort(), ["prompt", "steps"]);
+  assert.ok(input.prompt.startsWith(job.prompt) && input.prompt.length <= 2048);
+  assert.equal(WORKERS_AI_MODEL, "@cf/black-forest-labs/flux-1-schnell");
+  const jpeg = "/9j/" + "A".repeat(2000);
+  assert.equal(fluxImage({ image: jpeg }), jpeg);
+  assert.equal(fluxImage({ image: "iVBORw0KGgo" + "A".repeat(2000) }), null);
+  assert.equal(fluxImage({ image: "/9j/<svg onload=alert(1)>" + "A".repeat(2000) }), null);
+  assert.equal(fluxImage(null), null);
+});

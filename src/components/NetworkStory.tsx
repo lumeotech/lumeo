@@ -63,7 +63,7 @@ export function PixelsSection() {
   return (
     <section id="compute" className="mx-auto max-w-6xl px-6 pt-24">
       <Reveal className="max-w-2xl">
-        <p className={cn(eyebrow, "flex items-center gap-2 text-muted-foreground")}><LuCpu aria-hidden="true" className="size-3.5 text-orange-300" />Compute · in development</p>
+        <p className={cn(eyebrow, "flex items-center gap-2 text-muted-foreground")}><LuCpu aria-hidden="true" className="size-3.5 text-orange-300" />Compute · <a href="/compute" className="underline underline-offset-2 hover:text-foreground">network status and receipts</a></p>
         <h2 className="mt-3 font-heading text-4xl leading-[0.98] font-extrabold tracking-[-0.035em] sm:text-5xl">Brand in the browser. Pixels on idle GPUs.</h2>
         <p className="mt-4 text-lg text-muted-foreground">A post doesn&apos;t need a data center. It needs one background render: 25 steps of SDXL, under a cent of compute at listed prices. Lumeo ships exactly that job to a decentralized network of idle GPUs. Everything that defines your brand stays on your machine.</p>
       </Reveal>

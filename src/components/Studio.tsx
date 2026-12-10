@@ -45,6 +45,7 @@ import { canMake3d, canMakeVideo, layoutToVideo, videoSize, type VideoDepth } fr
 import MotionPreview from "./MotionPreview";
 import Motion3DPreview from "./Motion3DPreview";
 import ReceiptCard from "./ReceiptCard";
+import RenderBadge from "./RenderBadge";
 import AgentPanel from "./AgentPanel";
 import { MOTION_LABEL, MOTION_PRESETS, VIDEO_SECONDS, type MotionPreset, type VideoSeconds } from "@/lib/motion";
 import Workspace from "./Workspace";
@@ -58,8 +59,8 @@ import { CARD_LABEL, CARD_TYPES, type CardType } from "@/lib/cards";
  * compute, "New variation" files a real background job instead (access code required).
  */
 
-type Status = { mode: "live" | "mock"; models: { id: string; nodesOnline: number }[] | null };
-type JobState = { status: string; imageUrl: string | null };
+type Status = { mode: "live" | "mock"; renderer?: string; models: { id: string; nodesOnline: number }[] | null };
+type JobState = { status: string; imageUrl: string | null; provider?: "gpu-nodes" | "workers-ai"; model?: string; receipt?: string | null };
 type View = "one" | "all" | "batch";
 
 const ROLES: ColorRole[] = ["ground", "accent", "text", "extra"];
@@ -283,7 +284,7 @@ export default function Studio() {
     setStore(s);
     try { setConsent(localStorage.getItem(CONSENT) === "yes"); setWelcome(localStorage.getItem(WELCOME) !== "done"); } catch { /* ignore */ }
     setReady(true);
-    fetch("/api/compute/status").then((r) => r.json()).then((x) => setStatus({ mode: x.mode, models: Array.isArray(x.models) ? x.models : null })).catch(() => setStatus(null));
+    fetch("/api/compute/status").then((r) => r.json()).then((x) => setStatus({ mode: x.mode, renderer: x.renderer, models: Array.isArray(x.models) ? x.models : null })).catch(() => setStatus(null));
     fetch("/api/ai/brief").then((r) => r.json()).then((x) => { setAiOn(!!x.configured); if (!x.configured) setMode("write"); }).catch(() => setMode("write"));
     return () => { if (pollRef.current) clearTimeout(pollRef.current); };
   }, []);
@@ -357,7 +358,8 @@ export default function Studio() {
   const batchItems = useMemo(() => (view === "batch" && format.text ? planBatch(batch, kit, format, seed) : []), [view, batch, kit, format, seed]);
 
   const bg = useMemo(() => ({ imageUrl: jobState?.imageUrl ?? null, palette: paletteOf(kit), seed, style }), [jobState, kit, seed, style]);
-  const live = status?.mode === "live";
+  // Live when GPU nodes are configured, or when only the labelled Workers AI fallback is.
+  const live = status?.mode === "live" || (!!status?.renderer && status.renderer !== "mock");
   const isVideo = exportOpts.type === "mp4";
   /** The 3D clip (a card on a 16:9 stage) instead of the flat one. */
   const depth3d = isVideo && depthOk && motion.depth === "3d";
@@ -480,14 +482,23 @@ export default function Studio() {
 
   /* ---------- background ---------- */
 
+  /** Polls until the job is verified (its receipt is ready) or has failed; a failed job filed again is followed by its retry. */
   function poll(id: string, started: number) {
     fetch(`/api/generate/${id}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((s) => {
+        if (jobIdRef.current !== id) return; // a newer variation took over
         if (s.error) throw new Error(s.error);
-        setJobState({ status: s.status, imageUrl: s.imageUrl ?? null });
-        if (!(s.imageUrl || s.done) && Date.now() - started < POLL_MAX_MS) pollRef.current = window.setTimeout(() => poll(id, started), POLL_MS);
-        else setBusy(false);
+        const next = s.retry ?? id;
+        jobIdRef.current = next;
+        setJobState({ status: s.status, imageUrl: s.imageUrl ?? null, provider: "gpu-nodes", model: s.model, receipt: s.receipt ?? null });
+        // The image shows while "verifying"; it can only be downloaded with its receipt once verified.
+        if (s.imageUrl) setBusy(false);
+        if (!s.done && Date.now() - started < POLL_MAX_MS) pollRef.current = window.setTimeout(() => poll(next, started), POLL_MS);
+        else {
+          setBusy(false);
+          if (!s.imageUrl) toast("GPU render did not finish", { description: "Kept the drawn background. Try New variation again." });
+        }
       })
       .catch((e) => { toast.error(String(e.message ?? e)); setBusy(false); });
   }
@@ -497,20 +508,30 @@ export default function Studio() {
    * entered. GPU renders are team-only for now, so everyone else keeps drawn backgrounds instead of an error.
    */
   async function variation() {
+    if (pollRef.current) clearTimeout(pollRef.current);
     if (!live || !access.trim()) { setJobState(null); jobIdRef.current = null; setSeed((s) => s + 1); return; }
     if (parsed.error && format.text) return void toast.error(parsed.error);
     setBusy(true);
     setJobState(null);
+    jobIdRef.current = null;
     try {
       const res = await fetch("/api/generate", {
         method: "POST",
         headers: { "content-type": "application/json", ...(access ? { "x-lumeo-access": access } : {}) },
         // Use SDXL only when the network has SDXL nodes online; otherwise SD 1.5, which every image node runs.
-        body: JSON.stringify({ format: format.id, text, palette: paletteOf(kit), model: status?.models?.some((m) => m.id === "sdxl" && m.nodesOnline > 0) ? "sdxl" : "sd15" }),
+        // The next seed in order, not a random one: the same palette, format and seed is served from the job cache.
+        body: JSON.stringify({ format: format.id, text, palette: paletteOf(kit), seed: seed + 1, model: status?.models?.some((m) => m.id === "sdxl" && m.nodesOnline > 0) ? "sdxl" : "sd15" }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error ?? `generate answered ${res.status}`);
       setSeed(j.seed ?? seed + 1);
+      // The Workers AI fallback answers with the image itself (a data: URL): no job to poll, labelled as the fallback.
+      if (j.provider === "workers-ai" && j.imageUrl) {
+        jobIdRef.current = null;
+        setJobState({ status: "done", imageUrl: j.imageUrl, provider: "workers-ai", model: j.job?.model });
+        setBusy(false);
+        return;
+      }
       jobIdRef.current = j.mode === "live" && j.id ? j.id : null;
       if (j.mode === "live" && j.id) poll(j.id, Date.now());
       else setBusy(false);
@@ -536,7 +557,9 @@ export default function Studio() {
     if (b.imageUrl) {
       let h: string | null = null;
       try { h = await sha256Hex(await (await fetch(b.imageUrl)).blob()); } catch { /* the hash stays empty */ }
-      background = { source: "gpu", job: jobIdRef.current, sha256: h };
+      background = jobState?.provider === "workers-ai"
+        ? { source: "workers-ai", model: jobState.model ?? "flux-1-schnell", sha256: h }
+        : { source: "gpu", job: jobIdRef.current, sha256: h, ...(jobState?.model ? { model: jobState.model } : {}), ...(jobState?.receipt ? { receipt: `${location.origin}${jobState.receipt}` } : {}) };
     }
     return makeReceipt({ file, blob, layout: l, kit: { name: k.name, colors: paletteOf(kit), logoSrc: kit.logo.src || null }, background, source: fromChain });
   }
@@ -899,7 +922,7 @@ export default function Studio() {
             </div>
           )}
           <p className="border-t border-white/10 px-5 py-3 text-[11px] text-muted-foreground">
-            {jobState?.imageUrl ? "Background rendered on GPU." : "Preview: backgrounds are drawn from your palette. Logo and text are placed by the layout engine, exactly as in export."}
+            {jobState?.imageUrl ? (jobState.provider === "workers-ai" ? "Background rendered on Workers AI (fallback: GPU nodes could not take the job)." : jobState.status === "verified" ? "Background rendered on GPU nodes, verified." : "Background rendered on GPU nodes, verification running.") : "Preview: backgrounds are drawn from your palette. Logo and text are placed by the layout engine, exactly as in export."}
           </p>
         </div>
 
@@ -1092,6 +1115,7 @@ export default function Studio() {
                 <LuCalendarDays />Plan as a week in Design
               </Button>
             )}
+            {jobState?.imageUrl && <RenderBadge state={jobState} />}
             {receipts && <ReceiptCard items={receipts.items} zip={receipts.zip} />}
             <button type="button" onClick={() => void shareLink()} className="flex w-full items-center justify-center gap-1.5 rounded-full py-1.5 text-[11px] text-muted-foreground transition hover:bg-white/[0.05] hover:text-foreground">
               <LuLink className="size-3" />Copy a link to this design
