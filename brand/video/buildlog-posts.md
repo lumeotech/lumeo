@@ -654,6 +654,31 @@ lumeo.technology/hub
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
 
+## 31 to 33: Card types (one video)
+
+Live on lumeo.technology. One 16:9 video for all three updates in the light ad look (src/Updates3133.tsx, entry
+src/index-3133.tsx), CA as a chip on the end card. Recorded on lumeo.technology/studio with
+scripts/record-cards.mjs; the site header (with its CA chip) is left out of the recordings.
+- 31: PnL card with the example numbers typed in, the 16:9 post, Square and 9:16 story formats, and the six checks.
+  Typed numbers say "Not checked onchain" on the card.
+- 32: Stats card read from the chain (Use WETH as an example, last 15 minutes) with its proof QR, then a Countdown card.
+  The Leaderboard is not in the video: with the WETH example it read "No wallet received this token in that window".
+- 33: the Style section (glass or solid panel, grain, ticker tape, a badge, the 3D logo, Aurora, Grid and Halftone
+  backgrounds), then the Partnership card.
+
+Video `lumeo-update-cards.mp4`.
+
+```
+Every card you post, on brand.
+
+Lumeo Studio now has 8 card types: Announcement, PnL, Milestone, Stats, Recap, Leaderboard, Countdown and Partnership. Pick one and your logo, colors and type are already on it, in a post, square or story.
+
+Stats and PnL can be read from the chain, with a QR anyone can scan to check them. Typed numbers say so on the card. Every layout passes six brand checks before you can download it.
+
+lumeo.technology/studio
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
 ## Paused: 2 (do not post)
 
 The owner paused update 2 (real backgrounds on GPU nodes) on 2026-12-08: no post for it. The draft video
