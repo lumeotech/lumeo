@@ -99,8 +99,11 @@ export function vaultChain(meter: Meter): VaultChain {
   const blockRef = async (n: bigint): Promise<BlockRef> => ({ block: n, t: Number((await pub.getBlock({ blockNumber: n })).timestamp) });
 
   async function send(functionName: "swapToPayout" | "distribute", args: readonly unknown[]): Promise<Hex> {
-    const key = process.env.DISTRIBUTOR_KEY as Hex | undefined;
-    if (!key) throw new Error("DISTRIBUTOR_KEY is not set");
+    // Wallets export the key without 0x, and a pasted secret can carry spaces or a newline.
+    const raw = process.env.DISTRIBUTOR_KEY?.trim();
+    if (!raw) throw new Error("DISTRIBUTOR_KEY is not set");
+    const key = (raw.startsWith("0x") ? raw : `0x${raw}`) as Hex;
+    if (!/^0x[0-9a-fA-F]{64}$/.test(key)) throw new Error(`DISTRIBUTOR_KEY is not 64 hex characters (it has ${key.length - 2})`);
     const wallet = createWalletClient({ chain, transport, account: privateKeyToAccount(key) });
     const { request } = await pub.simulateContract({ account: wallet.account, address: vault!, abi: VAULT_ABI, functionName, args: args as never });
     const hash = await wallet.writeContract(request as never);
