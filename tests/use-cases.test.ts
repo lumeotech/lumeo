@@ -6,7 +6,7 @@ import { planLayouts } from "../src/lib/layout.ts";
 import { parseAnnouncement } from "../src/lib/parse.ts";
 import { readStudioPrefill, studioLink, USE_CASES } from "../src/lib/use-cases.ts";
 import { planCard } from "../src/lib/cards.ts";
-import { manualWords, PNL_EXAMPLE, pnlSpec } from "../src/lib/pnl-card.ts";
+import { cardExample } from "../src/lib/card-examples.ts";
 
 const SENTENCES = USE_CASES.filter((c) => !c.card);
 
@@ -23,12 +23,12 @@ test("use cases: the eight common crypto posts, each with a layout that passes e
 
 test("use cases: every card type example plans a passing card, and Make this opens that card in Studio", () => {
   const cards = USE_CASES.filter((c) => c.card);
-  assert.ok(cards.some((c) => c.card === "pnl"));
+  assert.deepEqual(cards.map((c) => c.card).sort(), ["countdown", "leaderboard", "milestone", "pnl", "recap", "stats"]);
   for (const c of cards) {
     assert.equal(studioLink(c), `/studio?card=${c.card}`);
-    const w = manualWords(PNL_EXAMPLE);
-    assert.ok(!("error" in w));
-    if (c.card === "pnl" && !("error" in w)) assert.ok(planCard(SAMPLE_KIT, formatById(c.format)!, pnlSpec(w), c.seed).some((l) => l.pass), c.slug);
+    const spec = cardExample(c.card!);
+    assert.ok(spec, c.slug);
+    assert.ok(planCard(SAMPLE_KIT, formatById(c.format)!, spec!, c.seed).some((l) => l.pass), c.slug);
   }
 });
 

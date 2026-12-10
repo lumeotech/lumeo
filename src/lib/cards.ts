@@ -40,6 +40,8 @@ export type CardSpec = {
 };
 
 const PANEL_ALPHA = 0.86;
+/** Ranked rows: text size in card units, and row height as a multiple of it. */
+const ROW_SIZE = 3.8, ROW_H = 1.6;
 const GAIN = { dark: ["#4ADE80", "#86EFAC", "#22C55E"], light: ["#15803D", "#166534", "#14532D"] };
 const LOSS = { dark: ["#F87171", "#FCA5A5", "#FECACA"], light: ["#B91C1C", "#991B1B", "#7F1D1D"] };
 
@@ -161,7 +163,7 @@ function tilesIn(c: Ctx, tiles: Tile[], area: Rect, scale: number): Placed | nul
 
 /** Ranked rows (leaderboard): rank, who, value; rules between rows. */
 function rowsIn(c: Ctx, rows: Row[], area: Rect, scale: number): Placed | null {
-  const size = c.u * 4.2 * scale, h = size * 1.75;
+  const size = c.u * ROW_SIZE * scale, h = size * ROW_H;
   const layers: Layer[] = [], texts: TextBlock[] = [];
   for (let i = 0; i < rows.length; i++) {
     const y = area.y + i * h, r = rows[i];
@@ -223,21 +225,23 @@ function planOne(kit: Kit, f: Format, spec: CardSpec, variant: Variant, seed: nu
     layers.push({ type: "logo", rect: logo });
     y = logo.y + lh + lh * kit.rules.logoClearSpace + u * 1.2;
 
-    // Wide classic cards keep the chart in a right column beside the figures.
-    const side = wide && variant === "card" && !!spec.chart;
+    // Wide classic cards keep the chart (or the ranked rows) in a right column beside the figures.
+    const side = wide && variant === "card" && (!!spec.chart || !!spec.rows?.length);
     const colW = side ? inner.w * 0.52 : inner.w;
     const anchor = centered ? "middle" : "start";
     const kickerColor = accent && worstContrastOnScrim(accent, ground, alpha) >= kit.rules.minTextContrast ? accent : text;
     const kSize = Math.max(13, u * 2.9 * scale);
     if (!add(textAt(c, spec.kicker.toUpperCase(), { x: inner.x, y, w: colW, h: kSize * 1.2 }, { size: kSize, min: 12, font: kit.type.text, weight: 700, ls: 0.14, anchor, color: kickerColor }))) continue;
     y += kSize * 1.2 + u * 1.4;
-    const heroStart = u * (centered ? (tall ? 24 : wide ? 20 : 22) : tall ? 20 : wide ? 16 : 17) * scale;
-    const hero = textAt(c, spec.hero, { x: inner.x, y, w: colW, h: heroStart * (centered ? 2.05 : 1.05) }, { size: heroStart, min: u * 7 * scale, font: kit.type.display, weight: 800, ls: -0.035, lines: centered ? 2 : 1, anchor, role: "headline", signal: spec.heroSignal ?? null });
+    // A card with ranked rows is about the rows: its hero ("Top 5") is set smaller.
+    const heroK = spec.rows?.length ? 0.68 : 1;
+    const heroStart = u * (centered ? (tall ? 24 : wide ? 20 : 22) : tall ? 20 : wide ? 16 : 17) * scale * heroK;
+    const hero = textAt(c, spec.hero, { x: inner.x, y, w: colW, h: heroStart * (centered ? 2.05 : 1.05) }, { size: heroStart, min: Math.min(heroStart, u * 7 * scale), font: kit.type.display, weight: 800, ls: -0.035, lines: centered ? 2 : 1, anchor, role: "headline", signal: spec.heroSignal ?? null });
     if (!add(hero)) continue;
     y = hero!.box.y + hero!.box.h + u * 1.6;
     if (spec.sub) {
       const sSize = u * (tall ? 4.4 : 3.8) * scale;
-      const sub = textAt(c, spec.sub, { x: inner.x, y, w: colW, h: sSize * 2.5 }, { size: sSize, min: Math.max(13, u * 2.4), font: kit.type.text, weight: 600, lines: 2, anchor, signal: spec.subSignal ?? null });
+      const sub = textAt(c, spec.sub, { x: inner.x, y, w: colW, h: sSize * 2.5 }, { size: sSize, min: Math.min(sSize, Math.max(13, u * 2.4)), font: kit.type.text, weight: 600, lines: 2, anchor, signal: spec.subSignal ?? null });
       if (!add(sub)) continue;
       y = sub!.box.y + sub!.box.h + u * 2.2;
     }
@@ -274,15 +278,16 @@ function planOne(kit: Kit, f: Format, spec: CardSpec, variant: Variant, seed: nu
     // Middle: ranked rows, then the chart in what is left above the bottom zone (or in the right column).
     const midEnd = zoneTop - u * 2.4;
     if (spec.rows?.length) {
-      const rowsH = spec.rows.length * u * 4.2 * scale * 1.75;
-      if (y + rowsH > midEnd) continue;
-      const r = rowsIn(c, spec.rows, { x: inner.x, y, w: inner.w, h: rowsH }, scale);
+      const rowsH = spec.rows.length * u * ROW_SIZE * scale * ROW_H;
+      const at: Rect = side ? { x: inner.x + inner.w * 0.56, y: inner.y + u * 2, w: inner.w * 0.44, h: rowsH } : { x: inner.x, y, w: inner.w, h: rowsH };
+      if (at.y + rowsH > (side ? (qrRect ? qrRect.y - u * 2 : inner.y + inner.h) : midEnd)) continue;
+      const r = rowsIn(c, spec.rows, at, scale);
       if (!r) continue;
       layers.push(...r.layers); texts.push(...r.texts);
-      y += rowsH + u * 2;
+      if (!side) y += rowsH + u * 2;
     }
     if (spec.chart) {
-      if (side) {
+      if (side && !spec.rows?.length) {
         const top = inner.y + u * 2, end = qrRect ? qrRect.y - u * 3 : inner.y + inner.h - u * 2;
         if (end - top < u * 10) continue;
         layers.push(...chartLayers(c, spec.chart, { x: inner.x + inner.w * 0.58, y: top, w: inner.w * 0.42, h: end - top }));

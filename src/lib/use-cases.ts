@@ -19,6 +19,11 @@ export const USE_CASES: UseCase[] = [
   { slug: "ama", title: "AMA", when: "Date, time and where to join, on brand and easy to read.", format: "story", line: "AMA with the team: Thursday 18:00 UTC on X Spaces", seed: 4 },
   { slug: "feature-release", title: "Feature release", when: "What shipped and why it matters, in one line.", format: "square", line: "Limit orders are here: set it once, we fill it", seed: 6 },
   { slug: "pnl", title: "PnL card", when: "A closed trade as a card: the return in green or red, entry and exit, the chart between, and a QR that reads the trades again.", format: "square", line: "ORBIT · +58.33% · entry 0.0012 → exit 0.0019", seed: 2, card: "pnl" },
+  { slug: "milestone-card", title: "Milestone card", when: "One big number and how far it moved since last week, in your colors.", format: "square", line: "Orbit · 10,000 holders · +18.2% vs last week", seed: 8, card: "milestone" },
+  { slug: "stats", title: "Stats card", when: "Volume, transfers or active addresses over the last hour, counted from the chain, with bars and a proof QR.", format: "post-16x9", line: "Orbit · volume over the last hour, from Robinhood Chain", seed: 5, card: "stats" },
+  { slug: "recap-card", title: "Recap card", when: "The week or month as three or four tiles, one glance.", format: "square", line: "Orbit · November recap · 12 releases, 3 partners", seed: 9, card: "recap" },
+  { slug: "leaderboard", title: "Leaderboard", when: "The wallets that received the most in the last hour, shortened, pools left out, provable from the chain.", format: "square", line: "Orbit · top receivers, last hour", seed: 4, card: "leaderboard" },
+  { slug: "countdown", title: "Countdown", when: "Days to a launch, a listing or an AMA, with the date and time in UTC.", format: "story", line: "Orbit · Mainnet launch in 3 days", seed: 6, card: "countdown" },
   { slug: "monthly-recap", title: "Monthly recap", when: "The month in one visual: what shipped, what grew, what is next.", format: "link-preview", line: "November recap: 12 releases, 3 partners, 1 new chain", seed: 9 },
 ];
 

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { IconType } from "react-icons";
-import { LuArrowRight, LuCalendar, LuChartColumn, LuHandshake, LuMegaphone, LuMic, LuPartyPopper, LuRocket, LuStore, LuWandSparkles } from "react-icons/lu";
+import { LuTimer, LuUsers, LuArrowRight, LuCalendar, LuChartColumn, LuHandshake, LuMegaphone, LuMic, LuPartyPopper, LuRocket, LuStore, LuWandSparkles } from "react-icons/lu";
 import { IconChip } from "@/components/IconChip";
 import LayoutSvg from "@/components/LayoutSvg";
 import { Reveal } from "@/components/motion/Reveal";
@@ -9,23 +9,17 @@ import { formatById, type FormatId } from "@/lib/formats";
 import { palette, SAMPLE_KIT } from "@/lib/kit";
 import { planLayouts } from "@/lib/layout";
 import { planCard, type CardType } from "@/lib/cards";
-import { manualWords, PNL_EXAMPLE, pnlSpec } from "@/lib/pnl-card";
+import { cardExample } from "@/lib/card-examples";
 import { parseAnnouncement } from "@/lib/parse";
 import { studioLink, type UseCase } from "@/lib/use-cases";
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<string, IconType> = {
   launch: LuRocket, "weekly-update": LuCalendar, partnership: LuHandshake, milestone: LuPartyPopper,
-  listing: LuStore, pnl: LuChartColumn, ama: LuMic, "feature-release": LuMegaphone, "monthly-recap": LuChartColumn,
+  listing: LuStore, pnl: LuChartColumn, "milestone-card": LuPartyPopper, stats: LuChartColumn, "recap-card": LuCalendar, leaderboard: LuUsers, countdown: LuTimer, ama: LuMic, "feature-release": LuMegaphone, "monthly-recap": LuChartColumn,
 };
 
 /** Real engine output: planned by the same layout engine Studio uses, with Lumeo's sample kit. */
-/** A card type's example, as the card engine plans it. */
-function cardExample(card: CardType) {
-  if (card === "pnl") { const w = manualWords(PNL_EXAMPLE); return "error" in w ? null : pnlSpec(w); }
-  return null;
-}
-
 function CasePreview({ format, line, seed, card }: { format: FormatId; line: string; seed: number; card?: CardType }) {
   const f = formatById(format)!;
   const spec = card ? cardExample(card) : null;
