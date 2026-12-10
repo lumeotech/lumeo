@@ -102,8 +102,8 @@ export class Meter {
   }
 }
 
-/** Blocks per getLogs call. */
-export const LOG_CHUNK = 50_000n;
+/** Blocks per getLogs call. VAULT_LOG_CHUNK lowers it for an RPC with a smaller getLogs range. */
+export const LOG_CHUNK = BigInt(process.env.VAULT_LOG_CHUNK || "50000");
 /** Seconds after an epoch's end before it is closed: the chain's clock can trail a little. */
 export const END_LAG_SECONDS = 60;
 /** Calls that must be left before a step starts. A tx (simulate, nonce, gas, send, receipt polling) needs the most. */

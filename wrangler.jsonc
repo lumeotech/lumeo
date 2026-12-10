@@ -22,10 +22,15 @@
   // USDG_PAYOUT_FEE, LUMEO_USDG_FEE, SWAP_SLIPPAGE_BPS, VAULT_EXCLUDE (contracts/VAULT.md).
   // VAULT_ADDRESS: the LumeoVault deployed 2026-12-08 in block 132819186 (genesis 2026-12-08 00:00 UTC).
   // LUMEO_START_BLOCK: the block $LUMEO was deployed in (132268412, 2026-12-07 12:57 UTC), read from the chain.
+  // CHAIN_RPC_URL: the chain's own public RPC answered every tick with 429 (2026-12-10). Daybreak is a keyless public RPC
+  // with archive logs but at most 2,000 blocks per getLogs, hence VAULT_LOG_CHUNK. A keyed RPC (Alchemy) set as the
+  // secret CHAIN_RPC_URL would need this var removed first: a var and a secret cannot share a name.
   "vars": {
     "NEXT_PUBLIC_LUMEO_CA": "0x5be717bedbd31be918e7ba830da24b851055454d",
     "VAULT_ADDRESS": "0xcbfd4a9F3D5B5898A996379e2758b4F4DA7FC512",
-    "LUMEO_START_BLOCK": "132268412"
+    "LUMEO_START_BLOCK": "132268412",
+    "CHAIN_RPC_URL": "https://robinhood.daybreak-rpc.network",
+    "VAULT_LOG_CHUNK": "2000"
   },
   "minify": true,
   "observability": { "enabled": true }
