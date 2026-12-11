@@ -3,6 +3,7 @@
 import type { Layout } from "@/lib/layout";
 import { VIDEO_FPS, frameAt, type Frame, type MotionPreset } from "@/lib/motion";
 import { STAGE } from "@/lib/motion3d";
+import { cardMotion, frameOf } from "./cards/motion";
 import { drawLayout, loadAssets, type Background } from "./render";
 
 export type VideoDepth = "flat" | "3d";
@@ -70,6 +71,16 @@ export async function framesToVideo(l: Layout, logoSrc: string, bg: Background, 
     ctx.setTransform(width / l.width, 0, 0, height / l.height, 0, 0);
     ctx.clearRect(0, 0, l.width, l.height);
     drawLayout(ctx, f.layout, assets, bg, f.frame);
+  }, onProgress);
+}
+
+/** A card's entrance as a video, drawn frame by frame from the same anime.js timeline as its preview, then held 2 s. */
+export async function cardToVideo(l: Layout, logoSrc: string, bg: Background, onProgress?: (p: number) => void): Promise<VideoResult> {
+  const m = cardMotion(l, { autoplay: false });
+  const end = m.tl.duration;
+  return framesToVideo(l, logoSrc, bg, Math.ceil(end / 1000 + 2), (t) => {
+    m.tl.seek(Math.min(t * 1000, end));
+    return frameOf(m, l);
   }, onProgress);
 }
 

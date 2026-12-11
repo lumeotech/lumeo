@@ -1,7 +1,6 @@
 import { createTimeline, stagger } from "animejs";
 import type { Layout } from "@/lib/layout";
 import type { Frame, LayerPose } from "@/lib/motion";
-import type { Background } from "../render";
 
 /** A figure as its sign, number and suffix ("+1,275.5 USDT" → "+", 1275.5, " USDT"), or null when it is not one. */
 export function figureParts(s: string): { sign: string; value: number; decimals: number; group: boolean; prefix: string; suffix: string } | null {
@@ -125,15 +124,4 @@ export function playCard(svg: SVGSVGElement, layout: Layout): () => void {
     for (const el of els) if (el) { el.style.opacity = el.style.transform = el.style.clipPath = el.style.transformBox = el.style.transformOrigin = ""; }
     if (node) node.nodeValue = final;
   };
-}
-
-/** The card's entrance as a video, drawn frame by frame from the same timeline as the preview, then held 2 s. */
-export async function cardToVideo(l: Layout, logoSrc: string, bg: Background, onProgress?: (p: number) => void) {
-  const { framesToVideo } = await import("../video");
-  const m = cardMotion(l, { autoplay: false });
-  const end = m.tl.duration;
-  return framesToVideo(l, logoSrc, bg, Math.ceil(end / 1000 + 2), (t) => {
-    m.tl.seek(Math.min(t * 1000, end));
-    return frameOf(m, l);
-  }, onProgress);
 }
