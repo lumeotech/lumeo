@@ -21,7 +21,11 @@ export const startHistory = <T>(present: T): History<T> => ({ past: [], present,
 export function commit<T>(h: History<T>, next: T, group: string | null = null, name = "Edit"): History<T> {
   if (next === h.present) return h;
   const names = h.names ?? [];
-  if (group && group === h.group) return { ...h, present: next, future: [], futureNames: [] };
+  // A group keeps the name of its step; one that started with a no-op ("Edit") takes the first real name.
+  if (group && group === h.group) {
+    const kept = names.length && names[names.length - 1] === "Edit" && name !== "Edit" ? [...names.slice(0, -1), name] : names;
+    return { ...h, present: next, future: [], futureNames: [], names: kept };
+  }
   const past = [...h.past, h.present];
   const nm = [...names, name];
   const cut = past.length > MAX_HISTORY ? past.length - MAX_HISTORY : 0;

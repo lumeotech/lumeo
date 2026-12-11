@@ -213,3 +213,15 @@ test("a frame counts as unchanged (canvas bitmap and checks kept) until one of i
   assert.ok(!sameNodes(before, subtree(moveNodes(d, kit, [head], 10, 0), frame)));
   assert.ok(!sameNodes(before, subtree(deleteNodes(d, kit, [head]), frame)));
 });
+
+test("a drag whose first move changes nothing is still named by what it did", () => {
+  const { doc, head } = post();
+  // A no-op update (new objects, same values) is not a rename of nothing.
+  const same = { ...doc, nodes: { ...doc.nodes, [head]: { ...doc.nodes[head] } } };
+  assert.equal(describeChange(doc, same), "Edit");
+  let h = startHistory(doc);
+  h = commit(h, same, "rotate", describeChange(doc, same));
+  const turned = updateNode(same, kit, head, { rotate: 15 } as never);
+  h = commit(h, turned, "rotate", describeChange(same, turned));
+  assert.equal(undoName(h), "Turn Headline");
+});

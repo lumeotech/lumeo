@@ -30,6 +30,8 @@ export function describeChange(a: Doc, b: Doc): string {
     diff.forEach((k) => keys.add(k));
     touched.push(now);
   }
+  // New objects with the same values: nothing a person would call a change.
+  if (!touched.length) return "Edit";
   const only = (...ks: string[]) => [...keys].every((k) => ks.includes(k));
   const subject = (list: Node[]) => {
     // The layer the person acted on: a frame's own change wins over its children it only re-laid out.
