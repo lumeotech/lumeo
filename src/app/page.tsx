@@ -10,6 +10,7 @@ import WhatIsLumeo from "@/components/WhatIsLumeo";
 import UseCaseGrid from "@/components/UseCaseGrid";
 import FormatPicker from "@/components/FormatPicker";
 import KitCanvas from "@/components/KitCanvas";
+import LinkKitForm from "@/components/LinkKitForm";
 import Trailer from "@/components/Trailer";
 import { Button } from "@/components/ui/button";
 import { Enter, Reveal } from "@/components/motion/Reveal";
@@ -83,6 +84,10 @@ export default function Home() {
                 <Button size="lg" variant="ghost" className="h-11 rounded-full px-4 text-muted-foreground hover:text-foreground" asChild>
                   <a href="#trailer"><LuPlay className="fill-current" />Trailer</a>
                 </Button>
+              </div>
+              <div data-hero-keep className="w-full max-w-md">
+                <p className="mb-1.5 text-center text-xs text-muted-foreground md:text-right">Or paste your link and Lumeo builds the kit</p>
+                <LinkKitForm />
               </div>
               <div data-hero-keep className="flex flex-wrap items-center justify-center gap-2 md:justify-end">
                 <Button size="sm" variant="ghost" className="h-9 rounded-full px-3 text-muted-foreground hover:text-foreground" asChild>

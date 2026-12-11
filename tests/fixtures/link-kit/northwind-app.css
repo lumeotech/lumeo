@@ -1,0 +1,5 @@
+/* compiled */
+@media (min-width:768px){.container{max-width:768px}}
+.btn-primary{background-color:var(--primary);color:#fff}
+a{color:#1D4ED8}
+.card{border-color:#E5E7EB}

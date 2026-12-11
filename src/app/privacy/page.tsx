@@ -37,6 +37,7 @@ export default function PrivacyPage() {
             <li><strong>Your exports</strong>, images and short videos, are drawn, encoded and downloaded in your browser.</li>
             <li><strong>Kit files</strong> you export are saved by your browser to your device. They contain the kit, including its logo.</li>
             <li><strong>API requests</strong> to /api/v1 are planned in memory and answered at once. The kit, the words and any logo link are not stored or logged with the content; only a count per address or key is kept for rate limits.</li>
+            <li><strong>A kit from your link</strong>: when you paste a website or an X handle, Lumeo&apos;s server reads that one page and the files it links to (stylesheets, icons, logo images) and sends what it found back to your browser. It does not store or log the link, the page or the answer; only a count per address is kept for rate limits. It sends no cookies or sign-in, reads only public addresses, and an X handle goes to X only. Colors are sampled from the logo in your browser, and only the kit you choose to save is kept, in this browser.</li>
             <li><strong>Share links</strong> hold the design inside the link itself (colors, typefaces, words and format). Nothing is uploaded, and the logo is never part of a link.</li>
           </ul>
         </Block>
