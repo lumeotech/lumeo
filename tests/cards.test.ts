@@ -17,17 +17,17 @@ const texts = (l: ReturnType<typeof planCard>[number]) => l.layers.flatMap((x) =
 test("PnL cards pass the six checks in 16:9, square and 9:16, in a dark and a light kit", () => {
   for (const kit of [SAMPLE_KIT, LIGHT]) for (const id of ["post-16x9", "square", "story"] as const) {
     const ls = planCard(kit, formatById(id)!, pnlSpec(VERIFIED));
-    assert.equal(ls.length, 2, `${kit.name} ${id}: classic (or story) and poster`);
+    assert.deepEqual(ls.map((l) => l.variant), ["share", id === "story" ? "story" : "card", "poster"], `${kit.name} ${id}`);
     for (const l of ls) {
       assert.ok(l.pass, `${kit.name} ${id} ${l.variant}: ${l.checks.filter((c) => !c.pass).map((c) => c.detail).join("; ")}`);
       assert.equal(l.checks.length, 6);
       assert.ok(l.layers.some((x) => x.type === "qr"), "a verified card carries the proof QR");
       assert.ok(texts(l).some((b) => b.lines.some((ln) => ln.text === NOT_ADVICE)), "and the disclaimer");
+      if (l.variant === "share") continue;
       const hero = texts(l).find((b) => b.role === "headline")!;
       assert.equal(hero.signal, "gain");
       assert.ok(l.layers.some((x) => x.type === "path" && x.name === "Chart line"));
     }
-    assert.deepEqual(planCard(kit, formatById("story")!, pnlSpec(VERIFIED)).map((l) => l.variant), ["story", "poster"]);
   }
 });
 
@@ -42,9 +42,38 @@ test("a typed PnL card says so, carries no QR, and computes its numbers from the
     assert.ok(l.pass, l.checks.filter((c) => !c.pass).map((c) => c.detail).join("; "));
     assert.ok(!l.layers.some((x) => x.type === "qr"));
     assert.ok(texts(l).some((b) => b.lines.some((ln) => ln.text.startsWith(NOT_CHECKED.slice(0, 20)))), "the proof line says it was not checked");
-    assert.equal(texts(l).find((b) => b.role === "headline")!.signal, "loss");
+    if (l.variant !== "share") assert.equal(texts(l).find((b) => b.role === "headline")!.signal, "loss");
   }
   assert.deepEqual(manualWords({ token: "x", quote: "y", entry: "0", exit: "1", amount: "1", held: "", date: "" }), { error: "Entry, exit and amount are positive numbers." });
+});
+
+test("the share card: pair, side chip, the figure on a signal block, rows; long and short with leverage", () => {
+  const long = manualWords({ token: "BTC", quote: "USDT", entry: "96400", exit: "98950", amount: "0.5", held: "6h", date: "9 Dec 2026", side: "long", leverage: "10" });
+  const short = manualWords({ token: "SOL", quote: "USDC", entry: "182.4", exit: "189.1", amount: "40", held: "2h", date: "9 Dec 2026", side: "short", leverage: "5" });
+  assert.ok(!("error" in long) && !("error" in short));
+  if ("error" in long || "error" in short) return;
+  // Leverage multiplies the return on margin; the PnL is the price move times the amount.
+  assert.equal(long.pct, "+26.45%");
+  assert.equal(long.pnl, "+1,275");
+  assert.equal(long.side, "Long 10x");
+  assert.equal(short.pct, "-18.36%");
+  assert.equal(short.pnl, "-267.99");
+  assert.equal(short.gain, false);
+  assert.ok("error" in manualWords({ token: "x", quote: "y", entry: "1", exit: "2", amount: "1", held: "", date: "", side: "long", leverage: "0" }), "leverage under 1 is refused");
+  const cases: PnlWords[] = [long, short, VERIFIED];
+  for (const kit of [SAMPLE_KIT, LIGHT]) for (const id of ["post-16x9", "square", "story", "link-preview"] as const) for (const w of cases) {
+    const l = planCard(kit, formatById(id)!, pnlSpec(w)).find((x) => x.variant === "share");
+    assert.ok(l, `${kit.name} ${id} ${w.token}: no share card`);
+    assert.ok(l.pass, `${kit.name} ${id} ${w.token}: ${l.checks.filter((c) => !c.pass).map((c) => c.detail).join("; ")}`);
+    const all = texts(l).flatMap((b) => b.lines.map((ln) => ln.text));
+    assert.ok(all.includes(`${w.token} / ${w.quote}`), "the pair");
+    assert.ok(all.includes(w.pct), "the figure");
+    assert.ok(all.includes(NOT_ADVICE), "the disclaimer");
+    assert.equal(all.includes("LONG 10X"), w === long, "the side chip only for a perp");
+    assert.equal(l.layers.some((x) => x.type === "qr"), w === VERIFIED, "the QR only with a proof");
+    assert.ok(l.layers.some((x) => x.type === "path" && x.name === "Ribbon"), "ribbons when there is no picture");
+  }
+  assert.equal(planCard(SAMPLE_KIT, formatById("x-banner")!, pnlSpec(long)).some((l) => l.variant === "share"), false, "no share card on a banner");
 });
 
 test("signal green and red pass the kit's contrast on the card panel", () => {

@@ -1,4 +1,4 @@
-import type { CardSpec } from "./cards.ts";
+import type { CardSpec, Signal } from "./cards.ts";
 import { heldText, NOT_ADVICE, NOT_CHECKED, pctText, pnlProofLine, pnlUrl, priceText, shortAddr, signedUnits, type Asset, type Pnl } from "./pnl.ts";
 
 /**
@@ -11,6 +11,8 @@ export type PnlWords = {
   pct: string; pnl: string; usd: string | null;
   entry: string; exit: string; held: string;
   wallet: string | null; date: string; series: number[]; gain: boolean;
+  /** A typed trade's side and leverage ("Long 10x"), as exchanges show it; null for a spot trade. */
+  side?: string | null;
   /** Set when every figure came from the chain: the trades' proof link. */
   proof: { url: string; line: string } | null;
 };
@@ -31,7 +33,7 @@ export function verifiedWords(r: { pnl: Pnl; token: Asset; quote: Asset; usdE6: 
   };
 }
 
-export type ManualInput = { token: string; quote: string; entry: string; exit: string; amount: string; held: string; date: string };
+export type ManualInput = { token: string; quote: string; entry: string; exit: string; amount: string; held: string; date: string; side?: "spot" | "long" | "short"; leverage?: string };
 /** The example typed mode starts from (and /use-cases shows): a made-up project, made-up numbers. */
 export const PNL_EXAMPLE: ManualInput = { token: "ORBIT", quote: "ETH", entry: "0.0012", exit: "0.0019", amount: "250000", held: "3d 4h", date: "9 Dec 2026" };
 
@@ -48,7 +50,12 @@ const num = (s: string) => Number(s.replace(/[, ]/g, ""));
 export function manualWords(m: ManualInput): PnlWords | { error: string } {
   const entry = num(m.entry), exit = num(m.exit), amount = num(m.amount);
   if (!(entry > 0) || !(exit > 0) || !(amount > 0)) return { error: "Entry, exit and amount are positive numbers." };
-  const pnl = (exit - entry) * amount, pct = (exit / entry - 1) * 100;
+  const perp = m.side === "long" || m.side === "short";
+  const lev = perp && m.leverage?.trim() ? num(m.leverage) : 1;
+  if (!(lev >= 1 && lev <= 500)) return { error: "Leverage is a number from 1 to 500." };
+  // A short gains when the price falls; leverage multiplies the return on margin, not the PnL of the amount held.
+  const dir = m.side === "short" ? -1 : 1;
+  const pnl = dir * (exit - entry) * amount, pct = dir * (exit / entry - 1) * 100 * lev;
   const clean = (s: string, n: number) => s.replace(/[^A-Za-z0-9$]/g, "").slice(0, n);
   return {
     token: clean(m.token, 12) || "TOKEN", quote: clean(m.quote, 8) || "ETH",
@@ -56,12 +63,13 @@ export function manualWords(m: ManualInput): PnlWords | { error: string } {
     entry: m.entry.trim(), exit: m.exit.trim(), held: m.held.trim().slice(0, 16), wallet: null, date: m.date.trim().slice(0, 20),
     // Only the maker's two numbers: a straight line from entry to exit, nothing in between is invented.
     series: [entry, exit], gain: pnl >= 0, proof: null,
+    side: perp ? `${m.side === "long" ? "Long" : "Short"}${lev > 1 ? ` ${cut(lev, 2).slice(1)}x` : ""}` : null,
   };
 }
 
 /** The card: kicker, the signed return, the PnL, the price line, entry/exit/held, wallet and date, proof, disclaimer. */
 export function pnlSpec(w: PnlWords): CardSpec {
-  const signal = w.gain ? "gain" : "loss";
+  const signal: Signal = w.gain ? "gain" : "loss";
   return {
     kicker: `${w.token} · Realized PnL`,
     hero: w.pct, heroSignal: signal,
@@ -71,5 +79,13 @@ export function pnlSpec(w: PnlWords): CardSpec {
     footer: [w.wallet, w.date].filter(Boolean).join(" · ") || null,
     proof: w.proof ? { line: w.proof.line, qr: w.proof.url } : { line: NOT_CHECKED, qr: null },
     disclaimer: NOT_ADVICE,
+    share: {
+      pair: `${w.token} / ${w.quote}`,
+      side: w.side ? { label: w.side, signal: w.side.startsWith("Long") ? "gain" : "loss" } : null,
+      rows: [
+        { label: "PnL", value: `${w.pnl} ${w.quote}`, signal }, ...(w.usd ? [{ label: "In USD", value: `≈ ${w.usd}`, signal }] : []),
+        { label: "Entry", value: w.entry }, { label: "Exit", value: w.exit }, ...(w.held ? [{ label: "Held", value: w.held }] : []),
+      ],
+    },
   };
 }

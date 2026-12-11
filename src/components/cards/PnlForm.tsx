@@ -97,6 +97,17 @@ export default function PnlForm({ onSpec, compact, startTyped }: { onSpec: (s: C
               </label>
             ))}
           </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <label className="space-y-1 text-[10px] text-muted-foreground">Side
+              <select value={m.side ?? "spot"} onChange={(e) => setM({ ...m, side: e.target.value as ManualInput["side"] })} className={field}>
+                <option value="spot">Spot</option><option value="long">Long</option><option value="short">Short</option>
+              </select>
+            </label>
+            <label className="space-y-1 text-[10px] text-muted-foreground">Leverage
+              <input value={m.leverage ?? ""} onChange={(e) => setM({ ...m, leverage: e.target.value })} maxLength={5} inputMode="decimal" placeholder="1"
+                disabled={!m.side || m.side === "spot"} className={cn(field, "disabled:opacity-40")} />
+            </label>
+          </div>
           <label className="block space-y-1 text-[10px] text-muted-foreground">Date
             <input value={m.date} onChange={(e) => setM({ ...m, date: e.target.value })} maxLength={20} className={field} />
           </label>

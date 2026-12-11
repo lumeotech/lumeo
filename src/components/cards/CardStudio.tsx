@@ -92,7 +92,7 @@ export default function CardStudio({ type, kit, stored, bg, startTyped, classNam
               {layouts.map((l, i) => (
                 <button key={l.id} type="button" onClick={() => setSelected(i)} className={cn("group flex min-w-0 flex-col gap-2 text-left", tall && "mx-auto w-full max-w-[300px]")} aria-pressed={sel?.id === l.id}>
                   <span className={cn("flex items-center gap-1.5 font-mono text-[10px] capitalize", sel?.id === l.id ? "text-orange-300" : "text-muted-foreground")}>
-                    {l.pass ? <LuCheck className="size-3 text-emerald-400" /> : <LuX className="size-3 text-red-400" />}{l.variant === "poster" ? "big number" : l.variant}
+                    {l.pass ? <LuCheck className="size-3 text-emerald-400" /> : <LuX className="size-3 text-red-400" />}{l.variant === "poster" ? "big number" : l.variant === "share" ? "share card" : l.variant}
                   </span>
                   <span className={cn("block overflow-hidden rounded-lg transition", sel?.id === l.id ? "ring-2 ring-orange-400 ring-offset-2 ring-offset-[#0f0d0c]" : "ring-1 ring-white/10 group-hover:ring-white/30")}>
                     <LayoutSvg layout={l} logoSrc={kit.logo.src} bg={bg} label={`${CARD_LABEL[type]} card, ${format.name}, ${l.variant}`} />
