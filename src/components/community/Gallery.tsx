@@ -28,9 +28,11 @@ const chip = (on: boolean) => cn("inline-flex min-h-9 items-center rounded-full 
 function Preview({ d, kit }: { d: Shared; kit: Kit }) {
   const l = useMemo(() => templateLayout(d.template, kit, exampleSentence(d.template)), [d, kit]);
   const f = formatById(d.format);
+  // Every card has the same box; a format narrower than it (square, story) fits its height, a wider one its width.
+  const tall = !!f && f.width / f.height < 16 / 10;
   return (
-    <div className="grid place-items-center overflow-hidden rounded-lg bg-black/20 ring-1 ring-white/10" style={{ aspectRatio: "16 / 10" }}>
-      <div style={{ aspectRatio: f?.ratio, height: f && f.height > f.width ? "100%" : undefined, width: f && f.height > f.width ? undefined : "100%" }}>
+    <div className="relative overflow-hidden rounded-lg bg-black/20 ring-1 ring-white/10" style={{ aspectRatio: "16 / 10" }}>
+      <div className="absolute" style={tall ? { aspectRatio: f.ratio, height: "100%", top: 0, left: "50%", transform: "translateX(-50%)" } : { aspectRatio: f?.ratio, width: "100%", left: 0, top: "50%", transform: "translateY(-50%)" }}>
         {l ? <LayoutSvg layout={l} logoSrc={kit.logo.src} bg={{ imageUrl: null, palette: kit.colors.map((c) => c.value), seed: 1 }} label={`${d.title}, drawn in ${kit.name}`} />
           : <p className="p-4 text-xs text-muted-foreground">Not drawable in this kit.</p>}
       </div>
@@ -140,7 +142,8 @@ export default function Gallery() {
       setMore(!!j.more);
     } catch (e) { setError((e as Error).message); if (p === 0) setItems([]); }
   }, []);
-  useEffect(() => { setPage(0); setItems(null); void load(filters, 0); }, [filters, load]);
+  // The cards on screen stay until the new ones arrive, so a filter change never blanks the grid.
+  useEffect(() => { setPage(0); void load(filters, 0); }, [filters, load]);
 
   const kit = kitId === "demo-light" ? DEMO_KITS[1] : kitId === "demo-dark" ? DEMO_KITS[0] : kits.find((k) => k.id === kitId)?.kit ?? DEMO_KITS[0];
   const set = (p: Partial<Filters>) => setFilters((f) => ({ ...f, ...p }));
