@@ -1,7 +1,9 @@
 # Post: update 40, your own rules as a seventh check
 
-Still: `brand/x/updates-40-48/update-40.png` (1920x1080, the live studio at lumeo.technology/studio, the site header's CA chip
-left out of the frame). It shows a post that fails the seventh check on a banned word and a missing disclaimer, with the reason.
+Still: `brand/x/updates-40-48/update-40.png` (1920x1080, captured from the live studio at lumeo.technology/studio on
+12 Dec, Worker 311af275, with the site header's CA chip hidden). On the left, the kit's rules (banned words, the line "Not
+financial advice"). On the right, the Stack layout at 6/7 checks: Own rules fails on "moon" and on the missing line, with
+the reason. Below, the post as it shows on X.
 
 What shipped: a team writes its own rules next to the kit (banned words, a line every post carries such as "Not financial
 advice", a handle to mention, a minimum logo width). Every post in Studio and every frame in Design runs them as a
