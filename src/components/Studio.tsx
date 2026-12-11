@@ -46,6 +46,8 @@ import { canMake3d, canMakeVideo, layoutToVideo, videoSize, type VideoDepth } fr
 import MotionPreview from "./MotionPreview";
 import Motion3DPreview from "./Motion3DPreview";
 import ReceiptCard from "./ReceiptCard";
+import LinkKitForm from "./LinkKitForm";
+import LinkKitReview from "./LinkKitReview";
 import RenderBadge from "./RenderBadge";
 import AgentPanel from "./AgentPanel";
 import { MOTION_LABEL, MOTION_PRESETS, VIDEO_SECONDS, type MotionPreset, type VideoSeconds } from "@/lib/motion";
@@ -250,6 +252,14 @@ export default function Studio() {
     return () => window.removeEventListener(LOCAL_CHANGE, read);
   }, []);
   const [logoColors, setLogoColors] = useState<string[] | null>(null);
+  /** The link being read into a kit (update 39), from the form here or from /#link= on the home page. */
+  const [linkRead, setLinkRead] = useState<string | null>(null);
+  /** "Build my kit" on the home page: /studio#link=… (a fragment, so the link never reaches the server's logs). */
+  function linkFromHash() {
+    if (!window.location.hash.startsWith("#link=")) return;
+    try { setLinkRead(decodeURIComponent(window.location.hash.slice(6)).slice(0, 300)); } catch { /* malformed: ignore */ }
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+  }
   const pollRef = useRef<number | null>(null);
   const jobIdRef = useRef<string | null>(null);
   const [receipts, setReceipts] = useState<{ items: Receipt[]; zip: string | null } | null>(null);
@@ -262,6 +272,7 @@ export default function Studio() {
   useEffect(() => {
     let s: Store = DEFAULT_STORE;
     try { s = readStore(localStorage.getItem(STORE_KEY), localStorage.getItem(LEGACY_KEY), { kit: SAMPLE, doc: DEFAULT_DOC }); } catch { /* storage blocked: start from the sample */ }
+    linkFromHash();
     const frag = window.location.hash.startsWith("#s=") ? decodeShare(window.location.hash.slice(3)) : null;
     if (frag) {
       const kit: StoredKit = { id: newId(), name: "Shared design", colors: [...frag.colors, ...(frag.colors.length === 3 ? ["#7B3FE4"] : [])], useExtra: frag.useExtra, logo: SAMPLE.logo, display: frag.display, body: frag.body };
@@ -288,6 +299,10 @@ export default function Studio() {
     fetch("/api/compute/status").then((r) => r.json()).then((x) => setStatus({ mode: x.mode, renderer: x.renderer, models: Array.isArray(x.models) ? x.models : null })).catch(() => setStatus(null));
     fetch("/api/ai/brief").then((r) => r.json()).then((x) => { setAiOn(!!x.configured); if (!x.configured) setMode("write"); }).catch(() => setMode("write"));
     return () => { if (pollRef.current) clearTimeout(pollRef.current); };
+  }, []);
+  useEffect(() => {
+    window.addEventListener("hashchange", linkFromHash);
+    return () => window.removeEventListener("hashchange", linkFromHash);
   }, []);
   // Kits imported in /design (another tab) join this tab's library, so saving here never drops them.
   useEffect(() => {
@@ -433,11 +448,21 @@ export default function Studio() {
     onLogo(e.dataTransfer.files?.[0]);
   }
 
-  function addKit(kitToAdd: StoredKit) {
-    if (store.kits.length >= MAX_KITS) return void toast.error(`You can keep up to ${MAX_KITS} kits. Delete one first.`);
-    if (storeSize(store) + storeSize(kitToAdd) > STORE_BUDGET) return void toast.error("This browser's storage for kits is full", { description: "Export the library to a file, then delete kits with large PNG logos (an SVG logo is much smaller)." });
+  function addKit(kitToAdd: StoredKit): boolean {
+    if (store.kits.length >= MAX_KITS) { toast.error(`You can keep up to ${MAX_KITS} kits. Delete one first.`); return false; }
+    if (storeSize(store) + storeSize(kitToAdd) > STORE_BUDGET) { toast.error("This browser's storage for kits is full", { description: "Export the library to a file, then delete kits with large PNG logos (an SVG logo is much smaller)." }); return false; }
     setStore((s) => ({ ...s, kits: [...s.kits, kitToAdd], activeId: kitToAdd.id }));
     setLogoColors(null);
+    return true;
+  }
+  /** A kit from your link (update 39), saved from the review: it joins the library, then the first post is next. */
+  function saveLinkKit(kitToAdd: StoredKit) {
+    if (!addKit(kitToAdd)) return;
+    setLinkRead(null);
+    setNotice(null);
+    setCardType("announcement");
+    toast.success(`Saved the ${kitToAdd.name} kit`, { description: "Every layout below is drawn in it. Write what happened, then download." });
+    window.setTimeout(() => { const el = document.getElementById("sentence"); el?.scrollIntoView({ behavior: "smooth", block: "center" }); el?.focus({ preventScroll: true }); }, 50);
   }
   const newKit = () => addKit({ ...SAMPLE, id: newId(), name: `Brand ${store.kits.length + 1}` });
   function addStarter(s: StarterKit) {
@@ -659,13 +684,14 @@ export default function Studio() {
     requestAnimationFrame(() => { const el = document.getElementById("sentence"); el?.scrollIntoView({ behavior: "smooth", block: "center" }); el?.focus({ preventScroll: true }); });
   };
   const guide = [
-    { label: "Add your logo", note: "SVG or PNG. Lumeo reads its colors; press Apply to use them.", done: ownLogo, action: "Upload logo", onClick: () => fileRef.current?.click() },
+    { label: "Start with your logo", note: "Upload an SVG or PNG, or paste your link: Lumeo reads your site's logo, colors and fonts.", done: ownLogo, action: "Upload logo", onClick: () => fileRef.current?.click(), link: true },
     { label: "Write what happened", note: "One sentence, like “v2 is live”. Lumeo lays it out in your brand.", done: text !== DEFAULT_DOC.text && !!parsed.value, action: "Write it", onClick: toSentence },
     { label: "Download a checked post", note: "Only layouts that pass the six brand checks can be downloaded.", done: exported },
   ];
 
   return (
     <>
+    {linkRead && <LinkKitReview link={linkRead} onClose={() => setLinkRead(null)} onSave={saveLinkKit} />}
     {editing && sel && (
       <Workspace key={sel.id} planned={sel} initial={edited ?? undefined} kit={kit} format={format} parsed={format.text ? parsed.value : null} bg={bg} source={text} ai={aiOn}
         onClose={() => setEditing(false)} onChange={onEdit} onDownload={(l) => void downloadOne(l)} onCopy={(l) => void copyOne(l)} />
@@ -684,6 +710,7 @@ export default function Studio() {
                   <span className="block text-sm font-medium">{g.label}</span>
                   <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{g.note}</span>
                   {g.onClick && !g.done && <Button size="sm" variant={i === 0 ? "default" : "secondary"} className="mt-2 h-8 rounded-full px-3 text-xs" onClick={g.onClick}>{g.action}</Button>}
+                  {"link" in g && !g.done && <><span className="mt-2 block text-[11px] text-muted-foreground">or paste your link</span><LinkKitForm size="sm" onRead={setLinkRead} className="mt-1" /></>}
                 </span>
               </li>
             ))}
@@ -777,6 +804,10 @@ export default function Studio() {
               <LuUpload className="size-4 text-muted-foreground transition group-hover:text-orange-300 motion-safe:group-hover:-translate-y-0.5" />
             </button>
             <input ref={fileRef} type="file" accept="image/svg+xml,image/png" aria-label="Upload a logo (SVG or PNG)" className="sr-only" onChange={(e) => { onLogo(e.target.files?.[0]); e.target.value = ""; }} />
+            <div className="space-y-1.5">
+              <p className="text-[11px] text-muted-foreground">Or build a kit from your website or X handle</p>
+              <LinkKitForm size="sm" onRead={setLinkRead} />
+            </div>
             {notice && <p className="text-xs text-amber-300">{notice}</p>}
             {logoColors && (
               <div className="flex items-center gap-3 rounded-2xl bg-orange-400/[0.06] p-3 ring-1 ring-orange-400/25">

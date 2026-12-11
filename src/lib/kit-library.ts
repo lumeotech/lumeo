@@ -1,3 +1,4 @@
+import { contrast } from "./color.ts";
 import { kitFromStored } from "./design/kits.ts";
 import { formatById, type FormatId } from "./formats.ts";
 import { SAMPLE_KIT, type Kit } from "./kit.ts";
@@ -129,3 +130,21 @@ export function kitHealth(kit: Kit, line = SAMPLE_LINE): KitHealth {
 }
 
 export const storedKitHealth = (k: StoredKit) => kitHealth(kitFromStored(k));
+
+/**
+ * A kit read from a link (update 39), adjusted so a typical post passes the six checks: the colors as read, then the
+ * same with a plain readable text color, then with background and text swapped. The first that passes in every X
+ * format wins; otherwise the one that passes in the most. `colors` is [background, primary, text, accent].
+ */
+export function healthiestColors(colors: string[], useExtra: boolean, logoAspect: number): { colors: string[]; health: KitHealth } {
+  const [g, a, t, x] = colors;
+  const plain = contrast("#0B0A0A", g) >= contrast("#F4F1EA", g) ? "#0B0A0A" : "#F4F1EA";
+  const tries = [[g, a, t, x], [g, a, plain, x], [t, a, g, x]];
+  let best: { colors: string[]; health: KitHealth } | null = null;
+  for (const c of tries) {
+    const health = kitHealth(kitFromStored({ name: "", colors: c, useExtra, logo: { src: "x.png", aspect: logoAspect, name: "" }, display: "display", body: "text" }));
+    if (!best || health.passed > best.health.passed) best = { colors: c, health };
+    if (health.passed === health.total) break;
+  }
+  return best!;
+}
