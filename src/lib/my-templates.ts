@@ -367,8 +367,10 @@ export function slotWords(sentence: string, has: { figure?: boolean; end?: boole
     const n = ws.length >= 3 && ws[ws.length - 1].replace(/[^\p{L}\p{N}]/gu, "").length <= 3 ? 2 : 1;
     if (ws.length > n) { headlineEnd = ws.slice(-n).join(" "); headline = ws.slice(0, -n).join(" "); }
   }
-  return { headline, headlineEnd, body: p.support, figure, link };
+  return { headline: cap(headline), headlineEnd, body: p.support ? cap(p.support) : p.support, figure, link };
 }
+/** A slot's words start with a capital ("sync in half the time" after a colon), unless the word is cased on purpose ("iPhone"). */
+const cap = (s: string) => (/^\p{Ll}\p{Ll}/u.test(s) ? s.charAt(0).toLocaleUpperCase() + s.slice(1) : s);
 
 /** Fixed words may carry the kit's name: {brand} as written, {BRAND} in capitals. */
 const fillTokens = (s: string, kit: Kit) => s.replace(/\{brand\}/g, kit.name).replace(/\{BRAND\}/g, kit.name.toUpperCase());

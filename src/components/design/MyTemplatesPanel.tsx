@@ -98,7 +98,7 @@ function AdTemplates({ kit, onUse }: { kit: Kit; onUse: (t: MyTemplate) => void 
         ))}
       </div>
       <p className="text-[11px] leading-relaxed text-muted-foreground">
-        Cards, a lifted window, the last word in your kit's colors and a link pill. The sentence below fills the slots; every part stays editable, and the six checks still apply.
+        Set like print: a masthead, rules, big type and an accent block that takes your own picture. The sentence below fills the slots; every part stays editable, and the six checks still apply.
       </p>
     </Section>
   );
