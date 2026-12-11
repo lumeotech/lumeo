@@ -79,7 +79,11 @@ export type TextNode = Base & {
 };
 /** A fill that fades: one kit color whose opacity changes along x, y or outward (`stops` are [offset, opacity]). */
 export type Fade = { dir: "x" | "y" | "r"; stops: [number, number][] };
-export type ShapeNode = Base & { type: "rect" | "ellipse"; fill: Paint; radius: number; fade?: Fade | null; stroke?: Stroke | null; sweep?: boolean };
+export type ShapeNode = Base & {
+  type: "rect" | "ellipse"; fill: Paint; radius: number; fade?: Fade | null; stroke?: Stroke | null; sweep?: boolean;
+  /** A PnL share card's figure block or side chip: solid signal green or red, tuned to the kit (update 40). */
+  signal?: "gain" | "loss";
+};
 export type ImageNode = Base & { type: "image"; src: string; radius: number; stroke?: Stroke | null };
 /** The kit logo file, always at the kit's own ratio. */
 export type LogoNode = Base & { type: "logo" };

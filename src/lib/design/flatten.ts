@@ -1,4 +1,4 @@
-import { signalColor } from "../cards.ts";
+import { signalBlock, signalColor } from "../cards.ts";
 import { contrast, hexToRgb, luminance } from "../color.ts";
 import type { Kit } from "../kit.ts";
 import { measure, mockBackground, translatePath, turnPoint, type Fx, type Layer, type Layout, type Rect } from "../layout.ts";
@@ -86,7 +86,7 @@ export function flattenFrame(d: Doc, kit: Kit, frameId: string, opts: { skip?: S
       case "ellipse":
         if (n.fade) { push({ type: "gradient", rect: r, color: paintHex(kit, n.fill), dir: n.fade.dir, stops: n.fade.stops.map(([o, a]) => [o, a * n.opacity]), ...fx() }, id); return; }
         push({
-          type: "fill", shape: n.type === "ellipse" ? "circle" : "rect", rect: r, color: paintHex(kit, n.fill), opacity: n.opacity, radius: n.type === "rect" ? Math.min(n.radius, r.w / 2, r.h / 2) : 0,
+          type: "fill", shape: n.type === "ellipse" ? "circle" : "rect", rect: r, color: (n.signal && signalBlock(kit, n.signal)?.fill) || paintHex(kit, n.fill), opacity: n.opacity, radius: n.type === "rect" ? Math.min(n.radius, r.w / 2, r.h / 2) : 0,
           ...fx({ shadow: true, stroke: n.stroke }), ...(n.sweep ? { sweep: sweepPaints(kit).map((p) => paintHex(kit, p)) } : {}),
         }, id);
         return;

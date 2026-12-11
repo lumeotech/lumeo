@@ -473,11 +473,12 @@ export function signalBlock(kit: Kit, s: Signal): { fill: string; ink: string } 
 }
 
 /** Ribbons: turned bands in the kit's accent (and second color) filling a region, the share card's picture when it has none. */
-function ribbonLayers(c: Ctx, region: Rect, start: number): Layer[] {
+function ribbonLayers(c: Ctx, region: Rect, start: number, tail = 0): Layer[] {
   const extra = colorOf(c.kit, "extra");
   const a = c.accent ?? c.text, b = extra ?? a;
   const bands: [number, string, number][] = [[0.16, a, 1], [0.26, b, extra ? 1 : 0.62], [0.12, a, 0.45], [0.3, b, extra ? 0.82 : 0.85], [0.14, a, 0.28]];
-  const y0 = region.y - 2, y1 = region.y + region.h + 2, slant = (y1 - y0) * Math.tan((22 * Math.PI) / 180);
+  // `tail` runs the bands on below the frame, so they can slide in along their slant without showing an end.
+  const y0 = region.y - 2, y1 = region.y + region.h + 2 + tail, slant = (y1 - y0) * Math.tan((22 * Math.PI) / 180);
   let x = start;
   return bands.map(([k, color, opacity]) => {
     const w = k * region.w;
@@ -500,6 +501,8 @@ function planShare(kit: Kit, f: Format, spec: CardSpec, seed: number, style: Car
   if (W / H > 2.2) return null; // banners have no room for the rows
   const safe: Rect = { x: W * f.safe.left, y: H * f.safe.top, w: W * (1 - f.safe.left - f.safe.right), h: H * (1 - f.safe.top - f.safe.bottom) };
   const tall = H / W > 1.3, wide = W / H > 1.5;
+  // The smallest type, as Design reads it in the feed (design/checks minTextSize).
+  const floor = Math.max(12, Math.ceil(Math.min(W, H) * 0.018));
   const { text, ground } = textPair(kit);
   const c: Ctx = { kit, f, u, text, ground, accent: colorOf(kit, "accent"), alpha: 1 };
   const block = (spec.heroSignal && signalBlock(kit, spec.heroSignal)) || opaquePair(c);
@@ -518,7 +521,7 @@ function planShare(kit: Kit, f: Format, spec: CardSpec, seed: number, style: Car
       const box = { x: art.x + u * 3, y: art.y + u * 3, w: art.w - u * 6, h: art.h - u * 6 };
       const k = Math.min(box.w / style.art.aspect, box.h), aw = k * style.art.aspect;
       layers.push({ type: "image", rect: { x: box.x + (box.w - aw) / 2, y: box.y + (box.h - k) / 2, w: aw, h: k }, src: style.art.src, radius: 0, opacity: 1 });
-    } else layers.push(...ribbonLayers(c, art, tall ? W * 0.16 : art.x));
+    } else layers.push(...ribbonLayers(c, art, tall ? W * 0.16 : art.x - (tall ? 0 : H * Math.tan((22 * Math.PI) / 180)), tall ? 0 : H));
     const texts: TextBlock[] = [];
     const onShape = new Map<TextBlock, string>();
     const add = (b: TextBlock | null, on?: string) => { if (!b) return false; texts.push(b); layers.push(textLayer(b)); if (on) onShape.set(b, on); return true; };
@@ -531,22 +534,23 @@ function planShare(kit: Kit, f: Format, spec: CardSpec, seed: number, style: Car
     const logo: Rect = { x: safe.x, y: top, w: lw, h: lh };
     const clear: Rect = { x: logo.x - cs, y: logo.y - cs, w: lw + 2 * cs, h: lh + 2 * cs };
     layers.push({ type: "logo", rect: logo });
-    const nSize = Math.max(16, Math.min(lh * 0.62, u * 3.4));
+    const nSize = Math.max(floor, Math.min(lh * 0.62, u * 3.4));
     const nx = clear.x + clear.w + 2;
-    if (!add(textAt(c, kit.name, { x: nx, y: logo.y + (lh - nSize * 1.2) / 2, w: safe.x + colW - nx, h: nSize * 1.2 }, { size: nSize, min: 14, font: kit.type.text, weight: 600 }))) return null;
+    if (!add(textAt(c, kit.name, { x: nx, y: logo.y + (lh - nSize * 1.2) / 2, w: safe.x + colW - nx, h: nSize * 1.2 }, { size: nSize, min: floor, font: kit.type.text, weight: 600 }))) return null;
     let y = clear.y + clear.h + u * (wide ? 3.4 : 2.4) * scale;
 
     // The pair, and its side as an outlined chip.
     const pSize = u * (tall ? 6.6 : wide ? 5.6 : 4.8) * scale;
-    const pair = textAt(c, share.pair, { x: safe.x, y, w: colW * (share.side ? 0.66 : 1), h: pSize * 1.2 }, { size: pSize, min: Math.max(16, pSize * 0.6), font: kit.type.display, weight: 700, ls: -0.02 });
+    const pair = textAt(c, share.pair, { x: safe.x, y, w: colW * (share.side ? 0.66 : 1), h: pSize * 1.2 }, { size: pSize, min: Math.max(floor, pSize * 0.6), font: kit.type.display, weight: 700, ls: -0.02 });
     if (!add(pair)) continue;
     if (share.side) {
-      const sc = (share.side.signal && signalColor(kit, share.side.signal, 1)) || text;
-      const cSize = Math.max(13, u * 2.4 * scale), chipH = cSize * 2.1, label = share.side.label.toUpperCase();
+      // A solid pill (not an outline): Design measures text on a fill, but not on a path it keeps as a picture.
+      const pill = (share.side.signal && signalBlock(kit, share.side.signal)) || block;
+      const cSize = Math.max(floor, u * 2.4 * scale), chipH = cSize * 2.1, label = share.side.label.toUpperCase();
       const chip: Rect = { x: pair!.box.x + pair!.box.w + u * 2, y: pair!.box.y + (pair!.box.h - chipH) / 2, w: measure(label, cSize, kit.type.text, 0.08) + chipH, h: chipH };
       if (chip.x + chip.w > safe.x + colW) continue;
-      layers.push(pathLayer("Side chip", roundRectPath(chip, chipH / 2), { x: chip.x - 2, y: chip.y - 2, w: chip.w + 4, h: chip.h + 4 }, { stroke: sc, strokeWidth: Math.max(2, u * 0.22), opacity: 1 }));
-      if (!add(textAt(c, label, { x: chip.x + chipH / 2, y: chip.y + (chipH - cSize * 1.2) / 2, w: chip.w - chipH + 2, h: cSize * 1.2 }, { size: cSize, min: cSize, font: kit.type.text, weight: 700, ls: 0.08, color: sc, signal: share.side.signal }))) continue;
+      layers.push({ type: "fill", shape: "rect", rect: chip, color: pill.fill, opacity: 1, radius: chipH / 2, ...(share.side.signal ? { signal: share.side.signal } : {}) });
+      if (!add(textAt(c, label, { x: chip.x + chipH / 2, y: chip.y + (chipH - cSize * 1.2) / 2, w: chip.w - chipH + 2, h: cSize * 1.2 }, { size: cSize, min: cSize, font: kit.type.text, weight: 800, ls: 0.08, color: pill.ink }), pill.fill)) continue;
     }
     y = pair!.box.y + pair!.box.h + u * 2 * scale;
 
@@ -556,7 +560,7 @@ function planShare(kit: Kit, f: Format, spec: CardSpec, seed: number, style: Car
     const hero = textAt(c, spec.hero, { x: safe.x + padX, y: y + padY, w: (colW - 2 * padX) * 0.9, h: hSize }, { size: hSize, min: hSize * 0.6, font: kit.type.display, weight: 800, ls: -0.035, role: "headline", color: block.ink });
     if (!hero) continue;
     const blockRect: Rect = { x: safe.x, y, w: colW, h: hero.box.h + 2 * padY };
-    layers.push({ type: "fill", shape: "rect", rect: blockRect, color: block.fill, opacity: 1, radius: u * 0.6 });
+    layers.push({ type: "fill", shape: "rect", rect: blockRect, color: block.fill, opacity: 1, radius: u * 0.6, ...(spec.heroSignal ? { signal: spec.heroSignal } : {}) });
     add(hero, block.fill);
     y = blockRect.y + blockRect.h + u * 2.6 * scale;
 
@@ -566,12 +570,12 @@ function planShare(kit: Kit, f: Format, spec: CardSpec, seed: number, style: Car
     share.rows.forEach((r, i) => {
       if (!ok) return;
       const ry = y + i * rowH + (rowH - rSize * 1.2) / 2;
-      const val = textAt(c, r.value, { x: safe.x + colW * 0.36, y: ry, w: colW * 0.64, h: rSize * 1.2 }, { size: rSize, min: Math.max(13, rSize * 0.6), font: kit.type.display, weight: 700, signal: r.signal ?? null });
+      const val = textAt(c, r.value, { x: safe.x + colW * 0.36, y: ry, w: colW * 0.64, h: rSize * 1.2 }, { size: rSize, min: Math.max(floor, rSize * 0.6), font: kit.type.display, weight: 700, signal: r.signal ?? null });
       if (!val) { ok = false; return; }
       const shift = safe.x + colW - (val.box.x + val.box.w);
       val.lines = val.lines.map((l) => ({ ...l, x: l.x + shift }));
       val.box = { ...val.box, x: val.box.x + shift };
-      ok = add(textAt(c, r.label, { x: safe.x, y: ry, w: colW * 0.34, h: rSize * 1.2 }, { size: Math.min(rSize, val.size), min: 13, font: kit.type.text, weight: 500 })) && add(val);
+      ok = add(textAt(c, r.label, { x: safe.x, y: ry, w: colW * 0.34, h: rSize * 1.2 }, { size: Math.min(rSize, val.size), min: floor, font: kit.type.text, weight: 500 })) && add(val);
       if (i < share.rows.length - 1) layers.push(pathLayer("Row rule", `M${f1(safe.x)} ${f1(y + (i + 1) * rowH)}H${f1(safe.x + colW)}`, { x: safe.x, y: y + (i + 1) * rowH - 1, w: colW, h: 2 }, { stroke: text, strokeWidth: Math.max(1, u * 0.12), opacity: 0.16, decor: true }));
     });
     if (!ok) continue;
@@ -579,14 +583,16 @@ function planShare(kit: Kit, f: Format, spec: CardSpec, seed: number, style: Car
 
     // Bottom: date, proof line and disclaimer; the QR in the corner (on the picture side, except in a story).
     const leftW = tall && qr ? colW - qrSide - u * 2.5 : colW;
-    const lines = ([[spec.footer, Math.max(13, u * 2.5 * Math.max(scale, 0.85)), 600, "support"], [spec.proof.line, Math.max(12, u * 2.3 * Math.max(scale, 0.85)), 500, "proof"], [spec.disclaimer, Math.max(12, u * 2.1 * Math.max(scale, 0.85)), 500, "proof"]] as const)
+    const lines = ([[spec.footer, Math.max(floor, u * 2.5 * Math.max(scale, 0.85)), 600, "support"], [spec.proof.line, Math.max(floor, u * 2.3 * Math.max(scale, 0.85)), 500, "proof"], [spec.disclaimer, Math.max(floor, u * 2.1 * Math.max(scale, 0.85)), 500, "proof"]] as const)
       .filter(([s]) => !!s) as unknown as [string, number, number, TextBlock["role"]][];
-    const linesH = lines.reduce((h, [, size]) => h + size * 1.2 + u * 0.7, 0);
+    // The proof line may take two lines rather than drop under the floor.
+    const linesH = lines.reduce((h, [, size, , role], i) => h + size * 1.2 * (i === 1 && role === "proof" ? 2 : 1) + u * 0.7, 0);
     const bottom = safe.y + safe.h;
     if (bottom - Math.max(linesH, tall ? qrSide : 0) < y + u * 2) continue;
     let by = bottom;
     for (const [s, size, weight, role] of [...lines].reverse()) {
-      const b = textAt(c, s, { x: safe.x, y: by - size * 1.2, w: leftW, h: size * 1.2 }, { size, min: 11, font: kit.type.text, weight, role });
+      const two = s === spec.proof.line;
+      const b = textAt(c, s, { x: safe.x, y: by - size * 1.2 * (two ? 2 : 1), w: leftW, h: size * 1.2 * (two ? 2 : 1) }, { size, min: floor, font: kit.type.text, weight, role, lines: two ? 2 : 1, valign: "bottom" });
       if (!add(b)) { ok = false; break; }
       by = b!.box.y - u * 0.7;
     }

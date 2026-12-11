@@ -6,6 +6,9 @@ import { FORMATS, formatById } from "../src/lib/formats.ts";
 import { SAMPLE_KIT, type Kit } from "../src/lib/kit.ts";
 import { manualWords, pnlSpec, type PnlWords } from "../src/lib/pnl-card.ts";
 import { NOT_ADVICE, NOT_CHECKED } from "../src/lib/pnl.ts";
+import { layoutToFrame } from "../src/lib/design/adapt.ts";
+import { checkFrame } from "../src/lib/design/checks.ts";
+import { emptyDoc } from "../src/lib/design/model.ts";
 
 const LIGHT: Kit = { ...SAMPLE_KIT, name: "Paper", colors: [{ role: "ground", value: "#F6F2EA" }, { role: "accent", value: "#E4572E" }, { role: "text", value: "#14110F" }] };
 const VERIFIED: PnlWords = {
@@ -72,6 +75,10 @@ test("the share card: pair, side chip, the figure on a signal block, rows; long 
     assert.equal(all.includes("LONG 10X"), w === long, "the side chip only for a perp");
     assert.equal(l.layers.some((x) => x.type === "qr"), w === VERIFIED, "the QR only with a proof");
     assert.ok(l.layers.some((x) => x.type === "path" && x.name === "Ribbon"), "ribbons when there is no picture");
+    // Brought into Design it still passes: the side chip is a fill Design can measure text on.
+    const r = layoutToFrame(emptyDoc(), kit, l, { x: 0, y: 0 }, { seed: 1 });
+    const d = checkFrame(r.doc, kit, r.id);
+    assert.ok(d.checks.every((c) => c.pass), `Design ${kit.name} ${id} ${w.token}: ${d.checks.filter((c) => !c.pass).map((c) => c.detail).join("; ")}`);
   }
   assert.equal(planCard(SAMPLE_KIT, formatById("x-banner")!, pnlSpec(long)).some((l) => l.variant === "share"), false, "no share card on a banner");
 });

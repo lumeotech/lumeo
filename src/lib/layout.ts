@@ -54,7 +54,7 @@ export type Fx = {
 export type GradientLayer = { type: "gradient"; rect: Rect; color: string; dir: "x" | "y" | "r"; stops: [number, number][]; fx?: Fx };
 export type Layer =
   | { type: "background" }
-  | { type: "fill"; shape: "rect" | "circle"; rect: Rect; color: string; opacity: number; radius: number; user?: boolean; hidden?: boolean; fx?: Fx; sweep?: string[] }
+  | { type: "fill"; shape: "rect" | "circle"; rect: Rect; color: string; opacity: number; radius: number; user?: boolean; hidden?: boolean; fx?: Fx; sweep?: string[]; signal?: "gain" | "loss" }
   | GradientLayer
   | { type: "logo"; rect: Rect }
   | QrLayer

@@ -70,49 +70,54 @@ export default function LayoutSvg({ layout: l, logoSrc, bg, showGuides = false, 
   const back = backgroundLayers(l, bg);
   const all: Layer[] = [...(back === "image" ? [] : back), ...l.layers];
   const gid = (i: number) => `g${uid}-${i}`;
+  const backN = back === "image" ? 0 : back.length;
+  const draw = (layer: Layer, i: number) => {
+    if (layer.type === "fill" || layer.type === "gradient") return <FxG key={i} fx={layer.fx} id={gid(i)}><Paint x={layer} id={gid(i)} /></FxG>;
+    if (layer.type === "image") {
+      const r = layer.rect;
+      return (
+        <FxG key={i} fx={layer.fx} id={gid(i)}>
+          <clipPath id={`${gid(i)}c`}><rect x={r.x} y={r.y} width={r.w} height={r.h} rx={layer.radius} /></clipPath>
+          <image href={layer.src} x={r.x} y={r.y} width={r.w} height={r.h} opacity={layer.opacity} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${gid(i)}c)`} />
+          {layer.fx?.stroke && <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={layer.radius} fill="none" {...strokeProps(layer.fx)} />}
+        </FxG>
+      );
+    }
+    if (layer.type === "path") {
+      return <path key={i} d={layer.d} fill={layer.fill ?? "none"} fillOpacity={layer.fillOpacity} stroke={layer.stroke ?? "none"} strokeWidth={layer.strokeWidth} strokeLinecap="round" strokeLinejoin="round" opacity={layer.opacity} />;
+    }
+    if (layer.type === "logo") {
+      const r = layer.rect;
+      return <image key={i} href={logoSrc} x={r.x} y={r.y} width={r.w} height={r.h} preserveAspectRatio="xMidYMid meet" />;
+    }
+    if (layer.type === "qr") {
+      const r = layer.rect, m = qrModule(layer);
+      return (
+        <g key={i}>
+          <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={m} fill={layer.light} />
+          <path transform={`translate(${r.x} ${r.y}) scale(${m})`} d={qrPathD(qrFor(layer.data))} fill={layer.dark} shapeRendering="crispEdges" />
+        </g>
+      );
+    }
+    if (layer.type === "text") {
+      const b = layer.block, t = svgText(b), words = b.lines.map((ln) => ln.text).join(" ");
+      return (
+        <FxG key={i} fx={layer.fx} id={gid(i)}><text fill={b.sweep ? `url(#${gid(i)}w)` : b.color} fontSize={b.size} fontWeight={b.weight} letterSpacing={`${t.letterSpacing}em`}
+          textAnchor={t.anchor} style={{ fontFamily: withScriptFallback(`var(${FONT_VAR[b.font]})`, words) }}>
+          {t.lines.map((ln, j) => <tspan key={j} x={ln.x} y={ln.y}>{ln.text}</tspan>)}
+        </text></FxG>
+      );
+    }
+    return null;
+  };
   return (
     <svg viewBox={`0 0 ${l.width} ${l.height}`} role="img" aria-label={label} xmlns="http://www.w3.org/2000/svg" className={cn("block h-auto w-full", className)}>
       <defs>{all.map((x, i) => <g key={i}>{x.type === "gradient" && <Grad x={x} id={gid(i)} />}<FxDefs x={x} id={gid(i)} /></g>)}</defs>
       {back === "image" && <image href={bg.imageUrl!} x={0} y={0} width={l.width} height={l.height} preserveAspectRatio="xMidYMid slice" />}
       {all.map((layer, i) => {
         if ("hidden" in layer && layer.hidden) return null;
-        if (layer.type === "fill" || layer.type === "gradient") return <FxG key={i} fx={layer.fx} id={gid(i)}><Paint x={layer} id={gid(i)} /></FxG>;
-        if (layer.type === "image") {
-          const r = layer.rect;
-          return (
-            <FxG key={i} fx={layer.fx} id={gid(i)}>
-              <clipPath id={`${gid(i)}c`}><rect x={r.x} y={r.y} width={r.w} height={r.h} rx={layer.radius} /></clipPath>
-              <image href={layer.src} x={r.x} y={r.y} width={r.w} height={r.h} opacity={layer.opacity} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${gid(i)}c)`} />
-              {layer.fx?.stroke && <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={layer.radius} fill="none" {...strokeProps(layer.fx)} />}
-            </FxG>
-          );
-        }
-        if (layer.type === "path") {
-          return <path key={i} d={layer.d} fill={layer.fill ?? "none"} fillOpacity={layer.fillOpacity} stroke={layer.stroke ?? "none"} strokeWidth={layer.strokeWidth} strokeLinecap="round" strokeLinejoin="round" opacity={layer.opacity} />;
-        }
-        if (layer.type === "logo") {
-          const r = layer.rect;
-          return <image key={i} href={logoSrc} x={r.x} y={r.y} width={r.w} height={r.h} preserveAspectRatio="xMidYMid meet" />;
-        }
-        if (layer.type === "qr") {
-          const r = layer.rect, m = qrModule(layer);
-          return (
-            <g key={i}>
-              <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={m} fill={layer.light} />
-              <path transform={`translate(${r.x} ${r.y}) scale(${m})`} d={qrPathD(qrFor(layer.data))} fill={layer.dark} shapeRendering="crispEdges" />
-            </g>
-          );
-        }
-        if (layer.type === "text") {
-          const b = layer.block, t = svgText(b), words = b.lines.map((ln) => ln.text).join(" ");
-          return (
-            <FxG key={i} fx={layer.fx} id={gid(i)}><text fill={b.sweep ? `url(#${gid(i)}w)` : b.color} fontSize={b.size} fontWeight={b.weight} letterSpacing={`${t.letterSpacing}em`}
-              textAnchor={t.anchor} style={{ fontFamily: withScriptFallback(`var(${FONT_VAR[b.font]})`, words) }}>
-              {t.lines.map((ln, j) => <tspan key={j} x={ln.x} y={ln.y}>{ln.text}</tspan>)}
-            </text></FxG>
-          );
-        }
-        return null;
+        // Each plan layer in its own group, tagged so motion (CardMotion) can find it; background layers are not tagged.
+        return i < backN ? <g key={i}>{draw(layer, i)}</g> : <g key={i} data-li={i - backN}>{draw(layer, i)}</g>;
       })}
       {showGuides && (
         <g fill="none" strokeWidth={Math.max(2, l.width / 500)} strokeDasharray="12 8">
