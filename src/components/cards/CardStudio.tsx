@@ -73,7 +73,7 @@ export default function CardStudio({ type, kit, stored, bg, startTyped, classNam
   async function video(l: Layout) {
     setRec(0);
     try {
-      const { cardToVideo } = await import("./motion");
+      const { cardToVideo } = await import("../video");
       const v = await cardToVideo(l, kit.logo.src, bg, setRec);
       saveBlob(v.blob, name(l).replace(/.png$/, `.${v.ext}`));
       toast.success("Downloaded", { description: `${v.width} × ${v.height} ${v.ext.toUpperCase()}, the card's entrance then the card held still` });

@@ -823,6 +823,35 @@ lumeo.technology/design
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
 
+## Share cards that move
+
+Live since 2026-12-11 (Worker version c2bb8d4a, from a6467d1). One 16:9 video in the light ad look, made with
+Remotion and anime.js (src/ShareCards.tsx, entry src/index-share.tsx, render with `--config=remotion.site.config.js`
+so the site's own card code is used). The card scenes are not screen captures: Remotion draws each card with the
+site's LayoutSvg and seeks the same anime.js timeline Card Studio plays, so the motion is the product's own. The
+Studio clips were recorded on lumeo.technology/studio with scripts/record-share-cards.mjs; the header's CA chip is
+hidden. CA as a chip on the end card.
+- PnL share card: typed trade (BTC/USDT, 96400 to 98950), long 10x, then short.
+- Three kits side by side: Orbit SOL short 5x, Nova ETH long 20x story, Lumeo spot.
+- Play the motion, then Download video.
+- Ad templates in the sample kit: Ribbon, Two-tone, Big number, Color field.
+
+### Share cards that move
+Video `lumeo-share-cards.mp4`.
+
+```
+Lumeo is a brand studio for teams that post every day. Now that includes your trades.
+
+Type a trade from any DEX or CEX and Card Studio draws the share card in your kit: long or short, with leverage, gain in green and loss in red. Typed numbers say so on the card, and every card says "Not financial advice".
+
+Press play and the card moves: the ribbons slide in, the figure counts up, the rows draw. Download it as a video and post it as is.
+
+The ad templates use the same kit: one sentence in, a Ribbon, Two-tone, Big number or Color field ad out.
+
+lumeo.technology/studio
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
 ## Paused: 2 (do not post)
 
 The owner paused update 2 (real backgrounds on GPU nodes) on 2026-12-08: no post for it. The draft video
