@@ -78,7 +78,7 @@ async function prepare(l: Pick<LinkLogo, "src" | "label" | "aspect">): Promise<L
     const ctx = c.getContext("2d", { willReadFrequently: true })!;
     ctx.drawImage(img, 0, 0, c.width, c.height);
     const pixels = dominantColors(ctx.getImageData(0, 0, c.width, c.height).data)
-      .map((d): FoundColor => ({ hex: d.hex, from: "pixels", label: `${l.label}, pixels`, weight: Math.round(d.share * 30), hint: null }));
+      .map((d): FoundColor => ({ hex: d.hex, from: "pixels", label: `${l.label}, pixels`, weight: Math.round(d.share * 40), hint: null }));
     return { src, label: l.label, aspect, pixels };
   } catch {
     return null;
@@ -166,7 +166,9 @@ export default function LinkKitReview({ link, onClose, onSave }: { link: string;
   const found = data?.colors ?? [];
   const chips = useMemo(() => {
     const seen = new Set<string>();
-    return [...found].sort((a, b) => Number(b.from !== "pixels") - Number(a.from !== "pixels") || b.weight - a.weight).filter((c) => !seen.has(c.hex) && seen.add(c.hex)).slice(0, 16);
+    const pick = (px: boolean, n: number) => [...found].filter((c) => (c.from === "pixels") === px).sort((a, b) => b.weight - a.weight).filter((c) => !seen.has(c.hex) && seen.add(c.hex)).slice(0, n);
+    const exact = pick(false, 12);
+    return [...exact, ...pick(true, 16 - exact.length)];
   }, [found]);
   const setColor = (i: number, hex: string) => setColors((cs) => cs.map((c, j) => (j === i ? hex.toUpperCase() : c)));
   const textRatio = contrast(colors[2], colors[0]), primaryRatio = contrast(colors[1], colors[0]);

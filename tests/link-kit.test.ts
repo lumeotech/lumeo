@@ -179,3 +179,14 @@ test("a read kit too pale to pass gets a readable text color; one that passes ke
   const fine = healthiestColors(["#FFFFFF", "#2563EB", "#0B0A0A", "#F97316"], true, 3);
   assert.deepEqual(fine.colors, ["#FFFFFF", "#2563EB", "#0B0A0A", "#F97316"]);
 });
+
+test("interface states and utility palettes are not the brand; the logo's colors beat them, a named brand color beats the logo", () => {
+  const css = `:root{--primary:#171717;--destructive:#E40014;--color-emerald-400:#00D294;--border:#E5E5E5}
+    .bg-destructive\/10{background-color:#E40014}.text-emerald-400{color:#00D294}.text-emerald-400:hover{color:#00D294}`;
+  const found = readColors({ themeColors: ["#0B0A0A"] }, [css], null);
+  assert.ok(!found.some((c) => c.hex === "#E40014"), "destructive is skipped");
+  const logo = [{ hex: "#FF6B35", from: "pixels" as const, label: "Header logo, pixels", weight: 16, hint: null }];
+  assert.equal(proposeKit([...found, ...logo]).colors[1], "#FF6B35");
+  const branded = readColors({ themeColors: [] }, [":root{--brand-primary:#533AFD}"], null);
+  assert.equal(proposeKit([...branded, ...logo]).colors[1], "#533AFD");
+});

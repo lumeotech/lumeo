@@ -249,8 +249,12 @@ export function rulesOf(css: string): { sel: string; decls: [string, string][] }
 }
 
 const ROOT_SEL = /(^|,)\s*(:root|html|body|:host)\b/;
+/** Interface states, not brand: an error red or a border gray never becomes a kit color. */
+const STATE_VAR = /destructive|danger|error|warning|success|info|positive|negative|muted|border|ring|input|shadow|overlay|chart|sidebar|selection|scrollbar|disabled/;
+const PALETTE_VAR = /^--(color-)?[a-z]+-d{2,3}$/;
+const UTILITY_SEL = /.(bg|text|border|fill|stroke|from|to|via|ring|outline|decoration|shadow|accent|caret)-[a-z]+-d{2,3}/;
 const varName = (n: string): Hint | null =>
-  /secondary|tertiary/.test(n) ? "extra" : /primary|brand|accent|main|highlight|cta|theme/.test(n) ? "accent"
+  /.-(foreground|fg)$/.test(n) ? null : /secondary|tertiary/.test(n) ? "extra" : /primary|brand|accent|main|highlight|cta|theme/.test(n) ? "accent"
     : /foreground|(^|-)fg($|-)|(^|-)text($|-)|(^|-)ink($|-)|body-color/.test(n) ? "text" : /background|(^|-)bg($|-)|surface|canvas|(^|-)base($|-)|page/.test(n) ? "ground" : null;
 
 /** Resolves var(--x) (two levels deep, fallbacks included) inside a value. */
@@ -284,11 +288,13 @@ export function readColors(page: Pick<Page, "themeColors">, css: string[], manif
   for (const [name, raw] of vars) {
     const hex = parseColor(resolveVars(raw, vars));
     if (!hex) continue;
+    if (STATE_VAR.test(name)) continue;
     const hint = varName(name.slice(2));
-    add(hex, "css", name, hint ? (/(^|-)(primary|brand)/.test(name) ? 26 : 18) : 2, hint);
+    // A utility palette (--color-orange-400, Tailwind) lists colors a site may use, not its brand.
+    add(hex, "css", name, hint ? (/(^|-)(primary|brand)/.test(name) ? 26 : 18) : PALETTE_VAR.test(name) ? 0.1 : 2, hint);
   }
   for (const r of rules) {
-    if (/dark/.test(r.sel)) continue;
+    if (/dark/.test(r.sel) || STATE_VAR.test(r.sel)) continue;
     const root = ROOT_SEL.test(r.sel), button = /button|\.btn|cta|\[type=.?submit|primary/.test(r.sel), link = /(^|[\s,>])a(\b|:|$)/.test(r.sel);
     for (const [p, v] of r.decls) {
       if (p.startsWith("--")) continue;
@@ -300,7 +306,7 @@ export function readColors(page: Pick<Page, "themeColors">, css: string[], manif
       else if (root && fg) add(hex, "css", `${r.sel.split(",")[0]} text`, 22, "text");
       else if (button && bg) add(hex, "css", "button background", 16, "accent");
       else if (link && fg) add(hex, "css", "link color", 10, "accent");
-      else add(hex, "css", `${p} in ${r.sel.slice(0, 30)}`, 1, null);
+      else add(hex, "css", `${p} in ${r.sel.slice(0, 30)}`, UTILITY_SEL.test(r.sel) ? 0.1 : 1, null);
     }
   }
   return [...found.values()]
@@ -422,7 +428,7 @@ export function readXProfile(html: string): { name: string | null; bio: string |
 
 const sat = (hex: string) => { const [r, g, b] = hexToRgb(hex); const mx = Math.max(r, g, b), mn = Math.min(r, g, b); return mx === 0 ? 0 : (mx - mn) / mx; };
 const dist = (a: string, b: string) => { const x = hexToRgb(a), y = hexToRgb(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
-export const isVivid = (hex: string) => sat(hex) > 0.3 && luminance(hexToRgb(hex)) > 0.05 && luminance(hexToRgb(hex)) < 0.9;
+export const isVivid = (hex: string) => sat(hex) > 0.35 && luminance(hexToRgb(hex)) > 0.05 && luminance(hexToRgb(hex)) < 0.9;
 
 export type Proposal = { colors: [string, string, string, string]; useExtra: boolean };
 
@@ -440,7 +446,8 @@ export function proposeKit(found: FoundColor[], minContrast = 4.5): Proposal {
     ?? neutrals.filter((f) => readable(f.hex)).sort((a, b) => b.weight - a.weight)[0]?.hex
     ?? (contrast("#0B0A0A", ground) >= contrast("#F4F1EA", ground) ? "#0B0A0A" : "#F4F1EA");
   const vivid = found.filter((f) => isVivid(f.hex) && dist(f.hex, ground) > 60);
-  const rank = (f: FoundColor) => f.weight + (f.from === "pixels" ? 0 : 20) + (f.hint === "accent" ? 15 : 0);
+  // A color the site ties to its brand (primary, brand, accent, theme-color) beats the logo's pixels; the pixels beat colors with no role.
+  const rank = (f: FoundColor) => f.weight + (f.hint === "accent" || f.from === "theme-color" || f.from === "manifest" ? 35 : 0) + sat(f.hex) * 10;
   const accent = [...vivid].sort((a, b) => rank(b) - rank(a))[0]?.hex ?? null;
   const extra = accent ? vivid.filter((f) => dist(f.hex, accent) > 90 && f.hex !== text).sort((a, b) => rank(b) - rank(a))[0]?.hex ?? null : null;
   const fallbackAccent = luminance(hexToRgb(ground)) > 0.5 ? "#E8590C" : "#FF6B35";
