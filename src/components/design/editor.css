@@ -1,0 +1,10 @@
+/* Motion for the /design editor: short and quiet, and off for people who ask for less motion. */
+@keyframes dz-pop { from { opacity: 0; transform: translateY(4px) scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes dz-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dz-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.dz-pop { animation: dz-pop 140ms cubic-bezier(0.2, 0.7, 0.2, 1) both; transform-origin: top left; }
+.dz-fade { animation: dz-fade 140ms ease-out both; }
+.dz-rise { animation: dz-rise 180ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .dz-pop, .dz-fade, .dz-rise { animation: none; }
+}

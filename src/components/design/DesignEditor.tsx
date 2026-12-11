@@ -1,30 +1,37 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import {
-  LuCircle, LuFolderOpen, LuFrame, LuHand, LuImagePlus, LuMinus, LuMousePointer2, LuPlus, LuRedo2, LuSave, LuScan, LuShapes, LuSquare, LuType, LuUndo2,
+  LuChevronDown, LuCircle, LuFrame, LuHand, LuImagePlus, LuMousePointer2, LuPanelLeft, LuRedo2, LuSearch, LuShapes, LuSquare, LuType, LuUndo2,
 } from "react-icons/lu";
 import { decodeRemake } from "@/lib/audit";
-import { layoutToFrame, nextSpot, planFrame } from "@/lib/design/adapt";
+import { adaptToAll, layoutToFrame, nextSpot, planFrame, X_FORMATS } from "@/lib/design/adapt";
 import { cleanTemplate, exampleSentence, fillPhotoSlot, templateToFrame } from "@/lib/my-templates";
 import { loadTemplates, TEMPLATE_HANDOFF } from "../account/local";
-import { autoFixFrame, checkAll, checkFrame } from "@/lib/design/checks";
+import { autoFixFrame, checkFrame, type FrameReport } from "@/lib/design/checks";
+import { commandById, commandForCombo, comboOf, COMMANDS, shownKeys } from "@/lib/design/commands";
+import { describeChange } from "@/lib/design/describe";
 import { designFile, parseDesign, validImageSrc } from "@/lib/design/file";
-import { canRedo, canUndo, commit, redo, seal, startHistory, undo, type History } from "@/lib/design/history";
+import { flattenFrame } from "@/lib/design/flatten";
+import { canRedo, canUndo, commit, redo, redoName, seal, startHistory, undo, undoName, type History } from "@/lib/design/history";
 import { activeKitId, kitChoices, kitFromStored, STUDIO_STORE_KEY, type KitChoice } from "@/lib/design/kits";
-import { absRect, ASCENT, emptyDoc, fontOf, paintHex, rootFrameOf, unionRect, type Doc, type FrameNode, type TextNode } from "@/lib/design/model";
+import { sameNodes, subtree } from "@/lib/design/layers";
+import { absRect, ASCENT, emptyDoc, fontOf, paintHex, rootFrameOf, unionRect, type Doc, type FrameNode, type Node, type TextNode } from "@/lib/design/model";
 import {
-  addNode, DEFAULT_AUTO, deleteNodes, duplicateNodes, frameAt, groupNodes, makeNode, moveNodes, pasteNodes, reorder, setAutoLayout, ungroup, updateNode,
+  addNode, deleteNodes, duplicateNodes, frameAt, groupNodes, makeNode, moveNodes, pasteNodes, reorder, setAutoLayout, ungroup, updateNode, updateNodes, DEFAULT_AUTO,
 } from "@/lib/design/ops";
+import { alignNodes, type Align } from "@/lib/design/snap";
 import { loadSaved, save } from "@/lib/design/storage";
+import { easeOut, lerpView, viewToFit, zoomAt, type View } from "@/lib/design/view";
+import { formatById, type FormatId } from "@/lib/formats";
 import { SAMPLE_KIT, type Kit } from "@/lib/kit";
 import { importIntoStore, libraryFile, parseKitImport, storedKits } from "@/lib/kit-library";
 import { cleanKit } from "@/lib/studio-store";
 import { cn } from "@/lib/utils";
 import { saveBlob, slug } from "../export";
 import { KitSwitcher } from "../KitSwitcher";
-import { FONT_VAR, type Assets } from "../render";
+import { drawLayout, FONT_VAR, type Assets } from "../render";
 import { loadScriptFonts } from "../script-fonts";
 import { isRtl, trackingFor, withScriptFallback } from "@/lib/scripts";
 import { ExportPanel, LumeoPanel } from "./Actions";
@@ -32,26 +39,23 @@ import { HUB_DRAFT_HANDOFF, shipLayout, type HubDraftHandoff } from "../hub/Ship
 import { takeWeekHandoff } from "./WeekPlanner";
 import { CARD_HANDOFF, type CardHandoff } from "../cards/CardStudio";
 import type { WeekHandoff } from "@/lib/design/calendar";
-import CanvasView, { type Tool, type View } from "./CanvasView";
-import { ChecksCard, DesignPanel, IconBtn, LayersPanel } from "./Panels";
+import CanvasView, { type Tool } from "./CanvasView";
+import { CommandPalette, Menu, ShortcutSheet, type MenuItem } from "./Overlays";
+import { AssetsPanel, ChecksCard, DesignPanel, HistoryGroup, IconBtn, Kbd, LayersPanel } from "./Panels";
+import Rulers from "./Rulers";
+import "./editor.css";
 
 /**
- * Lumeo Design (/design): a canvas editor in the spirit of Figma (frames, layers, auto layout, smart guides,
- * undo/redo), locked to one brand kit: colors are kit roles and type is the kit's, every frame runs the six brand
- * checks live with Auto-fix, figures can come from the chain with a proof QR, the AI art director lays frames out, and
- * one frame becomes every X format and a video. Everything stays in this browser (IndexedDB autosave, .lumeo files).
+ * Lumeo Design (/design): a canvas editor in the spirit of professional design tools (frames, layers, auto layout,
+ * rulers, smart guides and red measuring lines, a command menu, named undo steps), locked to one brand kit: colors are
+ * kit roles and type is the kit's, every frame runs the six brand checks live with Auto-fix, figures can come from the
+ * chain with a proof QR, the AI art director lays frames out, and one frame becomes every X format and a video.
+ * Everything stays in this browser (IndexedDB autosave, .lumeo files).
  */
 
-const TOOLS: { tool: Tool; label: string; key: string; icon: typeof LuSquare }[] = [
-  { tool: "select", label: "Move", key: "V", icon: LuMousePointer2 },
-  { tool: "hand", label: "Hand", key: "H", icon: LuHand },
-  { tool: "frame", label: "Frame", key: "F", icon: LuFrame },
-  { tool: "rect", label: "Rectangle", key: "R", icon: LuSquare },
-  { tool: "ellipse", label: "Ellipse", key: "O", icon: LuCircle },
-  { tool: "text", label: "Text", key: "T", icon: LuType },
-];
-
 type Tab = "design" | "export" | "lumeo";
+type Notice = { text: string; action?: { label: string; run: () => void } };
+type MenuState = { x: number; y: number; items: MenuItem[]; label: string; align?: "start" | "end" };
 
 const loadImage = (src: string) => new Promise<HTMLImageElement>((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => fail(new Error("image")); i.src = src; });
 
@@ -68,11 +72,27 @@ async function readPicture(file: File): Promise<{ src: string; w: number; h: num
   return { src: c.toDataURL(file.type === "image/png" ? "image/png" : "image/jpeg", 0.9), w: c.width, h: c.height };
 }
 
+const STARTER_LINE = "One brand. Every visual.";
+
 /** The first design: a Post image laid out by the engine, ready to edit. */
 function starterDoc(kit: Kit): Doc {
-  const r = planFrame(emptyDoc("My first design"), kit, "One brand. Every visual.", "post-16x9", { variant: "stack", seed: 7, at: { x: 0, y: 0 }, name: "Post image" });
+  const r = planFrame(emptyDoc("My first design"), kit, STARTER_LINE, "post-16x9", { variant: "stack", seed: 7, at: { x: 0, y: 0 }, name: "Post image" });
   return r?.doc ?? emptyDoc("My first design");
 }
+
+function useMedia(q: string) {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const m = window.matchMedia(q);
+    setOn(m.matches);
+    const f = () => setOn(m.matches);
+    m.addEventListener("change", f);
+    return () => m.removeEventListener("change", f);
+  }, [q]);
+  return on;
+}
+
+const TYPE_NAME: Record<Node["type"], string> = { frame: "Frame", text: "Text", rect: "Rectangle", ellipse: "Ellipse", image: "Image", logo: "Logo", qr: "Proof QR" };
 
 export default function DesignEditor() {
   const [choices, setChoices] = useState<KitChoice[]>([]);
@@ -84,28 +104,51 @@ export default function DesignEditor() {
   const [ready, setReady] = useState(false);
   const [selection, setSelection] = useState<string[]>([]);
   const [tool, setTool] = useState<Tool>("select");
+  const [shape, setShape] = useState<"rect" | "ellipse">("rect");
   const [view, setView] = useState<View>({ x: 80, y: 80, zoom: 0.5 });
   const [editing, setEditing] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
   const [showSafe, setShowSafe] = useState(true);
+  const [rulers, setRulers] = useState(true);
+  const [panels, setPanels] = useState(true);
   const [tab, setTab] = useState<Tab>("design");
+  const [leftTab, setLeftTab] = useState<"layers" | "assets">("layers");
+  const [menu, setMenu] = useState<MenuState | null>(null);
+  const [palette, setPalette] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const [mobileSheet, setMobileSheet] = useState(false);
+  const [mobileLayers, setMobileLayers] = useState(false);
+  const [canvasSize, setCanvasSize] = useState({ w: 0, h: 0 });
   // Studio's Batch can hand its lines to the week planner (update 21): open the Lumeo tab with them.
   const [weekHandoff, setWeekHandoff] = useState<WeekHandoff | null>(null);
   useEffect(() => { const h = takeWeekHandoff(); if (h) { setWeekHandoff(h); setTab("lumeo"); } }, []);
   const [assets, setAssets] = useState<Assets | null>(null);
   const [saved, setSaved] = useState<"saved" | "saving" | "off">("saved");
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const clip = useRef<{ doc: Doc; ids: string[] } | null>(null);
   const canvasBox = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const opener = useRef<HTMLInputElement>(null);
+  const mobile = useMedia("(max-width: 767px)");
+  const narrow = useMedia("(max-width: 1279px)");
+  const [mac, setMac] = useState(false);
+  useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)), []);
 
   const allKits = useMemo(() => (fileKit ? [fileKit, ...choices] : choices), [choices, fileKit]);
   const kit: Kit = useMemo(() => allKits.find((c) => c.id === kitId)?.kit ?? allKits[0]?.kit ?? SAMPLE_KIT, [allKits, kitId]);
   const doc = hist.present;
 
-  const change = useCallback((d: Doc, group?: string) => setHist((h) => commit(h, d, group ?? null)), []);
+  // Changes between begin and end (a scrub on a number field) become one undo step.
+  const groupRef = useRef<string | null>(null);
+  const groupSeq = useRef(0);
+  const change = useCallback((d: Doc, group?: string, name?: string) => setHist((h) => commit(h, d, group ?? groupRef.current, name ?? describeChange(h.present, d))), []);
   const sealH = useCallback(() => setHist((h) => seal(h)), []);
-  const flash = (m: string) => { setNotice(m); window.setTimeout(() => setNotice((x) => (x === m ? null : x)), 3200); };
+  const historyGroup = useMemo(() => ({ begin: () => { groupRef.current = `scrub-${groupSeq.current++}`; }, end: () => { groupRef.current = null; setHist((h) => seal(h)); } }), []);
+  const flash = useCallback((text: string, action?: Notice["action"]) => {
+    const n = { text, action };
+    setNotice(n);
+    window.setTimeout(() => setNotice((x) => (x === n ? null : x)), action ? 5000 : 3200);
+  }, []);
 
   // ---- start: kits from the studio, the autosaved design (or a first one) ----
   useEffect(() => {
@@ -176,7 +219,19 @@ export default function DesignEditor() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scriptWords, !!assets]);
 
-  const reports = useMemo(() => checkAll(doc, kit), [doc, kit]);
+  // The six checks per frame, run again only for frames that changed (a drag in one frame leaves the others alone).
+  const checkCache = useRef(new Map<string, { nodes: Node[]; kit: Kit; report: FrameReport }>());
+  const reports = useMemo(() => {
+    const out: Record<string, FrameReport> = {};
+    for (const id of doc.roots) {
+      if (doc.nodes[id]?.type !== "frame") continue;
+      const nodes = subtree(doc, id), hit = checkCache.current.get(id);
+      const report = hit && hit.kit === kit && sameNodes(hit.nodes, nodes) ? hit.report : checkFrame(doc, kit, id);
+      if (report !== hit?.report) checkCache.current.set(id, { nodes, kit, report });
+      out[id] = report;
+    }
+    return out;
+  }, [doc, kit]);
   const focusFrame = selection.length && doc.nodes[selection[0]] ? rootFrameOf(doc, selection[0]) : null;
   const report = focusFrame ? reports[focusFrame] ?? null : null;
 
@@ -184,17 +239,42 @@ export default function DesignEditor() {
   useEffect(() => { setSelection((s) => (s.every((id) => doc.nodes[id]) ? s : s.filter((id) => doc.nodes[id]))); }, [doc]);
   useEffect(() => { if (editing && !doc.nodes[editing]) setEditing(null); }, [doc, editing]);
 
-  // ---- view helpers ----
-  const fit = useCallback((ids?: string[]) => {
+  // ---- view: animated moves, fit, zoom ----
+  useEffect(() => {
+    const el = canvasBox.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setCanvasSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const anim = useRef(0);
+  const setViewNow = useCallback((v: View) => { cancelAnimationFrame(anim.current); setView(v); }, []);
+  /** Glides to a view in about 220 ms (at once when the visitor asks for less motion). */
+  const animateTo = useCallback((to: View) => {
+    const el = canvasBox.current;
+    cancelAnimationFrame(anim.current);
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setView(to); return; }
+    const from = viewRef.current, W = el.clientWidth, H = el.clientHeight, t0 = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - t0) / 220);
+      setView(t >= 1 ? to : lerpView(from, to, easeOut(t), W, H));
+      if (t < 1) anim.current = requestAnimationFrame(step);
+    };
+    anim.current = requestAnimationFrame(step);
+  }, []);
+  const fit = useCallback((ids?: string[], instant = false) => {
     const el = canvasBox.current;
     const r = unionRect((ids?.length ? ids : doc.roots).filter((id) => doc.nodes[id]).map((id) => absRect(doc, id)));
     if (!el || !r) return;
-    const W = el.clientWidth, H = el.clientHeight, pad = 64;
-    const zoom = Math.max(0.02, Math.min(4, Math.min((W - 2 * pad) / r.w, (H - 2 * pad) / r.h)));
-    setView({ zoom, x: (W - r.w * zoom) / 2 - r.x * zoom, y: (H - r.h * zoom) / 2 - r.y * zoom });
-  }, [doc]);
+    const v = viewToFit(r, el.clientWidth, el.clientHeight, ids?.length ? 96 : 64, ids?.length ? 4 : 1);
+    if (instant) setViewNow(v); else animateTo(v);
+  }, [doc, animateTo, setViewNow]);
+  const zoomBy = (k: number) => { const el = canvasBox.current; if (el) animateTo(zoomAt(viewRef.current, k, el.clientWidth / 2, el.clientHeight / 2)); };
+  const zoomTo100 = () => { const el = canvasBox.current; if (el) animateTo(zoomAt(viewRef.current, 1 / viewRef.current.zoom, el.clientWidth / 2, el.clientHeight / 2)); };
   const didFit = useRef(false);
-  useEffect(() => { if (ready && !didFit.current && canvasBox.current) { didFit.current = true; requestAnimationFrame(() => fit()); } }, [ready, fit]);
+  useEffect(() => { if (ready && !didFit.current && canvasBox.current) { didFit.current = true; requestAnimationFrame(() => fit(undefined, true)); } }, [ready, fit]);
   const pendingFocus = useRef<string[] | null>(null);
   // after a frame, so a fit-all scheduled on load (also a frame later) does not undo it
   useEffect(() => { if (pendingFocus.current) { const ids = pendingFocus.current; pendingFocus.current = null; requestAnimationFrame(() => fit(ids)); } }, [doc, fit]);
@@ -307,26 +387,68 @@ export default function DesignEditor() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
-  const zoomBy = (k: number) => {
-    const el = canvasBox.current;
-    if (!el) return;
-    const cx = el.clientWidth / 2, cy = el.clientHeight / 2;
-    const zoom = Math.max(0.02, Math.min(8, view.zoom * k));
-    setView({ zoom, x: cx - ((cx - view.x) / view.zoom) * zoom, y: cy - ((cy - view.y) / view.zoom) * zoom });
-  };
 
   // ---- actions ----
   const remove = () => { if (selection.length) { change(deleteNodes(doc, kit, selection)); setSelection([]); } };
-  const duplicate = () => { if (!selection.length) return; const r = duplicateNodes(doc, kit, selection); change(r.doc); setSelection(r.ids); };
-  const group = () => { const r = groupNodes(doc, kit, selection); if (r.id) { change(r.doc); setSelection([r.id]); } };
-  const unGroup = () => { const id = selection[0]; if (doc.nodes[id]?.type === "frame" && doc.nodes[id].parent) { const r = ungroup(doc, kit, id); change(r.doc); setSelection(r.ids); } };
-  const autoFix = () => { if (focusFrame) { change(autoFixFrame(doc, kit, focusFrame)); flash("Auto-fix applied: the frame is re-checked against the kit."); } };
+  const duplicate = () => { if (!selection.length) return; const r = duplicateNodes(doc, kit, selection); change(r.doc, undefined, r.ids.length === 1 ? `Duplicate ${doc.nodes[selection[0]]?.name ?? "layer"}` : `Duplicate ${r.ids.length} layers`); setSelection(r.ids); };
+  const group = () => { const r = groupNodes(doc, kit, selection); if (r.id) { change(r.doc, undefined, `Group ${selection.length} layers`); setSelection([r.id]); } };
+  const unGroup = () => { const id = selection[0]; if (doc.nodes[id]?.type === "frame" && doc.nodes[id].parent) { const r = ungroup(doc, kit, id); change(r.doc, undefined, `Ungroup ${doc.nodes[id].name}`); setSelection(r.ids); } };
+  const autoFix = () => { if (focusFrame) { change(autoFixFrame(doc, kit, focusFrame), undefined, `Auto-fix ${doc.nodes[focusFrame]?.name ?? "frame"}`); flash("Auto-fix applied: the frame is re-checked against the kit."); } };
   const toggleAuto = () => {
     const id = selection[0];
     const n = doc.nodes[id];
-    if (n?.type === "frame") change(setAutoLayout(doc, kit, id, n.layout ? null : DEFAULT_AUTO));
-    else if (selection.length) { const r = groupNodes(doc, kit, selection); if (r.id) { change(setAutoLayout(r.doc, kit, r.id, { ...DEFAULT_AUTO, pad: 0 })); setSelection([r.id]); } }
+    if (n?.type === "frame") change(setAutoLayout(doc, kit, id, n.layout ? null : DEFAULT_AUTO), undefined, n.layout ? `Remove auto layout from ${n.name}` : `Auto layout on ${n.name}`);
+    else if (selection.length) { const r = groupNodes(doc, kit, selection); if (r.id) { change(setAutoLayout(r.doc, kit, r.id, { ...DEFAULT_AUTO, pad: 0 }), undefined, "Auto layout"); setSelection([r.id]); } }
   };
+  const toggleFlag = (key: "hidden" | "locked") => {
+    if (!selection.length) return;
+    const on = !selection.every((id) => doc.nodes[id]?.[key]);
+    change(updateNodes(doc, kit, selection, { [key]: on || undefined }));
+  };
+  const doUndo = () => { const nm = undoName(hist); if (!nm) return; setHist(undo); flash(`Undid ${nm}`, { label: "Redo", run: () => setHist(redo) }); };
+  const doRedo = () => { const nm = redoName(hist); if (!nm) return; setHist(redo); flash(`Redid ${nm}`, { label: "Undo", run: () => setHist(undo) }); };
+  const copy = () => { if (selection.length) clip.current = { doc, ids: selection }; };
+  const paste = (at?: { x: number; y: number }) => {
+    if (!clip.current) return false;
+    const c = clip.current;
+    let r;
+    if (at) {
+      const box = unionRect(c.ids.filter((id) => c.doc.nodes[id]).map((id) => absRect(c.doc, id)));
+      r = pasteNodes(doc, kit, c.doc, c.ids, frameAt(doc, at.x, at.y, []), box ? { x: at.x - box.x, y: at.y - box.y } : { x: 0, y: 0 });
+    } else {
+      const sel = selection[0] ? doc.nodes[selection[0]] : null;
+      const into = sel?.type === "frame" && !c.ids.includes(sel.id) ? sel.id : undefined;
+      r = pasteNodes(doc, kit, c.doc, c.ids, into, into ? { x: 0, y: 0 } : { x: 24, y: 24 });
+    }
+    change(r.doc, undefined, r.ids.length === 1 ? `Paste ${r.doc.nodes[r.ids[0]]?.name ?? "layer"}` : `Paste ${r.ids.length} layers`);
+    setSelection(r.ids);
+    return true;
+  };
+  const nudge = (dx: number, dy: number) => { if (selection.length) change(moveNodes(doc, kit, selection, dx, dy), "nudge"); };
+  const align = (a: Align) => { if (selection.length) change(alignNodes(doc, kit, selection, a)); };
+  const everyFormat = () => {
+    if (!focusFrame) return flash("Select a frame first: every format starts from one frame.");
+    const r = adaptToAll(doc, kit, focusFrame);
+    change(r.doc, undefined, "Every format");
+    setSelection(r.ids);
+    pendingFocus.current = [focusFrame, ...r.ids];
+  };
+  const openSide = (t: Tab) => { setTab(t); setPanels(true); if (mobile) { setMobileLayers(false); setMobileSheet(true); } };
+
+  /** Copies the focused frame (or the selected top-level layer) as a PNG at its own size. */
+  async function copyPng() {
+    const id = focusFrame ?? (selection[0] && doc.nodes[selection[0]]?.parent === null ? selection[0] : null);
+    if (!id || !assets) return flash("Select a frame to copy it as a picture.");
+    const n = doc.nodes[id];
+    const c = document.createElement("canvas");
+    c.width = Math.round(n.w); c.height = Math.round(n.h);
+    drawLayout(c.getContext("2d")!, flattenFrame(doc, kit, id).layout, assets, { imageUrl: null, palette: [], seed: 1 });
+    try {
+      const blob = await new Promise<Blob>((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error("png"))), "image/png"));
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      flash(`Copied ${n.name} as a PNG${reports[id] && !reports[id].pass ? ` (it does not pass all six checks yet: ${reports[id].passed}/6)` : ""}.`);
+    } catch { flash("This browser would not copy a picture. Use the Export tab."); }
+  }
 
   /** Adds a node in the selected frame (or the frame under the view's centre), centred in it. */
   function insert(make: (parent: string | null, at: { x: number; y: number }) => ReturnType<typeof makeNode>) {
@@ -337,7 +459,7 @@ export default function DesignEditor() {
     const pr = parent ? absRect(doc, parent) : null;
     const node = make(parent, pr ? { x: pr.w / 2, y: pr.h / 2 } : { x: cx, y: cy });
     node.x -= node.w / 2; node.y -= node.h / 2;
-    change(addNode(doc, kit, node));
+    change(addNode(doc, kit, node), undefined, `Add ${node.name}`);
     setSelection([node.id]);
   }
   const addLogo = () => insert((parent, at) => makeNode(kit, { type: "logo", w: 140 }, at.x, at.y, parent));
@@ -357,6 +479,16 @@ export default function DesignEditor() {
       ids.push(node.id);
     }
     if (ids.length) { change(d); setSelection(ids); }
+  }
+  /** A new frame of a format, laid out in the kit so it starts on-brand, next to what is there. */
+  function startFormat(format: FormatId) {
+    void document.fonts.ready.then(() => {
+      const r = planFrame(doc, kit, STARTER_LINE, format, { variant: "stack", seed: 7, at: nextSpot(doc), name: formatById(format)?.name ?? "Frame" });
+      if (!r) return flash("That format could not be laid out in this kit.");
+      change(r.doc, undefined, `Add ${formatById(format)?.name ?? "frame"}`);
+      setSelection([r.id]);
+      pendingFocus.current = [r.id];
+    });
   }
 
   function saveFile() {
@@ -384,49 +516,65 @@ export default function DesignEditor() {
     flash(`Opened ${file.name}.`);
   }
 
+  // ---- every command, by id: the keyboard, the command menu and the menus all run these ----
+  const sel1 = selection.length === 1 ? doc.nodes[selection[0]] : null;
+  const has = selection.length > 0;
+  const enabled = (id: string): boolean => {
+    switch (id) {
+      case "edit.undo": return canUndo(hist);
+      case "edit.redo": return canRedo(hist);
+      case "edit.paste": case "edit.pasteHere": return !!clip.current;
+      case "edit.copy": case "edit.cut": case "edit.duplicate": case "edit.delete": case "object.front": case "object.forward": case "object.backward": case "object.back":
+      case "object.hide": case "object.lock": case "view.selection": case "object.alignLeft": case "object.alignCenter": case "object.alignRight": case "object.alignTop":
+      case "object.alignMiddle": case "object.alignBottom": case "object.autoLayout": return has;
+      case "edit.rename": return !!sel1;
+      case "object.group": return selection.length > 1 || (!!sel1 && sel1.parent !== null);
+      case "object.ungroup": return !!sel1 && sel1.type === "frame" && sel1.parent !== null;
+      case "lumeo.autofix": return !!report && !report.pass;
+      case "lumeo.formats": case "object.copyPng": return !!focusFrame;
+      default: return true;
+    }
+  };
+  const runners: Record<string, () => unknown> = {
+    "tool.select": () => setTool("select"), "tool.frame": () => setTool("frame"), "tool.rect": () => { setShape("rect"); setTool("rect"); }, "tool.ellipse": () => { setShape("ellipse"); setTool("ellipse"); },
+    "tool.text": () => setTool("text"), "tool.hand": () => setTool("hand"), "insert.image": () => picker.current?.click(), "insert.logo": addLogo,
+    "edit.undo": doUndo, "edit.redo": doRedo, "edit.copy": copy, "edit.cut": () => { copy(); remove(); }, "edit.paste": () => paste(), "edit.duplicate": duplicate, "edit.delete": remove,
+    "edit.selectAll": () => { const p = selection[0] ? doc.nodes[selection[0]]?.parent ?? null : null; setSelection(p ? [...(doc.nodes[p] as FrameNode).children] : [...doc.roots]); },
+    "edit.rename": () => { if (sel1) { setRenaming(sel1.id); setLeftTab("layers"); setPanels(true); } },
+    "edit.escape": () => { setTool("select"); setSelection((s) => { const p = s[0] ? doc.nodes[s[0]]?.parent : null; return p ? [p] : []; }); },
+    "edit.enter": () => { if (sel1?.type === "text") startEdit(sel1.id); else if (sel1?.type === "frame" && sel1.children.length) setSelection([...sel1.children]); },
+    "edit.nudgeLeft": () => nudge(-1, 0), "edit.nudgeRight": () => nudge(1, 0), "edit.nudgeUp": () => nudge(0, -1), "edit.nudgeDown": () => nudge(0, 1),
+    "edit.nudgeLeft10": () => nudge(-10, 0), "edit.nudgeRight10": () => nudge(10, 0), "edit.nudgeUp10": () => nudge(0, -10), "edit.nudgeDown10": () => nudge(0, 10),
+    "object.group": group, "object.ungroup": unGroup, "object.autoLayout": toggleAuto,
+    "object.front": () => change(reorder(doc, kit, selection, "front")), "object.forward": () => change(reorder(doc, kit, selection, "forward")),
+    "object.backward": () => change(reorder(doc, kit, selection, "backward")), "object.back": () => change(reorder(doc, kit, selection, "back")),
+    "object.hide": () => toggleFlag("hidden"), "object.lock": () => toggleFlag("locked"),
+    "object.alignLeft": () => align("left"), "object.alignCenter": () => align("center"), "object.alignRight": () => align("right"),
+    "object.alignTop": () => align("top"), "object.alignMiddle": () => align("middle"), "object.alignBottom": () => align("bottom"),
+    "object.copyPng": () => void copyPng(),
+    "view.zoomIn": () => zoomBy(1.5), "view.zoomOut": () => zoomBy(1 / 1.5), "view.zoom100": zoomTo100, "view.fit": () => fit(), "view.selection": () => fit(selection),
+    "view.rulers": () => setRulers((r) => !r), "view.safe": () => setShowSafe((s) => !s), "view.panels": () => setPanels((s) => !s),
+    "view.palette": () => { setMenu(null); setPalette(true); }, "view.shortcuts": () => { setMenu(null); setSheet(true); },
+    "lumeo.autofix": autoFix, "lumeo.formats": everyFormat, "lumeo.templates": () => openSide("lumeo"), "lumeo.export": () => openSide("export"),
+    "file.open": () => opener.current?.click(), "file.save": saveFile,
+  };
+  const run = (id: string) => { if (enabled(id)) runners[id]?.(); };
+  const keysOf = (id: string) => { const c = commandById(id); return c?.keys ? shownKeys(c, mac) : undefined; };
+  const item = (id: string, label?: string): Exclude<MenuItem, "sep"> => ({ label: label ?? commandById(id)?.label ?? id, keys: keysOf(id), run: () => run(id), disabled: !enabled(id) });
+
   // ---- keyboard ----
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (palette || sheet || menu) return;
       const t = e.target as HTMLElement;
-      if (t?.closest?.("input,textarea,select,[contenteditable]")) return;
-      const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
-      if (mod && k === "z") { e.preventDefault(); setHist((h) => (e.shiftKey ? redo(h) : undo(h))); return; }
-      if (mod && k === "y") { e.preventDefault(); setHist(redo); return; }
-      if (mod && k === "d") { e.preventDefault(); duplicate(); return; }
-      if (mod && k === "g") { e.preventDefault(); if (e.shiftKey) unGroup(); else group(); return; }
-      if (mod && k === "c") { if (selection.length) clip.current = { doc, ids: selection }; return; }
-      if (mod && k === "x") { if (selection.length) { clip.current = { doc, ids: selection }; remove(); } return; }
-      if (mod && k === "v") {
-        if (!clip.current) return;
-        e.preventDefault();
-        const sel = selection[0] ? doc.nodes[selection[0]] : null;
-        const into = sel?.type === "frame" && !clip.current.ids.includes(sel.id) ? sel.id : undefined;
-        const r = pasteNodes(doc, kit, clip.current.doc, clip.current.ids, into, into ? { x: 0, y: 0 } : { x: 24, y: 24 });
-        change(r.doc); setSelection(r.ids); return;
-      }
-      if (mod && k === "a") { e.preventDefault(); const p = selection[0] ? doc.nodes[selection[0]]?.parent ?? null : null; setSelection(p ? (doc.nodes[p] as FrameNode).children : doc.roots); return; }
-      if (mod && k === "s") { e.preventDefault(); saveFile(); return; }
-      if (mod && k === "o") { e.preventDefault(); opener.current?.click(); return; }
-      if (mod && (k === "=" || k === "+")) { e.preventDefault(); zoomBy(1.25); return; }
-      if (mod && k === "-") { e.preventDefault(); zoomBy(0.8); return; }
-      if (mod && k === "0") { e.preventDefault(); fit(); return; }
-      if (mod && k === "]") { e.preventDefault(); change(reorder(doc, kit, selection, e.shiftKey ? "front" : "forward")); return; }
-      if (mod && k === "[") { e.preventDefault(); change(reorder(doc, kit, selection, e.shiftKey ? "back" : "backward")); return; }
-      if (mod) return;
-      if (k === "delete" || k === "backspace") { e.preventDefault(); remove(); return; }
-      if (k === "escape") { setTool("select"); setSelection((s) => { const p = s[0] ? doc.nodes[s[0]]?.parent : null; return p ? [p] : []; }); return; }
-      if (k === "enter" && selection.length === 1) { const n = doc.nodes[selection[0]]; if (n?.type === "text") setEditing(n.id); else if (n?.type === "frame" && n.children.length) setSelection([...n.children]); return; }
-      if (e.shiftKey && k === "a") { e.preventDefault(); toggleAuto(); return; }
-      if (k.startsWith("arrow") && selection.length) {
-        e.preventDefault();
-        const d = e.shiftKey ? 10 : 1;
-        change(moveNodes(doc, kit, selection, k === "arrowleft" ? -d : k === "arrowright" ? d : 0, k === "arrowup" ? -d : k === "arrowdown" ? d : 0), "nudge");
-        return;
-      }
-      const t2 = TOOLS.find((x) => x.key.toLowerCase() === k);
-      if (t2) { setTool(t2.tool); return; }
-      if (k === "l") { addLogo(); return; }
-      if (k === "g") { setShowSafe((s) => !s); return; }
+      if (t?.closest?.("input,textarea,select,[contenteditable],[role=dialog],[role=menu]")) return;
+      const id = commandForCombo(comboOf(e));
+      if (!id) return;
+      // The browser keeps its own copy and paste of pictures when there is nothing of ours to paste.
+      if (id === "edit.paste" && !clip.current) return;
+      if (id === "edit.copy" && !selection.length) return;
+      e.preventDefault();
+      run(id);
     };
     window.addEventListener("keydown", onKey);
     const onUp = (e: KeyboardEvent) => { if (e.key.startsWith("Arrow")) sealH(); };
@@ -470,101 +618,294 @@ export default function DesignEditor() {
       : merge.refused ? `No kits added: ${merge.reason === "limit" ? "the library is full" : "storage is full"}.` : "Those kits are already in the library.");
   }
   const exportLibrary = () => { const kits = storedKits(studioRaw()); saveBlob(new Blob([libraryFile(kits)], { type: "application/json" }), `lumeo-kit-library-${kits.length}.lumeo-kits.json`); };
-  return (
-    <div className="flex h-dvh flex-col bg-background text-foreground">
-      {/* top bar */}
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-white/[0.07] bg-card/60 px-2">
-        <Link href="/" className="flex items-center gap-1.5 rounded-md px-2 py-1 hover:bg-white/[0.06]" title="Lumeo home">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/lumeo-icon.svg" alt="" className="size-5" />
-          <span className="font-heading text-sm font-extrabold tracking-tight">Lumeo <span className="text-orange-300">Design</span></span>
-        </Link>
-        <input value={doc.name} onChange={(e) => change({ ...doc, name: e.target.value.slice(0, 80) }, "rename")} onBlur={sealH} aria-label="Design name"
-          className="h-7 w-24 rounded-md bg-transparent px-2 text-xs xl:w-44 text-muted-foreground outline-none hover:bg-white/[0.05] focus:bg-white/[0.06] focus:text-foreground" />
-        <div className="mx-1 h-5 w-px bg-white/10" />
-        <div className="flex items-center gap-0.5" role="toolbar" aria-label="Tools">
-          {TOOLS.map((t) => <IconBtn key={t.tool} label={`${t.label} (${t.key})`} active={tool === t.tool} onClick={() => setTool(t.tool)}><t.icon className="size-4" /></IconBtn>)}
-          <IconBtn label="Image" onClick={() => picker.current?.click()}><LuImagePlus className="size-4" /></IconBtn>
-          <IconBtn label="Kit logo (L)" onClick={addLogo}><LuShapes className="size-4" /></IconBtn>
-        </div>
-        <div className="mx-1 h-5 w-px bg-white/10" />
-        <IconBtn label="Undo (Ctrl Z)" disabled={!canUndo(hist)} onClick={() => setHist(undo)}><LuUndo2 className="size-4" /></IconBtn>
-        <IconBtn label="Redo (Ctrl Shift Z)" disabled={!canRedo(hist)} onClick={() => setHist(redo)}><LuRedo2 className="size-4" /></IconBtn>
-        <div className="flex-1" />
-        <IconBtn label="Safe area and clear space (G)" active={showSafe} onClick={() => setShowSafe((s) => !s)}><LuScan className="size-4" /></IconBtn>
-        <div className="flex items-center rounded-md bg-white/[0.04]">
-          <IconBtn label="Zoom out" onClick={() => zoomBy(0.8)}><LuMinus className="size-3.5" /></IconBtn>
-          <button type="button" onClick={() => fit()} title="Zoom to fit (Ctrl 0)" className="w-12 font-mono text-[11px] text-muted-foreground hover:text-foreground">{Math.round(view.zoom * 100)}%</button>
-          <IconBtn label="Zoom in" onClick={() => zoomBy(1.25)}><LuPlus className="size-3.5" /></IconBtn>
-        </div>
-        <KitSwitcher align="end" className="w-36 shrink-0 xl:w-44" activeId={kitOwn?.id ?? null} onPick={setKitId} onImport={(f) => void importKits(f)} onExport={exportLibrary}
-          items={allKits.map((c) => ({ id: c.id, name: c.name, kit: c.kit, group: c.own ? "Your kits" : c.id.startsWith("starter_") ? "Ready-made" : "From the open file" }))} />
-        <Link href="/studio" className="hidden text-[11px] text-muted-foreground hover:text-foreground xl:block">Edit kits in Studio</Link>
-        <div className="mx-1 h-5 w-px bg-white/10" />
-        <IconBtn label="Open a .lumeo file (Ctrl O)" onClick={() => opener.current?.click()}><LuFolderOpen className="size-4" /></IconBtn>
-        <IconBtn label="Save as a .lumeo file (Ctrl S)" onClick={saveFile}><LuSave className="size-4" /></IconBtn>
-        {/* Short below 1280 px, so the bar fits a 1024 px app window (update 25). */}
-        <span className="w-12 text-right text-[10px] text-muted-foreground xl:w-24" aria-live="polite">{saved === "saving" ? "Saving…" : saved === "saved" ? <>Saved<span className="hidden xl:inline"> in this browser</span></> : "Not saved"}</span>
-        <input ref={picker} type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden onChange={(e) => { if (e.target.files) addPictures(e.target.files); e.target.value = ""; }} />
-        <input ref={opener} type="file" accept=".lumeo,application/json" hidden onChange={openFile} />
-      </header>
 
-      <div className="flex min-h-0 flex-1">
-        {/* layers */}
-        <aside className="flex w-60 shrink-0 flex-col border-r border-white/[0.07] bg-card/40">
-          <p className="border-b border-white/[0.07] px-3.5 py-2.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Layers</p>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <LayersPanel doc={doc} kit={kit} selection={selection} reports={reports} onSelect={setSelection} onChange={change} />
-          </div>
-        </aside>
+  // ---- menus ----
+  function openCanvasMenu(at: { x: number; y: number; world: { x: number; y: number } }, ids = selection) {
+    const any = ids.length > 0;
+    const items: MenuItem[] = any ? [
+      item("edit.copy"), item("edit.cut"), { label: "Paste here", keys: keysOf("edit.paste"), run: () => paste(at.world), disabled: !clip.current }, item("edit.duplicate"), item("edit.delete"), "sep",
+      item("object.front"), item("object.forward"), item("object.backward"), item("object.back"), "sep",
+      item("object.group"), item("object.ungroup"), item("object.autoLayout", sel1?.type === "frame" && sel1.layout ? "Remove auto layout" : "Add auto layout"), "sep",
+      item("object.hide", ids.every((id) => doc.nodes[id]?.hidden) ? "Show" : "Hide"), item("object.lock", ids.every((id) => doc.nodes[id]?.locked) ? "Unlock" : "Lock"), item("edit.rename"), "sep",
+      item("view.selection"), item("object.copyPng", "Copy frame as PNG"),
+      ...(report && !report.pass ? (["sep", item("lumeo.autofix", `Auto-fix ${doc.nodes[focusFrame!]?.name ?? "frame"} (${report.passed}/6)`)] as MenuItem[]) : []),
+    ] : [
+      { label: "Paste here", keys: keysOf("edit.paste"), run: () => paste(at.world), disabled: !clip.current }, item("edit.selectAll"), "sep",
+      item("view.fit"), item("view.zoom100"), "sep",
+      { ...item("view.rulers", "Rulers"), checked: rulers }, { ...item("view.safe", "Safe area and clear space"), checked: showSafe }, "sep",
+      item("view.palette"), item("view.shortcuts"),
+    ];
+    setMenu({ x: at.x, y: at.y, items, label: "Canvas actions" });
+  }
+  const openAt = (e: { currentTarget: Element }, items: MenuItem[], label: string, align: "start" | "end" = "start") => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setMenu({ x: align === "end" ? r.right : r.left, y: r.bottom + 6, items, label, align });
+  };
+  const mainMenu: MenuItem[] = [
+    { label: "Back to Lumeo", run: () => { window.location.href = "/"; } },
+    { label: "Edit kits in Studio", run: () => { window.location.href = "/studio"; } }, "sep",
+    item("file.open"), item("file.save"), "sep",
+    item("view.palette"), item("view.shortcuts"), "sep",
+    { ...item("view.panels", "Panels"), checked: panels },
+  ];
+  const zoomMenu: MenuItem[] = [
+    item("view.zoomIn"), item("view.zoomOut"), item("view.zoom100"), item("view.fit"), item("view.selection"), "sep",
+    { ...item("view.rulers", "Rulers"), checked: rulers }, { ...item("view.safe", "Safe area and clear space"), checked: showSafe }, { ...item("view.panels", "Panels"), checked: panels },
+  ];
 
-        {/* canvas */}
-        <main ref={canvasBox} className="relative min-w-0 flex-1"
-          onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
-          onDrop={(e) => {
-            if (!e.dataTransfer.files.length) return;
-            e.preventDefault();
-            const r = canvasBox.current!.getBoundingClientRect();
-            addPictures(e.dataTransfer.files, { x: (e.clientX - r.left - view.x) / view.zoom, y: (e.clientY - r.top - view.y) / view.zoom });
-          }}>
-          {ready && (
-            <CanvasView doc={doc} kit={kit} assets={assets} reports={reports} selection={selection} editing={editing} tool={tool} view={view} showSafe={showSafe}
-              onView={setView} onSelect={setSelection} onChange={change} onSeal={sealH} onTool={setTool} onEditText={startEdit} />
+  // ---- panels (kept out of the per-frame work of panning and zooming) ----
+  const names = useMemo(() => Object.fromEntries(doc.roots.map((id) => [id, doc.nodes[id]?.name ?? "Frame"])), [doc]);
+  const menuRef = useRef(openCanvasMenu);
+  menuRef.current = openCanvasMenu;
+  const onLayerMenu = useCallback((e: { clientX: number; clientY: number }, id: string) => menuRef.current({ x: e.clientX, y: e.clientY, world: { x: 0, y: 0 } }, [id]), []);
+  const leftPanel = useMemo(() => (
+    <>
+      <div className="flex h-9 shrink-0 items-center gap-4 border-b border-white/[0.07] px-3" role="tablist" aria-label="Left panel">
+        {(["layers", "assets"] as const).map((t) => (
+          <button key={t} type="button" role="tab" aria-selected={leftTab === t} onClick={() => setLeftTab(t)}
+            className={cn("h-9 border-b font-mono text-[11px] tracking-[0.06em] uppercase transition-colors", leftTab === t ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>{t}</button>
+        ))}
+      </div>
+      {leftTab === "layers"
+        ? <LayersPanel doc={doc} kit={kit} selection={selection} reports={reports} renaming={renaming} onRenaming={setRenaming} onSelect={setSelection} onChange={change} onMenu={onLayerMenu} />
+        : <AssetsPanel kit={kit} onLogo={addLogo} onTemplates={() => openSide("lumeo")} />}
+    </>
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [doc, kit, selection, reports, renaming, leftTab]);
+  const rightPanel = useMemo(() => (
+    <>
+      <ChecksCard report={report} frameName={focusFrame ? doc.nodes[focusFrame]?.name ?? null : null} reports={reports} names={names} onFix={autoFix} onShow={(ids) => ids.length && setSelection(ids)} />
+      {/* On a phone the sheet has its own tabs. */}
+      <div className={cn("sticky top-0 z-10 h-9 items-center gap-4 border-b border-white/[0.07] bg-[#1b1a19] px-3", mobile ? "hidden" : "flex")} role="tablist" aria-label="Right panel">
+        {(["design", "export", "lumeo"] as const).map((t) => (
+          <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
+            className={cn("h-9 border-b font-mono text-[11px] tracking-[0.06em] uppercase transition-colors", tab === t ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>{t}</button>
+        ))}
+      </div>
+      {tab === "design" && <DesignPanel doc={doc} kit={kit} selection={selection} onChange={change} />}
+      {tab === "export" && <ExportPanel doc={doc} kit={kit} frameId={focusFrame} report={report} reports={reports} onFix={autoFix} />}
+      {tab === "lumeo" && <LumeoPanel doc={doc} kit={kit} frameId={focusFrame} weekHandoff={weekHandoff} onWeekHandoffUsed={() => setWeekHandoff(null)} onChange={(d) => change(d)} onSelect={setSelection} onFocus={(ids) => { pendingFocus.current = ids; }} />}
+    </>
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [doc, kit, selection, reports, report, focusFrame, tab, weekHandoff, names, mobile]);
+
+  // ---- the frame the rulers count from, and the selection band ----
+  const rulerOrigin = useMemo(() => { const r = focusFrame && doc.nodes[focusFrame] ? absRect(doc, focusFrame) : null; return r ? { x: r.x, y: r.y } : { x: 0, y: 0 }; }, [doc, focusFrame]);
+  const band = useMemo(() => unionRect(selection.filter((id) => doc.nodes[id]).map((id) => absRect(doc, id))), [doc, selection]);
+
+  const tools: { tool: Tool; id: string; label: string; icon: typeof LuSquare }[] = [
+    { tool: "select", id: "tool.select", label: "Move", icon: LuMousePointer2 },
+    { tool: "frame", id: "tool.frame", label: "Frame", icon: LuFrame },
+    { tool: shape, id: `tool.${shape}`, label: shape === "rect" ? "Rectangle" : "Ellipse", icon: shape === "rect" ? LuSquare : LuCircle },
+    { tool: "text", id: "tool.text", label: "Text", icon: LuType },
+  ];
+  const tip = "top";
+  const saveLabel = saved === "saving" ? "Saving…" : saved === "saved" ? "Saved" : "Not saved";
+  const empty = ready && !doc.roots.length;
+
+  const dock = (
+    <div role="toolbar" aria-label="Tools" className="dz-rise absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-xl border border-white/10 bg-[#1e1d1b]/95 p-1 shadow-[0_12px_40px_rgba(0,0,0,0.5)] backdrop-blur"
+      style={mobile ? { bottom: mobileSheet ? "calc(56dvh + 12px)" : 64 } : undefined}>
+      {tools.filter((t) => !mobile || t.tool !== "frame").map((t) => (
+        <div key={t.id} className="relative flex items-center">
+          <IconBtn label={t.label} keys={keysOf(t.id)} side={tip} active={tool === t.tool} onClick={() => setTool(t.tool)} className={mobile ? "size-11" : "size-9"}><t.icon className="size-[17px]" /></IconBtn>
+          {(t.tool === "rect" || t.tool === "ellipse") && !mobile && (
+            <button type="button" aria-label="Shapes" onClick={(e) => openAt(e, [{ ...item("tool.rect"), checked: shape === "rect" }, { ...item("tool.ellipse"), checked: shape === "ellipse" }], "Shapes")}
+              className="grid h-9 w-3.5 place-items-center rounded text-muted-foreground hover:bg-white/[0.07] hover:text-foreground"><LuChevronDown className="size-3" /></button>
           )}
-          {editNode && editBox && (
-            <textarea autoFocus value={editNode.text} spellCheck={false} dir={isRtl(editNode.text) ? "rtl" : "auto"}
-              onChange={(e) => change(updateNode(doc, kit, editNode.id, { text: e.target.value } as Partial<TextNode>), `type-${editNode.id}`)}
-              onBlur={() => startEdit(null)}
-              onKeyDown={(e) => { if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) (e.target as HTMLTextAreaElement).blur(); e.stopPropagation(); }}
-              onFocus={(e) => e.currentTarget.select()}
-              className="absolute resize-none overflow-hidden border-0 bg-transparent p-0 outline-1 outline-orange-400 outline-dashed"
-              style={{
-                left: editBox.x * view.zoom + view.x, top: editBox.y * view.zoom + view.y, width: Math.max(editNode.autoWidth ? editBox.w + editNode.size : editBox.w, 20) * view.zoom, height: (editBox.h + editNode.size * 0.4) * view.zoom,
-                fontFamily: withScriptFallback(`var(${FONT_VAR[fontOf(kit, editNode.font)]})`, editNode.text), fontSize: editNode.size * view.zoom, fontWeight: editNode.weight, lineHeight: editNode.lineHeight,
-                letterSpacing: `${trackingFor(editNode.text, editNode.letterSpacing)}em`, color: paintHex(kit, editNode.color), textAlign: editNode.align === "middle" ? "center" : isRtl(editNode.text) ? "right" : "left", whiteSpace: editNode.autoWidth ? "pre" : "pre-wrap",
-                paddingTop: (editNode.size * (ASCENT - 0.8 * editNode.lineHeight + (editNode.lineHeight - 1) / 2)) * view.zoom, caretColor: "#FF8A4C",
-              }} />
-          )}
-          {notice && <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-black/80 px-4 py-2 text-xs text-foreground ring-1 ring-white/10" role="status">{notice}</div>}
-        </main>
+        </div>
+      ))}
+      <IconBtn label="Place image" keys={keysOf("insert.image")} side={tip} onClick={() => picker.current?.click()} className={mobile ? "size-11" : "size-9"}><LuImagePlus className="size-[17px]" /></IconBtn>
+      {!mobile && <IconBtn label="Place kit logo" keys={keysOf("insert.logo")} side={tip} onClick={addLogo} className="size-9"><LuShapes className="size-[17px]" /></IconBtn>}
+      {!mobile && <IconBtn label="Hand" keys={keysOf("tool.hand")} side={tip} active={tool === "hand"} onClick={() => setTool("hand")} className="size-9"><LuHand className="size-[17px]" /></IconBtn>}
+      <span aria-hidden="true" className="mx-1 h-5 w-px bg-white/10" />
+      <IconBtn label={undoName(hist) ? `Undo ${undoName(hist)}` : "Nothing to undo"} keys={keysOf("edit.undo")} side={tip} disabled={!canUndo(hist)} onClick={doUndo} className={mobile ? "size-11" : "size-9"}><LuUndo2 className="size-[17px]" /></IconBtn>
+      <IconBtn label={redoName(hist) ? `Redo ${redoName(hist)}` : "Nothing to redo"} keys={keysOf("edit.redo")} side={tip} disabled={!canRedo(hist)} onClick={doRedo} className={mobile ? "size-11" : "size-9"}><LuRedo2 className="size-[17px]" /></IconBtn>
+    </div>
+  );
 
-        {/* right: checks + tabs */}
-        <aside className="flex w-[300px] shrink-0 flex-col border-l border-white/[0.07] bg-card/40">
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <ChecksCard report={report} frameName={focusFrame ? doc.nodes[focusFrame]?.name ?? null : null} onFix={autoFix} onShow={(ids) => ids.length && setSelection(ids)} />
-            <div className="sticky top-0 z-10 flex gap-1 border-b border-white/[0.07] bg-[#191717] px-2 py-1.5" role="tablist">
-              {(["design", "export", "lumeo"] as const).map((t) => (
-                <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-                  className={cn("h-7 flex-1 rounded-md text-xs font-medium transition", tab === t ? "bg-white/[0.1] text-foreground" : "text-muted-foreground hover:text-foreground")}>
-                  {t === "design" ? "Design" : t === "export" ? "Export" : "Lumeo"}
-                </button>
-              ))}
+  const canvas = (
+    <main ref={canvasBox} className="relative min-w-0 flex-1" aria-label="Canvas"
+      onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
+      onDrop={(e) => {
+        if (!e.dataTransfer.files.length) return;
+        e.preventDefault();
+        const r = canvasBox.current!.getBoundingClientRect();
+        addPictures(e.dataTransfer.files, { x: (e.clientX - r.left - view.x) / view.zoom, y: (e.clientY - r.top - view.y) / view.zoom });
+      }}>
+      {ready && (
+        <CanvasView doc={doc} kit={kit} assets={assets} reports={reports} selection={selection} editing={editing} tool={tool} view={view} showSafe={showSafe}
+          onView={setViewNow} onSelect={setSelection} onChange={change} onSeal={sealH} onTool={setTool} onEditText={startEdit} onMenu={(at) => openCanvasMenu(at)} />
+      )}
+      {rulers && !mobile && canvasSize.w > 0 && <Rulers view={view} w={canvasSize.w} h={canvasSize.h} origin={rulerOrigin} band={band} />}
+      {empty && <EmptyState kit={kit} onFormat={startFormat} onTemplates={() => openSide("lumeo")} onOpen={() => opener.current?.click()} mobile={mobile} />}
+      {editNode && editBox && (
+        <textarea autoFocus value={editNode.text} spellCheck={false} dir={isRtl(editNode.text) ? "rtl" : "auto"} aria-label="Edit text"
+          onChange={(e) => change(updateNode(doc, kit, editNode.id, { text: e.target.value } as Partial<TextNode>), `type-${editNode.id}`)}
+          onBlur={() => startEdit(null)}
+          onKeyDown={(e) => { if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) (e.target as HTMLTextAreaElement).blur(); e.stopPropagation(); }}
+          onFocus={(e) => e.currentTarget.select()}
+          className="absolute z-10 resize-none overflow-hidden border-0 bg-transparent p-0 outline-1 outline-orange-400 outline-dashed"
+          style={{
+            left: editBox.x * view.zoom + view.x, top: editBox.y * view.zoom + view.y, width: Math.max(editNode.autoWidth ? editBox.w + editNode.size : editBox.w, 20) * view.zoom, height: (editBox.h + editNode.size * 0.4) * view.zoom,
+            fontFamily: withScriptFallback(`var(${FONT_VAR[fontOf(kit, editNode.font)]})`, editNode.text), fontSize: editNode.size * view.zoom, fontWeight: editNode.weight, lineHeight: editNode.lineHeight,
+            letterSpacing: `${trackingFor(editNode.text, editNode.letterSpacing)}em`, color: paintHex(kit, editNode.color), textAlign: editNode.align === "middle" ? "center" : isRtl(editNode.text) ? "right" : "left", whiteSpace: editNode.autoWidth ? "pre" : "pre-wrap",
+            paddingTop: (editNode.size * (ASCENT - 0.8 * editNode.lineHeight + (editNode.lineHeight - 1) / 2)) * view.zoom, caretColor: "#FF8A4C",
+          }} />
+      )}
+      {mobile && report && (
+        <button type="button" onClick={() => { setTab("design"); setMobileLayers(false); setMobileSheet(true); }} className={cn("absolute top-3 left-3 z-20 flex h-9 items-center gap-2 rounded-lg border px-3 text-[13px]", report.pass ? "border-emerald-400/25 bg-emerald-500/10" : "border-rose-400/30 bg-rose-500/10")}>
+          <b className={cn("font-mono", report.pass ? "text-emerald-400" : "text-rose-300")}>{report.passed}/6</b>{report.pass ? "All six checks pass" : "Tap to fix"}
+        </button>
+      )}
+      {!empty && dock}
+      {notice && (
+        <div key={notice.text} role="status" className="dz-rise absolute left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-lg border border-white/10 bg-[#262422] px-3.5 py-2 text-[12.5px] text-foreground shadow-lg"
+          style={{ bottom: mobile ? (mobileSheet ? "calc(56dvh + 76px)" : 128) : 76 }}>
+          <span>{notice.text}</span>
+          {notice.action && <button type="button" onClick={() => { notice.action!.run(); setNotice(null); }} className="font-medium text-orange-300 hover:text-orange-200">{notice.action.label}</button>}
+        </div>
+      )}
+    </main>
+  );
+
+  const files = (
+    <>
+      <input ref={picker} type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden onChange={(e) => { if (e.target.files) addPictures(e.target.files); e.target.value = ""; }} />
+      <input ref={opener} type="file" accept=".lumeo,application/json" hidden onChange={openFile} />
+    </>
+  );
+
+  const overlays = (
+    <>
+      {menu && <Menu {...menu} onClose={() => setMenu(null)} />}
+      {palette && (
+        <CommandPalette mac={mac} onClose={() => setPalette(false)} onRun={(id) => run(id)}
+          actions={COMMANDS.map((c) => ({ ...c, enabled: enabled(c.id) }))}
+          layers={Object.values(doc.nodes).map((n) => ({ id: n.id, name: n.name, where: n.parent ? doc.nodes[rootFrameOf(doc, n.id) ?? ""]?.name ?? TYPE_NAME[n.type] : TYPE_NAME[n.type] }))}
+          onPick={(id) => { setSelection([id]); pendingFocus.current = [id]; requestAnimationFrame(() => fit([id])); }} />
+      )}
+      {sheet && <ShortcutSheet mac={mac} onClose={() => setSheet(false)} />}
+    </>
+  );
+
+  if (mobile) {
+    return (
+      <HistoryGroup.Provider value={historyGroup}>
+        <div className="flex h-dvh flex-col overflow-hidden bg-[#151514] text-foreground">
+          <header className="flex h-12 shrink-0 items-center gap-1 border-b border-white/[0.07] bg-[#1b1a19] px-1.5">
+            <button type="button" aria-label="Menu" onClick={(e) => openAt(e, mainMenu, "Lumeo menu")} className="grid size-11 place-items-center rounded-md hover:bg-white/[0.06]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/lumeo-icon.svg" alt="" className="size-5" />
+            </button>
+            <input value={doc.name} onChange={(e) => change({ ...doc, name: e.target.value.slice(0, 80) }, "rename")} onBlur={sealH} aria-label="Design name"
+              className="h-9 min-w-0 flex-1 rounded-md bg-transparent px-1.5 text-[15px] font-medium outline-none focus:bg-white/[0.06]" />
+            <KitSwitcher align="end" className="h-9 w-24 shrink-0" activeId={kitOwn?.id ?? null} onPick={setKitId} onImport={(f) => void importKits(f)} onExport={exportLibrary}
+              items={allKits.map((c) => ({ id: c.id, name: c.name, kit: c.kit, group: c.own ? "Your kits" : c.id.startsWith("starter_") ? "Ready-made" : "From the open file" }))} />
+            <button type="button" onClick={() => openSide("export")} className="h-9 rounded-lg bg-orange-400 px-3.5 text-sm font-semibold text-black">Export</button>
+          </header>
+          <div className="relative flex min-h-0 flex-1">{canvas}</div>
+          <section aria-label="Panels" className={cn("absolute inset-x-0 bottom-0 z-30 flex flex-col rounded-t-2xl border-t border-white/10 bg-[#1b1a19] shadow-[0_-20px_50px_rgba(0,0,0,0.45)] transition-[height] duration-200 ease-out motion-reduce:transition-none", mobileSheet ? "h-[56dvh]" : "h-14")}>
+            <button type="button" aria-label={mobileSheet ? "Close panels" : "Open panels"} onClick={() => setMobileSheet((s) => !s)} className="mx-auto mt-1.5 mb-0.5 h-3 w-16"><span className="mx-auto block h-1 w-9 rounded-full bg-white/25" /></button>
+            <div className="flex shrink-0 border-b border-white/[0.07]" role="tablist" aria-label="Panels">
+              {(["layers", "design", "export", "lumeo"] as const).map((t) => {
+                const on = mobileSheet && (t === "layers" ? mobileLayers : !mobileLayers && tab === t);
+                return (
+                  <button key={t} type="button" role="tab" aria-selected={on} onClick={() => { setMobileLayers(t === "layers"); if (t !== "layers") setTab(t); setMobileSheet(true); }}
+                    className={cn("h-10 flex-1 font-mono text-[11px] tracking-[0.06em] uppercase", on ? "text-foreground shadow-[inset_0_-1px_0_currentColor]" : "text-muted-foreground")}>{t}</button>
+                );
+              })}
             </div>
-            {tab === "design" && <DesignPanel doc={doc} kit={kit} selection={selection} onChange={change} />}
-            {tab === "export" && <ExportPanel doc={doc} kit={kit} frameId={focusFrame} report={report} reports={reports} onFix={autoFix} />}
-            {tab === "lumeo" && <LumeoPanel doc={doc} kit={kit} frameId={focusFrame} weekHandoff={weekHandoff} onWeekHandoffUsed={() => setWeekHandoff(null)} onChange={(d) => change(d)} onSelect={setSelection} onFocus={(ids) => { pendingFocus.current = ids; }} />}
-          </div>
-        </aside>
+            {mobileSheet && (
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                {mobileLayers
+                  ? <LayersPanel doc={doc} kit={kit} selection={selection} reports={reports} renaming={renaming} onRenaming={setRenaming} onSelect={setSelection} onChange={change} onMenu={onLayerMenu} />
+                  : rightPanel}
+              </div>
+            )}
+          </section>
+          {files}
+          {overlays}
+        </div>
+      </HistoryGroup.Provider>
+    );
+  }
+
+  return (
+    <HistoryGroup.Provider value={historyGroup}>
+      <div className="flex h-dvh flex-col overflow-hidden bg-[#151514] text-foreground">
+        {/* top bar */}
+        <header className="flex h-10 shrink-0 items-center gap-1.5 border-b border-white/[0.07] bg-[#1b1a19] px-1.5">
+          <button type="button" aria-label="Lumeo menu" aria-haspopup="menu" onClick={(e) => openAt(e, mainMenu, "Lumeo menu")} className="flex h-8 items-center gap-1 rounded-md px-1.5 hover:bg-white/[0.06]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/lumeo-icon.svg" alt="" className="size-[18px]" />
+            <LuChevronDown aria-hidden="true" className="size-3 text-muted-foreground" />
+          </button>
+          <IconBtn label={panels ? "Hide panels" : "Show panels"} keys={keysOf("view.panels")} onClick={() => setPanels((s) => !s)} className="size-8"><LuPanelLeft className="size-4" /></IconBtn>
+          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1 text-[13px]">
+            <Link href="/" className="hidden shrink-0 text-muted-foreground hover:text-foreground lg:inline">Lumeo Design</Link>
+            <span aria-hidden="true" className="hidden text-muted-foreground lg:inline">/</span>
+            <input value={doc.name} onChange={(e) => change({ ...doc, name: e.target.value.slice(0, 80) }, "rename")} onBlur={sealH} aria-label="Design name"
+              className="h-7 w-32 min-w-0 rounded-md bg-transparent px-1.5 font-medium outline-none hover:bg-white/[0.05] focus:bg-white/[0.07] xl:w-48" />
+          </nav>
+          <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite" title={saved === "saved" ? "Saved in this browser" : undefined}>
+            <span aria-hidden="true" className={cn("size-1.5 rounded-full", saved === "saved" ? "bg-emerald-400" : saved === "saving" ? "animate-pulse bg-amber-300" : "bg-rose-400")} />{saveLabel}
+          </span>
+          <div className="flex-1" />
+          <KitSwitcher align="end" className="h-7 w-36 shrink-0 rounded-md xl:w-44" activeId={kitOwn?.id ?? null} onPick={setKitId} onImport={(f) => void importKits(f)} onExport={exportLibrary}
+            items={allKits.map((c) => ({ id: c.id, name: c.name, kit: c.kit, group: c.own ? "Your kits" : c.id.startsWith("starter_") ? "Ready-made" : "From the open file" }))} />
+          <button type="button" aria-haspopup="menu" aria-label={`Zoom ${Math.round(view.zoom * 100)}%`} onClick={(e) => openAt(e, zoomMenu, "Zoom", "end")}
+            className="flex h-7 w-[68px] shrink-0 items-center justify-between rounded-md px-2 font-mono text-xs ring-1 ring-white/10 hover:bg-white/[0.05]">
+            {Math.round(view.zoom * 100)}%<LuChevronDown aria-hidden="true" className="size-3 text-muted-foreground" />
+          </button>
+          <button type="button" onClick={() => setPalette(true)} aria-label="Command menu" className="hidden h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground ring-1 ring-white/10 hover:bg-white/[0.05] hover:text-foreground lg:flex">
+            <LuSearch aria-hidden="true" className="size-3.5" /><span className="font-mono text-[11px]">{mac ? "⌘K" : "Ctrl K"}</span>
+          </button>
+          <button type="button" onClick={() => openSide("export")} className="h-7 shrink-0 rounded-md bg-orange-400 px-3 text-xs font-semibold text-black transition-colors hover:bg-orange-300">Export</button>
+          {files}
+        </header>
+
+        <div className="flex min-h-0 flex-1">
+          {panels && <aside aria-label="Layers and assets" className={cn("flex shrink-0 flex-col border-r border-white/[0.07] bg-[#1b1a19]", narrow ? "w-[220px]" : "w-60")}>{leftPanel}</aside>}
+          {canvas}
+          {panels && (
+            <aside aria-label="Properties" className={cn("flex shrink-0 flex-col border-l border-white/[0.07] bg-[#1b1a19]", narrow ? "w-[260px]" : "w-[280px]")}>
+              <div className="min-h-0 flex-1 overflow-y-auto">{rightPanel}</div>
+            </aside>
+          )}
+        </div>
+        {overlays}
+      </div>
+    </HistoryGroup.Provider>
+  );
+}
+
+/** The empty canvas: pick a size (it starts laid out in the kit), a template, or a file. */
+function EmptyState({ kit, onFormat, onTemplates, onOpen, mobile }: { kit: Kit; onFormat: (f: FormatId) => void; onTemplates: () => void; onOpen: () => void; mobile: boolean }) {
+  const shape = (f: FormatId) => { const fm = formatById(f)!; const k = Math.min(84 / fm.width, 52 / fm.height); return { width: fm.width * k, height: fm.height * k }; };
+  const Tile = ({ f }: { f: FormatId }): ReactNode => {
+    const fm = formatById(f)!;
+    return (
+      <button type="button" onClick={() => onFormat(f)} className="group grid justify-items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.02] px-2 pt-3.5 pb-3 transition-colors hover:border-orange-400/70 hover:bg-white/[0.04] focus-visible:border-orange-400">
+        <span className="grid h-[56px] place-items-center"><span className="rounded-[3px] border border-white/15 transition-colors group-hover:border-orange-400/60" style={{ ...shape(f), background: `linear-gradient(135deg, ${kit.colors.find((c) => c.role === "ground")?.value ?? "#111"}, ${kit.colors.find((c) => c.role === "accent")?.value ?? "#f60"}40)` }} /></span>
+        <span className="text-[12.5px] font-medium">{fm.name}</span>
+        <span className="font-mono text-[11px] text-muted-foreground">{fm.width} × {fm.height}</span>
+      </button>
+    );
+  };
+  return (
+    <div className="dz-fade absolute inset-0 z-10 grid place-items-center overflow-y-auto p-4">
+      <div className="w-full max-w-[660px] text-center">
+        <p className="font-mono text-[11px] tracking-[0.06em] text-orange-300 uppercase">{kit.name}</p>
+        <h2 className="mt-2 font-heading text-[22px] font-semibold tracking-tight">Start a design in your kit</h2>
+        <p className="mt-1.5 text-sm text-muted-foreground">Pick a size. It starts laid out in the kit, and every frame is checked as you work.</p>
+        <div className={cn("mt-6 grid gap-2.5", mobile ? "grid-cols-2" : "grid-cols-5")}>{X_FORMATS.map((f) => <Tile key={f} f={f} />)}</div>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          <button type="button" onClick={onTemplates} className="h-8 rounded-lg px-3 text-[12.5px] ring-1 ring-white/10 hover:bg-white/[0.05]">Start from a template</button>
+          <button type="button" onClick={onTemplates} className="h-8 rounded-lg px-3 text-[12.5px] ring-1 ring-white/10 hover:bg-white/[0.05]">Write one line, lay it out</button>
+          <button type="button" onClick={onOpen} className="h-8 rounded-lg px-3 text-[12.5px] ring-1 ring-white/10 hover:bg-white/[0.05]">Open a .lumeo file</button>
+        </div>
+        {!mobile && <p className="mt-4 font-mono text-[11px] text-muted-foreground">or drop an image anywhere · press <Kbd>?</Kbd> for shortcuts</p>}
       </div>
     </div>
   );
