@@ -24,3 +24,12 @@ export function verifyGpuNodeSignature(secret: string, header: string | null, bo
   if (got.length !== want.length || !timingSafeEqual(got, want)) return { ok: false, reason: "signature does not match" };
   return { ok: true, t };
 }
+
+/**
+ * The network names its signature header after itself, so the webhook reads any "<name>-signature" header whose value
+ * has the t=…,v1=… form instead of one fixed name. The HMAC check above is what makes it trusted, not the name.
+ */
+export function signatureHeader(headers: Iterable<[string, string]>): string | null {
+  for (const [k, v] of headers) if (k.toLowerCase().endsWith("-signature") && /(^|,)\s*t=\d+/.test(v) && /v1=/.test(v)) return v;
+  return null;
+}
