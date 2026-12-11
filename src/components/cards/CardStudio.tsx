@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { LuCheck, LuClipboardCopy, LuDownload, LuPenTool, LuPlay, LuX } from "react-icons/lu";
+import { LuCheck, LuClipboardCopy, LuDownload, LuPenTool, LuPlay, LuVideo, LuX } from "react-icons/lu";
 import { toast } from "sonner";
 import { CARD_LABEL, DEFAULT_STYLE, planCard, type CardSpec, type CardStyle, type CardType } from "@/lib/cards";
 import { BG_STYLES, type BgStyle } from "@/lib/layout";
@@ -39,6 +39,8 @@ export default function CardStudio({ type, kit, stored, bg, startTyped, classNam
   const [formatId, setFormatId] = useState<FormatId>("post-16x9");
   const [selected, setSelected] = useState(0);
   const [play, setPlay] = useState(0);
+  /** Progress of a video being drawn, 0 to 1; null when none is. */
+  const [rec, setRec] = useState<number | null>(null);
   const [receipts, setReceipts] = useState<Receipt[] | null>(null);
   const [look, setLook] = useState<Omit<CardStyle, "art"> & { logo3d: boolean }>({ ...DEFAULT_STYLE, logo3d: false });
   const [scene, setScene] = useState<BgStyle>(bg.style ?? "glow");
@@ -66,6 +68,16 @@ export default function CardStudio({ type, kit, stored, bg, startTyped, classNam
       setReceipts([kept(l, "card")(await makeReceipt({ file: name(l), blob, layout: l, kit: { name: stored.name, colors: paletteOf(kit), logoSrc: kit.logo.src || null }, background: { source: "drawn", style: bg.style ?? "glow", seed: bg.seed } }))]);
       toast.success("Downloaded", { description: `${l.width} × ${l.height} PNG, with its receipt below` });
     } catch (e) { toast.error((e as Error).message); }
+  }
+  /** The card's entrance (the same motion as the preview) as an MP4, or WebM where the browser cannot encode H.264. */
+  async function video(l: Layout) {
+    setRec(0);
+    try {
+      const { cardToVideo } = await import("./motion");
+      const v = await cardToVideo(l, kit.logo.src, bg, setRec);
+      saveBlob(v.blob, name(l).replace(/.png$/, `.${v.ext}`));
+      toast.success("Downloaded", { description: `${v.width} × ${v.height} ${v.ext.toUpperCase()}, the card's entrance then the card held still` });
+    } catch (e) { toast.error((e as Error).message); } finally { setRec(null); }
   }
   async function copy(l: Layout) {
     const ok = await copyPng(await layoutToBlob(l, kit.logo.src, bg, { type: "png", scale: 1 }));
@@ -149,6 +161,7 @@ export default function CardStudio({ type, kit, stored, bg, startTyped, classNam
         </div>
         <div className="grid grid-cols-2 gap-1.5 border-t border-white/10 pt-4">
           <button type="button" disabled={!sel?.pass} onClick={() => sel && void download(sel)} className="col-span-2 flex h-9 items-center justify-center gap-1.5 rounded-full bg-white text-xs font-semibold text-black transition hover:bg-white/90 disabled:opacity-40"><LuDownload className="size-3.5" />Download PNG</button>
+          <button type="button" disabled={!sel?.pass || rec !== null} onClick={() => sel && void video(sel)} aria-live="polite" className="col-span-2 flex h-8 items-center justify-center gap-1.5 rounded-full text-xs ring-1 ring-white/15 transition hover:bg-white/[0.06] disabled:opacity-40"><LuVideo className="size-3.5" aria-hidden />{rec === null ? "Download video" : `Drawing the video… ${Math.round(rec * 100)}%`}</button>
           <button type="button" disabled={!sel?.pass} onClick={() => sel && void copy(sel)} className="flex h-8 items-center justify-center gap-1.5 rounded-full text-xs ring-1 ring-white/15 transition hover:bg-white/[0.06] disabled:opacity-40"><LuClipboardCopy className="size-3.5" />Copy</button>
           <button type="button" disabled={!sel} onClick={() => sel && openCardInDesign({ kit: stored, layout: sel, name: `${CARD_LABEL[type]} · ${spec?.hero ?? ""}`.slice(0, 48) })} className="flex h-8 items-center justify-center gap-1.5 rounded-full text-xs ring-1 ring-white/15 transition hover:bg-white/[0.06] disabled:opacity-40"><LuPenTool className="size-3.5" />Open in Design</button>
         </div>

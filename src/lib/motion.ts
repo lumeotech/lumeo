@@ -17,7 +17,8 @@ export const VIDEO_FPS = 30;
 /** How one layer looks at a moment: opacity, offset in layout pixels, scale about its centre, and a left-to-right wipe. */
 export type LayerPose = { alpha: number; dx: number; dy: number; scale: number; wipe: number };
 /** One frame: the background's slow drift, and a pose per layer (and per line for text). */
-export type Frame = { bg: { scale: number; dx: number; dy: number }; layers: LayerPose[]; lines: (LayerPose[] | null)[] };
+/** wipeLayers: the wipe also clips non-text layers left to right (a card's entrance, update 40); presets wipe only text. */
+export type Frame = { bg: { scale: number; dx: number; dy: number }; layers: LayerPose[]; lines: (LayerPose[] | null)[]; wipeLayers?: boolean };
 
 const REST: LayerPose = { alpha: 1, dx: 0, dy: 0, scale: 1, wipe: 1 };
 const ENTER = 0.7; // seconds each element takes to settle

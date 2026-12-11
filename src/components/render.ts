@@ -184,9 +184,10 @@ export function drawLayout(ctx: CanvasRenderingContext2D, l: Layout, a: Assets, 
   l.layers.forEach((layer, i) => {
     if ("hidden" in layer && layer.hidden) return;
     const p = frame?.layers[i];
+    const wipe = frame?.wipeLayers && layer.type !== "text" && "rect" in layer ? ([layer.rect.x, layer.rect.w] as [number, number]) : null;
     if (layer.type === "fill" || layer.type === "gradient") {
       const [cx, cy] = centre(layer.rect);
-      posed(p, cx, cy, null, () => { ctx.save(); paint(layer); ctx.restore(); });
+      posed(p, cx, cy, wipe, () => { ctx.save(); paint(layer); ctx.restore(); });
     } else if (layer.type === "image") {
       const img = a.images?.get(layer.src);
       if (!img) return;
@@ -211,7 +212,7 @@ export function drawLayout(ctx: CanvasRenderingContext2D, l: Layout, a: Assets, 
       });
     } else if (layer.type === "path") {
       const [cx, cy] = centre(layer.rect);
-      posed(p, cx, cy, null, () => drawPath(layer));
+      posed(p, cx, cy, wipe, () => drawPath(layer));
     } else if (layer.type === "logo") {
       const [cx, cy] = centre(layer.rect);
       posed(p, cx, cy, null, () => ctx.drawImage(a.logo, layer.rect.x, layer.rect.y, layer.rect.w, layer.rect.h));

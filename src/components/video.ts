@@ -1,7 +1,7 @@
 "use client";
 
 import type { Layout } from "@/lib/layout";
-import { VIDEO_FPS, frameAt, type MotionPreset } from "@/lib/motion";
+import { VIDEO_FPS, frameAt, type Frame, type MotionPreset } from "@/lib/motion";
 import { STAGE } from "@/lib/motion3d";
 import { drawLayout, loadAssets, type Background } from "./render";
 
@@ -54,6 +54,23 @@ async function encode(canvas: HTMLCanvasElement, seconds: number, draw: (t: numb
   const buf = output.target.buffer;
   if (!buf) throw new Error("the video encoder returned nothing");
   return { blob: new Blob([buf], { type: mp4 ? "video/mp4" : "video/webm" }), ext: mp4 ? "mp4" : "webm", width, height };
+}
+
+/** A clip of the given seconds whose frame at t is at(t): a layout and its motion frame (a card's entrance, update 40). */
+export async function framesToVideo(l: Layout, logoSrc: string, bg: Background, seconds: number, at: (t: number) => { layout: Layout; frame: Frame }, onProgress?: (p: number) => void): Promise<VideoResult> {
+  if (!canMakeVideo()) throw new Error("This browser cannot make videos. Try a recent Chrome, Edge or Safari.");
+  const assets = await loadAssets(l, logoSrc, bg);
+  const canvas = document.createElement("canvas");
+  const { width, height } = videoSize(l);
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d", { alpha: false })!;
+  return encode(canvas, seconds, (t) => {
+    const f = at(t);
+    ctx.setTransform(width / l.width, 0, 0, height / l.height, 0, 0);
+    ctx.clearRect(0, 0, l.width, l.height);
+    drawLayout(ctx, f.layout, assets, bg, f.frame);
+  }, onProgress);
 }
 
 /**

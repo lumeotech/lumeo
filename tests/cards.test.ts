@@ -4,7 +4,7 @@ import { planCard, signalColor } from "../src/lib/cards.ts";
 import { worstContrastOnScrim } from "../src/lib/color.ts";
 import { FORMATS, formatById } from "../src/lib/formats.ts";
 import { SAMPLE_KIT, type Kit } from "../src/lib/kit.ts";
-import { manualWords, pnlSpec, type PnlWords } from "../src/lib/pnl-card.ts";
+import { manualWords, PNL_EXAMPLE, pnlSpec, type PnlWords } from "../src/lib/pnl-card.ts";
 import { NOT_ADVICE, NOT_CHECKED } from "../src/lib/pnl.ts";
 import { layoutToFrame } from "../src/lib/design/adapt.ts";
 import { checkFrame } from "../src/lib/design/checks.ts";
@@ -123,4 +123,26 @@ test("paths move with their frame in Design: absolute commands shift, relative o
   const { translatePath } = await import("../src/lib/layout.ts");
   assert.equal(translatePath("M1 2L3 4H5V6a1 1 0 1 0 2 0ZQ1 1 2 2", 10, 20), "M11 22L13 24H15V26a1 1 0 1 0 2 0ZQ11 21 12 22");
   assert.equal(translatePath("M1.5 -2", 0, 0), "M1.5 -2");
+});
+
+test("the card's entrance (preview and video): the figure counts up and every layer comes to rest on the planned card", async () => {
+  const { cardMotion, frameOf, figureParts, figureAt } = await import("../src/components/cards/motion.ts");
+  const p = figureParts("+1,275.50 USDT")!;
+  assert.equal(figureAt(p, 1275.5), "+1,275.50 USDT");
+  assert.equal(figureAt(figureParts("-18.36%")!, 3.1), "-3.10%");
+  const spec = pnlSpec(manualWords({ ...PNL_EXAMPLE, side: "long", leverage: "10" }) as PnlWords);
+  const l = planCard(SAMPLE_KIT, formatById("post-16x9")!, spec).find((x) => x.variant === "share")!;
+  const m = cardMotion(l, { autoplay: false });
+  const block = l.layers.findIndex((x) => x.type === "fill" && x.rect.w < l.width - 1);
+  m.tl.seek(0);
+  assert.equal(m.poses[block]!.wipe, 0, "the figure block starts wiped out");
+  m.tl.seek(m.tl.duration * 0.45);
+  const mid = frameOf(m, l);
+  const hero = l.layers.findIndex((x) => x.type === "text" && x.block.role === "headline");
+  const t = mid.layout.layers[hero];
+  assert.ok(t.type === "text" && t.block.lines[0].text !== spec.hero, "mid-way the figure is still counting");
+  m.tl.seek(m.tl.duration);
+  const end = frameOf(m, l);
+  assert.deepEqual(end.layout, l, "the last frame draws the planned layout");
+  assert.ok(end.frame.layers.every((q) => q.alpha === 1 && q.dx === 0 && q.dy === 0 && q.scale === 1 && q.wipe === 1), "every layer at rest");
 });
