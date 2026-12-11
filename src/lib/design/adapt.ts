@@ -42,7 +42,7 @@ export function layoutToFrame(d: Doc, kit: Kit, l: Layout, at: { x: number; y: n
   for (const x of l.layers) {
     let n: Node | null = null;
     if (x.type === "fill") {
-      n = { ...makeNode(kit, { type: x.shape === "circle" ? "ellipse" : "rect", w: x.rect.w, h: x.rect.h, fill: roleOf(kit, x.color, "accent") }, x.rect.x, x.rect.y, frame.id), opacity: x.opacity, radius: x.radius } as Node;
+      n = { ...makeNode(kit, { type: x.shape === "circle" ? "ellipse" : "rect", w: x.rect.w, h: x.rect.h, fill: roleOf(kit, x.color, "accent") }, x.rect.x, x.rect.y, frame.id), opacity: x.opacity, radius: x.radius, ...(x.signal ? { signal: x.signal } : {}) } as Node;
       if (x.rect.w >= l.width - 1 && x.rect.h >= l.height - 1) n.name = "Panel";
     } else if (x.type === "gradient") {
       n = { ...makeNode(kit, { type: x.dir === "r" ? "ellipse" : "rect", w: x.rect.w, h: x.rect.h, fill: roleOf(kit, x.color, "ground") }, x.rect.x, x.rect.y, frame.id), name: "Scrim", fade: { dir: x.dir, stops: x.stops } } as Node;

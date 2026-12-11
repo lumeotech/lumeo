@@ -770,6 +770,34 @@ lumeo.technology/community
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
 
+## 39. A kit from your link
+
+Picked by the owner. Live since 2026-12-11: first in Worker version fbe64e19, then c2de1439 (5cb4e80 plus the color
+fix 1678d19, so the kit read from lumeo.technology gets the logo's orange and magenta). One 16:9 video in the light ad
+look (src/Update39.tsx, entry src/index-39.tsx), CA as a chip on the end card. Recorded on lumeo.technology with
+scripts/record-update39.mjs as a fresh visitor; the header's CA chip is hidden. It reads Lumeo's own site and X handle
+(@lumeotechnology), so no other brand appears.
+- Home: paste lumeo.technology into "Build my kit"; Studio reads it in about a second.
+- Review: the logos found, the four colors with where each came from (exact from CSS or theme-color, or sampled from
+  the logo), the fonts matched to Lumeo's, and a first post in the kit that passes the six checks. Save, then write
+  the first post.
+- X: the same from @lumeotechnology; the name, bio and pictures, colors from the pictures' pixels. The bio quote in
+  the review shows the CA, the same one as on the end card.
+
+### 39. A kit from your link
+Video `lumeo-update-39-kit-from-your-link.mp4`.
+
+```
+Paste your link and Lumeo builds your brand kit.
+
+Start from your website or your X handle. Lumeo reads your logo, colors and fonts, and how your site talks, then shows you all of it before you save. Each color says where it came from: exact from your CSS, or sampled from your logo.
+
+Your first post is drawn in the new kit and passes the six brand checks before you can download it. Nothing about your site is stored, only the kit you save, in your browser.
+
+lumeo.technology/studio
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
 ## Paused: 2 (do not post)
 
 The owner paused update 2 (real backgrounds on GPU nodes) on 2026-12-08: no post for it. The draft video
