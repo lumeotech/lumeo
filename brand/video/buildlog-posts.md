@@ -798,6 +798,31 @@ lumeo.technology/studio
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
 
+## Lumeo Design, rebuilt
+
+Owner asked for it ("deploy berikan video visual barunya"). Live since 2026-12-11 in Worker version eeb8ebed (069a932), then a3d84d2f (45d0ee4, undo names a turn correctly). One 16:9 video in the light ad look (src/DesignEditorPro.tsx, entry src/index-design-pro.tsx), 48 s, CA as a chip on the end card. Recorded on lumeo.technology with scripts/record-design-editor.mjs as a fresh visitor in the Lumeo sample kit. Keys show as a small pill because a keyboard can't be seen.
+- Measure: select the headline on the canvas, hold Alt for pink measuring lines to the next layer and to the frame.
+- Turn: drag just outside a corner with Shift (15 degree steps); the checks drop from 6/6 to 4/6 at once.
+- Undo: Ctrl Z says "Undid Turn Headline"; back to 6/6.
+- Command menu: Ctrl K, "every format", Enter: one frame becomes every X format.
+- Canvas: zoom over the five frames.
+- Fields: drag the Size field; the checks follow.
+- Menus: right-click menu, then the shortcut sheet on ?.
+
+### Lumeo Design, rebuilt
+Video `lumeo-design-editor-rebuilt.mp4`.
+
+```
+We rebuilt Lumeo Design so it works like a pro design tool. Every frame still has to stay on brand.
+
+Hold Alt to measure the gap to the next layer. Turn a layer with Shift and the brand checks react right away. Ctrl K runs any action, including turning one frame into every X format. Drag any number field, and undo tells you what it undid.
+
+Pan and zoom stay smooth with 32 frames on the canvas. Colors and type still come only from your kit.
+
+lumeo.technology/design
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
 ## Paused: 2 (do not post)
 
 The owner paused update 2 (real backgrounds on GPU nodes) on 2026-12-08: no post for it. The draft video
