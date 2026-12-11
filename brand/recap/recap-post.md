@@ -78,3 +78,23 @@ Next, not live yet: drafts sent to your scheduler, your own rules as a seventh c
 ```
 A 63-second silent clip on warm off-white paper with a soft sunset glow; each scene slides up to reveal the next. It opens on "Lumeo, so far." over a tilted screenshot of Lumeo Studio. "One brand kit. Every post on brand." shows the same post in five kits. A grid counts 37 updates, 8 card types, 14 languages, 10 ready-made kits, 6 brand checks and 5 X formats. Then one scene per theme, each with a real screenshot: a kit read from a website, the six checks reaching 6/6, card types, a WETH mint visual with its proof QR, a demo Hub with its on-brand and proof counts, the community gallery, the same post in several languages, the Design editor with every X format, and an autopilot draft. "Next, in the works" lists six items marked not live yet: faster GPU backgrounds, sending drafts to a scheduler, your own rules as check 7, alt text in all 14 languages, fake PnL spotting on /check, and signed receipts. It ends on "One brand. Every visual." with lumeo.technology and the contract address.
 ```
+
+# Second cut: motion graphics
+
+Video: `brand/video/lumeo-recap-motion.mp4` (16:9, 1920x1080, about 54 s, no sound, light ad look, CA chip on the end card only).
+Source: `video/src/RecapMotion.tsx`, entry `video/src/index-recap-motion.tsx`. It draws every post with the site's own
+layout engine, so it renders with the site config:
+`cd video && npx remotion render src/index-recap-motion.tsx RecapMotion ../brand/video/lumeo-recap-motion.mp4 --codec h264 --crf 18 --config=remotion.site.config.js`
+
+No screen recordings and no outside video tools: every frame is Remotion. One idea per scene, slow eases. The hero
+splits the WETH mint post into its layers (background, panel, logo and accent, figure and words, proof QR) and puts it
+back while the six checks light up. The QR in the video is the real one and opens that mint's proof page.
+
+Use the same main post, first reply and thread as above, with this video in place of the first one. Same rule: no URL
+and no CA in the main post or the thread.
+
+## Alt text (for the motion video)
+
+```
+A 54-second silent motion graphic on warm off-white paper with a soft sunset glow. It opens on "Lumeo, so far." A sentence is typed, "v2 is live: three new formats and a faster export", and the post draws itself beside it. A dark post about 0.23 WETH minted on Robinhood Chain splits into five floating glass layers, labeled background, panel, logo and accent, figure and words, and proof QR, then settles back into one post while six checks light up: logo, clear space, color, contrast, safe area, text limits, 6/6. The same post turns on a ring through five kits. A green line scans the post's proof QR and the figure is read again from the chain. The headline flips through 14 languages, Arabic right to left. Eight card types fan out. A layout from the community gallery takes on Lumeo's logo and colors. A link is pasted and a kit builds itself, each color labeled with where it came from. It ends on "One brand. Every visual." with lumeo.technology and the contract address.
+```
