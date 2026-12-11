@@ -98,7 +98,7 @@ function AdTemplates({ kit, onUse }: { kit: Kit; onUse: (t: MyTemplate) => void 
         ))}
       </div>
       <p className="text-[11px] leading-relaxed text-muted-foreground">
-        Set like print: a masthead, rules, big type and an accent block that takes your own picture. The sentence below fills the slots; every part stays editable, and the six checks still apply.
+        Drawn like a product site: a header, a medium-weight headline with a second tone, a button for the link, ribbons in your colors or your own product shot. The sentence below fills the slots; every part stays editable, and the six checks still apply.
       </p>
     </Section>
   );
