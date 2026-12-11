@@ -33,7 +33,12 @@ export async function readTx(hash: string, signal?: AbortSignal): Promise<RawTx>
   return out;
 }
 
-async function asset(address: string, signal?: AbortSignal): Promise<Asset> {
+/** How much of a token a wallet holds now (latest block), in the token's smallest unit. */
+export async function holdingOf(token: string, wallet: string, signal?: AbortSignal): Promise<bigint> {
+  return BigInt(await call<string>("eth_call", [{ to: token, data: `0x70a08231${wallet.slice(2).toLowerCase().padStart(64, "0")}` }, "latest"], signal));
+}
+
+export async function asset(address: string, signal?: AbortSignal): Promise<Asset> {
   if (address === ETH) return { address: ETH, symbol: "ETH", decimals: 18 };
   const m = await tokenMeta(address, signal);
   return { address: m.address, symbol: m.symbol.replace(/[^A-Za-z0-9]/g, "").slice(0, 12) || "token", decimals: m.decimals };

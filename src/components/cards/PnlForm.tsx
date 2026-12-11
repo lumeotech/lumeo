@@ -23,6 +23,8 @@ export default function PnlForm({ onSpec, compact, startTyped }: { onSpec: (s: C
   const [mode, setMode] = useState<"chain" | "typed">(startTyped ? "typed" : "chain");
   const [hashes, setHashes] = useState("");
   const [showWallet, setShowWallet] = useState(false);
+  const [showHolds, setShowHolds] = useState(false);
+  const [holding, setHolding] = useState<bigint | null>(null);
   const [read, setRead] = useState<PnlRead | null>(null);
   const [step, setStep] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -34,10 +36,19 @@ export default function PnlForm({ onSpec, compact, startTyped }: { onSpec: (s: C
 
   const typed = useMemo(() => manualWords(m), [m]);
   const spec = useMemo((): CardSpec | null => {
-    if (mode === "chain") return read ? pnlSpec(verifiedWords(read, showWallet)) : null;
+    if (mode === "chain") return read ? pnlSpec(verifiedWords({ ...read, holding: showHolds ? holding : null }, showWallet)) : null;
     return "error" in typed ? null : pnlSpec(typed);
-  }, [mode, read, showWallet, typed]);
+  }, [mode, read, showWallet, showHolds, holding, typed]);
   useEffect(() => { onSpec(spec); }, [spec, onSpec]);
+
+  // What the wallet holds of the token now, read once per set of trades when the maker asks for it on the card.
+  useEffect(() => {
+    setHolding(null);
+    if (!read || !showHolds) return;
+    const ac = new AbortController();
+    import("@/lib/pnl-read").then(({ holdingOf }) => holdingOf(read.pnl.token, read.pnl.wallet, ac.signal)).then(setHolding).catch(() => undefined);
+    return () => ac.abort();
+  }, [read, showHolds]);
 
   async function readChain() {
     abort.current?.abort();
@@ -85,6 +96,10 @@ export default function PnlForm({ onSpec, compact, startTyped }: { onSpec: (s: C
           <label className="flex items-start gap-2 text-[11px] text-muted-foreground">
             <input type="checkbox" checked={showWallet} onChange={(e) => setShowWallet(e.target.checked)} className="mt-0.5 accent-orange-500" />
             <span>Show the wallet on the card, shortened. Only for your own wallet.</span>
+          </label>
+          <label className="flex items-start gap-2 text-[11px] text-muted-foreground">
+            <input type="checkbox" checked={showHolds} onChange={(e) => setShowHolds(e.target.checked)} className="mt-0.5 accent-orange-500" />
+            <span>Show whether the wallet still holds {read?.token.symbol ?? "the token"}, read from the chain now.{showHolds && read && holding === null ? " Reading…" : ""}</span>
           </label>
           <p className="text-[10px] leading-relaxed text-muted-foreground">Read in this browser from Robinhood Chain; nothing is sent to Lumeo or stored. The proof QR opens a page that reads the same trades again.</p>
         </div>
