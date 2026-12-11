@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { LuCheck, LuClipboardCopy, LuDownload, LuPenTool, LuX } from "react-icons/lu";
+import { LuCheck, LuClipboardCopy, LuDownload, LuPenTool, LuPlay, LuX } from "react-icons/lu";
 import { toast } from "sonner";
 import { CARD_LABEL, DEFAULT_STYLE, planCard, type CardSpec, type CardStyle, type CardType } from "@/lib/cards";
 import { BG_STYLES, type BgStyle } from "@/lib/layout";
@@ -13,9 +13,9 @@ import { makeReceipt, type Receipt } from "@/lib/receipt";
 import type { StoredKit } from "@/lib/studio-store";
 import { cn } from "@/lib/utils";
 import { copyPng, saveBlob, slug } from "../export";
-import LayoutSvg from "../LayoutSvg";
 import ReceiptCard from "../ReceiptCard";
 import { layoutToBlob, type Background } from "../render";
+import AnimatedLayout from "./AnimatedLayout";
 import CardForm from "./CardForm";
 import { kept } from "../account/local";
 
@@ -38,6 +38,7 @@ export default function CardStudio({ type, kit, stored, bg, startTyped, classNam
   const [spec, setSpec] = useState<CardSpec | null>(null);
   const [formatId, setFormatId] = useState<FormatId>("post-16x9");
   const [selected, setSelected] = useState(0);
+  const [play, setPlay] = useState(0);
   const [receipts, setReceipts] = useState<Receipt[] | null>(null);
   const [look, setLook] = useState<Omit<CardStyle, "art"> & { logo3d: boolean }>({ ...DEFAULT_STYLE, logo3d: false });
   const [scene, setScene] = useState<BgStyle>(bg.style ?? "glow");
@@ -74,13 +75,20 @@ export default function CardStudio({ type, kit, stored, bg, startTyped, classNam
   return (
     <div className={cn("grid min-w-0 lg:grid-cols-[minmax(0,1fr)_320px]", className)}>
       <div className="flex min-h-[600px] min-w-0 flex-col bg-dots">
-        <div className="flex flex-wrap items-center gap-2 border-b border-white/10 px-4 py-3 sm:px-5" role="radiogroup" aria-label="Card format">
+        <div className="flex flex-wrap items-center gap-2 border-b border-white/10 px-4 py-3 sm:px-5">
+          <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Card format">
           {CARD_FORMATS.map((f) => (
             <button key={f.id} type="button" role="radio" aria-checked={formatId === f.id} onClick={() => { setFormatId(f.id); setSelected(0); }}
               className={cn("rounded-full px-3 py-1 text-xs ring-1 transition", formatId === f.id ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "text-muted-foreground ring-white/10 hover:bg-white/[0.06] hover:text-foreground")}>
               {f.label}
             </button>
           ))}
+          </div>
+          {spec && (
+            <button type="button" onClick={() => setPlay((n) => n + 1)} className="ml-auto flex min-h-8 items-center gap-1.5 rounded-full px-3 py-1 text-xs text-muted-foreground ring-1 ring-white/10 transition hover:bg-white/[0.06] hover:text-foreground">
+              <LuPlay className="size-3" aria-hidden />Play the motion
+            </button>
+          )}
         </div>
         <div className="flex flex-1 items-start justify-center p-4 sm:p-8">
           {!spec ? (
@@ -95,7 +103,7 @@ export default function CardStudio({ type, kit, stored, bg, startTyped, classNam
                     {l.pass ? <LuCheck className="size-3 text-emerald-400" /> : <LuX className="size-3 text-red-400" />}{l.variant === "poster" ? "big number" : l.variant === "share" ? "share card" : l.variant}
                   </span>
                   <span className={cn("block overflow-hidden rounded-lg transition", sel?.id === l.id ? "ring-2 ring-orange-400 ring-offset-2 ring-offset-[#0f0d0c]" : "ring-1 ring-white/10 group-hover:ring-white/30")}>
-                    <LayoutSvg layout={l} logoSrc={kit.logo.src} bg={bg} label={`${CARD_LABEL[type]} card, ${format.name}, ${l.variant}`} />
+                    <AnimatedLayout play={play} layout={l} logoSrc={kit.logo.src} bg={bg} label={`${CARD_LABEL[type]} card, ${format.name}, ${l.variant}`} />
                   </span>
                 </button>
               ))}
