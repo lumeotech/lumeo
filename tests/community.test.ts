@@ -19,10 +19,14 @@ function teamTemplate(): MyTemplate {
     if (n.name === SLOT_NAME.headline) n.text = "Acme Swap v3 is";
     else if (n.name === SLOT_NAME.body) n.text = "Secret partner deal with Initech, 4 Jan";
     else if (n.name === SLOT_NAME.link) n.text = "acme.xyz/launch";
-    else if (n.text === "{BRAND}") n.text = "ACME SWAP";
+    else if (n.text === "{brand}") n.text = "ACME SWAP";
     else n.text = "Internal: q3 roadmap";
   }
   t.name = "Acme private launch";
+  // A fixed kicker with private words, as a team would add in Design.
+  const kicker = { ...texts(t).find((n) => n.name === SLOT_NAME.body)!, id: "kicker", parent: null, name: "Kicker", text: "Internal: q3 roadmap", x: 96, y: 60 };
+  t.nodes.kicker = kicker;
+  t.children.push("kicker");
   // A layer name can carry words too.
   const rect = Object.values(t.nodes).find((n) => n.type === "rect")!;
   rect.name = "Initech logo plate";
@@ -166,8 +170,8 @@ test("the server strips again, checks, limits per account and checks the Hub key
 test("a design that fails the checks is never shown", async () => {
   const { rows, store } = memStore();
   const t = structuredClone(AD_TEMPLATES[0]);
-  // Everything pushed off the canvas: Auto-fix cannot bring it back, so the checks fail.
-  for (const n of Object.values(t.nodes)) if (n.parent === null) n.x += 5000;
+  // Type far too big for the frame: Auto-fix cannot rescue it, so the checks fail.
+  for (const n of Object.values(t.nodes)) if (n.type === "text") n.size = 600;
   const r = await share(body({ template: t }), "acc_1", { store, ownsHub: async () => false });
   assert.equal((r as { status: number }).status, 422);
   assert.equal(rows.size, 0);

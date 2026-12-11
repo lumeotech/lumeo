@@ -12,7 +12,7 @@ import { POST_TEMPLATES } from "./templates.ts";
  * (stripped, then checked in both demo kits), credited to Lumeo. A design that fails the checks is left out.
  */
 const AD_TAGS: Record<string, Tag[]> = {
-  "Launch window": ["launch"], "Hero below": ["launch", "update"], "Big number": ["stat", "milestone"], Centered: ["update"], "Dark screenshot": ["launch", "partnership"],
+  "Front page": ["launch", "update"], "Color field": ["launch"], "Big number": ["stat", "milestone"], Statement: ["update", "quote"], Screen: ["launch", "partnership"],
 };
 const adTags = (name: string): Tag[] => AD_TAGS[name] ?? ["update"];
 
