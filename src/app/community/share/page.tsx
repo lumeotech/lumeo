@@ -13,7 +13,7 @@ export default function SharePage() {
   return (
     <div className="relative min-h-screen">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[480px] bg-hero-glow" />
-      <SiteHeader here="community" links={[]} cta={{ href: "/community", label: "Gallery", icon: LuLayoutGrid }} />
+      <SiteHeader here="community" cta={{ href: "/community", label: "Gallery", icon: LuLayoutGrid }} />
       <main className="mx-auto max-w-6xl space-y-8 px-4 pt-12 pb-20 sm:px-6">
         <div className="max-w-2xl space-y-3">
           <p className="font-mono text-xs tracking-wider text-orange-300 uppercase">Share to community</p>

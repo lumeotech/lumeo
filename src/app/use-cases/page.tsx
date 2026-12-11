@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import { LuShieldCheck, LuUsers } from "react-icons/lu";
 import Link from "next/link";
-import { LuBookOpen, LuHouse, LuShieldCheck, LuUsers, LuWandSparkles } from "react-icons/lu";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import { Button } from "@/components/ui/button";
 import UseCaseGrid from "@/components/UseCaseGrid";
@@ -15,7 +15,7 @@ export default function UseCasesPage() {
   return (
     <div className="relative min-h-screen">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[520px] bg-hero-glow" />
-      <SiteHeader here="use cases" links={[{ href: "/", label: "Home", icon: LuHouse }, { href: "/try", label: "Try a transaction", icon: LuShieldCheck }, { href: "/docs", label: "Docs", icon: LuBookOpen }]} cta={{ href: "/studio", label: "Try the studio", icon: LuWandSparkles }} />
+      <SiteHeader here="use cases" />
       <main className="mx-auto max-w-6xl px-4 pt-14 sm:px-6">
         <p className="flex items-center gap-2 font-mono text-xs tracking-wider text-muted-foreground uppercase"><LuUsers aria-hidden="true" className="size-3.5 text-orange-300" />Use cases</p>
         <h1 className="mt-4 max-w-3xl font-heading text-4xl leading-[0.95] font-extrabold tracking-[-0.04em] sm:text-6xl">What your project posts, <span className="text-sunset-live">ready in its brand.</span></h1>

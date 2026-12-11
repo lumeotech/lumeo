@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { LuBookOpen, LuHouse, LuSparkles } from "react-icons/lu";
+import { LuSparkles } from "react-icons/lu";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import ChartProof from "@/components/proof/ChartProof";
 
@@ -13,7 +13,7 @@ export default function ChartPage() {
   return (
     <div className="relative min-h-screen">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[480px] bg-hero-glow" />
-      <SiteHeader links={[{ href: "/", label: "Home", icon: LuHouse }, { href: "/docs", label: "Docs", icon: LuBookOpen }]} cta={{ href: "/try", label: "Try it", icon: LuSparkles }} />
+      <SiteHeader cta={{ href: "/try", label: "Try it", icon: LuSparkles }} />
       <main className="mx-auto max-w-4xl space-y-8 px-4 pt-12 pb-20 sm:px-6">
         <div className="max-w-2xl space-y-3">
           <p className="font-mono text-xs tracking-wider text-emerald-300 uppercase">Chart proof · no account, no wallet</p>

@@ -207,54 +207,28 @@ const ROADMAP: { stage: string; tone: "live" | "now" | "later"; icon: IconType; 
 ];
 
 const TONE_TEXT = { live: "text-emerald-300", now: "text-amber-300", later: "text-muted-foreground" } as const;
-const TONE_CARD = {
-  live: "bg-gradient-to-b from-emerald-400/[0.08] to-white/[0.02] ring-emerald-400/20",
-  now: "bg-gradient-to-b from-amber-400/[0.08] to-white/[0.02] ring-amber-400/20",
-  later: "bg-gradient-to-b from-white/[0.06] to-white/[0.02] ring-white/10",
-} as const;
 
 export function Roadmap() {
   return (
     <section id="status" className="mx-auto max-w-6xl scroll-mt-24 px-6 pt-24">
       <SectionHead icon={LuActivity} eyebrow="Status" title="Where Lumeo stands" lede="The studio, the AI art director, API v1, ready-made kits, receipts, proof links and the agent are live. Background renders on GPU nodes are next, and this page changes as each part ships." />
-      <div className="relative mt-12 grid gap-8 md:grid-cols-2 md:gap-5 lg:grid-cols-4">
-        <span aria-hidden="true" className="absolute top-[15px] right-0 left-0 hidden h-px bg-gradient-to-r from-emerald-400/60 via-amber-400/40 to-white/5 lg:block" />
-        {ROADMAP.map((col, i) => (
-          <Reveal key={col.stage} delay={i * 0.1} className={cn("relative", col.tone === "live" && "md:col-span-2")}>
-            <div className="relative z-10 flex w-fit items-center gap-3 bg-background pr-3">
-              <span className="relative grid size-8 place-items-center rounded-full bg-[#141211] ring-1 ring-white/10">
-                {col.tone === "now" && <span aria-hidden="true" className="absolute inset-0 rounded-full ring-1 ring-amber-400/50 motion-safe:animate-ping" />}
-                <col.icon aria-hidden="true" className={cn("size-4", TONE_TEXT[col.tone])} />
-              </span>
-              <span className={cn("font-mono text-xs tracking-wider uppercase", TONE_TEXT[col.tone])}>{col.stage}</span>
-            </div>
-            {col.tone === "live" ? (
-              // Everything live in one panel, two compact columns, so the list never outgrows the other stages.
-              <ul className={cn("mt-5 grid gap-x-6 gap-y-1 rounded-2xl p-3 ring-1 sm:grid-cols-2", TONE_CARD.live)}>
-                {col.items.map((it) => (
-                  <li key={it.title} className="flex gap-3 rounded-xl p-2.5 transition-colors hover:bg-white/[0.03]">
-                    <it.icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-emerald-300" />
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold">{it.title}</p>
-                      <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{it.body}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-            <ul className="mt-5 grid gap-3">
+      {/* One panel, one row per stage, titles only: the details live in Docs. */}
+      <Reveal className="mt-10 divide-y divide-white/[0.06] rounded-2xl bg-white/[0.02] ring-1 ring-white/10">
+        {ROADMAP.map((col) => (
+          <div key={col.stage} className="grid gap-3 p-5 md:grid-cols-[180px_1fr] md:items-baseline md:gap-6 md:px-6">
+            <p className={cn("flex items-center gap-2 font-mono text-xs tracking-wider uppercase", TONE_TEXT[col.tone])}>
+              <col.icon aria-hidden="true" className="size-4" />{col.stage}
+            </p>
+            <ul className="flex flex-wrap gap-2">
               {col.items.map((it) => (
-                <li key={it.title} className={cn("group lift rounded-2xl p-5 ring-1", TONE_CARD[col.tone])}>
-                  <IconChip icon={it.icon} size="sm" />
-                  <p className="mt-4 font-semibold">{it.title}</p>
-                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{it.body}</p>
+                <li key={it.title} title={it.body} className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] px-3 py-1.5 text-sm ring-1 ring-white/10">
+                  <it.icon aria-hidden="true" className={cn("size-3.5", TONE_TEXT[col.tone])} />{it.title}
                 </li>
               ))}
             </ul>
-            )}
-          </Reveal>
+          </div>
         ))}
-      </div>
+      </Reveal>
     </section>
   );
 }

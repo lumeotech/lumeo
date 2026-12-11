@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { LuBookOpen, LuHouse, LuWandSparkles } from "react-icons/lu";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import HubManager from "@/components/hub/HubManager";
 
@@ -12,7 +11,7 @@ export default function HubPage() {
   return (
     <div className="relative min-h-screen">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[520px] bg-hero-glow" />
-      <SiteHeader here="hub" links={[{ href: "/", label: "Home", icon: LuHouse }, { href: "/docs", label: "Docs", icon: LuBookOpen }]} cta={{ href: "/studio", label: "Try the studio", icon: LuWandSparkles }} />
+      <SiteHeader here="hub" />
       <main className="mx-auto max-w-6xl space-y-10 px-4 pt-12 sm:px-6">
         <div className="max-w-2xl space-y-3">
           <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">Hub · official brand page</p>

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { LuSparkles } from "react-icons/lu";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import Gallery from "@/components/community/Gallery";
 
@@ -12,7 +11,7 @@ export default function CommunityPage() {
   return (
     <div className="relative min-h-screen">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[480px] bg-hero-glow" />
-      <SiteHeader here="community" links={[]} cta={{ href: "/studio", label: "Studio", icon: LuSparkles }} />
+      <SiteHeader here="community" />
       <main className="mx-auto max-w-6xl space-y-8 px-4 pt-12 pb-20 sm:px-6">
         <div className="max-w-2xl space-y-3">
           <p className="font-mono text-xs tracking-wider text-orange-300 uppercase">Community designs</p>

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { LuHouse, LuSparkles } from "react-icons/lu";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import Dashboard from "@/components/account/Dashboard";
 
@@ -13,7 +12,7 @@ export default function DashboardPage() {
   return (
     <div className="relative min-h-screen">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[480px] bg-hero-glow" />
-      <SiteHeader here="dashboard" links={[{ href: "/studio", label: "Studio", icon: LuSparkles }]} cta={{ href: "/", label: "Home", icon: LuHouse }} />
+      <SiteHeader here="dashboard" />
       <main className="mx-auto max-w-6xl space-y-8 px-4 pt-12 pb-20 sm:px-6">
         <div className="max-w-2xl space-y-3">
           <p className="font-mono text-xs tracking-wider text-orange-300 uppercase">Dashboard · sign-in optional</p>

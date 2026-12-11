@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { LuBookOpen, LuHouse, LuSparkles } from "react-icons/lu";
+import { LuSparkles } from "react-icons/lu";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import CheckImage from "@/components/proof/CheckImage";
 
@@ -12,7 +12,7 @@ export default function CheckPage() {
   return (
     <div className="relative min-h-screen">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[480px] bg-hero-glow" />
-      <SiteHeader here="check" links={[{ href: "/", label: "Home", icon: LuHouse }, { href: "/docs", label: "Docs", icon: LuBookOpen }]} cta={{ href: "/try", label: "Try it", icon: LuSparkles }} />
+      <SiteHeader here="check" cta={{ href: "/try", label: "Try it", icon: LuSparkles }} />
       <main className="mx-auto max-w-6xl space-y-8 px-4 pt-12 pb-20 sm:px-6">
         <div className="max-w-2xl space-y-3">
           <p className="font-mono text-xs tracking-wider text-emerald-300 uppercase">Check an image · no account, no wallet</p>

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import { LuShieldCheck, LuSparkles } from "react-icons/lu";
 import { notFound } from "next/navigation";
-import { LuBookOpen, LuHouse, LuScanLine, LuShieldCheck, LuSparkles } from "react-icons/lu";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import PnlProof from "@/components/cards/PnlProof";
 import { AGENT_CHAIN } from "@/lib/agent";
@@ -26,7 +26,7 @@ export default async function PnlProofPage({ params }: Params) {
   return (
     <div className="relative min-h-screen">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[420px] bg-hero-glow" />
-      <SiteHeader links={[{ href: "/", label: "Home", icon: LuHouse }, { href: "/check", label: "Check an image", icon: LuScanLine }, { href: "/docs", label: "Docs", icon: LuBookOpen }]} cta={{ href: "/studio", label: "Make one", icon: LuSparkles }} />
+      <SiteHeader cta={{ href: "/studio", label: "Make one", icon: LuSparkles }} />
       <main className="mx-auto max-w-3xl space-y-8 px-4 pt-12 pb-20 sm:px-6">
         <div className="space-y-3">
           <p className="flex items-center gap-2 font-mono text-xs tracking-wider text-emerald-300 uppercase"><LuShieldCheck aria-hidden="true" className="size-3.5" />PnL proof · read from {AGENT_CHAIN.name}</p>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
+import { LuCpu, LuSparkles } from "react-icons/lu";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { LuBookOpen, LuCpu, LuHouse, LuSparkles } from "react-icons/lu";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import CheckOutput from "@/components/compute/CheckOutput";
 import { isJobId } from "@/lib/gpunode";
@@ -40,7 +40,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   const secs = j.endedAt ? Math.round((Date.parse(j.endedAt) - Date.parse(j.createdAt)) / 100) / 10 : null;
   return (
     <div className="relative min-h-screen">
-      <SiteHeader here="receipt" links={[{ href: "/", label: "Home", icon: LuHouse }, { href: "/docs", label: "Docs", icon: LuBookOpen }]} cta={{ href: "/compute", label: "Compute status", icon: LuCpu }} />
+      <SiteHeader here="receipt" cta={{ href: "/compute", label: "Compute status", icon: LuCpu }} />
       <main className="mx-auto max-w-5xl space-y-8 px-4 pt-12 pb-20 sm:px-6">
         <div className="max-w-2xl space-y-3">
           <p className={verified ? "font-mono text-xs tracking-wider text-emerald-300 uppercase" : "font-mono text-xs tracking-wider text-amber-300 uppercase"}>GPU receipt · {j.status}</p>

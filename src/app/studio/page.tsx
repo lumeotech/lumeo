@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { LuBookOpen, LuHouse, LuLock, LuMonitor, LuShieldCheck } from "react-icons/lu";
+import { LuLock, LuMonitor, LuShieldCheck } from "react-icons/lu";
 import { SiteHeader } from "@/components/Chrome";
 import Studio from "@/components/Studio";
 
@@ -18,7 +18,7 @@ export default function StudioPage() {
   return (
     <div className="relative min-h-screen pb-16">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[520px] bg-hero-glow" />
-      <SiteHeader here="studio" links={[{ href: "/", label: "Home", icon: LuHouse }, { href: "/try", label: "Try a transaction", icon: LuShieldCheck }]} cta={{ href: "/docs", label: "Docs", icon: LuBookOpen }} />
+      <SiteHeader here="studio" cta={null} />
       <main className="mx-auto max-w-[1440px] space-y-8 px-4 pt-12 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div className="max-w-2xl space-y-3">

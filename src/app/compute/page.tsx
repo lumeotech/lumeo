@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import { LuCpu, LuReceipt } from "react-icons/lu";
 import Link from "next/link";
-import { LuBookOpen, LuCpu, LuHouse, LuReceipt, LuSparkles } from "react-icons/lu";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import { shortHash } from "@/lib/receipt";
 import { networkStatus } from "@/server/compute/network";
@@ -30,7 +30,7 @@ export default async function ComputePage() {
   return (
     <div className="relative min-h-screen">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[480px] bg-hero-glow" />
-      <SiteHeader here="compute" links={[{ href: "/", label: "Home", icon: LuHouse }, { href: "/docs", label: "Docs", icon: LuBookOpen }]} cta={{ href: "/studio", label: "Open Studio", icon: LuSparkles }} />
+      <SiteHeader here="compute" />
       <main className="mx-auto max-w-5xl space-y-10 px-4 pt-12 pb-20 sm:px-6">
         <div className="max-w-2xl space-y-3">
           <p className={live ? "flex items-center gap-2 font-mono text-xs tracking-wider text-emerald-300 uppercase" : "flex items-center gap-2 font-mono text-xs tracking-wider text-amber-300 uppercase"}>

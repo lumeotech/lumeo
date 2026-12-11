@@ -1,10 +1,11 @@
 import Link from "next/link";
 import type { IconType } from "react-icons";
 import { FaGithub, FaXTwitter } from "react-icons/fa6";
-import { LuActivity, LuArrowRight, LuBadgeCheck, LuArrowUpRight, LuBookOpen, LuLayoutDashboard, LuLayoutGrid, LuLock, LuMenu, LuRocket, LuScanLine, LuShieldCheck, LuSparkles, LuUsers, LuWorkflow } from "react-icons/lu";
+import { LuActivity, LuArrowRight, LuBadgeCheck, LuArrowUpRight, LuBookOpen, LuChevronDown, LuLayoutDashboard, LuLayoutGrid, LuLock, LuMenu, LuRocket, LuScanLine, LuShieldCheck, LuSparkles, LuUsers, LuWandSparkles, LuWorkflow } from "react-icons/lu";
 import ContractAddress from "@/components/ContractAddress";
 import InstallApp from "@/components/pwa/InstallApp";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { SITE } from "@/lib/site";
@@ -15,84 +16,86 @@ export function Wordmark({ className, here }: { className?: string; here?: strin
     <Link href="/" className={cn("group flex items-center gap-2 text-foreground", className)} aria-label="Lumeo home">
       <img src="/lumeo-icon.svg" alt="" className="size-7 transition duration-500 group-hover:drop-shadow-[0_0_10px_rgba(255,107,53,0.6)] motion-safe:group-hover:rotate-90" />
       <span className="font-heading text-[22px] font-extrabold tracking-[-0.04em]">lumeo</span>
-      {here && <span className="hidden font-mono text-xs text-muted-foreground sm:inline">/ {here}</span>}
+      {here && <span className="hidden font-mono text-xs text-muted-foreground lg:inline">/ {here}</span>}
     </Link>
-  );
-}
-
-/** The X logo, linking to Lumeo's account. */
-function XLink({ className }: { className?: string }) {
-  return (
-    <a href={SITE.xUrl} target="_blank" rel="noopener noreferrer" aria-label={`Lumeo on X (${SITE.xHandle})`} className={cn("grid size-9 place-items-center rounded-full text-muted-foreground transition duration-200 hover:bg-white/[0.07] hover:text-foreground motion-safe:hover:scale-110", className)}>
-      <FaXTwitter className="size-4" aria-hidden="true" />
-    </a>
   );
 }
 
 export type NavLink = { href: string; label: string; icon?: IconType };
 
-/** Floating island navbar (after Watermelon UI navigation-5), with a sheet menu on small screens. */
-export function SiteHeader({ here, links, cta }: { here?: string; links: NavLink[]; cta: NavLink }) {
-  const CtaIcon = cta.icon ?? LuBookOpen;
+// One navbar for every content page: three links people need, the rest under More, one CA, one button.
+const PRIMARY: (NavLink & { here: string })[] = [
+  { href: "/use-cases", label: "Use cases", icon: LuLayoutGrid, here: "use cases" },
+  { href: "/try", label: "Try a transaction", icon: LuShieldCheck, here: "try" },
+  { href: "/docs", label: "Docs", icon: LuBookOpen, here: "docs" },
+];
+const MORE: NavLink[] = [
+  { href: "/dashboard", label: "Dashboard", icon: LuLayoutDashboard },
+  { href: "/community", label: "Community designs", icon: LuUsers },
+  { href: "/check", label: "Check an image", icon: LuScanLine },
+  { href: "/hub", label: "Official Hub", icon: LuBadgeCheck },
+  { href: SITE.xUrl, label: `X ${SITE.xHandle}`, icon: FaXTwitter },
+  { href: SITE.githubUrl, label: "GitHub", icon: FaGithub },
+];
+const STUDIO: NavLink = { href: "/studio", label: "Open Studio", icon: LuWandSparkles };
+
+function MenuLink({ l, className }: { l: NavLink; className?: string }) {
+  const inner = <>{l.icon && <l.icon aria-hidden="true" className="size-4 text-muted-foreground transition-colors group-hover:text-orange-300" />}{l.label}</>;
+  const cls = cn("group flex h-10 items-center gap-2.5 rounded-lg px-2.5 text-sm text-foreground/85 transition-colors hover:bg-white/[0.05] hover:text-foreground", className);
+  return l.href.startsWith("http")
+    ? <a href={l.href} target="_blank" rel="noopener noreferrer" className={cls}>{inner}</a>
+    : <Link href={l.href} className={cls}>{inner}</Link>;
+}
+
+/** A thin full-width bar with a hairline under it; on phones the links move into a sheet. */
+export function SiteHeader({ here, cta = STUDIO }: { here?: string; cta?: NavLink | null }) {
+  const CtaIcon = cta?.icon;
+  const link = "rounded-md px-3 py-2 text-sm transition-colors hover:text-foreground";
   return (
-    <header className="sticky top-3 z-50 px-3">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 rounded-full bg-card/75 pr-2 pl-3 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] ring-1 ring-white/10 backdrop-blur-md">
+    <header className="sticky top-0 z-50 border-b border-white/[0.06] bg-background/70 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
         <Wordmark here={here} />
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
-          {links.map((l) => (
-            <Button key={l.href} variant="ghost" size="sm" className="group rounded-full text-muted-foreground hover:text-foreground" asChild>
-              <Link href={l.href}>
-                {l.icon && <l.icon aria-hidden="true" className="transition-colors group-hover:text-orange-300" />}
-                {l.label}
-              </Link>
-            </Button>
+        <nav className="hidden items-center gap-0.5 md:flex" aria-label="Main">
+          {PRIMARY.map((l) => (
+            <Link key={l.href} href={l.href} aria-current={here === l.here ? "page" : undefined} className={cn(link, here === l.here ? "text-foreground" : "text-muted-foreground")}>{l.label}</Link>
           ))}
-          {here !== "dashboard" && (
-            <Button variant="ghost" size="sm" className="group rounded-full text-muted-foreground hover:text-foreground" asChild>
-              <Link href="/dashboard"><LuLayoutDashboard aria-hidden="true" className="transition-colors group-hover:text-orange-300" />Dashboard</Link>
+          <Popover>
+            <PopoverTrigger className={cn(link, "group inline-flex items-center gap-1 text-muted-foreground data-[state=open]:text-foreground")}>
+              More<LuChevronDown aria-hidden="true" className="size-3.5 transition-transform group-data-[state=open]:rotate-180" />
+            </PopoverTrigger>
+            <PopoverContent align="start" sideOffset={10} className="w-60 p-1.5">
+              {MORE.map((l) => <MenuLink key={l.href} l={l} />)}
+              <InstallApp full className="h-10 w-full justify-start rounded-lg px-2.5" />
+            </PopoverContent>
+          </Popover>
+        </nav>
+        <div className="ml-auto flex items-center gap-2">
+          <ContractAddress variant="nav" />
+          {cta && (
+            <Button size="sm" className="hidden h-9 rounded-full px-4 md:inline-flex" asChild>
+              <Link href={cta.href}>{CtaIcon && <CtaIcon aria-hidden="true" />}{cta.label}</Link>
             </Button>
           )}
-          <InstallApp />
-          <ContractAddress variant="nav" className="ml-1" />
-          <XLink />
-          <Button size="sm" className="ml-1 rounded-full px-4" asChild>
-            <Link href={cta.href}><CtaIcon aria-hidden="true" />{cta.label}</Link>
-          </Button>
-        </nav>
-        <div className="flex items-center gap-1 md:hidden">
-          <ContractAddress variant="nav" />
-          <XLink />
           <Sheet>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="rounded-full md:hidden" aria-label="Open menu">
-                <LuMenu />
+              <Button variant="ghost" size="icon" className="size-10 rounded-full md:hidden" aria-label="Open menu">
+                <LuMenu className="size-5" />
               </Button>
             </SheetTrigger>
             <SheetContent side="right" className="w-72">
               <SheetHeader>
                 <SheetTitle className="font-heading text-xl font-extrabold tracking-tight">lumeo</SheetTitle>
               </SheetHeader>
-              <nav className="flex flex-col gap-1 px-4" aria-label="Mobile">
-                {links.map((l) => (
-                  <Button key={l.href} variant="ghost" className="group justify-start" asChild>
-                    <Link href={l.href}>
-                      {l.icon && <l.icon aria-hidden="true" className="text-muted-foreground transition-colors group-hover:text-orange-300" />}
-                      {l.label}
-                    </Link>
+              <nav className="flex flex-1 flex-col gap-0.5 px-4 pb-6" aria-label="Mobile">
+                {PRIMARY.map((l) => <MenuLink key={l.href} l={l} className="text-base" />)}
+                {MORE.map((l) => <MenuLink key={l.href} l={l} className="text-base" />)}
+                <InstallApp full className="h-10 justify-start rounded-lg px-2.5" />
+                <ContractAddress variant="menu" className="mt-3" />
+                {cta && (
+                  <Button className="mt-auto h-11 rounded-full" asChild>
+                    <Link href={cta.href}>{CtaIcon && <CtaIcon aria-hidden="true" />}{cta.label}</Link>
                   </Button>
-                ))}
-                <a href={SITE.xUrl} target="_blank" rel="noopener noreferrer" className="group flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium transition-colors hover:bg-muted/50">
-                  <FaXTwitter aria-hidden="true" className="size-4 text-muted-foreground transition-colors group-hover:text-foreground" />
-                  {SITE.xHandle}
-                </a>
-                <Button variant="ghost" className="group justify-start" asChild>
-                  <Link href="/dashboard"><LuLayoutDashboard aria-hidden="true" className="text-muted-foreground transition-colors group-hover:text-orange-300" />Dashboard</Link>
-                </Button>
-                <InstallApp full className="justify-start" />
-                <ContractAddress variant="menu" className="mt-2" />
-                <Button className="mt-2" asChild>
-                  <Link href={cta.href}><CtaIcon aria-hidden="true" />{cta.label}</Link>
-                </Button>
+                )}
               </nav>
             </SheetContent>
           </Sheet>

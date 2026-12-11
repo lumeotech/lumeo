@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { LuBookOpen, LuHouse } from "react-icons/lu";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import { SITE } from "@/lib/site";
 
@@ -22,7 +21,7 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
 export default function PrivacyPage() {
   return (
     <div className="relative">
-      <SiteHeader here="privacy" links={[{ href: "/", label: "Home", icon: LuHouse }]} cta={{ href: "/docs", label: "Docs", icon: LuBookOpen }} />
+      <SiteHeader here="privacy" />
       <main className="mx-auto max-w-3xl space-y-8 px-6 pt-16">
         <div className="space-y-3">
           <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">Last updated {UPDATED}</p>

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { LuBookOpen, LuHouse, LuPalette, LuScanLine } from "react-icons/lu";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import Playground from "@/components/proof/Playground";
 
@@ -12,7 +11,7 @@ export default function TryPage() {
   return (
     <div className="relative min-h-screen">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[480px] bg-hero-glow" />
-      <SiteHeader here="try" links={[{ href: "/", label: "Home", icon: LuHouse }, { href: "/check", label: "Check an image", icon: LuScanLine }, { href: "/docs", label: "Docs", icon: LuBookOpen }]} cta={{ href: "/studio", label: "Studio", icon: LuPalette }} />
+      <SiteHeader here="try" />
       <main className="mx-auto max-w-6xl space-y-8 px-4 pt-12 pb-20 sm:px-6">
         <div className="max-w-2xl space-y-3">
           <p className="font-mono text-xs tracking-wider text-emerald-300 uppercase">Open playground · no account, no wallet</p>
