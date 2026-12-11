@@ -744,6 +744,32 @@ lumeo.technology/studio
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
 
+## Community designs (update number to be set by the owner)
+
+Asked for by the owner ("update community, dimana design2 community bisa diambil"). Live since 2026-12-11 (Worker
+version f760266b, from origin/main 5cb4e80). One 16:9 video in the light ad look (src/Community.tsx, entry
+src/index-community.tsx), CA as a chip on the end card. Recorded on lumeo.technology with scripts/record-community.mjs
+as a made-up team (Orbit) with its own kit; the header's CA chip is hidden. Nothing was shared or reported on the live
+site; the take clip pressed "Use this design" once on Color field, so its count went up by one.
+- Gallery: filters by card type, format and tag, and every design drawn in the visitor's own kit ("Shown in").
+- Take: "Use this design" puts it in My templates, then it opens in Studio with the team's words.
+- Share: the page shows what other teams will get (words taken out, the logo as a slot) before anything is sent, and
+  sharing needs a wallet sign-in. No rewards of any kind for sharing.
+
+### Community designs
+Video `lumeo-community.mp4`.
+
+```
+Lumeo is a brand studio for teams that post every day. Now those teams can borrow each other's layouts.
+
+The new community gallery holds post layouts that teams shared, never their brand: the words are taken out and the logo becomes a slot. Press "Use this design" and it lands in your templates, drawn in your own logo, colors and type, and checked by the same six checks as every post you make.
+
+Filter by card type, format and tag, and see every design in your kit before you take it. To share one of yours, sign in with your wallet.
+
+lumeo.technology/community
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
 ## Paused: 2 (do not post)
 
 The owner paused update 2 (real backgrounds on GPU nodes) on 2026-12-08: no post for it. The draft video
