@@ -189,7 +189,7 @@ export function BrandLock() {
 const ROADMAP: { stage: string; tone: "live" | "now" | "later"; icon: IconType; items: { icon: IconType; title: string; body: string }[] }[] = [
   {
     stage: "Live", tone: "live", icon: LuCircleCheck, items: [
-      { icon: LuPalette, title: "Studio preview", body: "Brand kits, eight formats, the editor, batch, short video and export." },
+      { icon: LuPalette, title: "Studio preview", body: "Brand kits, thirteen formats, the editor, batch, short video and export." },
       { icon: LuSparkles, title: "AI art director", body: "Three on-brand directions from your own words, and an assistant in the editor." },
       { icon: LuWorkflow, title: "API v1", body: "A kit and a sentence, or a transaction hash, in. Checked layouts out." },
       { icon: LuLayoutTemplate, title: "Ready-made kits", body: "Five complete kits that pass the six checks in every format." },
@@ -341,7 +341,7 @@ export function AiFeatures() {
 
 const STUDIO: { icon: IconType; title: string; body: string }[] = [
   { icon: LuPalette, title: "Brand kits", body: "Keep several brands side by side. Export a kit as a file and open it on another device." },
-  { icon: LuLayoutGrid, title: "Eight formats", body: "X banner, post, square, story, link preview, LinkedIn banner, page header and logo mark." },
+  { icon: LuLayoutGrid, title: "Thirteen formats", body: "X banner, post, square, story and link preview, LinkedIn post and banner, Instagram portrait, Farcaster, Discord, Telegram, page header and logo mark." },
   { icon: LuWorkflow, title: "Batch", body: "Paste a week of announcements, one per line, and download every visual in one ZIP." },
   { icon: LuFrame, title: "A real editor", body: "Layers, alignment, shapes, guides and shortcuts. Auto-fix repairs anything that breaks a rule." },
   { icon: LuImage, title: "Images and short video", body: "PNG or JPG at 1× or 2×, or a 5 to 8 second MP4 with a clean intro. Made in your browser." },
