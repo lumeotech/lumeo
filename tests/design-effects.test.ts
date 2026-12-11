@@ -108,6 +108,6 @@ test("the ad templates pass the six checks in a dark and a light kit, in their f
 test("a link pill only appears when the sentence has a link", () => {
   const t = AD_TEMPLATES[0];
   const names = (s: string) => { const m = templateToFrame(emptyDoc(), SAMPLE_KIT, t, s, { x: 0, y: 0 })!; return Object.values(m.doc.nodes).map((n) => n.name); };
-  assert.ok(names("Orbit 2.0 is live orbit.xyz").includes("Link pill"));
-  assert.equal(names("Orbit 2.0 is live").includes("Link pill"), false);
+  assert.ok(names("Orbit 2.0 is live orbit.xyz").includes("Link"));
+  assert.equal(names("Orbit 2.0 is live").includes("Link"), false);
 });

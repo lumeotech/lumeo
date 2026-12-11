@@ -971,7 +971,7 @@ export default function Studio() {
                 </div>
               )}
               <Textarea id="sentence" value={text} maxLength={MAX_TEXT} onChange={(e) => setDoc({ text: e.target.value })} aria-label="Your announcement" placeholder="What are you announcing?" className="min-h-24 border-0 bg-white/[0.05] shadow-none ring-1 ring-white/10 focus-visible:ring-orange-400/50" />
-              {[{ list: mine, label: "My templates · your own layout for this sentence" }, { list: AD_TEMPLATES, label: "Ad templates · cards, a swept last word and a link pill, in your kit" }].map((g) => g.list.length > 0 && (
+              {[{ list: mine, label: "My templates · your own layout for this sentence" }, { list: AD_TEMPLATES, label: "Ad templates · set like print: rules, big type and an accent block, in your kit" }].map((g) => g.list.length > 0 && (
                 <div key={g.label} className="space-y-1.5">
                   <p className="text-[11px] text-muted-foreground">{g.label}</p>
                   <div className="flex flex-wrap gap-1.5">
