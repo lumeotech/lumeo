@@ -99,10 +99,10 @@ class Build {
     return row;
   }
 
-  /** The link as a solid button. Left out with its button when the sentence has no link. */
+  /** The link as a solid button in the text color (the kit's surest pair with the ground). Left out with its button when the sentence has no link. */
   button(parent: string | null, x: number, y: number, o: { size?: number; fill?: Paint; color?: Paint } = {}) {
     const size = o.size ?? 24;
-    const b = this.frame(parent, { x, y, w: 10, h: 10, name: "Link", fill: o.fill ?? "accent", radius: Math.round(size * 0.4), layout: { dir: "row", pad: Math.round(size * 0.7), align: "center" } });
+    const b = this.frame(parent, { x, y, w: 10, h: 10, name: "Link", fill: o.fill ?? "text", radius: Math.round(size * 0.4), layout: { dir: "row", pad: Math.round(size * 0.7), align: "center" } });
     this.text(b, { text: "your.link", size, font: "body", weight: 600, color: o.color ?? "ground", slot: "link" });
     return b;
   }
@@ -139,7 +139,7 @@ function productShot(): MyTemplate {
   b.photo(null, { x: 430, y: 470, w: 1360, h: 780 }, { fill: "accent", opacity: 0.14, radius: 22, rotate: -6, shadow: 0.8, stroke: { paint: "accent", width: 2, opacity: 0.35 } });
   b.line(null, { x: 0, y: 128, w: 1600, h: 2 }, 0.08);
   b.masthead(null, 150, 48);
-  b.button(null, 1200, 44, { size: 22, fill: "text", color: "ground" });
+  b.button(null, 1200, 44, { size: 22 });
   words(b, 150, 186, { w: 1100, size: 84, body: 30, gap: 0, roomH: 190 });
   return b.done("ad_product_shot", "Product shot", "post-16x9", "ground");
 }
