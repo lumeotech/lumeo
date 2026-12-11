@@ -40,7 +40,7 @@ export type MyTemplate = {
   v: 2; id: string; name: string; format: FormatId; fill: Paint | null; scene: BgStyle | null;
   /** The frame's layers in paint order, positions relative to their parent (top level: to the frame). */
   nodes: Record<string, Node>; children: string[]; room: Record<string, Room>;
-  created: number; source: "post" | "design" | "lumeo";
+  created: number; source: "post" | "design" | "lumeo" | "community";
 };
 
 export const MY_TEMPLATES_KEY = "lumeo.templates.v1";
@@ -555,7 +555,7 @@ export function cleanTemplate(v: unknown): MyTemplate | null {
   return {
     v: 2, id: typeof t.id === "string" && /^[\w-]{1,40}$/.test(t.id) ? t.id : newTemplateId(), name: typeof t.name === "string" && t.name.trim() ? t.name.trim().slice(0, 40) : "My template",
     format: f.id, fill: t.fill === null ? null : PAINTS.includes(t.fill as Paint) ? (t.fill as Paint) : "ground", scene: BG_STYLES.includes(t.scene as BgStyle) ? (t.scene as BgStyle) : null,
-    nodes, children, room: room_, created: num(t.created, 0, 1e14) ?? 0, source: t.source === "design" || t.source === "lumeo" ? t.source : "post",
+    nodes, children, room: room_, created: num(t.created, 0, 1e14) ?? 0, source: t.source === "design" || t.source === "lumeo" || t.source === "community" ? t.source : "post",
   };
 }
 

@@ -78,3 +78,8 @@ export function applyData(d: AccountData) {
   if (a) setAccountLocal({ ...a, hubs: d.hubs });
   changed();
 }
+
+/** The owner key of a Hub this browser owns (sent only to prove ownership when crediting a shared design). */
+export function hubKeyOf(slug: string): string | null {
+  try { return (JSON.parse(get(HUB_KEYS) ?? "{}") as Record<string, string>)[slug] ?? null; } catch { return null; }
+}

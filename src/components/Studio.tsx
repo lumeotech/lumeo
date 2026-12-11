@@ -994,6 +994,7 @@ export default function Studio() {
                     </button>
                   ))}
                 </div>
+                <p className="text-[11px] text-muted-foreground">More layouts from other teams, in your kit: <Link href="/community" className="text-orange-300 hover:underline">Community designs</Link>{mine.length > 0 && <> · <Link href={mineId && mine.some((t) => t.id === mineId && t.source !== "community") ? `/community/share?template=${mineId}` : "/community/share"} className="text-orange-300 hover:underline">share yours</Link></>}</p>
               </div>
               {parsed.value && format.text && (
                 <p className="text-[11px] leading-relaxed text-muted-foreground">
