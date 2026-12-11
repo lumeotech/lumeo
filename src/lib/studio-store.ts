@@ -1,7 +1,8 @@
 import { isHex } from "./color.ts";
 import { formatById, type FormatId } from "./formats.ts";
-import type { FontKey } from "./kit.ts";
+import type { FontKey, OwnRules } from "./kit.ts";
 import { BG_STYLES, type BgStyle } from "./layout.ts";
+import { cleanOwnRules } from "./own-rules.ts";
 
 /**
  * What the studio remembers in the browser: a list of brand kits (logo, colors, typefaces) and the working document
@@ -10,7 +11,8 @@ import { BG_STYLES, type BgStyle } from "./layout.ts";
  */
 
 export type StoredLogo = { src: string; aspect: number; name: string };
-export type StoredKit = { id: string; name: string; colors: string[]; useExtra: boolean; logo: StoredLogo; display: FontKey; body: FontKey };
+/** `rules`: the team's own rules (update 40), left out when there are none. */
+export type StoredKit = { id: string; name: string; colors: string[]; useExtra: boolean; logo: StoredLogo; display: FontKey; body: FontKey; rules?: OwnRules };
 export type Doc = { text: string; formatId: FormatId; style: BgStyle };
 export type Store = { kits: StoredKit[]; activeId: string; doc: Doc };
 
@@ -32,6 +34,7 @@ export function cleanKit(v: unknown, fallbackLogo: StoredLogo): StoredKit | null
   const k = v as Partial<StoredKit>;
   if (!k || typeof k !== "object") return null;
   if (!Array.isArray(k.colors) || k.colors.length < 3 || k.colors.length > 4 || !k.colors.every(isHex)) return null;
+  const rules = cleanOwnRules(k.rules);
   return {
     id: typeof k.id === "string" && /^[\w-]{1,40}$/.test(k.id) ? k.id : newId(),
     name: typeof k.name === "string" && k.name.trim() ? k.name.trim().slice(0, 40) : "Untitled kit",
@@ -40,6 +43,7 @@ export function cleanKit(v: unknown, fallbackLogo: StoredLogo): StoredKit | null
     logo: validLogo(k.logo) ? { src: k.logo.src, aspect: k.logo.aspect, name: k.logo.name.slice(0, 80) } : fallbackLogo,
     display: isFont(k.display) ? k.display : "display",
     body: isFont(k.body) ? k.body : "text",
+    ...(rules ? { rules } : {}),
   };
 }
 
@@ -70,7 +74,7 @@ export function readStore(raw: string | null, legacy: string | null, defaults: {
 }
 
 /** A kit as a file the person can keep or hand to a teammate. */
-export const kitFile = (k: StoredKit) => JSON.stringify({ lumeoKit: 1, name: k.name, colors: k.colors, useExtra: k.useExtra, logo: k.logo, display: k.display, body: k.body }, null, 2);
+export const kitFile = (k: StoredKit) => JSON.stringify({ lumeoKit: 1, name: k.name, colors: k.colors, useExtra: k.useExtra, logo: k.logo, display: k.display, body: k.body, ...(k.rules ? { rules: k.rules } : {}) }, null, 2);
 
 export function parseKitFile(text: string, fallbackLogo: StoredLogo): StoredKit | null {
   try {

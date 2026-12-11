@@ -564,7 +564,7 @@ export default function CanvasView(p: CanvasProps) {
                 const n = doc.nodes[id];
                 if (n?.type !== "frame") continue;
                 const rep = p.reports[id], max = Math.max(r.w, 60 / z);
-                let text = `${n.name}${n.format ? "" : `  ${Math.round(n.w)} × ${Math.round(n.h)}`}${rep ? `   ${rep.passed}/6` : ""}`;
+                let text = `${n.name}${n.format ? "" : `  ${Math.round(n.w)} × ${Math.round(n.h)}`}${rep ? `   ${rep.passed}/${rep.checks.length}` : ""}`;
                 if (c.measureText(text).width > max) {
                   text = text.slice(0, Math.max(1, Math.floor((text.length * max) / c.measureText(text).width) - 1)) + "…";
                 }

@@ -12,9 +12,10 @@ const ROLES: ColorRole[] = ["ground", "accent", "text", "extra"];
 
 export type KitChoice = { id: string; name: string; kit: Kit; own: boolean };
 
-export function kitFromStored(k: Pick<StoredKit, "name" | "colors" | "useExtra" | "logo" | "display" | "body">): Kit {
+export function kitFromStored(k: Pick<StoredKit, "name" | "colors" | "useExtra" | "logo" | "display" | "body"> & { rules?: StoredKit["rules"] }): Kit {
   return {
     ...SAMPLE_KIT,
+    rules: { ...SAMPLE_KIT.rules, ...(k.rules ? { own: k.rules } : {}) },
     name: k.name,
     logo: { src: k.logo.src, aspect: k.logo.aspect },
     colors: k.colors.slice(0, k.useExtra ? 4 : 3).map((value, i) => ({ role: ROLES[i], value: value.toUpperCase() })),

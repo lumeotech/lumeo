@@ -2,6 +2,7 @@ import { blend, contrast, hexToRgb, type RGB } from "../color.ts";
 import { formatById } from "../formats.ts";
 import type { Kit } from "../kit.ts";
 import { fxBounds, type Check, type Layer, type Layout, type Rect } from "../layout.ts";
+import { OWN_RULES, ownRulesCheck, ruleMisses } from "../own-rules.ts";
 import { flattenFrame, inflate, qrColors } from "./flatten.ts";
 import {
   absRect, ancestors, hasPaint, insideRect, overlaps, rootFrameOf, safeOf, type ChainSource, type Doc, type FrameNode, type Node, type Paint, type TextNode,
@@ -179,8 +180,42 @@ export function checkFrame(d: Doc, kit: Kit, frameId: string): FrameReport {
   else if (tiny.length) checks.push(fail("Text limits", `type below ${min} px is too small to read in the feed`, tiny.map((t) => t.id), "discard"));
   else checks.push(pass("Text limits", heads.length ? `headline ${Math.max(...heads.map((t) => t.text.trim().length))}/${limit} characters, type ${min} px or larger` : `type ${min} px or larger`, "discard"));
 
+  // 7. The team's own rules (update 40), when the kit has any. Auto-fix repairs the safe ones (the line, the logo size).
+  const own = ownRulesCheck(kit, l);
+  if (own) checks.push({ ...own, nodes: own.pass ? [] : texts.map((i) => owners[i]).filter((x): x is string => !!x) });
+
   const passed = checks.filter((c) => c.pass).length;
   return { frame: frameId, checks, pass: passed === checks.length, passed };
+}
+
+/**
+ * The safe repairs of the team's own rules: the kit's line goes at the end of the lowest body text (or the lowest
+ * text), and a logo under the minimum width grows to it. Banned words and the handle are left to the person.
+ */
+function ownRulesFix(d: Doc, kit: Kit, frameId: string): Doc {
+  let out = d;
+  const own = kit.rules.own!;
+  const frame = out.nodes[frameId] as FrameNode;
+  const inFrame = descendantsOf(out, frameId).map((id) => out.nodes[id]).filter((n) => !n.hidden);
+  for (const m of ruleMisses(own, flattenFrame(out, kit, frameId).layout)) {
+    if (m.rule === "disclaimer") {
+      const texts = inFrame.filter((n): n is TextNode => n.type === "text" && !n.source);
+      const low = (n: TextNode) => absRect(out, n.id).y + absRect(out, n.id).h;
+      const t = [...texts.filter((n) => n.role === "body"), ...texts].sort((a, b) => Number(b.role === "body") - Number(a.role === "body") || low(b) - low(a))[0];
+      if (t) {
+        // The longer line gets the room to the safe area's right edge, so it adds a line rather than a column.
+        const fr = absRect(out, frameId), sa = safeOf(frame), r = absRect(out, t.id);
+        const now = t.text.trim();
+        const w = Math.max(t.w, fr.x + sa.x + sa.w - r.x);
+        out = updateNode(out, kit, t.id, { text: `${now}${/[.!?]$/.test(now) ? "" : "."} ${own.disclaimer}`, w } as Partial<TextNode>);
+      }
+    }
+    if (m.rule === "logo") {
+      const w = (own.minLogo / 100) * frame.w * 1.001;
+      for (const n of inFrame) if (n.type === "logo" && n.w < w) out = updateNode(out, kit, n.id, { w, h: w / kit.logo.aspect });
+    }
+  }
+  return out;
 }
 
 /**
@@ -285,7 +320,7 @@ export function autoFixFrame(d: Doc, kit: Kit, frameId: string): Doc {
     // Geometry first (safe area, clear space, sizes); contrast is measured only once the layers are where they stay.
     const ORDER = ["Color accuracy", "Logo integrity", "Text limits", "Safe area", "Clear space", "Text contrast"];
     const failing = rep.checks.filter((x) => !x.pass).sort((a, b) => ORDER.indexOf(a.name) - ORDER.indexOf(b.name));
-    const moved = failing.some((c) => c.name === "Safe area" || c.name === "Clear space" || c.name === "Text limits");
+    const moved = failing.some((c) => c.name === "Safe area" || c.name === "Clear space" || c.name === "Text limits" || c.name === OWN_RULES);
     for (const c of failing) {
       if (c.name === "Text contrast" && moved) continue;
       if (c.name === "Color accuracy") {
@@ -297,6 +332,7 @@ export function autoFixFrame(d: Doc, kit: Kit, frameId: string): Doc {
           if (n.type === "text") out = updateNode(out, kit, id, { color: fix(n.color) } as Partial<TextNode>);
         }
       }
+      if (c.name === OWN_RULES && kit.rules.own) out = ownRulesFix(out, kit, frameId);
       if (c.name === "Logo integrity") for (const id of c.nodes) out = updateNode(out, kit, id, { h: out.nodes[id].w / kit.logo.aspect });
       if (c.name === "Safe area") for (const id of c.nodes) out = fitInto(out, kit, id, safe);
       if (c.name === "Clear space") out = separateTexts(clearSpaceFix(out, kit, frameId, c.nodes, safe), kit, frameId, safe);
