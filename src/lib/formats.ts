@@ -3,7 +3,8 @@
  * (DEX header, token logo) the brief gives only a ratio; the pixel sizes below are working values, not verified
  * against those sites yet (BRIEF.md: "perlu diverifikasi").
  */
-export type FormatId = "x-banner" | "post-16x9" | "square" | "story" | "link-preview" | "linkedin-banner" | "dex-header" | "token-logo";
+export type FormatId = "x-banner" | "post-16x9" | "square" | "story" | "link-preview" | "linkedin-banner" | "dex-header" | "token-logo"
+  | "linkedin-post" | "instagram-portrait" | "farcaster" | "discord-banner" | "telegram-post";
 
 export type Format = {
   id: FormatId;
@@ -56,6 +57,34 @@ export const FORMATS: Format[] = [
     id: "linkedin-banner", name: "LinkedIn banner", size: "1584 × 396", ratio: "4 / 1", frameW: "100%",
     sample: "One brand. Every visual.", use: "Company page header. The lower left stays clear of the page logo.",
     width: 1584, height: 396, safe: { top: 0.12, right: 0.06, bottom: 0.14, left: 0.3 }, maxChars: 40, text: true,
+  },
+  // Other channels (update 48): the same post re-laid for each feed's own size and overlays, never a crop.
+  {
+    id: "linkedin-post", name: "LinkedIn post", size: "1200 × 627", ratio: "1200 / 627", frameW: "78%",
+    sample: "The docs are live: how Lumeo keeps one brand", use: "A single-image post in the LinkedIn feed.",
+    width: 1200, height: 627, safe: { top: 0.09, right: 0.07, bottom: 0.09, left: 0.07 }, maxChars: 56, text: true,
+  },
+  {
+    id: "instagram-portrait", name: "Instagram portrait", size: "1080 × 1350", ratio: "4 / 5", frameW: "40%",
+    sample: "One brand. Every visual.", use: "The tallest Instagram feed post. Text stays inside the 3:4 the profile grid shows.",
+    // The profile grid shows the middle 3:4 (1012 of 1080 wide), so the sides keep a little extra room.
+    width: 1080, height: 1350, safe: { top: 0.08, right: 0.09, bottom: 0.08, left: 0.09 }, maxChars: 48, text: true,
+  },
+  {
+    id: "farcaster", name: "Farcaster embed", size: "1200 × 800", ratio: "3 / 2", frameW: "66%",
+    sample: "The docs are live: how Lumeo keeps one brand", use: "The 3:2 image of a Farcaster mini app or frame embed. The client draws its button below it.",
+    width: 1200, height: 800, safe: { top: 0.08, right: 0.07, bottom: 0.08, left: 0.07 }, maxChars: 56, text: true,
+  },
+  {
+    id: "discord-banner", name: "Discord banner", size: "960 × 540", ratio: "16 / 9", frameW: "66%",
+    sample: "One brand. Every visual.", use: "Server banner above the channel list. The top stays clear of the server name.",
+    // Discord draws the server name over the top of the banner on a dark fade.
+    width: 960, height: 540, safe: { top: 0.2, right: 0.07, bottom: 0.09, left: 0.07 }, maxChars: 40, text: true,
+  },
+  {
+    id: "telegram-post", name: "Telegram post", size: "1280 × 720", ratio: "16 / 9", frameW: "70%",
+    sample: "The docs are live: how Lumeo keeps one brand", use: "A photo post in a Telegram channel, at the 1280 px Telegram keeps without recompressing.",
+    width: 1280, height: 720, safe: { top: 0.08, right: 0.06, bottom: 0.08, left: 0.06 }, maxChars: 64, text: true,
   },
   {
     id: "dex-header", name: "Page header", size: "3:1", ratio: "3 / 1", frameW: "100%",

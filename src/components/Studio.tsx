@@ -51,6 +51,7 @@ import LinkKitReview from "./LinkKitReview";
 import RenderBadge from "./RenderBadge";
 import AgentPanel from "./AgentPanel";
 import { MOTION_LABEL, MOTION_PRESETS, VIDEO_SECONDS, type MotionPreset, type VideoSeconds } from "@/lib/motion";
+import OwnRulesForm from "./OwnRulesForm";
 import Workspace from "./Workspace";
 import CardStudio from "./cards/CardStudio";
 import { READY_CARDS } from "./cards/CardForm";
@@ -330,6 +331,7 @@ export default function Studio() {
 
   const kit: Kit = useMemo(() => ({
     ...SAMPLE_KIT,
+    rules: { ...SAMPLE_KIT.rules, own: k.rules },
     name: k.name,
     logo: { src: k.logo.src, aspect: k.logo.aspect },
     colors: k.colors.slice(0, k.useExtra ? 4 : 3).map((value, i) => ({ role: ROLES[i], value })),
@@ -861,6 +863,8 @@ export default function Studio() {
               </div>
             ))}
           </div>
+
+          <OwnRulesForm key={k.id} rules={k.rules} onChange={(rules) => setKit({ rules })} />
 
           <Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" onClick={resetKit}><LuRotateCcw className="size-3.5" />Reset this kit to the sample</Button>
         </aside>

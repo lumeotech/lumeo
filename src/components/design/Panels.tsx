@@ -254,7 +254,7 @@ export function LayersPanel({ doc, kit, selection, reports, renaming, onRenaming
               ) : (
                 <span className={cn("min-w-0 flex-1 truncate", match && "text-orange-200")}>{n.name}</span>
               )}
-              {rep && <span className={cn("font-mono text-[11px]", rep.pass ? "text-emerald-400" : "text-rose-400")}>{rep.passed}/6</span>}
+              {rep && <span className={cn("font-mono text-[11px]", rep.pass ? "text-emerald-400" : "text-rose-400")}>{rep.passed}/{rep.checks.length}</span>}
               <button type="button" aria-label={n.locked ? `Unlock ${n.name}` : `Lock ${n.name}`} onClick={(e) => { e.stopPropagation(); onChange(updateNode(doc, kit, id, { locked: !n.locked })); }}
                 className={cn("grid size-5 place-items-center rounded text-muted-foreground hover:text-foreground focus-visible:opacity-100", !n.locked && "opacity-0 group-hover:opacity-100")}>
                 {n.locked ? <LuLock className="size-3" /> : <LuLockOpen className="size-3" />}
@@ -332,7 +332,7 @@ export function ChecksCard({ report, frameName, reports, names, onFix, onShow }:
             {failing.slice(0, 6).map((r) => (
               <li key={r.frame}>
                 <button type="button" onClick={() => onShow([r.frame])} className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs hover:bg-white/[0.05]">
-                  <LuCircleX aria-hidden="true" className="size-3.5 shrink-0 text-rose-400" /><span className="min-w-0 flex-1 truncate">{names[r.frame] ?? "Frame"}</span><span className="font-mono text-[11px] text-rose-300">{r.passed}/6</span>
+                  <LuCircleX aria-hidden="true" className="size-3.5 shrink-0 text-rose-400" /><span className="min-w-0 flex-1 truncate">{names[r.frame] ?? "Frame"}</span><span className="font-mono text-[11px] text-rose-300">{r.passed}/{r.checks.length}</span>
                 </button>
               </li>
             ))}
@@ -352,7 +352,7 @@ export function ChecksCard({ report, frameName, reports, names, onFix, onShow }:
             <circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" strokeOpacity="0.2" strokeWidth="2.5" />
             <circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - report.passed / 6)} transform="rotate(-90 9 9)" className="transition-[stroke-dashoffset] duration-300 ease-out motion-reduce:transition-none" />
           </svg>
-          {report.passed}/6
+          {report.passed}/{report.checks.length}
         </span>
       </div>
       <ul className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1">

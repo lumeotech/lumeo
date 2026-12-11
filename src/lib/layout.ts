@@ -2,6 +2,7 @@ import { contrast, hexToRgb, luminance, worstContrastOnScrim } from "./color.ts"
 import type { Format } from "./formats.ts";
 import { colorOf, textPair, type FontKey, type Kit } from "./kit.ts";
 import type { Parsed } from "./parse.ts";
+import { withOwnRules } from "./own-rules.ts";
 import { QUIET, qrFor } from "./qr.ts";
 import { breakUnits, graphemes, isRtl, keepRules, scriptCharWidth, trackingFor, unspaced } from "./scripts.ts";
 
@@ -313,6 +314,9 @@ function logoRect(kit: Kit, f: Format, safe: Rect, align: "start" | "middle", sc
   const wide = f.width / f.height > 1.5;
   let h = f.height * (wide ? 0.13 : 0.08) * scale;
   let w = h * kit.logo.aspect;
+  // The kit's own minimum width (update 40) wins over the default size, up to the usual cap below.
+  const min = ((kit.rules.own?.minLogo ?? 0) / 100) * f.width;
+  if (w < min) [w, h] = [min, min / kit.logo.aspect];
   if (w > safe.w * 0.4) [w, h] = [safe.w * 0.4, (safe.w * 0.4) / kit.logo.aspect];
   return { x: align === "middle" ? safe.x + (safe.w - w) / 2 : safe.x, y: safe.y, w, h };
 }
@@ -665,14 +669,14 @@ function planMark(kit: Kit, f: Format, groundColor: string, seed: number): Layou
 export function planLayouts(kit: Kit, f: Format, p: Parsed | null, seed: number, opts: { proof?: string | null; qr?: string | null } = {}): Layout[] {
   if (!f.text || !p) {
     const grounds = [...new Set([colorOf(kit, "ground"), colorOf(kit, "text"), colorOf(kit, "accent")].filter(Boolean) as string[])];
-    return grounds.slice(0, 3).map((g) => planMark(kit, f, g, seed));
+    return grounds.slice(0, 3).map((g) => withOwnRules(kit, planMark(kit, f, g, seed)));
   }
   const qr = qrPlanFor(kit, f, opts.qr);
   return TEXT_VARIANTS.map((v) => {
     const withQr = qr ? planVariant(v, kit, f, p, seed, opts.proof ?? null, qr) : null;
     if (withQr?.pass) return withQr;
     return planVariant(v, kit, f, p, seed, opts.proof ?? null) ?? withQr;
-  }).filter((l): l is Layout => l !== null);
+  }).filter((l): l is Layout => l !== null).map((l) => withOwnRules(kit, l));
 }
 
 /** A path moved by (dx, dy): absolute commands are shifted, relative ones (lowercase) stay as they are. */

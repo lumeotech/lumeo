@@ -17,7 +17,7 @@ import { cleanKit, MAX_KITS, newId, readStore, type StoredKit, type StoredLogo }
 export const STORE_BUDGET = 4_500_000;
 export const LIBRARY_VERSION = 1;
 
-const kitFields = (k: StoredKit) => ({ name: k.name, colors: k.colors, useExtra: k.useExtra, logo: k.logo, display: k.display, body: k.body });
+const kitFields = (k: StoredKit) => ({ name: k.name, colors: k.colors, useExtra: k.useExtra, logo: k.logo, display: k.display, body: k.body, ...(k.rules ? { rules: k.rules } : {}) });
 
 /** Every kit in one file the person can keep or hand to a teammate (logos included). */
 export const libraryFile = (kits: StoredKit[]) => JSON.stringify({ lumeoKitLibrary: LIBRARY_VERSION, kits: kits.map(kitFields) }, null, 2);
@@ -39,8 +39,8 @@ export function parseKitImport(text: string, fallbackLogo: StoredLogo): StoredKi
   return null;
 }
 
-const sig = (k: StoredKit) => JSON.stringify([k.name.trim().toLowerCase(), k.colors.slice(0, k.useExtra ? 4 : 3).map((c) => c.toUpperCase()), k.useExtra, k.logo.src, k.display, k.body]);
-/** Two kits are the same kit when name, colors, logo and typefaces match (ids differ between devices). */
+const sig = (k: StoredKit) => JSON.stringify([k.name.trim().toLowerCase(), k.colors.slice(0, k.useExtra ? 4 : 3).map((c) => c.toUpperCase()), k.useExtra, k.logo.src, k.display, k.body, k.rules ?? null]);
+/** Two kits are the same kit when name, colors, logo, typefaces and own rules match (ids differ between devices). */
 export const sameKit = (a: StoredKit, b: StoredKit) => sig(a) === sig(b);
 
 /** The approximate size of a store in browser storage, in characters. */
@@ -114,7 +114,9 @@ export type KitHealth = { passed: number; total: number; failures: { format: str
  * Plans a typical post with the kit in every X format and keeps, per format, the best layout: the kit is healthy when
  * each format has a layout that passes all six checks. A failing format names its first failing check.
  */
-export function kitHealth(kit: Kit, line = SAMPLE_LINE): KitHealth {
+export function kitHealth(withRules: Kit, line = SAMPLE_LINE): KitHealth {
+  // The sample line is ours, not the team's: its own rules (a disclaimer, a handle) are judged on their real posts.
+  const kit = { ...withRules, rules: { ...withRules.rules, own: undefined } };
   const p = parseAnnouncement(line);
   const failures: KitHealth["failures"] = [];
   let passed = 0;

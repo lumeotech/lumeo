@@ -2,6 +2,7 @@ import { contrast } from "./color.ts";
 import type { Format } from "./formats.ts";
 import type { Kit } from "./kit.ts";
 import { clearSpaceCheck, measure, qrLayerOf, safeAreaCheck, wrap, type Check, type Layer, type Layout, type Rect, type TextBlock } from "./layout.ts";
+import { ownRulesCheck, ruleMisses } from "./own-rules.ts";
 import type { Parsed } from "./parse.ts";
 import { joinLines } from "./scripts.ts";
 
@@ -239,6 +240,8 @@ export function recheck(kit: Kit, f: Format, p: Parsed | null, planned: Layout, 
     const n = head?.type === "text" ? textOf(head.block).length : p.headline.length;
     checks.push({ name: "Text limits", pass: n <= f.maxChars, onFail: "discard", detail: `headline ${n}/${f.maxChars} characters` });
   }
+  const own = ownRulesCheck(kit, edited);
+  if (own) checks.push(own);
   return { ...edited, id: `${planned.id}-edit`, checks, pass: checks.every((c) => c.pass) };
 }
 
@@ -314,6 +317,25 @@ export function autoFix(kit: Kit, f: Format, p: Parsed | null, planned: Layout, 
           if (lg.rect.w !== was.rect.w) cur = scaleLayer(cur, lg.index, was.rect.w / lg.rect.w);
           const now = editables(cur).find((e) => e.index === lg.index)!.rect;
           cur = moveLayer(cur, lg.index, was.rect.x - now.x, was.rect.y - now.y);
+        }
+      }
+    }
+    if (fails.has("Own rules") && kit.rules.own) {
+      // Only the safe repairs: the kit's line goes at the end of the supporting line (or the headline when there is
+      // none), and a logo under the minimum grows to it. Banned words and the handle are the writer's call.
+      for (const m of ruleMisses(kit.rules.own, cur)) {
+        if (m.rule === "disclaimer") {
+          const t = editables(cur).find((e) => e.kind === "support" && !e.hidden) ?? editables(cur).find((e) => e.kind === "headline" && !e.hidden);
+          const x = t ? cur.layers[t.index] : null;
+          if (t && x?.type === "text") {
+            const now = textOf(x.block).trim();
+            const next = `${now}${/[.!?]$/.test(now) ? "" : "."} ${kit.rules.own.disclaimer}`;
+            if (t.kind === "support" || next.length <= f.maxChars) cur = retext(cur, t.index, next);
+          }
+        }
+        if (m.rule === "logo") {
+          const lg = editables(cur).find((e) => e.kind === "logo");
+          if (lg) cur = scaleLayer(cur, lg.index, ((kit.rules.own.minLogo / 100) * cur.width) / lg.rect.w * 1.001);
         }
       }
     }

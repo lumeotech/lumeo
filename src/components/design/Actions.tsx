@@ -154,12 +154,12 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix }: { doc
       <Section title="Export frame">
         {!frame ? <p className="text-xs text-muted-foreground">Select a frame to export it.</p> : !report?.pass ? (
           <div className="space-y-2">
-            <p className="text-xs text-rose-200/90">This frame breaks {6 - (report?.passed ?? 0)} of the kit&apos;s rules, so it cannot be downloaded yet.</p>
+            <p className="text-xs text-rose-200/90">This frame breaks {(report?.checks.length ?? 6) - (report?.passed ?? 0)} of the kit&apos;s rules, so it cannot be downloaded yet.</p>
             <Btn primary onClick={onFix}>Auto-fix</Btn>
           </div>
         ) : (
           <div className="space-y-2">
-            <p className="flex items-center gap-1.5 text-[11px] text-emerald-300"><LuShieldCheck className="size-3.5" />6/6 checks · {Math.round(frame.w)} × {Math.round(frame.h)}</p>
+            <p className="flex items-center gap-1.5 text-[11px] text-emerald-300"><LuShieldCheck className="size-3.5" />{report?.checks.length ?? 6}/{report?.checks.length ?? 6} checks · {Math.round(frame.w)} × {Math.round(frame.h)}</p>
             <div className="grid grid-cols-3 gap-1.5">
               <Btn primary busy={busy === "png"} onClick={() => run("png")}><LuDownload className="size-3.5" />PNG</Btn>
               <Btn busy={busy === "png2"} onClick={() => run("png2")}>PNG @2x</Btn>
