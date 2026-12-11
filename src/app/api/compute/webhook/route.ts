@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { gpunodeConfig } from "@/lib/gpunode";
-import { verifyGpuNodeSignature } from "@/lib/gpunode-signature";
+import { signatureHeader, verifyGpuNodeSignature } from "@/lib/gpunode-signature";
 import { applyEvent } from "@/server/compute/jobs";
 import { jobDeps } from "@/server/compute/store";
 
@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
   if (!secret) return NextResponse.json({ error: "GPUNODE_WEBHOOK_SECRET is not set" }, { status: 503 });
   const raw = await req.text();
   if (raw.length > 1_000_000) return NextResponse.json({ error: "body too large" }, { status: 413 });
-  const sig = verifyGpuNodeSignature(secret, req.headers.get("gpunode-signature"), raw);
+  const sig = verifyGpuNodeSignature(secret, signatureHeader(req.headers), raw);
   if (!sig.ok) return NextResponse.json({ error: sig.reason }, { status: 401 });
 
   let event: { id?: string; event?: string; job?: { id?: unknown; status?: unknown; output_url?: unknown; note?: unknown } | null };

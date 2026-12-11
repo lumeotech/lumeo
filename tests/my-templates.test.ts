@@ -97,7 +97,7 @@ test("centered text is read as centered; a busy area becomes a photo slot", () =
 });
 
 test("a number on its own is the figure slot; the sentence's figure goes there and leaves the headline", () => {
-  assert.deepEqual(slotWords("1,000 members: thank you for building with us", { figure: true }), { headline: "members", headlineEnd: null, body: "thank you for building with us", figure: "1,000", link: null });
+  assert.deepEqual(slotWords("1,000 members: thank you for building with us", { figure: true }), { headline: "Members", headlineEnd: null, body: "Thank you for building with us", figure: "1,000", link: null });
   assert.deepEqual(slotWords("1,000 members"), { headline: "1,000 members", headlineEnd: null, body: null, figure: null, link: null });
   const W = 1080;
   const px = image(W, W, GROUND, [...strokes(140, 200, 400, 220, ACCENT), ...strokes(140, 480, 600, 60, TEXT)]);
@@ -189,11 +189,11 @@ test("a headline whose last line is in another color gets an end slot; the sente
   assert.deepEqual(texts(t).map(roleOf), ["headline", "headlineEnd", "body"]);
   assert.equal(texts(t)[1].color, "accent");
   assert.deepEqual(slotWords("Orbit 2.0 is live: faster sync for every team orbit.xyz/v2", { end: true, link: true }),
-    { headline: "Orbit 2.0 is", headlineEnd: "live", body: "faster sync for every team", figure: null, link: "orbit.xyz/v2" });
+    { headline: "Orbit 2.0 is", headlineEnd: "live", body: "Faster sync for every team", figure: null, link: "orbit.xyz/v2" });
   assert.equal(slotWords("v2 is out now for you", { end: true }).headlineEnd, "for you", "a short last word takes the word before it");
   const made = templateToFrame(emptyDoc(), SAMPLE_KIT, t, "Orbit 2.0 is live: faster sync for every team", { x: 0, y: 0 })!;
   const words = Object.values(made.doc.nodes).filter((n): n is TextNode => n.type === "text").map((n) => [n.name, n.text]);
-  assert.deepEqual(words, [["Headline slot", "Orbit 2.0 is"], ["Headline end slot", "live"], ["Supporting line slot", "faster sync for every team"]]);
+  assert.deepEqual(words, [["Headline slot", "Orbit 2.0 is"], ["Headline end slot", "live"], ["Supporting line slot", "Faster sync for every team"]]);
 });
 
 test("the post's own picture goes into the photo slot, in the slot's place and with its effects", () => {

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { LuLayoutTemplate, LuSave } from "react-icons/lu";
 import { nextSpot } from "@/lib/design/adapt";
@@ -20,6 +21,7 @@ export default function MyTemplatesPanel({ doc, kit, frameId, idea, onAdd }: { d
   const [list, setList] = useState<MyTemplate[]>([]);
   const [name, setName] = useState("");
   const [note, setNote] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
   const frame = frameId ? (doc.nodes[frameId] as FrameNode | undefined) : undefined;
   useEffect(() => {
     const read = () => setList(loadTemplates());
@@ -36,7 +38,9 @@ export default function MyTemplatesPanel({ doc, kit, frameId, idea, onAdd }: { d
     if (!t) { setNote("Only a frame in an X format can be a template."); return; }
     // Saving again under the same name replaces that template.
     const same = list.find((x) => x.name.toLowerCase() === t.name.toLowerCase());
-    if (!addTemplate(same ? { ...t, id: same.id } : t)) { setNote("This browser's storage is full: the template was not saved."); return; }
+    const kept = same ? { ...t, id: same.id } : t;
+    if (!addTemplate(kept)) { setNote("This browser's storage is full: the template was not saved."); return; }
+    setSaved(kept.id);
     setNote(`Saved as “${t.name}”. It is in Studio and here under My templates.`);
   }
   function use(t: MyTemplate) {
@@ -67,6 +71,7 @@ export default function MyTemplatesPanel({ doc, kit, frameId, idea, onAdd }: { d
         </div>
       ) : <p className="text-[11px] text-muted-foreground">Select a frame in an X format to save it as a template.</p>}
       {note && <p role="status" className="text-[11px] text-orange-200">{note}</p>}
+      <p className="text-[11px] text-muted-foreground"><Link href="/community" className="text-orange-300 hover:underline">Community designs</Link>: take a layout another team shared, or <Link href={saved ? `/community/share?template=${saved}` : "/community/share"} className="text-orange-300 hover:underline">share one of yours</Link> (the layout only, never your brand or words).</p>
       <p className="text-[11px] leading-relaxed text-muted-foreground">
         A template keeps where the headline, supporting line, figure, logo and photo go, in your kit. Name the texts “Headline slot”, “Supporting line slot” or “Figure slot” in Layers to choose which words go where. Pictures are not kept: they become a photo slot.
       </p>
@@ -93,7 +98,7 @@ function AdTemplates({ kit, onUse }: { kit: Kit; onUse: (t: MyTemplate) => void 
         ))}
       </div>
       <p className="text-[11px] leading-relaxed text-muted-foreground">
-        Cards, a lifted window, the last word in your kit's colors and a link pill. The sentence below fills the slots; every part stays editable, and the six checks still apply.
+        Set like print: a masthead, rules, big type and an accent block that takes your own picture. The sentence below fills the slots; every part stays editable, and the six checks still apply.
       </p>
     </Section>
   );

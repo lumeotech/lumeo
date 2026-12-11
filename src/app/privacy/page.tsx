@@ -42,6 +42,10 @@ export default function PrivacyPage() {
           </ul>
         </Block>
 
+        <Block title="Community designs">
+          <p>When you share a template to the <strong>community gallery</strong>, Lumeo stores its layout: where each layer sits, its effects and which kit role colors it. Your logo, color values, typefaces, words and pictures are taken out in your browser and again on the server, and the page shows you exactly what will be shared first. Stored with it: the title, tags and credit you chose, and your account, so the daily sharing limit holds. Your wallet address is never shown. Taking a design needs no account; it is counted once a day per visitor, and no address is kept with the count.</p>
+        </Block>
+
         <Block title="Background rendering">
           <p>When GPU rendering is turned on, a background job is sent for each new variation. The job carries only what a renderer needs: the size, a seed and a prompt built from your palette. It never carries your logo, your sentence or your kit file.</p>
         </Block>

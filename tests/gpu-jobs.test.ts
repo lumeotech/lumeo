@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { WORKERS_AI_MODEL, backgroundJob, fluxImage, fluxInput } from "../src/lib/background.ts";
 import { formatById } from "../src/lib/formats.ts";
 import { sha256Hex } from "../src/lib/receipt.ts";
+import { signGpuNodePayload, signatureHeader, verifyGpuNodeSignature } from "../src/lib/gpunode-signature.ts";
 import { applyEvent, cacheKey, dailyLimits, fileBackground, median, memoryJobStore, readJob, teamOf, type JobDeps, type Network } from "../src/server/compute/jobs.ts";
 
 const params = (seed = 7) => backgroundJob(["#0D1B2A", "#3DDC97"], formatById("post-16x9")!, "sdxl", seed);
@@ -149,4 +150,15 @@ test("Workers AI fallback input is the job's prompt only, and only a base64 JPEG
   assert.equal(fluxImage({ image: "iVBORw0KGgo" + "A".repeat(2000) }), null);
   assert.equal(fluxImage({ image: "/9j/<svg onload=alert(1)>" + "A".repeat(2000) }), null);
   assert.equal(fluxImage(null), null);
+});
+
+test("the webhook reads the network's own <name>-signature header and still checks the HMAC", () => {
+  const secret = "whsec_test", body = '{"event":"job.verified"}', t = 1_800_000_000;
+  const value = `t=${t},v1=${signGpuNodePayload(secret, t, body)}`;
+  const h = new Headers({ "content-type": "application/json", "Network-Signature": value });
+  assert.equal(signatureHeader(h), value);
+  assert.equal(verifyGpuNodeSignature(secret, signatureHeader(h), body, t).ok, true);
+  assert.equal(signatureHeader(new Headers({ "x-signature": "not the format" })), null);
+  assert.equal(signatureHeader(new Headers({ "content-type": "text/plain" })), null);
+  assert.equal(verifyGpuNodeSignature(secret, signatureHeader(new Headers({ "x-signature": `t=${t},v1=${"0".repeat(64)}` })), body, t).ok, false);
 });

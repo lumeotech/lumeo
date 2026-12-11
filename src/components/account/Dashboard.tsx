@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { LuCircleCheck, LuCircleX, LuCloud, LuExternalLink, LuLayoutTemplate, LuLoaderCircle, LuLogOut, LuPenTool, LuShieldCheck, LuSparkles, LuTrash2, LuWallet } from "react-icons/lu";
+import { LuCircleCheck, LuCircleX, LuCloud, LuExternalLink, LuLayoutTemplate, LuLoaderCircle, LuLogOut, LuPenTool, LuShare2, LuShieldCheck, LuSparkles, LuTrash2, LuWallet } from "react-icons/lu";
 import { shortAddress, type Recent } from "@/lib/account";
 import { kitFromStored } from "@/lib/design/kits";
 import { formatById } from "@/lib/formats";
@@ -39,7 +39,7 @@ function SectionHead({ title, count, children }: { title: string; count?: number
   );
 }
 
-function SignIn({ onSignedIn }: { onSignedIn: (wallet: string) => void }) {
+export function SignIn({ onSignedIn }: { onSignedIn: (wallet: string) => void }) {
   const [wallets, setWallets] = useState<WalletOption[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -183,7 +183,7 @@ export default function Dashboard() {
       </section>
 
       <section className="space-y-4" aria-label="My templates">
-        <SectionHead title="My templates" count={local.templates.length}><Link href="/audit" className="text-sm text-orange-300 hover:underline">Make one from your own post</Link></SectionHead>
+        <SectionHead title="My templates" count={local.templates.length}><span className="flex gap-4"><Link href="/community" className="text-sm text-orange-300 hover:underline">Take one from the community</Link><Link href="/audit" className="text-sm text-orange-300 hover:underline">Make one from your own post</Link></span></SectionHead>
         {local.templates.length ? (
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {local.templates.map((t) => {
@@ -196,13 +196,14 @@ export default function Dashboard() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate font-medium">{t.name}</p>
-                      <p className="text-xs text-muted-foreground">{formatById(t.format)?.name} · {t.source === "post" ? "read from your post" : t.source === "lumeo" ? "a Lumeo ad template" : "saved from Design"}</p>
+                      <p className="text-xs text-muted-foreground">{formatById(t.format)?.name} · {t.source === "post" ? "read from your post" : t.source === "lumeo" ? "a Lumeo ad template" : t.source === "community" ? "from the community" : "saved from Design"}</p>
                     </div>
                     <button type="button" onClick={() => removeTemplate(t.id)} aria-label={`Delete the ${t.name} template`} className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-white/[0.06] hover:text-rose-300"><LuTrash2 aria-hidden="true" className="size-4" /></button>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <Link href={`/studio?template=${t.id}`} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-orange-400/15 px-2.5 text-xs font-medium text-orange-200 ring-1 ring-orange-400/30 hover:bg-orange-400/25"><LuSparkles aria-hidden="true" className="size-3.5" />Use in Studio</Link>
                     <Link href={`/design#template=${t.id}`} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white/[0.06] px-2.5 text-xs ring-1 ring-white/10 hover:bg-white/[0.1]"><LuPenTool aria-hidden="true" className="size-3.5" />Open in Design</Link>
+                    {t.source !== "lumeo" && t.source !== "community" && <Link href={`/community/share?template=${t.id}`} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white/[0.06] px-2.5 text-xs ring-1 ring-white/10 hover:bg-white/[0.1]"><LuShare2 aria-hidden="true" className="size-3.5" />Share to community</Link>}
                   </div>
                 </li>
               );
