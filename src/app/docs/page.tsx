@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 const GROUPS: DocNavGroup[] = [
   { title: "Introduction", items: [{ id: "overview", label: "Overview" }, { id: "architecture", label: "Architecture" }] },
   { title: "Product", items: [{ id: "brand-kit", label: "Brand kit" }, { id: "pipeline", label: "Generation pipeline" }, { id: "brand-lock", label: "Brand lock checks" }, { id: "formats", label: "Formats" }, { id: "studio", label: "Studio" }] },
-  { title: "Platform", items: [{ id: "api", label: "API" }, { id: "data", label: "Data and privacy" }] },
+  { title: "Platform", items: [{ id: "api", label: "API" }, { id: "mcp", label: "AI assistants (MCP)" }, { id: "data", label: "Data and privacy" }] },
   { title: "Project", items: [{ id: "status", label: "Status" }] },
 ];
 
@@ -90,6 +90,11 @@ const POWERSHELL_EXAMPLE = `Invoke-WebRequest https://lumeo.technology/api/v1/la
   -Headers @{ accept = "image/svg+xml" } \`
   -Body '${TRY_BODY}' \`
   -OutFile post.svg`;
+
+/** The AI assistants section: the connector URL and one config for MCP clients that take a JSON file. */
+const MCP_URL = "https://lumeo.technology/api/mcp";
+const MCP_CONFIG = json({ mcpServers: { lumeo: { type: "http", url: MCP_URL } } });
+const MCP_CLAUDE_CODE = `claude mcp add --transport http lumeo ${MCP_URL}`;
 
 const KIT_EXAMPLE = {
   version: 3,
@@ -194,6 +199,11 @@ export default function Docs() {
                 ["Story", "9:16 (1080 × 1920)", "Full-screen vertical stories; top and bottom kept clear"],
                 ["Link preview", "1200 × 630", "The image shown when a link is shared"],
                 ["LinkedIn banner", "1584 × 396", "Company page header; lower left kept clear"],
+                ["LinkedIn post", "1200 × 627", "A single-image post in the LinkedIn feed"],
+                ["Instagram portrait", "4:5 (1080 × 1350)", "The tallest feed post; text kept inside the 3:4 grid view"],
+                ["Farcaster embed", "3:2 (1200 × 800)", "Mini app and frame embeds"],
+                ["Discord banner", "960 × 540", "Server banner; top kept clear of the server name"],
+                ["Telegram post", "1280 × 720", "A photo post in a channel, at the size Telegram keeps"],
                 ["Page header", "3:1", "Profiles, listing pages and newsletters"],
                 ["Logo mark", "1:1", "Avatars and app icons"],
               ]} />
@@ -228,7 +238,7 @@ export default function Docs() {
                 ["Kit library", "One kit per client, switched in one click in the Studio and in Design: every kit is a card with its logo, colors and a badge for how many of the five X formats a typical post passes all six checks in, with the reason when one fails. Export the whole library as one file and import it on another device or hand it to a teammate (kit, library and .lumeo design files all import; identical kits are skipped). No account and no server: the library stays in the browser."],
                 ["Contrast check", "The kit shows the contrast between its text and background colors and warns below the minimum."],
                 ["Background styles", "Glow, Mesh, Horizon, Orbit and Calm. All use only kit colors."],
-                ["All formats", "One sentence planned in every format at once, downloaded as a single ZIP."],
+                ["All formats", "One sentence planned in every format at once (X, LinkedIn, Instagram, Farcaster, Discord and Telegram), each laid out again for its own size and safe area, and downloaded as a single ZIP of every format that passes the six checks."],
                 ["Batch", "One visual per line, up to 12 lines, in the chosen format, downloaded as a single ZIP."],
                 ["Editor", "Layers, move, resize, align, retype, text alignment, shapes in kit colors, guides, zoom, undo, keyboard shortcuts and a command palette."],
                 ["Auto-fix", "Repairs a failing layout without AI: pulls layers into the safe area, clears the logo's space, restores readable colors."],
@@ -273,6 +283,24 @@ export default function Docs() {
               <p><strong>Errors.</strong> A bad request answers <code>400</code> with <code>{"{ \"error\": \"…\" }"}</code> naming the field to fix. With <code>accept: image/svg+xml</code>, a request where no layout passes every check answers <code>422</code>; ask for JSON to see which check failed.</p>
             </Section>
 
+            <Section id="mcp" title="AI assistants (MCP)" state="Preview">
+              <p>Lumeo is also a remote MCP server, so you can ask Claude, ChatGPT or any other MCP client for a post in your kit while you write. The assistant sends one sentence, a kit and a size; Lumeo answers with a link to the image and the six brand checks it passed. It runs on the same engine as API v1 and stores nothing.</p>
+              <CodeBlock label="Connector URL" code={MCP_URL} />
+              <p><strong>In Claude</strong> (claude.ai or the desktop app): open Settings, then Connectors, choose Add custom connector, and paste the URL. Leave the OAuth fields empty. Then ask, for example: &quot;Make a square post in the midnight kit: Orbit 2.0 is live, sync is 40% faster.&quot;</p>
+              <p><strong>In ChatGPT:</strong> add it as a custom connector in developer mode, with the same URL and no authentication.</p>
+              <p><strong>In Claude Code:</strong></p>
+              <CodeBlock label="Terminal" code={MCP_CLAUDE_CODE} />
+              <p><strong>In other MCP clients</strong> that read a JSON config, such as Cursor, add this (VS Code names the top key <code>servers</code>). With an API key, add <code>&quot;headers&quot;: {"{ \"Authorization\": \"Bearer lk_…\" }"}</code> next to <code>url</code>.</p>
+              <CodeBlock label="mcp.json" code={MCP_CONFIG} />
+              <DataTable head={["Tool", "What it does"]} rows={[
+                ["list_kits", "The ready-made kits, the post templates (a starting sentence for each kind of post) and every format with its size."],
+                ["make_post", "text, plus kit, hub or colors, and format (default post-16x9); template is optional. Returns a link to the best layout that passes all six checks, as an SVG, with the checks. If no layout passes, it says which check failed and makes no image."],
+                ["check_post", "The same fields as make_post. Runs the six checks on every layout without making an image: how many pass, and why the others fail."],
+              ]} />
+              <p><strong>Your own kit.</strong> Send <code>hub</code> with the name of your published Lumeo Hub (lumeo.technology/b/&lt;name&gt;) and the assistant uses that kit: its colors, typefaces and logo. Or send <code>colors</code> as 2 to 4 hex values. The image link carries the sentence and the kit name, so it opens the same image later; numbers are kept exactly as written.</p>
+              <p><strong>Limits.</strong> The connector speaks Streamable HTTP and answers every request directly, with no session to keep. Only tool calls count: 300 an hour per address without a key (assistants call from shared addresses, so this is higher than the API&apos;s 60), 1,200 an hour with an API key from the <a href="#api" className="underline underline-offset-4">API</a> section.</p>
+            </Section>
+
             <Section id="data" title="Data and privacy" state="In development">
               <ul>
                 <li>The logo file never leaves the browser. The kit is saved in the browser&apos;s local storage and can be cleared there.</li>
@@ -294,6 +322,7 @@ export default function Docs() {
                 ["Static image generation", "In development"],
                 ["Brand check", "In development"],
                 ["API v1 (layouts over HTTP)", "Preview"],
+                ["Lumeo in AI assistants: a remote MCP server for Claude, ChatGPT and other MCP clients", "Preview"],
                 ["Rendered backgrounds", "In development"],
                 ["Background jobs on a GPU network", "In development"],
                 ["Ready-made kits (five, in the studio and the API)", "Preview"],
