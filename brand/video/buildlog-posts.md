@@ -852,6 +852,34 @@ lumeo.technology/studio
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
 
+## The new home page
+
+Owner asked for it ("berikan visual video dan teks tweetnya"). Live since 2026-12-11 in Worker version 723ead6d (from 4ef9a50). One 16:9 video in the light ad look (src/HomeNew.tsx, entry src/index-home.tsx), CA as a chip on the end card. Recorded on lumeo.technology with scripts/record-home.mjs as a fresh visitor; the header's CA chip is hidden in the recording.
+- Hero: the entrance, one line, two buttons, Studio as it runs today.
+- Navbar: Use cases, Try a transaction, Docs, and More opened.
+- The core: one kit, every format (the kit canvas with the six checks).
+- The proof: Make it. Check it. Prove it.
+- The post: use cases, Make this opens Studio.
+- First step: Start with your logo, or paste your link.
+
+### The new home page
+Video `lumeo-new-home.mp4`, 37 s. Main post (no link, no CA):
+
+```
+Lumeo is a brand studio for teams that post every day. The home page now says that first.
+
+The navbar is down to three links and a More menu. The hero lost its five floating cards and six calls to action: now it has one line, two buttons and a picture of Studio as it runs today.
+
+The page goes in order. First one kit in every format, then the proof: six checks on every post, and onchain figures with a QR anyone can check. Then the use cases. On a phone, both buttons fit on the first screen.
+```
+
+First reply:
+
+```
+See it: lumeo.technology
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
 ## Paused: 2 (do not post)
 
 The owner paused update 2 (real backgrounds on GPU nodes) on 2026-12-08: no post for it. The draft video
