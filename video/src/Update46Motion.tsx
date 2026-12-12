@@ -39,7 +39,7 @@ const GROUPS = groupsOf(LAYOUT).map((g) => ({ ...g, name: g.name === "Figure and
 
 /* ---------- background: a dark pixel grid with a few cells glowing ---------- */
 const CELL = 48;
-const Grid: React.FC = () => {
+export const Grid: React.FC = () => {
   const f = useCurrentFrame();
   const cols = Math.ceil(W / CELL), rows = Math.ceil(H / CELL);
   const cells: React.ReactNode[] = [];
@@ -58,13 +58,13 @@ const Grid: React.FC = () => {
 
 /* ---------- three.js ---------- */
 // camera at z 16, fov 30: one unit at z 0 is 126 px, so HTML can sit next to a 3D object
-const U = 1080 / (2 * 16 * Math.tan(Math.PI / 12));
-const sx = (x: number) => 960 + x * U, sy = (y: number) => 540 - y * U;
-type V3 = [number, number, number];
-const bez = (a: V3, c: V3, b: V3, t: number): V3 => a.map((v, i) => (1 - t) * (1 - t) * v + 2 * (1 - t) * t * c[i] + t * t * b[i]) as V3;
-const ease = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
+export const U = 1080 / (2 * 16 * Math.tan(Math.PI / 12));
+export const sx = (x: number) => 960 + x * U, sy = (y: number) => 540 - y * U;
+export type V3 = [number, number, number];
+export const bez = (a: V3, c: V3, b: V3, t: number): V3 => a.map((v, i) => (1 - t) * (1 - t) * v + 2 * (1 - t) * t * c[i] + t * t * b[i]) as V3;
+export const ease = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
 
-const Env: React.FC = () => {
+export const Env: React.FC = () => {
   const { gl, scene } = useThree();
   useMemo(() => {
     scene.environment = new THREE.PMREMGenerator(gl).fromScene(new RoomEnvironment(), 0.03).texture;
@@ -72,7 +72,7 @@ const Env: React.FC = () => {
   }, [gl, scene]);
   return null;
 };
-const Stage: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+export const Stage: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <ThreeCanvas width={W} height={H} camera={{ fov: 30, position: [0, 0, 16], near: 0.1, far: 100 }} gl={{ antialias: true, alpha: true }} style={{ position: "absolute", inset: 0 }}>
     <Env />
     <ambientLight intensity={0.35} />
@@ -84,8 +84,8 @@ const Stage: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   </ThreeCanvas>
 );
 
-const GLASS = { color: "#1E1A19", metalness: 0.6, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08 } as const;
-const useBox = (w: number, h: number, d: number, r: number) => useMemo(() => new RoundedBoxGeometry(w, h, d, 6, r), [w, h, d, r]);
+export const GLASS = { color: "#1E1A19", metalness: 0.6, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08 } as const;
+export const useBox = (w: number, h: number, d: number, r: number) => useMemo(() => new RoundedBoxGeometry(w, h, d, 6, r), [w, h, d, r]);
 
 /** The assistant: a dark glass speech bubble with three typing lights. */
 const Bubble: React.FC<{ f: number; pos: V3; s: number; turn: number }> = ({ f, pos, s, turn }) => {
@@ -124,7 +124,7 @@ const Lumeo: React.FC<{ f: number; pos: V3; s: number; orbit?: number; spin?: nu
 };
 
 /** Lights travelling along an arc: the sentence on its way, or images coming back. */
-const Stream: React.FC<{ f: number; a: V3; c: V3; b: V3; p: number; color: string; flat?: boolean }> = ({ f, a, c, b, p, color, flat }) => {
+export const Stream: React.FC<{ f: number; a: V3; c: V3; b: V3; p: number; color: string; flat?: boolean }> = ({ f, a, c, b, p, color, flat }) => {
   const chip = useBox(0.5, 0.5, 0.08, 0.06);
   const N = flat ? 4 : 9;
   return (
@@ -179,12 +179,12 @@ const Ring: React.FC<{ f: number; pos: V3; n: number; p: number }> = ({ f, pos, 
 };
 
 /* ---------- HTML ---------- */
-const Label: React.FC<{ x: number; y: number; text: string; o: number; color?: string }> = ({ x, y, text, o, color = MUTED }) => (
+export const Label: React.FC<{ x: number; y: number; text: string; o: number; color?: string }> = ({ x, y, text, o, color = MUTED }) => (
   <div style={{ position: "absolute", left: x - 300, top: y, width: 600, textAlign: "center", fontFamily: MONO, fontSize: 17, letterSpacing: "0.2em", color, opacity: o }}>{text}</div>
 );
-const GLYPHS = "▖▗▘▝▚▞█▓▒░";
+export const GLYPHS = "▖▗▘▝▚▞█▓▒░";
 /** One subtitle line that resolves out of noise, left to right, then fades. */
-const Subtitle: React.FC<{ text: string; from: number; to: number }> = ({ text, from, to }) => {
+export const Subtitle: React.FC<{ text: string; from: number; to: number }> = ({ text, from, to }) => {
   const f = useCurrentFrame();
   if (f < from || f > to) return null;
   const shown = [...text].map((ch, i) => {
@@ -197,11 +197,11 @@ const Subtitle: React.FC<{ text: string; from: number; to: number }> = ({ text, 
     <div style={{ position: "absolute", left: 0, right: 0, top: 922, textAlign: "center", fontFamily: TEXT, fontWeight: 600, fontSize: 44, letterSpacing: "-0.01em", color: CREAM, opacity: io(f, to - 10, to, 1, 0), whiteSpace: "pre" }}>{shown}</div>
   );
 };
-const Pill: React.FC<{ text: string; o?: number }> = ({ text, o = 1 }) => (
+export const Pill: React.FC<{ text: string; o?: number }> = ({ text, o = 1 }) => (
   <span style={{ display: "inline-block", padding: "6px 14px", borderRadius: 999, background: SUNSET, fontFamily: MONO, fontSize: 15, fontWeight: 500, letterSpacing: "0.16em", color: "#fff", opacity: o }}>{text}</span>
 );
 /** A dark card turned slightly in perspective, swaying. */
-const Card: React.FC<{ x: number; y: number; w: number; h: number; o: number; tilt: number; head: [string, string]; children: React.ReactNode }> = ({ x, y, w, h, o, tilt, head, children }) => {
+export const Card: React.FC<{ x: number; y: number; w: number; h: number; o: number; tilt: number; head: [string, string]; children: React.ReactNode }> = ({ x, y, w, h, o, tilt, head, children }) => {
   const f = useCurrentFrame();
   return (
     <div style={{ position: "absolute", left: x, top: y, width: w, height: h, opacity: o, transform: `perspective(2200px) rotateY(${tilt + Math.sin(f / 55) * 1.5}deg) rotateX(${2 + (1 - o) * 14}deg) translateY(${(1 - o) * 40}px)`, borderRadius: 18, background: "rgba(20,18,17,.9)", boxShadow: "0 0 0 1px rgba(244,241,234,.12), 0 50px 110px rgba(0,0,0,.6)", padding: "26px 30px" }}>
@@ -210,8 +210,8 @@ const Card: React.FC<{ x: number; y: number; w: number; h: number; o: number; ti
     </div>
   );
 };
-const typed = (s: string, f: number, at: number, cps = 1.4) => s.slice(0, Math.max(0, Math.floor((f - at) * cps)));
-const Tick: React.FC<{ ok: boolean }> = ({ ok }) => (
+export const typed = (s: string, f: number, at: number, cps = 1.4) => s.slice(0, Math.max(0, Math.floor((f - at) * cps)));
+export const Tick: React.FC<{ ok: boolean }> = ({ ok }) => (
   <span style={{ width: 26, height: 26, flexShrink: 0, borderRadius: 99, background: ok ? C.green : "rgba(244,241,234,.1)", display: "inline-flex", alignItems: "center", justifyContent: "center", boxShadow: ok ? "0 0 14px rgba(61,220,151,.5)" : "none" }}>
     {ok ? <svg width={15} height={15} viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#0B0A0A" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" /></svg> : null}
   </span>
