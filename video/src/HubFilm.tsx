@@ -26,16 +26,16 @@ const BEAT = 15, BAR = 60;
 const STARTS = [0, 2, 5, 8, 11, 14, 16].map((b) => b * BAR);
 export const HUB_FRAMES = 19 * BAR;
 const INK = P.ink, SOFT = "#6F6A63", MUTED = "#8E887F", AMBER_BG = "#2A2210", AMBER = "#F5C451";
-const SUNSET = `linear-gradient(100deg, ${C.amber}, ${C.ember} 34%, ${C.rose} 68%, ${C.violet})`;
-const SUNSET_STOPS = ["#FFD9A0", C.amber, C.ember, C.rose, C.violet];
-type From = "tl" | "br" | "c" | "l";
+export const SUNSET = `linear-gradient(100deg, ${C.amber}, ${C.ember} 34%, ${C.rose} 68%, ${C.violet})`;
+export const SUNSET_STOPS = ["#FFD9A0", C.amber, C.ember, C.rose, C.violet];
+export type From = "tl" | "br" | "c" | "l";
 const WIPES: From[] = ["tl", "c", "br", "l", "tl", "c"];
 
-const Label: React.FC<{ children: React.ReactNode; color?: string; style?: React.CSSProperties }> = ({ children, color = MUTED, style }) => (
+export const Label: React.FC<{ children: React.ReactNode; color?: string; style?: React.CSSProperties }> = ({ children, color = MUTED, style }) => (
   <span style={{ fontFamily: MONO, fontWeight: 500, fontSize: 22, letterSpacing: "0.14em", color, textTransform: "uppercase", ...style }}>{children}</span>
 );
 
-const Tick: React.FC<{ on: number; color?: string }> = ({ on, color = C.ember }) => (
+export const Tick: React.FC<{ on: number; color?: string }> = ({ on, color = C.ember }) => (
   <span style={{ width: 32, height: 32, borderRadius: 99, background: `rgba(255,107,53,${0.16 * on})`, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
     <svg width="18" height="18" viewBox="0 0 24 24" style={{ opacity: on }}><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke={color} strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
   </span>
@@ -48,7 +48,7 @@ const Glow: React.FC<{ x: number; global: number }> = ({ x, global }) => {
 };
 
 /** A brand mark as a coin: the face, a few layers of edge behind it, so it shows thickness when it turns. */
-const Coin: React.FC<{ kind: "lumeo" | "idlex"; size: number; turn: number; tilt?: number; grow?: number; fly?: number }> = ({ kind, size, turn, tilt = 0, grow, fly }) => {
+export const Coin: React.FC<{ kind: "lumeo" | "idlex"; size: number; turn: number; tilt?: number; grow?: number; fly?: number }> = ({ kind, size, turn, tilt = 0, grow, fly }) => {
   const edge = kind === "lumeo" ? ["#2A2522", "#0B0908"] : ["#6FA81C", "#3F6600"];
   const depth = size * 0.09, n = 10;
   return (
@@ -64,7 +64,7 @@ const Coin: React.FC<{ kind: "lumeo" | "idlex"; size: number; turn: number; tilt
 };
 
 /** Squares in a brand gradient cover the frame toward the cut and clear after it, starting from `from`. */
-const PixelWipe: React.FC<{ f: number; at: number; stops: string[]; from: From }> = ({ f, at, stops, from }) => {
+export const PixelWipe: React.FC<{ f: number; at: number; stops: string[]; from: From }> = ({ f, at, stops, from }) => {
   if (f < at - 16 || f > at + 20) return null;
   const cover = io(f, at - 16, at - 1), reveal = io(f, at + 1, at + 20);
   const cols = 1920 / CELL, rows = Math.ceil(1080 / CELL), cells: React.ReactNode[] = [];
@@ -101,7 +101,7 @@ const TgLogo: React.FC<{ size: number }> = ({ size }) => {
 
 /* ---------- the fixed frame: object on top, hairline, title bottom left, facts bottom right ---------- */
 
-const Frame: React.FC<{ f: number; n: string; label: string; a: string; b: string; facts: React.ReactNode; children: React.ReactNode; g: number; glow: number }> = ({ f, n, label, a, b, facts, children, g, glow }) => (
+export const Frame: React.FC<{ f: number; n: string; label: string; a: string; b: string; facts: React.ReactNode; children: React.ReactNode; g: number; glow: number }> = ({ f, n, label, a, b, facts, children, g, glow }) => (
   <AbsoluteFill>
     <Glow x={glow} global={g} />
     <div style={{ position: "absolute", left: 0, right: 0, top: 70, height: 600, perspective: 2400 }}>

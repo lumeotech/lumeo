@@ -41,7 +41,7 @@ const Glow: React.FC<{ at: [number, number] }> = ({ at: [x, y] }) => (
 );
 
 /** A series video drawn at `w` px wide, held on `frame` (the real composition, frozen or advancing). */
-const Frame: React.FC<{ p: SeriesPlan; frame: number; w: number; radius?: number; boxes?: number }> = ({ p, frame, w, radius = 18, boxes = 0 }) => {
+export const Frame: React.FC<{ p: SeriesPlan; frame: number; w: number; radius?: number; boxes?: number }> = ({ p, frame, w, radius = 18, boxes = 0 }) => {
   const k = w / 1920;
   const b = p.scenes.title.boxes;
   return (
