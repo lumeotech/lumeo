@@ -46,3 +46,11 @@ export function suggestKit(colors: { hex: string }[], minContrast = 4.5): string
   const text = textOptions.sort((a, b) => contrast(b, ground) - contrast(a, ground))[0];
   return contrast(text, ground) >= minContrast ? [ground, accent, text] : [ground, accent, "#F4F1EA"];
 }
+
+/** The background a logo file brings with it (an app icon's square, a round avatar): its color when the middle of all four edges is the same solid color, else null. */
+export function plateOf(px: Uint8ClampedArray, w: number, h: number): string | null {
+  const at = (x: number, y: number) => { const i = (Math.floor(y) * w + Math.floor(x)) * 4; return [px[i], px[i + 1], px[i + 2], px[i + 3]]; };
+  const e = [at(w / 2, 2), at(w - 3, h / 2), at(w / 2, h - 3), at(2, h / 2)];
+  if (e.some((p) => !(p[3] > 250) || Math.hypot(p[0] - e[0][0], p[1] - e[0][1], p[2] - e[0][2]) > 24)) return null;
+  return rgbToHex([e[0][0], e[0][1], e[0][2]]);
+}

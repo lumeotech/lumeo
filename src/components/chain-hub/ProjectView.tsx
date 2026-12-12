@@ -11,13 +11,13 @@ import { addressUrl, claimLabel, DEXSCREENER, draftLogos, exampleLine, listColor
 import { chartPath } from "@/lib/chart";
 import { statsSpec } from "@/lib/data-cards";
 import { kitFromStored } from "@/lib/design/kits";
+import { chainVisuals } from "@/lib/chain-visuals";
 import { formatById } from "@/lib/formats";
 import type { HubKit } from "@/lib/hub";
 import { healthiestColors } from "@/lib/kit-library";
 import { palette, type Kit } from "@/lib/kit";
-import { planLayouts, type Layout } from "@/lib/layout";
+import type { Layout } from "@/lib/layout";
 import { proposeKit, type FoundColor } from "@/lib/link-kit";
-import { parseAnnouncement } from "@/lib/parse";
 import { cn } from "@/lib/utils";
 import { ClaimPanel, savedKey, TakedownPanel, TeamEditor } from "./Claim";
 
@@ -31,7 +31,7 @@ const day = (ms: number) => new Date(ms).toLocaleDateString("en-GB", { day: "num
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 /** The kit a page shows: the team's, as locked; else the draft, finished here from what the reader found (as the Studio's review does). */
-type ShownKit = { kit: HubKit; found: FoundColor[] | null };
+type ShownKit = { kit: HubKit; found: FoundColor[] | null; plate: string | null };
 function useShownKit(p: ChainProject | null): { shown: ShownKit | null; busy: boolean } {
   const [shown, setShown] = useState<ShownKit | null>(null);
   const [busy, setBusy] = useState(true);
@@ -40,18 +40,20 @@ function useShownKit(p: ChainProject | null): { shown: ShownKit | null; busy: bo
     setBusy(true);
     (async () => {
       if (!p) return null;
-      if (p.team) return { kit: p.team.kit, found: null };
+      if (p.team) return { kit: p.team.kit, found: null, plate: (await prepare({ ...p.team.kit.logo, label: "" }))?.plate ?? null };
       if (!p.draft?.ok) return null;
       const logos = (await Promise.all(draftLogos(p.draft.logos).map(prepare))).filter((l) => !!l);
       if (!logos.length) return null;
       const found = [...p.draft.colors, ...logos.slice(0, 2).flatMap((l) => l.pixels)];
       const prop = proposeKit(found);
+      // No color anywhere but black, white and grays: the kit stays so, rather than taking the Studio's stand-in accent.
+      if (!found.some((f) => f.hex === prop.colors[1])) prop.colors[1] = prop.colors[2];
       const { colors } = healthiestColors(prop.colors, prop.useExtra, logos[0].aspect);
       const kit: HubKit = {
         name: p.draft.name || p.name, colors: colors.map((c) => c.toUpperCase()), useExtra: prop.useExtra, display: p.draft.fonts?.display ?? "display", body: p.draft.fonts?.text ?? "text",
         logo: { src: tinted(logos[0].src, colors[2]), aspect: logos[0].aspect, name: `${p.draft.source} ${logos[0].label}`.toLowerCase() },
       };
-      return { kit, found };
+      return { kit, found, plate: logos[0].plate };
     })().then((s) => { if (!off) { setShown(s); setBusy(false); } }, () => { if (!off) { setShown(null); setBusy(false); } });
     return () => { off = true; };
   }, [p]);
@@ -69,15 +71,11 @@ function Visual({ layout, kit, label, unclaimed, name, seed }: { layout: Layout;
   );
 }
 
-/** A post in the kit with words from the site (or a plain fact), drawn as the Studio draws it. */
-function useExample({ kit, text, format, seed }: { kit: HubKit; text: string; format: "post-16x9" | "square"; seed: number }) {
-  return useMemo(() => {
-    try {
-      const ls = planLayouts(kitFromStored(kit), formatById(format)!, parseAnnouncement(text), seed, {});
-      return ls.find((l) => l.pass) ?? ls[0] ?? null;
-    } catch { return null; }
-  }, [kit, text, format, seed]);
-}
+/** Each example's width: two rows whose visuals end level (16:9 beside 9:16, then 1:1 beside 16:9), then the banner. On a phone the post and the card get their own rows. */
+const WIDTH: Record<string, string> = {
+  Post: "w-full sm:w-[calc((100%-1.05rem)*0.7596)]", Story: "w-[calc((100%-1.05rem)*0.36)] sm:w-[calc((100%-1.05rem)*0.2404)]", Square: "w-[calc((100%-1.05rem)*0.64)] sm:w-[calc((100%-1.05rem)*0.36)]",
+  "Market card": "w-full sm:w-[calc((100%-1.05rem)*0.64)]", "X banner": "w-full",
+};
 
 /** The Stats card, read from the chain in this browser: the token's transfers over the last 15 minutes, with its proof QR. */
 function useStats(token: string) {
@@ -136,8 +134,10 @@ export default function ProjectView({ token }: { token: string }) {
 
   const kitObj: Kit | null = useMemo(() => (shown ? kitFromStored(shown.kit) : null), [shown]);
   const line = p ? (p.team?.tagline ? { text: p.team.tagline, from: "the team's tagline" } : exampleLine(p)) : null;
-  const post = useExample({ kit: shown?.kit ?? PLACEHOLDER_KIT, text: line?.text ?? "x", format: "post-16x9", seed: 3 });
-  const square = useExample({ kit: shown?.kit ?? PLACEHOLDER_KIT, text: line?.text ?? "x", format: "square", seed: 5 });
+  const visuals = useMemo(() => (p && shown ? chainVisuals(kitFromStored(shown.kit), {
+    token: p.token, name: p.team?.name ?? p.name, symbol: p.symbol, site: p.links.website ? new URL(p.links.website).hostname.replace(/^www\./, "") : null,
+    line: p.team?.tagline || exampleLine(p).text, market: p.market, plate: shown.plate,
+  }) : []), [p, shown]);
   const statsLayout = useMemo(() => {
     if (!kitObj || !stats.state || "error" in stats.state) return null;
     try { return planCard(kitObj, formatById("post-16x9")!, stats.state.spec, 7)[0] ?? null; } catch { return null; }
@@ -265,13 +265,17 @@ export default function ProjectView({ token }: { token: string }) {
               )}
           </section>
 
-          {shown && (post || square) && (
+          {shown && visuals.length > 0 && (
             <section aria-labelledby="examples">
               <h2 id="examples" className={h2}>{unclaimed ? "Example visuals" : "Visuals in the kit"}</h2>
-              <p className="mt-1 max-w-xl text-sm text-muted-foreground">Drawn in this kit by Lumeo. The words are {line!.from}{line!.from === "the token's name" ? "" : ", as written"}.{unclaimed ? ` ${name} did not post them.` : ""}</p>
-              <div className="mt-4 grid gap-4 sm:grid-cols-[16fr_9fr] sm:items-start">
-                {post && <Visual layout={post} kit={shown.kit} label={line!.text} unclaimed={unclaimed} name={name} seed={3} />}
-                {square && <Visual layout={square} kit={shown.kit} label={line!.text} unclaimed={unclaimed} name={name} seed={5} />}
+              <p className="mt-1 max-w-xl text-sm text-muted-foreground">One set for five places, drawn in this kit by Lumeo. The post&apos;s words are {line!.from}{line!.from === "the token's name" ? "" : ", as written"}.{unclaimed ? ` ${name} did not post them.` : ""}</p>
+              <div className="mt-4 flex flex-wrap gap-4">
+                {visuals.map((v) => (
+                  <figure key={v.label} className={WIDTH[v.label]}>
+                    <div className="overflow-hidden rounded-xl ring-1 ring-white/10"><LayoutSvg layout={v.layout} logoSrc={shown.kit.logo.src} bg={{ imageUrl: null, palette: [], seed: 0 }} label={`${v.label} for ${name}`} /></div>
+                    <figcaption className="mt-2 text-xs text-muted-foreground">{v.label}{unclaimed && <span className="text-amber-200/80">. Example by Lumeo, not from {name}</span>}</figcaption>
+                  </figure>
+                ))}
               </div>
             </section>
           )}
@@ -315,6 +319,3 @@ export default function ProjectView({ token }: { token: string }) {
     </div>
   );
 }
-
-/** Only so the example hooks run in the same order before the kit is ready; nothing is drawn with it. */
-const PLACEHOLDER_KIT: HubKit = { name: "", colors: ["#0B0A0A", "#FF6B35", "#F4F1EA"], useExtra: false, display: "display", body: "text", logo: { src: "/lumeo-icon.svg", aspect: 1, name: "" } };

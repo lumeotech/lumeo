@@ -96,6 +96,8 @@ export type Page = {
   description: string | null;
   headings: string[];
   themeColors: string[];
+  /** The theme the page opens in, by its own <html> attributes; null when it does not say. */
+  theme?: "light" | "dark" | null;
   stylesheets: string[];
   inlineCss: string;
   manifest: string | null;
@@ -103,6 +105,7 @@ export type Page = {
   logos: LogoRef[];
 };
 
+const IS_DARK = /(^|[^a-z])dark([^a-z]|$)/i, IS_LIGHT = /(^|[^a-z])light([^a-z]|$)/i;
 const abs = (href: string, base: URL) => { try { const u = new URL(href, base); return /^https?:$/.test(u.protocol) ? u.toString() : null; } catch { return null; } };
 const sizeOf = (s: string | undefined) => Math.max(0, ...(s ?? "").split(/\s+/).map((x) => parseInt(x, 10) || 0));
 
@@ -121,14 +124,15 @@ export function siteName(meta: Record<string, string>, title: string, host: stri
 export function readPage(html: string, base: URL): Page {
   const tags = tagsOf(html);
   const meta: Record<string, string> = {};
-  const themeColors: string[] = [], stylesheets: string[] = [], googleFonts: string[] = [], logos: LogoRef[] = [];
+  const themes: { hex: string; media: string }[] = [], stylesheets: string[] = [], googleFonts: string[] = [], logos: LogoRef[] = [];
   let manifest: string | null = null;
   for (const t of tags) {
     const a = t.attrs;
     if (t.name === "meta") {
       const key = (a.property || a.name || "").toLowerCase();
       if (key && a.content != null && !(key in meta)) meta[key] = a.content;
-      if ((key === "theme-color" || key === "msapplication-tilecolor") && a.content) { const c = parseColor(a.content); if (c) themeColors.push(c); }
+      // Not msapplication-TileColor: it is nearly always the favicon generator's default (#DA532C), not the brand.
+      if (key === "theme-color" && a.content) { const c = parseColor(a.content); if (c) themes.push({ hex: c, media: (a.media ?? "").toLowerCase() }); }
     }
     if (t.name !== "link" || !a.href) continue;
     const rel = (a.rel ?? "").toLowerCase().split(/\s+/), href = abs(a.href, base);
@@ -183,7 +187,13 @@ export function readPage(html: string, base: URL): Page {
   // Keep the strongest reference per URL, best first.
   const seen = new Set<string>();
   const ranked = logos.sort((a, b) => b.score - a.score).filter((l) => { const k = "url" in l ? l.url : l.svg; if (seen.has(k)) return false; seen.add(k); return true; });
-  return { url: base.toString(), name: siteName(meta, title, base.hostname), description, headings, themeColors, stylesheets, inlineCss, manifest, googleFonts: [...new Set(googleFonts)], logos: ranked };
+  const root = tags.find((t) => t.name === "html")?.attrs ?? {};
+  const says = [root.class, root.style, ...Object.keys(root).filter((k) => /theme|mode|scheme/.test(k)).map((k) => root[k])].join(" ");
+  const theme = IS_DARK.test(says) ? "dark" : IS_LIGHT.test(says) ? "light" : null;
+  // A bar color per theme: the one for the theme the page opens in (light, unless it says dark).
+  const own = themes.filter((t) => !t.media.includes(theme === "dark" ? "light" : "dark"));
+  const themeColors = (own.length ? own : themes).map((t) => t.hex);
+  return { url: base.toString(), name: siteName(meta, title, base.hostname), description, headings, themeColors, theme, stylesheets, inlineCss, manifest, googleFonts: [...new Set(googleFonts)], logos: ranked };
 }
 
 /** Icons in a web app manifest, largest first, plus its colors. */
@@ -262,11 +272,17 @@ export function rulesOf(css: string): { sel: string; decls: [string, string][] }
   return out;
 }
 
-const ROOT_SEL = /(^|,)\s*(:root|html|body|:host)\b/;
+/** The page itself (`html`, `body.dark`), not something inside it (`html .panel`). */
+const ROOT_SEL = /(^|,)\s*(:root|html|body|:host)(?![\w-])[^\s,>+~]*\s*(,|$)/;
 /** Interface states, not brand: an error red or a border gray never becomes a kit color. */
 const STATE_VAR = /destructive|danger|error|warning|success|info|positive|negative|muted|border|ring|input|shadow|overlay|chart|sidebar|selection|scrollbar|disabled/;
-const PALETTE_VAR = /^--(color-)?[a-z]+-d{2,3}$/;
-const UTILITY_SEL = /.(bg|text|border|fill|stroke|from|to|via|ring|outline|decoration|shadow|accent|caret)-[a-z]+-d{2,3}/;
+/** Numbers going up or down, as trading apps name them: a price color, not the brand. */
+const PRICE_VAR = /(^|-)(up|down|gain|loss|profit|bull|bullish|bear|bearish|buy|sell|long|short|warn|err|ok|alert|invalid|critical|caution|notice|star|rating)($|-)/;
+const PRICE_SEL = /\.(up|down|gain|loss|pos|neg|green|red|buy|sell|bull|bear|err|warn|ok)(?![\w-])/;
+/** Colors of a wallet popup, toast or slider the site embeds, not of the site. */
+const WIDGET_VAR = /^--(rk|w3m|wui|privy|relay|toastify|swiper|zd|dynamic|onboard|ck)-/;
+const PALETTE_VAR = /^--(color-)?[a-z]+-\d{2,3}$/;
+const UTILITY_SEL = /\.(bg|text|border|fill|stroke|from|to|via|ring|outline|decoration|shadow|accent|caret)-[a-z]+-\d{2,3}\b/;
 const varName = (n: string): Hint | null =>
   /.-(foreground|fg)$/.test(n) ? null : /secondary|tertiary/.test(n) ? "extra" : /primary|brand|accent|main|highlight|cta|theme/.test(n) ? "accent"
     : /foreground|(^|-)fg($|-)|(^|-)text($|-)|(^|-)ink($|-)|body-color/.test(n) ? "text" : /background|(^|-)bg($|-)|surface|canvas|(^|-)base($|-)|page/.test(n) ? "ground" : null;
@@ -281,7 +297,7 @@ function resolveVars(v: string, vars: Map<string, string>, depth = 0): string {
  * The colors a site states exactly, weighted by where they appear: theme-color and the manifest, named custom
  * properties (primary, brand, background, foreground…), the body, buttons and links, then every other use.
  */
-export function readColors(page: Pick<Page, "themeColors">, css: string[], manifest: { theme: string | null; background: string | null } | null): FoundColor[] {
+export function readColors(page: Pick<Page, "themeColors" | "theme">, css: string[], manifest: { theme: string | null; background: string | null } | null): FoundColor[] {
   const found = new Map<string, FoundColor & { votes: Record<string, number> }>();
   const add = (hex: string | null, from: FoundColor["from"], label: string, weight: number, hint: Hint | null) => {
     if (!hex) return;
@@ -297,18 +313,22 @@ export function readColors(page: Pick<Page, "themeColors">, css: string[], manif
 
   const rules = css.flatMap(rulesOf);
   const vars = new Map<string, string>();
-  // Light-mode values first: a :root definition wins over a later .dark one.
-  for (const r of [...rules].sort((a, b) => Number(/dark/.test(a.sel)) - Number(/dark/.test(b.sel)))) for (const [p, v] of r.decls) if (p.startsWith("--") && !vars.has(p)) vars.set(p, v);
+  // The values of the theme the page opens in first, then the plain ones; the other theme's last.
+  const [own, other] = page.theme === "dark" ? [/dark/, IS_LIGHT] : [page.theme ? IS_LIGHT : null, /dark/];
+  const late = (sel: string) => (own?.test(sel) ? 0 : other.test(sel) ? 2 : 1);
+  const states = new Set<string>(), named = new Set<string>();
+  for (const r of [...rules].sort((a, b) => late(a.sel) - late(b.sel))) for (const [p, v] of r.decls) if (p.startsWith("--") && !vars.has(p)) vars.set(p, v);
   for (const [name, raw] of vars) {
     const hex = parseColor(resolveVars(raw, vars));
-    if (!hex) continue;
-    if (STATE_VAR.test(name)) continue;
+    if (!hex || WIDGET_VAR.test(name)) continue;
+    if (STATE_VAR.test(name) || PRICE_VAR.test(name.slice(2))) { if (isVivid(hex)) states.add(hex); continue; }
     const hint = varName(name.slice(2));
+    if (!PALETTE_VAR.test(name)) named.add(hex);
     // A utility palette (--color-orange-400, Tailwind) lists colors a site may use, not its brand.
     add(hex, "css", name, hint ? (/(^|-)(primary|brand)/.test(name) ? 26 : 18) : PALETTE_VAR.test(name) ? 0.1 : 2, hint);
   }
   for (const r of rules) {
-    if (/dark/.test(r.sel) || STATE_VAR.test(r.sel)) continue;
+    if ((page.theme !== "dark" && /dark/.test(r.sel)) || STATE_VAR.test(r.sel) || PRICE_SEL.test(r.sel)) continue;
     const root = ROOT_SEL.test(r.sel), button = /button|\.btn|cta|\[type=.?submit|primary/.test(r.sel), link = /(^|[\s,>])a(\b|:|$)/.test(r.sel);
     for (const [p, v] of r.decls) {
       if (p.startsWith("--")) continue;
@@ -319,12 +339,14 @@ export function readColors(page: Pick<Page, "themeColors">, css: string[], manif
       if (root && bg) add(hex, "css", `${r.sel.split(",")[0]} background`, 22, "ground");
       else if (root && fg) add(hex, "css", `${r.sel.split(",")[0]} text`, 22, "text");
       else if (button && bg) add(hex, "css", "button background", 16, "accent");
-      else if (link && fg) add(hex, "css", "link color", 10, "accent");
+      else if (link && fg) add(hex, "css", "link color", 5, "accent");
       else add(hex, "css", `${p} in ${r.sel.slice(0, 30)}`, UTILITY_SEL.test(r.sel) ? 0.1 : 1, null);
     }
   }
   return [...found.values()]
     .map(({ votes, ...f }) => { const best = (Object.entries(votes).filter(([k]) => k !== "_best").sort((a, b) => b[1] - a[1])[0]?.[0] ?? null) as Hint | null; return { ...f, hint: best }; })
+    // A state's color stays only when the site also names it, or fills a button with it, as its own.
+    .filter((f) => f.hint || named.has(f.hex) || !states.has(f.hex))
     .sort((a, b) => b.weight - a.weight)
     .slice(0, 24);
 }
@@ -462,8 +484,11 @@ export function proposeKit(found: FoundColor[], minContrast = 4.5): Proposal {
   const vivid = found.filter((f) => isVivid(f.hex) && dist(f.hex, ground) > 60);
   // A color the site ties to its brand (primary, brand, accent, theme-color) beats the logo's pixels; the pixels beat colors with no role.
   const rank = (f: FoundColor) => f.weight + (f.hint === "accent" || f.from === "theme-color" || f.from === "manifest" ? 35 : 0) + sat(f.hex) * 10;
-  const accent = [...vivid].sort((a, b) => rank(b) - rank(a))[0]?.hex ?? null;
-  const extra = accent ? vivid.filter((f) => dist(f.hex, accent) > 90 && f.hex !== text).sort((a, b) => rank(b) - rank(a))[0]?.hex ?? null : null;
+  // No vivid color anywhere: a soft one the site fills its buttons with (a mint, a sand) is still its own.
+  const soft = found.filter((f) => f.hint === "accent" && sat(f.hex) > 0.15 && f.hex !== text && dist(f.hex, ground) > 60);
+  const accent = [...(vivid.length ? vivid : soft)].sort((a, b) => rank(b) - rank(a))[0]?.hex ?? null;
+  // A second brand color needs a role, the logo's pixels or several uses: one utility class (Tailwind's red) or a shade (--primary-light) is no evidence.
+  const extra = accent ? vivid.filter((f) => !/^--.*-(light|dark|hover|active|press)$/.test(f.label) && (f.hint || f.from === "pixels" || f.weight >= 10) && dist(f.hex, accent) > 90 && f.hex !== text).sort((a, b) => rank(b) - rank(a))[0]?.hex ?? null : null;
   const fallbackAccent = luminance(hexToRgb(ground)) > 0.5 ? "#E8590C" : "#FF6B35";
   return { colors: [ground, accent ?? fallbackAccent, text, extra ?? "#7B3FE4"], useExtra: !!extra };
 }

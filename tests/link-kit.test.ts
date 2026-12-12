@@ -202,3 +202,16 @@ test("button icons in a header are not its logo: the X mark, icon libraries, lin
   const page = readPage(`<link rel="apple-touch-icon" href="/a.png"><header><a href="https://x.com/chump">${x}</a></header>`, new URL("https://chump.example/"));
   assert.equal(page.logos[0].label, "App icon", "the site's own icon comes first, not the X button");
 });
+
+test("a price going down, a favicon's tile and another theme's bar are not the brand", () => {
+  const html = `<html data-p-theme="light"><head><meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="msapplication-TileColor" content="#da532c"></head></html>`;
+  const page = readPage(html, new URL("https://pons.test"));
+  assert.deepEqual(page.themeColors, ["#F5F5F7"]);
+  const css = `:root{--bg:#0B0B0B;--p-accent:#00C805;--app-down:#FF5000;--ink:#FFFFFF} [data-p-theme=light]{--bg:#F5F5F7;--ink:#0C1500} body{background:var(--bg);color:var(--ink)} .row b{color:var(--app-down)} .a{color:#FF5000} .bg-red-500{background:#EF4444} .x{--color-red-500:#EF4444}`;
+  const p = proposeKit(readColors(page, [css], null));
+  assert.deepEqual(p.colors.slice(0, 3), ["#F5F5F7", "#00C805", "#0C1500"]);
+  assert.equal(p.useExtra, false, "neither the down color nor Tailwind's red is a second accent");
+  assert.equal(readPage(`<html class="h-full dark"></html>`, new URL("https://d.test")).theme, "dark");
+  // The same orange named as the brand's own stays.
+  assert.equal(proposeKit(readColors({ themeColors: [] }, [":root{--down:#FF5000;--brand:#FF5000}"], null)).colors[1], "#FF5000");
+});

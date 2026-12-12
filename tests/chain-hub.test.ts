@@ -125,7 +125,7 @@ function memStore() {
     projects: async (ts) => ts.flatMap((t) => (projects.has(t) ? [c(projects.get(t)!)] : [])),
     saveProjects: async (ps) => { for (const p of ps) projects.set(p.token, c(p)); },
     stale: async (before, limit) => [...projects.values()].filter((p) => p.status !== "removed" && (!p.market || Date.parse(p.market.checkedAt) < before.getTime())).slice(0, limit).map(c),
-    needsDraft: async () => c([...projects.values()].find((p) => p.status === "listed" && !p.claim && (!p.draft || (p.draft.ok && (p.draft.reader ?? 1) < 2))) ?? null),
+    needsDraft: async () => c([...projects.values()].find((p) => p.status === "listed" && !p.claim && (!p.draft || (p.draft.ok && (p.draft.reader ?? 1) < 3))) ?? null),
     listed: async () => [] as ListItem[],
     addTakedown: async (t) => { takedowns.push(t); },
   };
@@ -297,4 +297,10 @@ test("directory colors: the team's kit, else only colors the site uses, never Lu
   assert.deepEqual(listColors(null, [c("#101010", "ground"), c("#FFFFFF", "text"), c("#22CC88", "accent")]), ["#101010", "#22CC88", "#FFFFFF"]);
   assert.deepEqual(listColors({ colors: ["#0B0A0A", "#FF6B35", "#F4F1EA", "#7B3FE4"], useExtra: false }, null), ["#0B0A0A", "#FF6B35", "#F4F1EA"]);
   assert.deepEqual(listColors(null, null), []);
+});
+
+test("the example post takes a real heading, not a lone word or a button's label", () => {
+  const line = (...headings: string[]) => exampleLine({ name: "Morph", draft: { ok: true, source: "morph.test", headings } as never }).text;
+  assert.equal(line("Launches", "inspector — ×", "Proof of work. In the original sense."), "Proof of work. In the original sense.");
+  assert.equal(line("Launches"), "Morph on Robinhood Chain");
 });

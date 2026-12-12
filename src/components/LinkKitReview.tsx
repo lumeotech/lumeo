@@ -11,7 +11,7 @@ import { healthiestColors, kitHealth } from "@/lib/kit-library";
 import type { FontKey } from "@/lib/kit";
 import { planLayouts } from "@/lib/layout";
 import { proposeKit, type FoundColor } from "@/lib/link-kit";
-import { dominantColors } from "@/lib/palette-extract";
+import { dominantColors, plateOf } from "@/lib/palette-extract";
 import { parseAnnouncement } from "@/lib/parse";
 import { rank } from "@/lib/ranker";
 import { newId, type StoredKit } from "@/lib/studio-store";
@@ -25,7 +25,7 @@ import LayoutSvg from "./LayoutSvg";
  * device. Saving hands one kit to the library; nothing about the site is kept anywhere else.
  */
 
-export type Logo = { src: string; label: string; aspect: number; pixels: FoundColor[] };
+export type Logo = { src: string; label: string; aspect: number; pixels: FoundColor[]; plate: string | null };
 const ROLE_ROWS: { i: number; label: string; note: string }[] = [
   { i: 0, label: "Background", note: "The ground of every post" },
   { i: 2, label: "Text", note: "Headlines and lines" },
@@ -77,9 +77,10 @@ export async function prepare(l: Pick<LinkLogo, "src" | "label" | "aspect">): Pr
     c.width = 96; c.height = Math.max(1, Math.round(96 / aspect));
     const ctx = c.getContext("2d", { willReadFrequently: true })!;
     ctx.drawImage(img, 0, 0, c.width, c.height);
-    const pixels = dominantColors(ctx.getImageData(0, 0, c.width, c.height).data)
+    const px = ctx.getImageData(0, 0, c.width, c.height).data;
+    const pixels = dominantColors(px)
       .map((d): FoundColor => ({ hex: d.hex, from: "pixels", label: `${l.label}, pixels`, weight: Math.round(d.share * 40), hint: null }));
-    return { src, label: l.label, aspect, pixels };
+    return { src, label: l.label, aspect, pixels, plate: plateOf(px, c.width, c.height) };
   } catch {
     return null;
   }

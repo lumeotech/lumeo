@@ -189,8 +189,8 @@ export function barProblem(m: Market, links: ProjectLinks, now: Date, name: stri
 // ---- the draft kit ---------------------------------------------------------------------------------------------
 
 export const MAX_DRAFT_LOGO = 300_000;
-/** Raised when the kit reader gets better at finding logos: unclaimed drafts read by an older one are read again. */
-export const DRAFT_READER = 2;
+/** Raised when the kit reader gets better at finding logos or colors: unclaimed drafts read by an older one are read again. */
+export const DRAFT_READER = 3;
 
 /** A draft's logos without the button icons an older reader kept. */
 export function draftLogos(logos: DraftLogo[]): DraftLogo[] {
@@ -208,9 +208,9 @@ export function draftFrom(k: { source: string; name: string; description: string
   };
 }
 
-/** The words of the example posts: the site's own heading when it is post-sized, else a plain fact. Never made up. */
+/** The words of the example post: the site's own heading when it is post-sized (two words or more: one word is a section title, or a button), else a plain fact. Never made up. */
 export function exampleLine(p: Pick<ChainProject, "name" | "draft">): { text: string; from: string } {
-  const h = p.draft?.ok ? p.draft.headings.find((x) => x.length >= 6 && x.length <= 60) : undefined;
+  const h = p.draft?.ok ? p.draft.headings.find((x) => x.length >= 6 && x.length <= 60 && /\p{L}{2}\S*\s+(\S+\s+)*?\S*\p{L}{2}/u.test(x)) : undefined;
   return h && p.draft?.ok ? { text: h, from: `a heading on ${p.draft.source}` } : { text: `${p.name} on Robinhood Chain`, from: "the token's name" };
 }
 
