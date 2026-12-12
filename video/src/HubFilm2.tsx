@@ -33,15 +33,15 @@ const INK = P.ink, MUTED = "#8E887F", AMBER = "#F5C451";
 const FONT_VARS = { "--font-display": DISPLAY, "--font-text": TEXT, "--font-jetbrains": MONO } as React.CSSProperties;
 
 type Project = (typeof data.projects)[number];
-const by = (symbol: string): Project => { const p = data.projects.find((x) => x.symbol === symbol); if (!p) throw new Error(`no ${symbol} in projects.json`); return p; };
+export const by = (symbol: string): Project => { const p = data.projects.find((x) => x.symbol === symbol); if (!p) throw new Error(`no ${symbol} in projects.json`); return p; };
 const kitOf = (p: Project, colors = p.colors.map((c) => c.hex)): Kit => ({
   version: 1, name: p.name, ticker: p.symbol, logo: p.logo, colors: colors.map((value, i) => ({ role: (["ground", "accent", "text", "extra"] as const)[i], value })),
   type: { display: (p.fonts?.display ?? "display") as Kit["type"]["display"], text: (p.fonts?.text ?? "text") as Kit["type"]["text"] }, rules: { logoClearSpace: 0.5, minTextContrast: 4.5 },
 });
-const setOf = (p: Project, colors?: string[]) => chainVisuals(kitOf(p, colors), { token: p.token, name: p.name, symbol: p.symbol, site: p.site, line: p.line, market: p.market, plate: p.plate });
+export const setOf = (p: Project, colors?: string[]) => chainVisuals(kitOf(p, colors), { token: p.token, name: p.name, symbol: p.symbol, site: p.site, line: p.line, market: p.market, plate: p.plate });
 type Piece = ReturnType<typeof setOf>[number];
 
-const Art: React.FC<{ v: Piece; p: Project; w: number; style?: React.CSSProperties }> = ({ v, p, w, style }) => (
+export const Art: React.FC<{ v: Piece; p: Project; w: number; style?: React.CSSProperties }> = ({ v, p, w, style }) => (
   <div style={{ width: w, borderRadius: Math.min(22, w * 0.022 + 6), overflow: "hidden", lineHeight: 0, boxShadow: "0 40px 80px -34px rgba(40,25,15,.5), 0 0 0 1px rgba(20,18,17,.08)", ...FONT_VARS, ...style }}>
     <LayoutSvg layout={v.layout} logoSrc={p.logo.src} bg={{ imageUrl: null, palette: [], seed: 0 }} label="" />
   </div>

@@ -3,14 +3,16 @@
 Video: `brand/video/lumeo-robinhood-chain-hub-v2.mp4` (38 s, 1920 x 1080, original music). Quote the first Hub post with it.
 Post it only after the new version is deployed, so a visitor sees what the video shows.
 
-## Quote
+## Post
+
+Stands alone or as a quote of the first Hub post.
 
 ```
-Same Hub, better version.
+The Robinhood Chain Hub, upgraded.
 
-Every brand kit on it now comes with a full set: post, story, square, market card and X banner.
+Lumeo reads a project's site, drafts its brand kit, and now draws the full set from it: post, story, square, market card and X banner.
 
-The kit reader got smarter too. It no longer mistakes the color of a falling price for a brand color.
+You can filter the directory by brand color too.
 ```
 
 ## First reply
