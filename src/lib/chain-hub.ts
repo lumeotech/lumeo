@@ -7,7 +7,7 @@
  */
 import { isAddress } from "./agent.ts";
 import { cleanContent, cleanDomain, type HubKit, type HubLink } from "./hub.ts";
-import type { FoundColor, FoundFonts } from "./link-kit.ts";
+import { isUiIcon, proposeKit, type FoundColor, type FoundFonts } from "./link-kit.ts";
 import { POOL_MANAGER, TOPIC, USDG, WETH } from "./pnl.ts";
 
 /** Uniswap v3 factory on Robinhood Chain, read from a WETH/USDG pool's factory(). */
@@ -36,7 +36,7 @@ export type ProjectLinks = { website: string | null; x: string | null };
 export type Launch = { wallet: string; tx: string; block: number };
 export type DraftLogo = { src: string; label: string; aspect: number | null };
 export type Draft =
-  | { ok: true; source: string; readAt: string; name: string; description: string | null; headings: string[]; logos: DraftLogo[]; colors: FoundColor[]; fonts: FoundFonts | null; notes: string[] }
+  | { ok: true; source: string; readAt: string; name: string; description: string | null; headings: string[]; logos: DraftLogo[]; colors: FoundColor[]; fonts: FoundFonts | null; notes: string[]; reader?: number }
   | { ok: false; readAt: string; error: string };
 export type ClaimMethod = "dns" | "meta" | "x" | "wallet";
 export type Claim = { method: ClaimMethod; subject: string; at: string };
@@ -49,7 +49,14 @@ export type ChainProject = {
 };
 
 /** A directory row: no kit files, the logo is served by /api/chain-hub/<token>/logo. */
-export type ListItem = { token: string; name: string; symbol: string; market: Market | null; claimed: boolean; hasLogo: boolean };
+export type ListItem = { token: string; name: string; symbol: string; market: Market | null; claimed: boolean; hasLogo: boolean; colors: string[]; listedAt: string };
+
+/** The colors a directory row shows: the team's kit, else the draft's, leaving out any the site itself does not use. */
+export function listColors(team: Pick<HubKit, "colors" | "useExtra"> | null, found: FoundColor[] | null): string[] {
+  if (team) return team.colors.slice(0, team.useExtra ? 4 : 3);
+  if (!found?.length) return [];
+  return [...new Set(proposeKit(found).colors)].filter((c) => found.some((f) => f.hex === c));
+}
 
 export const projectPath = (token: string) => `/hub/robinhood/${token.toLowerCase()}`;
 export const isToken = (v: unknown): v is string => isAddress(v);
@@ -177,11 +184,21 @@ export function barProblem(m: Market, links: ProjectLinks, now: Date, name: stri
 // ---- the draft kit ---------------------------------------------------------------------------------------------
 
 export const MAX_DRAFT_LOGO = 300_000;
+/** Raised when the kit reader gets better at finding logos: unclaimed drafts read by an older one are read again. */
+export const DRAFT_READER = 2;
+
+/** A draft's logos without the button icons an older reader kept. */
+export function draftLogos(logos: DraftLogo[]): DraftLogo[] {
+  return logos.filter((l) => {
+    const m = /^data:image\/svg\+xml;base64,(.+)$/.exec(l.src);
+    try { return !m || !isUiIcon(atob(m[1])); } catch { return true; }
+  });
+}
 
 /** What the kit reader found, kept as read (a few logos under the size limit, nothing else of the site). */
 export function draftFrom(k: { source: string; name: string; description: string | null; headings: string[]; logos: DraftLogo[]; colors: FoundColor[]; fonts: FoundFonts | null; notes: string[] }, now: Date): Draft {
   return {
-    ok: true, source: k.source, readAt: now.toISOString(), name: k.name.slice(0, 60), description: k.description?.slice(0, 200) ?? null, headings: k.headings.slice(0, 4).map((h) => h.slice(0, 120)),
+    ok: true, reader: DRAFT_READER, source: k.source, readAt: now.toISOString(), name: k.name.slice(0, 60), description: k.description?.slice(0, 200) ?? null, headings: k.headings.slice(0, 4).map((h) => h.slice(0, 120)),
     logos: k.logos.filter((l) => l.src.length <= MAX_DRAFT_LOGO).slice(0, 3), colors: k.colors.slice(0, 16), fonts: k.fonts, notes: k.notes.slice(0, 6),
   };
 }

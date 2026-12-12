@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  barProblem, bestByToken, CHAIN_TOPIC, claimCode, claimRecord, cleanTeam, draftFrom, exampleLine, launchOf, linksOf, oembedProves, poolsFromLogs,
+  barProblem, bestByToken, CHAIN_TOPIC, claimCode, claimRecord, cleanTeam, draftFrom, draftLogos, exampleLine, launchOf, linksOf, listColors, oembedProves, poolsFromLogs,
   postRef, projectMeta, projectSide, readPair, V3_FACTORY, xHandleOfUrl, type ChainLog, type ListItem,
 } from "../src/lib/chain-hub.ts";
 import { hashKey, newOwnerKey } from "../src/lib/hub.ts";
@@ -104,6 +104,8 @@ test("unclaimed pages never read as the project's own; examples use the site's w
   assert.deepEqual(exampleLine({ name: "Orbit", draft: null }), { text: "Orbit on Robinhood Chain", from: "the token's name" });
   const draft = draftFrom({ source: "orbit.xyz", name: "Orbit", description: null, headings: ["Hi", "Trade every stock in one tap"], logos: [{ src: PNG, label: "Logo", aspect: null }, { src: "x".repeat(400_000), label: "Big", aspect: 1 }], colors: [], fonts: null, notes: [] }, NOW);
   assert.ok(draft.ok && draft.logos.length === 1, "logos over the size limit are dropped");
+  const xMark = "data:image/svg+xml;base64," + btoa('<svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308z"/></svg>');
+  assert.deepEqual(draftLogos([{ src: xMark, label: "Header logo (SVG)", aspect: 1 }, { src: PNG, label: "App icon", aspect: 1 }]).map((l) => l.label), ["App icon"]);
   assert.equal(exampleLine({ name: "Orbit", draft }).text, "Trade every stock in one tap");
   assert.equal(typeof cleanTeam({ name: "", kit: {} }), "string");
 });
@@ -258,4 +260,12 @@ test("takedown: with the key or a proof the page goes at once; without, a reques
   const gone = m.projects.get(TOKEN)!;
   assert.deepEqual([gone.status, gone.name, gone.draft, gone.keyHash], ["removed", "", null, null]);
   assert.equal((await claim({ token: TOKEN, key, method: "wallet" }, { ...d, wallet: LAUNCHER })).ok, false, "a removed page cannot be claimed back");
+});
+
+test("directory colors: the team's kit, else only colors the site uses, never Lumeo's stand-ins", () => {
+  const c = (hex: string, hint: "ground" | "text" | "accent" | null) => ({ hex, from: "css" as const, label: "css", weight: 10, hint });
+  assert.deepEqual(listColors(null, [c("#101010", "ground"), c("#FFFFFF", "text")]), ["#101010", "#FFFFFF"], "no accent found, none shown");
+  assert.deepEqual(listColors(null, [c("#101010", "ground"), c("#FFFFFF", "text"), c("#22CC88", "accent")]), ["#101010", "#22CC88", "#FFFFFF"]);
+  assert.deepEqual(listColors({ colors: ["#0B0A0A", "#FF6B35", "#F4F1EA", "#7B3FE4"], useExtra: false }, null), ["#0B0A0A", "#FF6B35", "#F4F1EA"]);
+  assert.deepEqual(listColors(null, null), []);
 });

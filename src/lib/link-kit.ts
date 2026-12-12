@@ -70,6 +70,20 @@ export function svgAspect(svg: string): number {
   return vb && +vb[1] > 0 && +vb[2] > 0 ? +vb[1] / +vb[2] : 1;
 }
 
+/**
+ * A button's icon rather than a logo: the X mark (a link to the profile), an icon library's glyph, or a generic line
+ * icon (menu, arrow, search) drawn in the text color on a 24-unit grid or smaller. Also one painted by the page's own
+ * utility classes (fill-none, stroke-current): on its own it would come out as a black shape, not the logo.
+ */
+export function isUiIcon(svg: string): boolean {
+  if (/18\.244 2\.25h3\.308|18\.901 1\.153h3\.68/i.test(svg)) return true;
+  const open = /<svg\b[^>]*>/i.exec(svg)?.[0] ?? "";
+  if (/\b(lucide|heroicon|feather|tabler-icon|bi bi-|ph ph-)/i.test(open)) return true;
+  if (/class=["'][^"']*\b(fill-none|stroke-current)\b/i.test(open)) return true;
+  const vb = /viewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(open);
+  return !!vb && Math.max(+vb[1], +vb[2]) <= 24 && /fill=["']none["']/i.test(svg) && /stroke=["']currentColor["']/i.test(svg) && !/(fill|stroke)=["'](?!none|currentColor)/i.test(svg);
+}
+
 /** An inline SVG made standalone (its own namespace), or null when it cannot stand alone (sprites) or is too large. */
 export function standaloneSvg(svg: string): string | null {
   if (svg.length > SVG_MAX || svg.length < 60 || /<use\b/i.test(svg) || /<(script|foreignObject)\b/i.test(svg)) return null;
@@ -147,7 +161,7 @@ export function readPage(html: string, base: URL): Page {
       const raw = svgAt(html, t.at), svg = raw && standaloneSvg(raw);
       const w = parseFloat(t.attrs.width ?? ""), h = parseFloat(t.attrs.height ?? "");
       if (inTop) headerSvg = true;
-      if (!svg || (!logoish && w > 0 && h > 0 && Math.max(w, h) <= 24)) continue; // menu and search icons
+      if (!svg || isUiIcon(svg) || (!logoish && w > 0 && h > 0 && Math.max(w, h) <= 24)) continue; // menu and search icons
       if (!inTop) elsewhere++;
       logos.push({ svg, aspect: svgAspect(svg), label: inTop ? "Header logo (SVG)" : "Logo (SVG)", score: (logoish ? 88 : 72) + (inTop ? 10 : 0) });
     }

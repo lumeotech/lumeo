@@ -3,7 +3,7 @@
  * in, so all of it is tested without them. The routes in src/app/api/chain-hub wire the real ones.
  */
 import {
-  barProblem, bestByToken, BASE_ASSETS, CHAIN_TOPIC, CLAIM_META, claimCode, claimDomain, claimRecord, cleanTeam, draftFrom, DEXSCREENER, DS_CHAIN, isToken,
+  barProblem, bestByToken, BASE_ASSETS, CHAIN_TOPIC, CLAIM_META, claimCode, claimDomain, claimRecord, cleanTeam, DRAFT_READER, draftFrom, draftLogos, DEXSCREENER, DS_CHAIN, isToken,
   launchOf, oembedProves, oembedUrl, poolsFromLogs, postRef, projectSide, publicProject, readPair, V3_FACTORY,
   type ChainLog, type ChainProject, type ListItem, type Claim, type ClaimMethod, type Draft, type Launch, type ReadPair,
 } from "../../lib/chain-hub.ts";
@@ -27,7 +27,7 @@ export type ChainStore = {
   saveProjects(ps: StoredProject[]): Promise<void>;
   /** Listed or below-bar projects whose figures are older than `before`, oldest first. */
   stale(before: Date, limit: number): Promise<StoredProject[]>;
-  /** An unclaimed listed project with no draft kit yet, or one whose last read failed before `retryBefore`. */
+  /** An unclaimed listed project with no draft kit yet; else one whose last read failed before `retryBefore`, or was made by an older reader. */
   needsDraft(retryBefore: Date): Promise<StoredProject | null>;
   /** Listed projects, deepest pool first. */
   listed(limit: number): Promise<ListItem[]>;
@@ -176,6 +176,8 @@ export async function draftTick(d: Pick<Deps, "store" | "now"> & { readLink: (li
   // Read before the claim landed? A claimed page keeps the kit its team locked.
   const cur = await d.store.project(p.token);
   if (!cur || cur.claim || cur.status === "removed") return null;
+  // The site did not answer a second reading: keep the kit from the first.
+  if (!draft.ok && cur.draft?.ok) draft = { ...cur.draft, logos: draftLogos(cur.draft.logos), reader: DRAFT_READER };
   await d.store.saveProjects([{ ...cur, draft, updatedAt: now.toISOString() }]);
   return { token: p.token, ok: draft.ok };
 }
