@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { WORKERS_AI_MODEL, backgroundJob, fluxImage, fluxInput } from "../src/lib/background.ts";
 import { formatById } from "../src/lib/formats.ts";
 import { sha256Hex } from "../src/lib/receipt.ts";
-import { imageModels } from "../src/lib/gpunode-models.ts";
+import { createModelsCache, imageModels, type ModelsEntry } from "../src/lib/gpunode-models.ts";
 import { signGpuNodePayload, signatureHeader, verifyGpuNodeSignature } from "../src/lib/gpunode-signature.ts";
 import { applyEvent, readBackground, upscaleScale, type JobSpec, cacheKey, dailyLimits, fileBackground, median, memoryJobStore, readJob, teamOf, type JobDeps, type Network } from "../src/server/compute/jobs.ts";
 
@@ -248,4 +248,30 @@ test("the model list is read in the network's live shape (its facts in an object
   assert.deepEqual(imageModels({ data: [{ id: "sd15", gpunode: { kind: "image", nodes_online: 2 } }] }), [{ id: "sd15", nodesOnline: 2 }]);
   assert.deepEqual(imageModels(null), []);
   assert.deepEqual(imageModels({ error: "x" }), []);
+});
+
+test("the model list is asked at most once a minute, across isolates, and a failed read is null for that minute", async () => {
+  let now = 0, asked = 0, down = false;
+  const load = async () => { asked++; if (down) throw new Error("503"); return { data: [{ id: "sd15", network: { kind: "image", nodes_online: asked } }] }; };
+  const kept = new Map<string, ModelsEntry>();
+  const store = { get: async (k: string) => kept.get(k) ?? null, put: async (k: string, v: ModelsEntry) => void kept.set(k, v) };
+  const a = createModelsCache(store, () => now), b = createModelsCache(store, () => now);
+  assert.deepEqual(await a(load), [{ id: "sd15", nodesOnline: 1 }]);
+  now = 59_999;
+  assert.deepEqual(await a(load), [{ id: "sd15", nodesOnline: 1 }]);
+  assert.deepEqual(await b(load), [{ id: "sd15", nodesOnline: 1 }], "another isolate reads the shared answer");
+  assert.equal(asked, 1);
+
+  now = 60_000;
+  down = true;
+  assert.equal(await a(load), null, "no answer is null, never the old number");
+  assert.equal(await b(load), null);
+  assert.equal(asked, 2, "a network in trouble is not asked by every visit");
+
+  now = 120_000;
+  down = false;
+  const both = await Promise.all([a(load), a(load)]);
+  assert.equal(asked, 3, "one request refreshes, the other gets the last answer");
+  assert.deepEqual(both, [[{ id: "sd15", nodesOnline: 3 }], null]);
+  assert.deepEqual(await createModelsCache(null, () => now)(load), [{ id: "sd15", nodesOnline: 4 }], "works without a shared store");
 });

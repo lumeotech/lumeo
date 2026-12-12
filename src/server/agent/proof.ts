@@ -1,6 +1,6 @@
 import "server-only";
 import { proofEvent, type Proof } from "@/lib/proof";
-import { createTxCache, withBackoff, type SharedStore } from "@/lib/tx-cache";
+import { cacheApiStore, createTxCache, withBackoff } from "@/lib/tx-cache";
 import { txWithTime } from "./chain";
 
 /**
@@ -10,25 +10,7 @@ import { txWithTime } from "./chain";
  * decimals, symbol and name the first time a token is seen). Busy RPCs are retried with backoff.
  */
 
-const CACHE_ORIGIN = "https://lumeo.technology/__cache/proof/";
-
-type CacheLike = { match(req: Request): Promise<Response | undefined>; put(req: Request, res: Response): Promise<void> };
-
-function cloudflareStore(): SharedStore<Proof> | null {
-  const c = (globalThis as { caches?: { default?: CacheLike } }).caches?.default;
-  if (!c) return null;
-  return {
-    async get(key) {
-      const res = await c.match(new Request(CACHE_ORIGIN + key));
-      return res ? ((await res.json()) as Proof) : null;
-    },
-    async put(key, value) {
-      await c.put(new Request(CACHE_ORIGIN + key), new Response(JSON.stringify(value), { headers: { "content-type": "application/json", "cache-control": "public, max-age=31536000, immutable" } }));
-    },
-  };
-}
-
-const cache = createTxCache<Proof>({ max: 500, store: cloudflareStore() });
+const cache = createTxCache<Proof>({ max: 500, store: cacheApiStore<Proof>("proof", "public, max-age=31536000, immutable") });
 
 /** The proof for one transaction (all its burns and mints), from cache when it has been read before. */
 export async function readProof(tx: string): Promise<{ proof: Proof; from: "memory" | "store" | "chain" }> {

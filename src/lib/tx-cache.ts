@@ -7,6 +7,24 @@
 
 export type SharedStore<T> = { get(key: string): Promise<T | null>; put(key: string, value: T): Promise<void> };
 
+type CacheLike = { match(req: Request): Promise<Response | undefined>; put(req: Request, res: Response): Promise<void> };
+
+/** The Cloudflare Cache API as a shared store, for every isolate in the location; null outside the Worker. */
+export function cacheApiStore<T>(name: string, cacheControl: string): SharedStore<T> | null {
+  const c = (globalThis as { caches?: { default?: CacheLike } }).caches?.default;
+  if (!c) return null;
+  const req = (key: string) => new Request(`https://lumeo.technology/__cache/${name}/${key}`);
+  return {
+    async get(key) {
+      const res = await c.match(req(key));
+      return res ? ((await res.json()) as T) : null;
+    },
+    async put(key, value) {
+      await c.put(req(key), new Response(JSON.stringify(value), { headers: { "content-type": "application/json", "cache-control": cacheControl } }));
+    },
+  };
+}
+
 export function createTxCache<T>(opts: { max?: number; store?: SharedStore<T> | null } = {}) {
   const max = opts.max ?? 500;
   const memory = new Map<string, T>();

@@ -1,14 +1,17 @@
 import "server-only";
 import { WORKERS_AI_MODEL } from "@/lib/background";
 import { gpunodeConfig, listModels } from "@/lib/gpunode";
-import { imageModels } from "@/lib/gpunode-models";
+import { MODELS_TTL_MS, createModelsCache, type ModelsEntry } from "@/lib/gpunode-models";
+import { cacheApiStore } from "@/lib/tx-cache";
 import { workersAi } from "@/lib/workers-ai";
 import { jobStore } from "./store";
+
+const cachedModels = createModelsCache(cacheApiStore<ModelsEntry>("gpu", `public, max-age=${MODELS_TTL_MS / 1000}`));
 
 /**
  * What /api/compute/status and /compute show: the renderer order, the image models GPU nodes offer with how many
  * nodes run each right now, and what Lumeo itself rendered there (verified jobs, median time, the latest receipts).
- * Read only; no prices.
+ * Read only; no prices. The model list is up to a minute old; Lumeo's own jobs are read every time.
  */
 export async function networkStatus(recent = 10) {
   const cfg = gpunodeConfig();
@@ -21,11 +24,7 @@ export async function networkStatus(recent = 10) {
     liveGeneration: cfg.mode === "mock" && !ai ? "mock" : cfg.accessCode ? "needs access code" : "off: LUMEO_ACCESS_CODE not set",
   };
   const [models, lumeo] = await Promise.all([
-    cfg.mode === "live"
-      ? listModels()
-        .then(imageModels)
-        .catch(() => null)
-      : Promise.resolve(null),
+    cfg.mode === "live" ? cachedModels(listModels) : null,
     jobStore().stats(recent).catch(() => null),
   ]);
   return {
