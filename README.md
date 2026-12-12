@@ -1,31 +1,43 @@
 # Lumeo
 
-Visual studio for token projects. **One brand. Every visual.** In development: nothing here is live.
+**Brand in the browser. One brand, every visual.**
 
-Next.js (App Router, TypeScript). Routes:
+Lumeo is a brand studio for teams that post every day. You set a logo, colors and type once. Then one sentence becomes
+a post in every format, and each layout has to pass six brand checks before it can be downloaded. Figures from
+Robinhood Chain carry a QR code that reads the chain again.
+
+Live at [lumeo.technology](https://lumeo.technology), as a preview: it works today and still changes. What is open and
+what is not yet is listed in the [docs](https://lumeo.technology/docs#status).
+
+Built with Next.js (App Router, TypeScript) and deployed on Cloudflare Workers with OpenNext.
 
 | Route | What |
 |---|---|
-| `/` | Landing page (port of the static `site/index.html`) |
-| `/docs` | Technical docs (port of `site/docs.html`) |
-| `/studio` | Developer preview of the pipeline (not linked from the site, `noindex`) |
-| `POST /api/generate` | GPU nodes first: serves a cached verified job or files one (daily quota per access code), returns at once; Workers AI only as the labelled fallback; mock without either |
-| `GET /api/generate/{id}` | One short read of a Studio job from the job store (the network is asked only while it runs); names the retry of a failed job |
-| `/compute` | Public compute status: models, nodes online, backgrounds Lumeo rendered, median time, latest receipts |
-| `/compute/r/{id}` | Public receipt of one GPU-node background: job, request, times, output SHA-256, in-browser hash check |
-| `GET /api/compute/output?u=` | Same-origin pass-through of an GpuNode output image (allowlisted URLs only) |
-| `GET /api/compute/status` | Mode, renderer order, image models, nodes online, Lumeo's jobs (count, median time, latest receipts) |
+| `/` | Home |
+| `/studio` | The studio: kit, sentence, formats, checks and export |
+| `/design` | The layer editor |
+| `/dashboard` | Your designs, kits and templates; wallet sign-in is optional |
+| `/docs`, `/privacy` | Docs, and what is stored where |
+| `/try`, `/p/{tx}`, `/check` | Make a visual from a transaction, its proof page, and checking an image |
+| `/hub`, `/b/{name}`, `/hub/robinhood` | Official brand pages, and claimable pages for Robinhood Chain projects |
+| `/compute`, `/compute/r/{id}` | Public compute status, and the receipt of one GPU-rendered background |
+| `POST /api/v1/layouts` | The layout engine over HTTP, no key needed (see the [API docs](https://lumeo.technology/docs#api)) |
+| `POST /api/mcp` | Remote MCP server for Claude, ChatGPT and other clients (see the [MCP docs](https://lumeo.technology/docs#mcp)) |
+| `POST /api/generate` | Team only: files a GPU background job, or serves a cached verified one; Workers AI only as the labelled fallback; mock without either |
+| `GET /api/generate/{id}` | One short read of a job from the job store; names the retry of a failed job |
+| `GET /api/compute/output?u=` | Same-origin pass-through of a GpuNode output image (allowlisted URLs only) |
+| `GET /api/compute/status` | Mode, renderer order, image models, nodes online, Lumeo's jobs |
 | `POST /api/compute/webhook` | Signed GpuNode job webhook (HMAC-SHA256, 5 min tolerance); settles the job in the store |
 
 ## Pipeline
 
 1. **Parse** (`src/lib/parse.ts`): headline, supporting line, figures kept exactly as typed.
-2. **Plan** (`src/lib/layout.ts`): three deterministic compositions per format (stack, center, panel; token logo = mark on solid ground).
-3. **Generate** (`src/lib/background.ts`): only palette, size and seed go to the GPU. The prompt asks for an empty abstract scene; the negative prompt rules out text and logos.
+2. **Plan** (`src/lib/layout.ts`): several deterministic compositions per format (the logo mark is the logo on a solid ground).
+3. **Background**: drawn in the browser from the kit's colors. With the team's access code it can be a GPU job instead (`src/lib/background.ts`): only color names, size and seed go to the GPU. The prompt asks for an empty abstract scene; the negative prompt rules out text and logos.
 4. **Compose**: logo and text are vector layers from the kit, drawn over the background. The model never draws them. Same plan renders to SVG (preview) and canvas (PNG download), in the browser.
 5. **Check**: logo integrity, clear space, color accuracy, text contrast (worst case over any pixel under the scrim), safe area, text limits. Failing layouts can't be downloaded.
 
-The logo never leaves the browser.
+Without an account, the logo stays in the browser. Signed in, kits are saved to the account with their logos; a published Hub shows its kit and logo files. See [Privacy](https://lumeo.technology/privacy).
 
 ## Compute: GpuNode
 
@@ -43,7 +55,7 @@ The logo never leaves the browser.
 | `GPU_DAILY_JOBS` / `GPU_DAILY_TOTAL` | New GPU jobs a UTC day per access code (default 40) and in all (default 200). Cache hits and retries are free of quota |
 | `WORKERS_AI` | `off` turns the Workers AI fallback off |
 
-`NEXT_PUBLIC_LUMEO_CA` (public) is the $LUMEO contract address shown and copyable in the hero; empty = "Incoming".
+`NEXT_PUBLIC_LUMEO_CA` (public) is the $LUMEO contract address shown and copyable on the site; empty = "Incoming".
 
 UI: Tailwind v4 + shadcn/ui (radix-nova, neutral), lucide icons; brand fonts and the Sunset gradient from the brief.
 
@@ -58,6 +70,6 @@ Not built yet: x402 payment (needs a paying wallet on the server), brand check o
 ```
 npm install
 npm run dev
-npm test      # engine, prices, webhook signatures
+npm test
 npm run build
 ```

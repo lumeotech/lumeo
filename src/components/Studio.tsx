@@ -785,7 +785,7 @@ export default function Studio() {
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
                 <p className="font-heading text-base font-bold tracking-tight">Make your first post in your own brand</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Set your logo once and every post after it matches. It all runs in this browser, and your logo never leaves this device.</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Set your logo once and every post after it matches. It all runs in this browser. Your logo stays on this device unless you sign in or publish a Hub.</p>
               </div>
               <button type="button" onClick={closeWelcome} aria-label="Close the getting started guide" className="-mt-1 -mr-1 grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-white/[0.06] hover:text-foreground"><LuX className="size-4" /></button>
             </div>

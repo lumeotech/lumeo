@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 
 export const metadata: Metadata = {
   title: "Lumeo docs",
-  description: "Technical docs for Lumeo: brand kit, generation pipeline, brand checks, formats and the API draft.",
+  description: "Technical docs for Lumeo: brand kit, generation pipeline, brand checks, formats, the API and the MCP server.",
 };
 
 const GROUPS: DocNavGroup[] = [
@@ -22,7 +22,7 @@ const GROUPS: DocNavGroup[] = [
   { title: "Project", items: [{ id: "status", label: "Status" }] },
 ];
 
-type State = "Preview" | "In development" | "Planned" | "Not final";
+type State = "Preview" | "In development" | "Planned";
 
 function StateBadge({ state }: { state: State }) {
   const tone = state === "Preview" ? "bg-emerald-400/15 text-emerald-300" : state === "In development" ? "bg-amber-400/15 text-amber-300" : "bg-white/[0.06] text-foreground/75";
@@ -105,14 +105,6 @@ const KIT_EXAMPLE = {
   rules: { logoClearSpace: 0.5, minTextContrast: 4.5 },
 };
 
-const JOB_EXAMPLE = {
-  job: "job_example",
-  model: "image-base",
-  prompt: "abstract scene, deep plum ground, pink highlights",
-  palette: ["#3A1D5C", "#F2C4E0", "#FFE9C7"],
-  size: { width: 1600, height: 900 },
-  seed: 1,
-};
 
 export default function Docs() {
   const toc = GROUPS.flatMap((g) => g.items);
@@ -135,63 +127,64 @@ export default function Docs() {
               <h1 className="font-heading text-5xl leading-[0.95] font-extrabold tracking-[-0.04em] sm:text-6xl">Technical docs</h1>
               <p className="text-lg text-muted-foreground">How Lumeo turns a saved brand kit and one sentence into visuals that stay on-brand.</p>
               <div className="flex flex-wrap gap-2 pt-1">
-                <StateBadge state="In development" /><StateBadge state="Planned" /><StateBadge state="Not final" />
+                <StateBadge state="Preview" /><StateBadge state="In development" /><StateBadge state="Planned" />
                 <span className="text-xs leading-6 text-muted-foreground">Each section carries its current state.</span>
               </div>
             </header>
 
             <Section id="overview" title="Overview">
               <p>Lumeo generates marketing visuals from a saved brand kit. The kit holds the logo, colors and type. Every output is composed from that kit, so a banner made today matches a post image made next month.</p>
-              <p>These docs describe how the system is designed. Lumeo is in development, and each section is marked with its current state. Sections marked Planned describe intent and may change before release.</p>
+              <p>Each section is marked with its current state. <strong>Preview</strong> is open on the site today and can still change. <strong>In development</strong> is being built or is open to the team only. <strong>Planned</strong> is not built yet.</p>
             </Section>
 
-            <Section id="architecture" title="Architecture" state="In development">
+            <Section id="architecture" title="Architecture" state="Preview">
               <p>Five parts, each with one job.</p>
               <DataTable head={["Part", "What it does"]} rows={[
                 ["Studio", "The web app. Edits the kit, takes the announcement text, shows results, handles downloads."],
-                ["Kit store", "Stores each project's kit and versions it. Outputs record the kit version they were made from."],
+                ["Kit library", "Keeps your kits in your browser. Sign in with a wallet and they are saved to your account too, so they follow you to another device."],
                 ["Layout engine", "Places logo, text and color blocks for the chosen format. Deterministic: same input, same layout."],
-                ["Generation workers", "Run the image model on a GPU to produce backgrounds and scenes. Stateless, so they can run anywhere."],
-                ["Brand check", "Inspects the finished image against the kit and rejects results that break it."],
+                ["Backgrounds", "Drawn in the browser from the kit's colors. The Lumeo team can also render them on GPU nodes; that is not open to everyone yet."],
+                ["Brand check", "Runs six checks on every layout. A layout that fails one can't be downloaded."],
               ]} />
             </Section>
 
-            <Section id="brand-kit" title="Brand kit" state="In development">
-              <p>A kit is a small JSON document plus the uploaded logo files. Colors are stored as exact values and are never re-sampled from an image.</p>
+            <Section id="brand-kit" title="Brand kit" state="Preview">
+              <p>A kit is a small JSON document with your logo in it. Colors are stored as exact values. This is its shape, simplified:</p>
               <CodeBlock label="kit.json" code={json(KIT_EXAMPLE)} />
               <ul>
-                <li><strong>logo</strong>: SVG preferred. PNG is accepted at 1024 px or larger on the short side.</li>
+                <li><strong>logo</strong>: SVG preferred. A PNG works too; use one of at least 1024 px on its short side, or the studio warns that exports may look soft.</li>
                 <li><strong>colors</strong>: up to four, each with a role. Roles decide where a color may be used.</li>
-                <li><strong>type</strong>: one display face and an optional text face, with allowed weights.</li>
-                <li><strong>rules</strong>: clear space around the logo and the minimum contrast for text.</li>
+                <li><strong>type</strong>: a headline face and a body face, each one of Lumeo's three typefaces.</li>
+                <li><strong>rules</strong>: clear space around the logo, the minimum contrast for text, and your own rules if you set any: words you never use, a line or a handle every post carries, and the logo's smallest size. Your own rules run as a seventh check.</li>
               </ul>
             </Section>
 
-            <Section id="pipeline" title="Generation pipeline" state="In development">
+            <Section id="pipeline" title="Generation pipeline" state="Preview">
               <p>One request moves through six steps.</p>
               <ol>
                 <li><strong>Parse.</strong> The announcement text is split into a headline, supporting line and any figures. Figures are kept exactly as typed.</li>
                 <li><strong>Plan.</strong> The layout engine proposes several compositions for the chosen format and its safe area.</li>
-                <li><strong>Generate.</strong> A worker produces the background or scene for each composition, guided by the kit colors.</li>
+                <li><strong>Background.</strong> Each composition gets a background in the kit's colors, drawn in the browser. The team can render one on GPU nodes instead.</li>
                 <li><strong>Compose.</strong> Logo and text are drawn on top as vectors from the kit. The model never draws them.</li>
-                <li><strong>Check.</strong> The brand check runs on the composed image.</li>
-                <li><strong>Deliver.</strong> Passing results are shown in the studio and can be downloaded as PNG.</li>
+                <li><strong>Check.</strong> The six brand checks run on every layout.</li>
+                <li><strong>Deliver.</strong> Passing layouts can be downloaded as PNG, JPG or a short MP4.</li>
               </ol>
             </Section>
 
-            <Section id="brand-lock" title="Brand lock checks" state="In development">
-              <p>Because logo and text are composed and not generated, most drift is prevented by construction. The check catches what is left.</p>
+            <Section id="brand-lock" title="Brand lock checks" state="Preview">
+              <p>Logo and text are placed from your kit, not generated, so most drift can't happen. Six checks catch what is left.</p>
               <DataTable head={["Check", "Rule", "On failure"]} rows={[
-                ["Logo integrity", "Logo pixels match the source file after scaling. No stretch, no recolor outside allowed variants.", "Result is discarded"],
+                ["Logo integrity", "The logo is your own file, placed whole at its own proportions. Never generated, stretched or recolored.", "Result is discarded"],
                 ["Clear space", "Nothing enters the clear-space zone set in the kit.", "Layout is re-planned"],
                 ["Color accuracy", "Flat brand areas match kit values exactly.", "Result is discarded"],
                 ["Text contrast", "Text meets the kit's minimum contrast against what is behind it.", "A scrim is added or the result is discarded"],
                 ["Safe area", "Headline and logo sit inside the format's safe area.", "Layout is re-planned"],
+                ["Text limits", "The headline fits the format's length limit.", "Result is discarded"],
               ]} />
             </Section>
 
-            <Section id="formats" title="Formats" state="In development">
-              <p>Each format carries a size or ratio, a safe area and text limits. Third-party sites change their requirements, so formats are versioned and updated separately from the app.</p>
+            <Section id="formats" title="Formats" state="Preview">
+              <p>Each format carries a size or ratio, a safe area and text limits. Third-party sites change their requirements, so sizes and safe areas are updated when they do.</p>
               <DataTable head={["Format", "Size or ratio", "Typical use"]} rows={[
                 ["X banner", "1500 × 500", "Profile header"],
                 ["Post image", "16:9", "Announcements in the feed"],
@@ -209,8 +202,8 @@ export default function Docs() {
               ]} />
             </Section>
 
-            <Section id="studio" title="Studio" state="In development">
-              <p>The studio preview runs in the browser. Backgrounds are drawn from the palette until GPU rendering is connected.</p>
+            <Section id="studio" title="Studio" state="Preview">
+              <p>The studio runs in the browser, with no account needed. Backgrounds are drawn from your palette; rendering them on GPU nodes is open to the team only for now.</p>
               <DataTable head={["Feature", "What it does"]} rows={[
                 ["Brand kits", "Up to 40 kits, saved in the browser. Each holds a logo, three or four colors and two typefaces. A kit can be exported as a file and imported on another device."],
                 ["Content calendar", "In Design, plan a week: a start date and seven days, each with its own words and format. One click lays out a frame per day, checked like any other, tagged with its date (copies made in other formats keep it). Studio's Batch hands its lines over with Plan as a week in Design. The week exports as one ZIP: a folder per day with its PNGs, and week.csv listing what goes out when."],
@@ -224,12 +217,11 @@ export default function Docs() {
                 ["Autopilot", "With Autopilot on, every new release or contract becomes a draft in your Hub's Drafts tab: a visual in your kit and a caption whose figures all come from the source, with its link. Copy the caption, open it in Design, export it, or delete it. Lumeo never posts for you. When a draft's background was rendered on GPU nodes, its page says so with the output's SHA-256."],
                 ["Community remix", "A Hub's owner can let the community make posts and memes with the Hub's locked kit, right on the Hub page: words, a format, a credit, optionally an image or a transaction (then the words must carry its exact figure). Every post passes the six checks in that kit, carries no links or addresses, and waits for the owner's approval in /hub; approved posts show under From the community with their credit. Sends are limited per address and per Hub."],
                 ["On brand, with proof", "Every Hub opens with two counts over the posts it shows (its checked posts and approved community posts). Posts on brand: each post is laid out in the Hub's current kit, the way the page draws it, and Design's six checks run on it; the card names the check that fails most and shows the last 30 days. Posts with proof: posts whose figure was checked against their Robinhood Chain transaction, each linked to its /p page; Lumeo's example burn never counts. An empty Hub shows no number. Share the card as a 16:9 PNG or an SVG, or embed it as HTML that links to the Hub and loads nothing from Lumeo."],
-                ["Telegram bot", "Send the Lumeo bot a sentence, or a Robinhood Chain transaction. It checks the words with the six checks in your kit and answers with the caption and a link that draws the visual in your browser, ready to download as a PNG. A transaction brings its exact figure from the chain, the proof QR on the visual and the proof link in the caption. /kit <name> uses the kit of a Hub (lumeo.technology/b/<name>); /kit sample goes back to the sample kit. In groups, use /make <sentence>."],
                 ["Card types", "In the Card menu at the top of Studio, and in Design's Lumeo tab: Announcement (one sentence, as before) or a card built around a figure. Cards are planned by the same engine in your kit (a 16:9 or square card, a 9:16 story, and a big-number poster), on a panel of the kit's background, and pass the same six checks; gain and loss figures use a green or red tuned to pass the kit's contrast. Export as PNG with a receipt, or open in Design where every figure, chart and the QR is a layer."],
                 ["PnL card", "Paste your buy and sell transactions on Robinhood Chain (2 to 4; the wallet is the one that sent them). Your browser reads them from the chain and works out the realized PnL: net after fees, gas subtracted when you paid in ETH, the average cost of what was bought for partial sells; a sell with no buy before it is refused. USD comes from USDG, or from the ETH price of the WETH/USDG pool at the sell's block. The card shows the signed return in green or red, the PnL, entry and exit, the price between the trades from the pool itself, the date, the wallet only if you choose (shortened), \"Not financial advice\" and a QR to /p/pnl/…, which reads the same trades again in the visitor's browser. Typed numbers work too: that card says \"Not checked onchain\" and has no QR. Nothing is sent to Lumeo's server or stored. Searching a wallet's whole history needs an indexer, so the card starts from the transactions."],
                 ["Check a PnL", "Drop a PnL screenshot on /check. A Lumeo PnL card is checked against the trades its QR names; for a screenshot from another app, give the wallet and the token contract and pick how far back to read (1, 6 or 24 hours), and your browser reads that wallet's buys and sells of the token from Robinhood Chain. The figures on the image (the return, the PnL, the dollars) are read with OCR in your browser and compared: it matches the chain, it doesn't (which figure, and by how much), or it can't be verified, with the reason: older buys outside the window, tokens sent in or out, nothing sold yet, or figures too unclear. Lumeo says it doesn't match only when the chain clearly says otherwise. Trades on an exchange are not on a chain and can't be checked. A PnL card can also show whether the wallet still holds the token, and its proof page reads that again."],
                 ["Data cards", "Stats: a token's volume, transfers or active addresses over the last 15 minutes or hour, counted exactly from its Transfer logs in your browser, with one bar per block range, the change of the second half against the first, and a QR to /chart, which reads the same blocks again. Leaderboard: the five wallets that received the most of a token in that window, shortened; burn addresses, the token itself and any address with contract code (pools, routers) are left out, and the QR opens /p/top, which ranks the same blocks again. Milestone (a big number and its change against last week) and Recap (two to four tiles) take your own numbers and say \"Not checked onchain\", with no QR; holder counts need an indexer, so they are not read from the chain. Countdown shows the days left to a date and time in UTC, counted from the day you make it, with up to three speakers (name, role, and a photo or initials)."],
-                ["Card styles", "Partnership puts the partner's logo after yours with a ×, and your logo keeps its clear space. Every card has a Style section: a glass or solid panel (glass lets the background show through, and text contrast is checked against the worst spot under it), grain (a fine noise in your text color), a ticker tape of the card's own words, a badge (Live, New, AMA…), and a 3D logo made in your browser from your own logo file, extruded in your accent color, for cards without a chart. Three more backgrounds join the five: aurora, a perspective grid and halftone. All of them use only your kit's colors, and every card still passes the six checks before you can download it."],
+                ["Card styles", "Partnership puts the partner's logo after yours with a ×, and your logo keeps its clear space. Every card has a Style section: a glass or solid panel (glass lets the background show through, and text contrast is checked against the worst spot under it), grain (a fine noise in your text color), a ticker tape of the card's own words, a badge (Live, New, AMA…), and a 3D logo made in your browser from your own logo file, extruded in your accent color, for cards without a chart. Cards use the same backgrounds as posts. All of them use only your kit's colors, and every card still passes the six checks before you can download it."],
                 ["Use cases", "/use-cases shows the posts crypto projects make most often and the card types, each one real output of the layout engine with the sample kit. Make this opens Studio with the example's words and format (/studio?text=…&format=…, or /studio?card=… for a card); switch to your own kit and export."],
                 ["Verified by Lumeo badge", "On every proof page (/p/<tx>), a small badge for your own website with a snippet to copy: it opens that proof page, where a visitor checks the figure on your visual against the chain. Dark or light; HTML that draws the badge itself (no script, nothing loads from Lumeo, so your visitors are not tracked), an image link for site builders that strip inline SVG, or Markdown for READMEs. The badge says who checked and where, never a token or an amount."],
                 ["Preview on X", "Before you export, see the visual as X shows it, in the dark or the light theme: a post, a link card or your profile header, at X's own size. The preview shows what the timeline crops (a story shows its middle 3:4, a very wide image its middle 2:1) and what X draws over the image (the ALT label, the link domain, the profile photo), and names any text, logo or proof QR that ends up cut off or covered. \"Whole image\" dims the part the feed cuts. In the Studio as a switch above the post and in Design in the Export tab (with a larger view for demos). An estimate: X does not publish its crop rules."],
@@ -237,9 +229,14 @@ export default function Docs() {
                 ["Brand audit", "At /audit, drop up to 10 posts you already published. Each is scored against a kit with the six checks, measured on its pixels: the kit logo found by its shape, text in its clear space, the share in kit colors (or blends of two), the contrast of every line the OCR reads, the X format it matches and its safe area, and the amount and size of text. Every failed check gives its reason; the overall score and how many posts are on brand sit on top. \"Fix it in /design\" remakes a post with the kit from its own words, in its format, at 6/6. Everything runs in the browser; the images are never uploaded. An audit is an estimate: a recolored or very small logo can be missed."],
                 ["Kit from your link", "Paste your website or X handle on the home page, in Studio's first-run guide or under the logo upload, and Lumeo builds a kit in a few seconds. From a website: logo choices (the header SVG or an image named logo, the app icon, manifest icons, the share image, the favicon), colors marked exact when the HTML or CSS states them (theme-color, the manifest, custom properties, body, button and link rules) or sampled when they come from the logo's pixels, the fonts (Google Fonts links, @font-face and font-family) mapped to the closest of Lumeo's three faces, and the name, description and headings as a tone hint. From X, without signing in: the name, bio, profile picture and header image, with colors sampled from those pictures. A review shows the logos, the four color roles with a contrast check, the faces and a post drawn in the kit; save it and it joins the library. The server reads only public http(s) addresses (private, loopback and metadata addresses are refused, after every redirect too), follows at most 3 redirects, caps size and time, sends no cookies and stores nothing. Pages that only draw themselves with JavaScript give little to read: upload the logo then."],
                 ["Dashboard", "At /dashboard: every design you made in this browser, with its picture, size, last edit and how many of its checks pass (its weakest frame counts). Write one sentence and open a layout you like, or press New design and pick a format; each one is a design of its own at /design?d=…. Rename, duplicate, delete (with Undo) or find one by name. Posts, cards, drafts and templates you open in Design from other pages start a new design too. If the same design is open in two tabs, the second one does not save over the first: it asks which version to keep. Designs stay in this browser; save one as a .lumeo file, or all of them as one file, to move them to another device. Brand kits, your templates and your Hub are in the same sidebar, and signing in with a wallet keeps those on every device."],
-                ["Kit library", "One kit per client, switched in one click in the Studio and in Design: every kit is a card with its logo, colors and a badge for how many of the five X formats a typical post passes all six checks in, with the reason when one fails. Export the whole library as one file and import it on another device or hand it to a teammate (kit, library and .lumeo design files all import; identical kits are skipped). No account and no server: the library stays in the browser."],
+                ["Kit library", "One kit per client, switched in one click in the Studio and in Design: every kit is a card with its logo, colors and a badge for how many of the five X formats a typical post passes all six checks in, with the reason when one fails. Export the whole library as one file and import it on another device or hand it to a teammate (kit, library and .lumeo design files all import; identical kits are skipped). Without an account the library stays in the browser; signed in, it is also saved to your account."],
                 ["Contrast check", "The kit shows the contrast between its text and background colors and warns below the minimum."],
-                ["Background styles", "Glow, Mesh, Horizon, Orbit and Calm. All use only kit colors."],
+                ["Background styles", "Glow, Mesh, Horizon, Orbit, Calm, Aurora, Grid, Halftone, Spotlight, Bands and Split, plus four patterns made from your own logo. All use only kit colors."],
+                ["Brand sheet", "One page that shows your kit as a system: the logo with its clear space and smallest size, the palette, the type, the logo pattern and a few examples. Export it as PNG or PDF from the kit panel."],
+                ["Brand video", "Set up a series once for your kit, then fill in the words for each new video. The preview plays the exact video. Saving it as an MP4 is not switched on yet."],
+                ["Wrapped card", "A wallet's year on Robinhood Chain as a card: swaps, the most-traded token, volume and the best trade by realized PnL, read from the chain in your browser. A busy wallet takes a few minutes the first time. The QR opens a page that reads the same year again."],
+                ["Community designs", "At /community, take a layout another team shared and it is drawn in your kit. Sharing one of yours needs a sign-in and sends only the layout: no logo, colors, typefaces, words or pictures."],
+                ["Robinhood Chain Hub", "At /hub/robinhood, Lumeo makes a page for active projects on Robinhood Chain: a draft kit read from the project's own site, example visuals and live figures with their sources. Every page is marked unclaimed until the team proves it is theirs, with a DNS record or meta tag, an X post, or a signature from the launch wallet. A team can also ask for its page to be removed."],
                 ["All formats", "One sentence planned in every format at once (X, LinkedIn, Instagram, Farcaster, Discord and Telegram), each laid out again for its own size and safe area, and downloaded as a single ZIP of every format that passes the six checks."],
                 ["Batch", "One visual per line, up to 12 lines, in the chosen format, downloaded as a single ZIP."],
                 ["Editor", "Layers, move, resize, align, retype, text alignment, shapes in kit colors, guides, zoom, undo, keyboard shortcuts and a command palette."],
@@ -271,7 +268,7 @@ export default function Docs() {
                 ["proofLine", "Optional, with tx. false leaves the proof line off the visual (default true)."],
                 ["proofQr", "Optional, with tx. false leaves the proof QR off the visual (default true)."],
                 ["format", "A format id: GET /api/v1/formats lists them with their sizes."],
-                ["kit", "Optional. A ready-made kit id (midnight, paper, neon, forest, signal; GET /api/v1/formats lists them). Fills colors, fonts and logo; any of those sent too wins."],
+                ["kit", "Optional. A ready-made kit id (midnight, paper, neon, forest, signal, sunset, ocean, mono, candy or lime; GET /api/v1/formats lists them). Fills colors, fonts and logo; any of those sent too wins."],
                 ["colors", "2 to 4 hex values in role order: ground, accent, text, extra. Not needed with kit."],
                 ["fonts", "Optional. headline and body: display, text or mono."],
                 ["logo", "Optional. An https link or a base64 SVG/PNG data URL, with its width ÷ height. Placed by reference, never fetched by Lumeo."],
@@ -303,9 +300,10 @@ export default function Docs() {
               <p><strong>Limits.</strong> The connector speaks Streamable HTTP and answers every request directly, with no session to keep. Only tool calls count: 300 an hour per address without a key (assistants call from shared addresses, so this is higher than the API&apos;s 60), 1,200 an hour with an API key from the <a href="#api" className="underline underline-offset-4">API</a> section.</p>
             </Section>
 
-            <Section id="data" title="Data and privacy" state="In development">
+            <Section id="data" title="Data and privacy" state="Preview">
               <ul>
-                <li>The logo file never leaves the browser. The kit is saved in the browser&apos;s local storage and can be cleared there.</li>
+                <li>Without an account, your kit and its logo stay in your browser, where you can clear them.</li>
+                <li><strong>If you sign in</strong>, your kits with their logos, your templates, a list of recent downloads and your Hub names are stored in your account. <strong>If you publish a Hub</strong>, its kit and logo files are public.</li>
                 <li>Outputs are drawn and downloaded in the browser and belong to whoever made them.</li>
                 <li>A background job carries only size, seed and a palette prompt: never the logo, the sentence or the kit file.</li>
                 <li><strong>Opt-in only:</strong> with &quot;Help improve Lumeo&quot; ticked, each download sends an anonymous record of the layouts shown, the one kept and any edits, to train the layout ranker. Never logos, colors or text.</li>
@@ -316,18 +314,22 @@ export default function Docs() {
             </Section>
 
             <Section id="status" title="Status">
-              <p>The studio preview, the AI art director and the layouts API (API v1) are open. The rest is being built. This table is updated as parts ship.</p>
+              <p>What is open today, and what is not yet. This table is updated as parts ship.</p>
               <DataTable head={["Area", "State"]} rows={([
                 ["Studio preview (kits, formats, editor, export, short video)", "Preview"],
                 ["AI art director and editor assistant", "Preview"],
-                ["Layout engine and formats", "In development"],
-                ["Static image generation", "In development"],
-                ["Brand check", "In development"],
+                ["Layout engine, 13 formats and the six brand checks", "Preview"],
                 ["API v1 (layouts over HTTP)", "Preview"],
                 ["Lumeo in AI assistants: a remote MCP server for Claude, ChatGPT and other MCP clients", "Preview"],
-                ["Rendered backgrounds", "In development"],
-                ["Background jobs on a GPU network", "In development"],
-                ["Ready-made kits (five, in the studio and the API)", "Preview"],
+                ["Backgrounds rendered on GPU nodes (team only for now)", "In development"],
+                ["Dashboard with many designs, and optional wallet sign-in", "Preview"],
+                ["Robinhood Chain Hub (/hub/robinhood): claimable brand pages", "Preview"],
+                ["Community designs (/community)", "Preview"],
+                ["Card types: PnL, Wrapped, Stats, Leaderboard, Milestone, Recap, Countdown and Partnership", "Preview"],
+                ["Brand video: preview in the studio", "Preview"],
+                ["Brand video: MP4 export", "In development"],
+                ["Telegram bot: built, not switched on yet", "In development"],
+                ["Ready-made kits (ten, in the studio and the API)", "Preview"],
                 ["Open playground (/try) and proof pages (/p/<tx>)", "Preview"],
                 ["Proof QR on visuals and /check", "Preview"],
                 ["3D video export (studio and /try)", "Preview"],
@@ -342,7 +344,7 @@ export default function Docs() {
                 ["Chart card from the chain (transfers, volume, active addresses) with a QR to /chart, which reads the same blocks again", "Preview"],
                 ["Holder counts on the chart card (needs a token's whole history, beyond the public endpoints)", "Planned"],
                 ["Install Lumeo as an app on the desktop (Chrome, Edge, Safari on macOS) or on a phone's home screen", "Preview"],
-                ["Use cases page: eight ready examples (launch, weekly update, partnership, milestone, listing, AMA, feature release, monthly recap), each opening in Studio", "Preview"],
+                ["Use cases page: ready examples of common posts and most card types, each opening in Studio", "Preview"],
               ] as [string, State][]).map(([a, s]) => [a, <StateBadge key={a} state={s} />])} />
             </Section>
           </div>

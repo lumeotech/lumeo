@@ -57,7 +57,7 @@ The token encryption key is 32 random bytes in base64. This generates one and pi
 node -e "process.stdout.write(require('crypto').randomBytes(32).toString('base64'))" | npx wrangler secret put X_TOKEN_KEY
 ```
 
-Also needed: `DATABASE_URL` and `CRON_SECRET` (already set for the vault cron), and the var `COMMUNITY_ADMINS` with the owner's wallet address (comma separated if there is more than one). Without that var nobody can open the scheduler.
+Also needed: `DATABASE_URL` and `CRON_SECRET` (already set), and the var `COMMUNITY_ADMINS` with the owner's wallet address (comma separated if there is more than one). Without that var nobody can open the scheduler.
 
 A secret takes effect without a redeploy. The scheduler code itself goes live with the next deploy, which happens only when the owner says so.
 

@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description: "What Lumeo Studio keeps, what it never collects, and how the opt-in that improves the layout model works.",
 };
 
-const UPDATED = "28 November 2026";
+const UPDATED = "12 December 2026";
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -26,20 +26,37 @@ export default function PrivacyPage() {
         <div className="space-y-3">
           <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">Last updated {UPDATED}</p>
           <h1 className="font-heading text-5xl leading-[0.95] font-extrabold tracking-[-0.04em]">Privacy</h1>
-          <p className="text-lg text-muted-foreground">Lumeo Studio is built so that your brand stays on your device. This page says what that means in practice.</p>
+          <p className="text-lg text-muted-foreground">Lumeo works without an account, and then your brand stays on your device. This page says what is kept where, and what changes when you sign in or publish something.</p>
         </div>
 
         <Block title="What stays on your device">
           <ul>
-            <li><strong>Your logo file</strong> never leaves your browser. It is placed by the layout engine on your device and is not uploaded to Lumeo.</li>
-            <li><strong>Your brand kit</strong> (colors, typefaces, the last sentence you typed) is saved in your browser&apos;s local storage so it is there when you come back. Clearing your browser data removes it.</li>
+            <li><strong>Your logo file</strong> is placed by the layout engine in your browser. Lumeo stores it only if you sign in (it is part of your kits) or publish a Hub. It is never sent to the AI provider or to a GPU.</li>
+            <li><strong>Your brand kit</strong> (colors, typefaces, the last sentence you typed) is saved in your browser&apos;s local storage so it is there when you come back. Clearing your browser data removes it from this device.</li>
             <li><strong>Your designs</strong>, with their pictures and the kit they use, are saved in your browser&apos;s own database and listed on your dashboard. They are not sent to Lumeo, also not when you sign in. Deleting a design removes it from that list; clearing your browser data removes them all, so save the ones you care about to a file.</li>
             <li><strong>Your exports</strong>, images and short videos, are drawn, encoded and downloaded in your browser.</li>
             <li><strong>Kit files</strong> you export are saved by your browser to your device. They contain the kit, including its logo.</li>
             <li><strong>API requests</strong> to /api/v1 are planned in memory and answered at once. The kit, the words and any logo link are not stored or logged with the content; only a count per address or key is kept for rate limits.</li>
-            <li><strong>A kit from your link</strong>: when you paste a website or an X handle, Lumeo&apos;s server reads that one page and the files it links to (stylesheets, icons, logo images) and sends what it found back to your browser. It does not store or log the link, the page or the answer; only a count per address is kept for rate limits. It sends no cookies or sign-in, reads only public addresses, and an X handle goes to X only. Colors are sampled from the logo in your browser, and only the kit you choose to save is kept, in this browser.</li>
+            <li><strong>A kit from your link</strong>: when you paste a website or an X handle, Lumeo&apos;s server reads that one page and the files it links to (stylesheets, icons, logo images) and sends what it found back to your browser. It does not store or log the link, the page or the answer; only a count per address is kept for rate limits. It sends no cookies or sign-in, reads only public addresses, and an X handle goes to X only. Colors are sampled from the logo in your browser, and only the kit you choose to save is kept, in this browser or in your account when you are signed in.</li>
             <li><strong>Share links</strong> hold the design inside the link itself (colors, typefaces, words and format). Nothing is uploaded, and the logo is never part of a link.</li>
           </ul>
+        </Block>
+
+        <Block title="When you sign in">
+          <p>Signing in is optional. You sign one short message with a wallet; it moves nothing and costs no gas. While you are signed in, Lumeo stores this in your account so it follows you to another device:</p>
+          <ul>
+            <li>your wallet address;</li>
+            <li>your brand kits, <strong>including their logo files</strong>, colors, typefaces and rules;</li>
+            <li>your own templates;</li>
+            <li>a list of your recent downloads: file name, format, kit name, the words on the visual and the file&apos;s SHA-256, never the image itself;</li>
+            <li>the names of the Hubs you manage.</li>
+          </ul>
+          <p>A sign-in lasts 24 hours and uses one cookie, only for that. Signing out stops the syncing but does not delete what is stored. To have your account deleted, message us on X (see Contact).</p>
+        </Block>
+
+        <Block title="When you publish a Hub or claim a page">
+          <p>A <strong>Hub</strong> is a public page. Publishing one stores and shows what you put on it: your kit with its logo files, your posts and your links. Your owner key stays in your browser, and Lumeo stores only its SHA-256. Taking the Hub down removes the page.</p>
+          <p>The <strong>Robinhood Chain Hub</strong> makes pages from public data: the chain, DEX Screener and the project&apos;s own website. A team can claim its page or ask for it to be removed there. If you leave a contact with a removal request, it is stored with that request.</p>
         </Block>
 
         <Block title="Community designs">
@@ -47,7 +64,7 @@ export default function PrivacyPage() {
         </Block>
 
         <Block title="Background rendering">
-          <p>When GPU rendering is turned on, a background job is sent for each new variation. The job carries only what a renderer needs: the size, a seed and a prompt built from your palette. It never carries your logo, your sentence or your kit file.</p>
+          <p>Backgrounds are drawn in your browser. GPU rendering is open to the Lumeo team only for now: with the team&apos;s access code, a new variation is sent as a job to a partner GPU network, or to Cloudflare Workers AI when no GPU node can take it. The job carries only what a renderer needs: the size, a seed and a prompt built from color names. It never carries a logo, a sentence or a kit file. That network lists each job in its public explorer, without the prompt.</p>
         </Block>
 
         <Block title="AI features">
