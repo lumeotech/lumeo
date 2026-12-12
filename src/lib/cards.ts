@@ -472,27 +472,67 @@ export function signalBlock(kit: Kit, s: Signal): { fill: string; ink: string } 
   return null;
 }
 
-/** Ribbons: turned bands in the kit's accent (and second color) filling a region, the share card's picture when it has none. */
-function ribbonLayers(c: Ctx, region: Rect, start: number, tail = 0): Layer[] {
+/**
+ * Towers: the share card's picture when it has none. The trade's own price series from the chain (the card's line
+ * chart) drawn as isometric towers on a floor, in the kit's accent and second color, the last tower in the signal
+ * color under a glow, with a scatter of dots behind. Each tower is a ground-colored silhouette with its faces shaded
+ * by opacity over it, so every face is a kit value and nothing shows through. Stays in `region`, clear of `avoid`.
+ */
+function towerLayers(c: Ctx, region: Rect, series: number[], gain: boolean, avoid: Rect | null, seed: number, flat: boolean): Layer[] {
   const extra = colorOf(c.kit, "extra");
-  const a = c.accent ?? c.text, b = extra ?? a;
-  const bands: [number, string, number][] = [[0.16, a, 1], [0.26, b, extra ? 1 : 0.62], [0.12, a, 0.45], [0.3, b, extra ? 0.82 : 0.85], [0.14, a, 0.28]];
-  // `tail` runs the bands on below the frame, so they can slide in along their slant without showing an end.
-  const y0 = region.y - 2, y1 = region.y + region.h + 2 + tail, slant = (y1 - y0) * Math.tan((22 * Math.PI) / 180);
-  let x = start;
-  return bands.map(([k, color, opacity]) => {
-    const w = k * region.w;
-    const d = `M${f1(x + slant)} ${f1(y0)}H${f1(x + slant + w)}L${f1(x + w)} ${f1(y1)}H${f1(x)}Z`;
-    x += w;
-    return pathLayer("Ribbon", d, { x: x - w, y: y0, w: w + slant, h: y1 - y0 }, { fill: color, opacity, decor: true });
-  });
+  const a = c.accent ?? c.text, b = extra ?? a, sig = signalColor(c.kit, gain ? "gain" : "loss", 1) ?? a;
+  const { x, y, w, h } = region, N = 6;
+  // N values from the series, scaled to 0..1; a typed card's two prices become a straight run.
+  const src = series.length >= 2 ? series : gain ? [0, 1] : [1, 0];
+  const pick = Array.from({ length: N }, (_, i) => { const t = (i / (N - 1)) * (src.length - 1), j = Math.floor(t), r = t - j; return src[j] + ((src[Math.min(j + 1, src.length - 1)] ?? src[j]) - src[j]) * r; });
+  const lo = Math.min(...pick), hi = Math.max(...pick), v = pick.map((p) => (hi > lo ? (p - lo) / (hi - lo) : 0.5));
+  // In a wide card the towers climb away along the iso axis; in a story's short top band they stand in a row.
+  const k = flat ? Math.min(w * 0.05, h * 0.11) : Math.min(w, h) * 0.055, d = k * 0.577, step = k * 2.15;
+  const ax = step, ay = flat ? 0 : -step * 0.577;
+  const bx0 = flat ? x + (w - step * (N - 1)) / 2 : x + w * 0.14 + k, by0 = y + h * (flat ? 0.86 : 0.84);
+  // Towers whose foot would sit on the QR stand in the space above it instead.
+  const onQr = avoid && Array.from({ length: N }, (_, i) => [bx0 + ax * i, by0 + ay * i]).some(([bx, by]) => bx + k > avoid.x && bx - k < avoid.x + avoid.w && by + d > avoid.y);
+  if (onQr && avoid.y - k - y > h * 0.3) return towerLayers(c, { ...region, h: avoid.y - k - y }, series, gain, null, seed, flat);
+  const lastBy = by0 + ay * (N - 1), room = lastBy - d - (y + h * 0.05);
+  const tall = (i: number) => room * (0.2 + 0.8 * v[i]) * (flat ? 0.95 : 1);
+  const P = (px: number, py: number) => `${f1(px)} ${f1(py)}`;
+  const out: Layer[] = [];
+  const radial = (cx: number, cy: number, dd: number, color: string, al: number): Layer => ({ type: "gradient", rect: { x: cx - dd / 2, y: cy - dd / 2, w: dd, h: dd }, color, dir: "r", stops: [[0, al], [0.4, al * 0.4], [0.75, al * 0.08], [1, 0]] });
+  const lx = bx0 + ax * (N - 1), ltop = lastBy - tall(N - 1);
+  out.push(radial(x + w * 0.5, y + h * 0.5, Math.min(w * 1.1, h * 1.3), a, 0.24), radial(lx, ltop, k * 9, sig, 0.34));
+  let r = (seed * 9301 + 49297) % 233280;
+  const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < 26; i++) {
+    const px = x + w * (0.06 + rnd() * 0.9), py = y + h * (0.05 + rnd() * 0.9), pr = Math.max(1, k * (0.03 + rnd() * 0.07));
+    if (avoid && px > avoid.x - k && py > avoid.y - k) continue;
+    out.push({ ...circleLayer("Dot", px, py, pr, c.text, 0.16 + rnd() * 0.36), decor: true } as Layer);
+  }
+  // The floor: a plate under the towers, its edge a hairline.
+  const ux = ax / step, uy = ay / step, m = k * 1.2;
+  const f0 = [bx0 - ux * m, by0 - uy * m], f1p = [lx + ux * m, lastBy + uy * m];
+  const fl = [[f0[0] - k * 1.5, f0[1] - d * 1.5], [f1p[0] - k * 1.5, f1p[1] - d * 1.5], [f1p[0] + k * 1.5, f1p[1] + d * 1.5], [f0[0] + k * 1.5, f0[1] + d * 1.5]];
+  const fx = fl.map((p) => p[0]), fy = fl.map((p) => p[1]);
+  out.push(pathLayer("Floor", `M${fl.map(([px, py]) => P(px, py)).join("L")}Z`, { x: Math.min(...fx), y: Math.min(...fy), w: Math.max(...fx) - Math.min(...fx), h: Math.max(...fy) - Math.min(...fy) }, { fill: a, opacity: 0.1, stroke: c.text, strokeWidth: Math.max(1, k * 0.04), decor: true }));
+  // Back to front, so nearer towers cover farther ones.
+  for (let i = N - 1; i >= 0; i--) {
+    const bx = bx0 + ax * i, by = by0 + ay * i, ty = by - tall(i), col = i === N - 1 ? sig : i % 2 ? b : a;
+    const rect = { x: bx - k, y: ty - d, w: 2 * k, h: by + d - (ty - d) };
+    const face = (dd: string, fill: string, opacity: number) => pathLayer(`Tower ${i + 1}`, dd, rect, { fill, opacity, decor: true });
+    out.push(
+      face(`M${P(bx, ty - d)}L${P(bx + k, ty)}L${P(bx + k, by)}L${P(bx, by + d)}L${P(bx - k, by)}L${P(bx - k, ty)}Z`, c.ground, 1),
+      face(`M${P(bx - k, ty)}L${P(bx, ty + d)}L${P(bx, by + d)}L${P(bx - k, by)}Z`, col, 0.78),
+      face(`M${P(bx, ty + d)}L${P(bx + k, ty)}L${P(bx + k, by)}L${P(bx, by + d)}Z`, col, 0.52),
+      face(`M${P(bx, ty - d)}L${P(bx + k, ty)}L${P(bx, ty + d)}L${P(bx - k, ty)}Z`, col, 1),
+    );
+  }
+  return out;
 }
 
 /**
- * The share card (update 40): one layout drawn the way DEX and CEX apps share a trade. The logo and the kit's name, the
- * pair with its side (Long 10x), the figure on a solid signal block, label and value rows with hairlines, then the
- * date, the proof line and the disclaimer, with the proof QR in the corner. The picture side is the kit's own picture
- * (the 3D logo) or ribbons in its colors, running off the edge; a story puts it on top. Flat kit ground, no glow.
+ * The share card (update 40, art from update 42): one layout drawn the way DEX and CEX apps share a trade. The logo and
+ * the kit's name, the pair with its side (Long 10x), the figure on a solid signal block, label and value rows with
+ * hairlines, then the date, the proof line and the disclaimer, with the proof QR in the corner. The picture side is
+ * the kit's own picture (the 3D logo) or the trade's price as towers over a glow; a story puts it on top.
  */
 function planShare(kit: Kit, f: Format, spec: CardSpec, seed: number, style: CardStyle): Layout | null {
   const share = spec.share;
@@ -521,7 +561,7 @@ function planShare(kit: Kit, f: Format, spec: CardSpec, seed: number, style: Car
       const box = { x: art.x + u * 3, y: art.y + u * 3, w: art.w - u * 6, h: art.h - u * 6 };
       const k = Math.min(box.w / style.art.aspect, box.h), aw = k * style.art.aspect;
       layers.push({ type: "image", rect: { x: box.x + (box.w - aw) / 2, y: box.y + (box.h - k) / 2, w: aw, h: k }, src: style.art.src, radius: 0, opacity: 1 });
-    } else layers.push(...ribbonLayers(c, art, tall ? W * 0.16 : art.x - (tall ? 0 : H * Math.tan((22 * Math.PI) / 180)), tall ? 0 : H));
+    } else layers.push(...towerLayers(c, art, spec.chart?.series ?? [], spec.heroSignal !== "loss", qr ? { x: safe.x + safe.w - qrSide, y: safe.y + safe.h - qrSide, w: qrSide, h: qrSide } : null, seed, tall));
     const texts: TextBlock[] = [];
     const onShape = new Map<TextBlock, string>();
     const add = (b: TextBlock | null, on?: string) => { if (!b) return false; texts.push(b); layers.push(textLayer(b)); if (on) onShape.set(b, on); return true; };
@@ -540,7 +580,7 @@ function planShare(kit: Kit, f: Format, spec: CardSpec, seed: number, style: Car
     let y = clear.y + clear.h + u * (wide ? 3.4 : 2.4) * scale;
 
     // The pair, and its side as an outlined chip.
-    const pSize = u * (tall ? 6.6 : wide ? 5.6 : 4.8) * scale;
+    const pSize = u * (tall ? 6.6 : wide ? 6.2 : 5.2) * scale;
     const pair = textAt(c, share.pair, { x: safe.x, y, w: colW * (share.side ? 0.66 : 1), h: pSize * 1.2 }, { size: pSize, min: Math.max(floor, pSize * 0.6), font: kit.type.display, weight: 700, ls: -0.02 });
     if (!add(pair)) continue;
     if (share.side) {
@@ -555,7 +595,7 @@ function planShare(kit: Kit, f: Format, spec: CardSpec, seed: number, style: Car
     y = pair!.box.y + pair!.box.h + u * 2 * scale;
 
     // The figure on a solid block.
-    const hSize = u * (tall ? 17 : wide ? 15 : 13) * scale, padX = u * 2.6, padY = u * (wide ? 2.2 : 1.8);
+    const hSize = u * (tall ? 17 : wide ? 16.5 : 14) * scale, padX = u * 2.6, padY = u * (wide ? 2.2 : 1.8);
     // Heavy display faces run wider than the measured advance: keep a tenth of the block free.
     const hero = textAt(c, spec.hero, { x: safe.x + padX, y: y + padY, w: (colW - 2 * padX) * 0.9, h: hSize }, { size: hSize, min: hSize * 0.6, font: kit.type.display, weight: 800, ls: -0.035, role: "headline", color: block.ink });
     if (!hero) continue;
@@ -606,7 +646,7 @@ function planShare(kit: Kit, f: Format, spec: CardSpec, seed: number, style: Car
     const checks: Check[] = [
       { name: "Logo integrity", pass: true, onFail: "discard", detail: `kit file placed at its own ratio ${kit.logo.aspect.toFixed(2)}, not generated` },
       clearSpaceCheck(kit, textRects, clear, qrRect),
-      { name: "Color accuracy", pass: true, onFail: "discard", detail: `ground, ribbons and type use exact kit values${spec.heroSignal ? "; the figure block and gains or losses in signal green or red, tuned to pass contrast" : ""}${style.art ? "; the 3D logo extruded from the kit file" : ""}` },
+      { name: "Color accuracy", pass: true, onFail: "discard", detail: `ground, towers and type use exact kit values${spec.heroSignal ? "; the figure block and gains or losses in signal green or red, tuned to pass contrast" : ""}${style.art ? "; the 3D logo extruded from the kit file" : ""}` },
       { name: "Text contrast", pass: worst >= kit.rules.minTextContrast, onFail: "scrim", detail: `${worst.toFixed(2)}:1 worst case, on the kit ground or the figure block (kit minimum ${kit.rules.minTextContrast}:1)` },
       safeAreaCheck(safe, logo, contentRect, qrRect),
       { name: "Text limits", pass: spec.hero.length <= f.maxChars, onFail: "discard", detail: `figure ${spec.hero.length}/${f.maxChars} characters; every line fits its box at ${Math.round(Math.min(...texts.map((t) => t.size)))} px or more` },

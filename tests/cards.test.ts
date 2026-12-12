@@ -74,7 +74,7 @@ test("the share card: pair, side chip, the figure on a signal block, rows; long 
     assert.ok(all.includes(NOT_ADVICE), "the disclaimer");
     assert.equal(all.includes("LONG 10X"), w === long, "the side chip only for a perp");
     assert.equal(l.layers.some((x) => x.type === "qr"), w === VERIFIED, "the QR only with a proof");
-    assert.ok(l.layers.some((x) => x.type === "path" && x.name === "Ribbon"), "ribbons when there is no picture");
+    assert.equal(l.layers.filter((x) => x.type === "path" && x.name.startsWith("Tower ")).length, 24, "six towers of four faces when there is no picture");
     // Brought into Design it still passes: the side chip is a fill Design can measure text on.
     const r = layoutToFrame(emptyDoc(), kit, l, { x: 0, y: 0 }, { seed: 1 });
     const d = checkFrame(r.doc, kit, r.id);

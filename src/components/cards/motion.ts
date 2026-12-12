@@ -45,6 +45,13 @@ export function cardMotion(layout: Layout, opts: { autoplay: boolean; onUpdate?:
       ribbons.push(from(i, { alpha: 0 }));
       return;
     }
+    if (x.type === "path" && x.name.startsWith("Tower ")) {
+      // The share card's towers rise into place one after another, each tower's faces together.
+      const n = Number(x.name.slice(6)) - 1;
+      tl.add(from(i, { alpha: 0, dy: u * 5 }), { alpha: [0, 1], dy: [u * 5, 0], duration: 900, ease: "outBack(1.4)" }, 80 + n * 110);
+      return;
+    }
+    if (x.type === "path" && (x.name === "Floor" || x.name === "Dot")) { tl.add(from(i, { alpha: 0 }), { alpha: [0, 1], duration: 900 }, 40); return; }
     if (x.type === "path" && x.name === "Row rule") { rules.push(from(i, { wipe: 0 })); return; }
     if (x.type === "fill" && x.rect.w >= W - 1 && x.rect.h >= H - 1) return; // the card's ground stays put
     if (x.type === "gradient") return;
