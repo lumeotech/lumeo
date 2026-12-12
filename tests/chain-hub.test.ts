@@ -1,0 +1,257 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  barProblem, bestByToken, CHAIN_TOPIC, claimCode, claimRecord, cleanTeam, draftFrom, exampleLine, launchOf, linksOf, oembedProves, poolsFromLogs,
+  postRef, projectMeta, projectSide, readPair, V3_FACTORY, xHandleOfUrl, type ChainLog, type ListItem,
+} from "../src/lib/chain-hub.ts";
+import { hashKey, newOwnerKey } from "../src/lib/hub.ts";
+import { POOL_MANAGER, TOPIC, WETH } from "../src/lib/pnl.ts";
+import { claim, discover, draftTick, takedown, update, type ChainStore, type PoolRow, type StoredProject, type Takedown } from "../src/server/chain-hub/service.ts";
+
+const NOW = new Date("2026-12-12T12:00:00Z");
+const TOKEN = "0x5be717bedbd31be918e7ba830da24b851055454d";
+const LAUNCHER = "0x57ab602dd3221ad5913d0b0cfcbbbea51cdbe6d7";
+const POOL_ID = "0x958e79bb1cd5c076adbb378a866f4a2f6b5b94be1a9e290d9a7b270a74e02d04";
+const pad = (a: string) => `0x${a.slice(2).padStart(64, "0")}`;
+const ZERO = "0x0000000000000000000000000000000000000000";
+const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+const initLog = (id: string, c0: string, c1: string, tx = "0xaa"): ChainLog => ({ address: POOL_MANAGER, topics: [CHAIN_TOPIC.initialize, id, pad(c0), pad(c1)], data: "0x", transactionHash: tx, blockNumber: "0x10" });
+const v3Log = (t0: string, t1: string, pool: string): ChainLog => ({ address: V3_FACTORY, topics: [CHAIN_TOPIC.poolCreated, pad(t0), pad(t1), pad("0x0bb8")], data: `0x${"0".repeat(63)}a${pool.slice(2).padStart(64, "0")}`, transactionHash: "0xbb", blockNumber: "0x11" });
+
+const pair = (over: Record<string, unknown> = {}) => ({
+  chainId: "robinhood", dexId: "uniswap", url: `https://dexscreener.com/robinhood/${POOL_ID}`, pairAddress: POOL_ID,
+  baseToken: { address: "0x5Be717BedBd31BE918E7bA830dA24b851055454d", name: "Lumeo", symbol: "LUMEO" }, quoteToken: { address: ZERO, name: "Ether", symbol: "ETH" },
+  txns: { h24: { buys: 21, sells: 11 } }, volume: { h24: 2958.93 }, liquidity: { usd: 10478.63 }, pairCreatedAt: Date.parse("2026-12-07T12:57:00Z"),
+  info: { websites: [{ url: "https://lumeo.technology/", label: "Website" }], socials: [{ url: "https://x.com/lumeotechnology", type: "twitter" }] },
+  ...over,
+});
+
+test("logs: v4 Initialize, v3 PoolCreated and swaps become pools, with the project side picked", () => {
+  const swapV4: ChainLog = { address: POOL_MANAGER, topics: [CHAIN_TOPIC.swapV4, POOL_ID], data: "0x", transactionHash: "0xcc", blockNumber: "0x12" };
+  const swapV3: ChainLog = { address: "0x" + "12".repeat(20), topics: [CHAIN_TOPIC.swapV3], data: "0x", transactionHash: "0xdd", blockNumber: "0x12" };
+  const fake: ChainLog = { ...initLog("0x" + "ee".repeat(32), ZERO, TOKEN), address: "0x" + "99".repeat(20) };
+  const pools = poolsFromLogs([swapV4, initLog(POOL_ID, ZERO, TOKEN), v3Log(WETH, "0x" + "34".repeat(20), "0x" + "56".repeat(20)), swapV3, fake]);
+  assert.equal(pools.length, 3, "an Initialize from another contract is ignored; a pool made and swapped is one entry");
+  const v4 = pools.find((p) => p.pool === POOL_ID)!;
+  assert.deepEqual([v4.via, v4.tokens], ["v4", [ZERO, TOKEN]]);
+  const v3 = pools.find((p) => p.via === "v3")!;
+  assert.equal(v3.pool, "0x" + "56".repeat(20));
+  assert.equal(projectSide(v3.tokens!), "0x" + "34".repeat(20));
+  assert.equal(pools.find((p) => p.via === "swap")!.pool, "0x" + "12".repeat(20));
+  assert.equal(projectSide([ZERO, WETH]), null);
+  assert.equal(projectSide([TOKEN, "0x" + "34".repeat(20)]), null);
+});
+
+test("launch wallet: only when the token minted in the transaction that made its pool", () => {
+  const mint = { address: TOKEN, topics: [TOPIC.transfer, pad(ZERO), pad(LAUNCHER)] };
+  const r = { from: LAUNCHER.toUpperCase().replace("0X", "0x"), transactionHash: "0xCB", blockNumber: "0x7e2333c", logs: [mint] };
+  assert.deepEqual(launchOf(r, TOKEN), { wallet: LAUNCHER, tx: "0xcb", block: 0x7e2333c });
+  assert.equal(launchOf({ ...r, logs: [{ ...mint, topics: [TOPIC.transfer, pad(LAUNCHER), pad(ZERO)] }] }, TOKEN), null, "a transfer is not a mint");
+  assert.equal(launchOf({ ...r, logs: [{ ...mint, address: WETH }] }, TOKEN), null, "another token minting proves nothing");
+  assert.equal(launchOf(null, TOKEN), null);
+});
+
+test("DEX Screener: the project side, figures, links, and the bar", () => {
+  const r = readPair(pair(), NOW)!;
+  assert.equal(r.token.address, TOKEN);
+  assert.deepEqual([r.market.liquidityUsd, r.market.trades24h, r.market.volume24hUsd], [10478.63, 32, 2958.93]);
+  assert.deepEqual(r.links, { website: "https://lumeo.technology/", x: "lumeotechnology" });
+  assert.equal(barProblem(r.market, r.links, NOW), null);
+  assert.match(barProblem({ ...r.market, liquidityUsd: 4999 }, r.links, NOW)!, /liquidity/);
+  assert.match(barProblem({ ...r.market, trades24h: 19 }, r.links, NOW)!, /trades/);
+  assert.match(barProblem({ ...r.market, pairCreatedAt: NOW.getTime() - 3_600_000 }, r.links, NOW)!, /24 hours/);
+  assert.match(barProblem(r.market, { website: null, x: null }, NOW)!, /website or X/);
+  assert.equal(readPair(pair({ chainId: "base" }), NOW), null);
+  assert.equal(readPair(pair({ baseToken: { address: WETH } }), NOW), null, "WETH against ETH is not a project");
+  const flipped = readPair(pair({ baseToken: { address: ZERO, symbol: "ETH" }, quoteToken: { address: TOKEN, name: "Lumeo", symbol: "LUMEO" } }), NOW)!;
+  assert.equal(flipped.token.symbol, "LUMEO");
+  const deep = readPair(pair({ pairAddress: "0x" + "77".repeat(20), liquidity: { usd: 50_000 }, info: {} }), NOW)!;
+  const best = bestByToken([r, deep]).get(TOKEN)!;
+  assert.equal(best.market.liquidityUsd, 50_000);
+  assert.equal(best.links.x, "lumeotechnology", "links from every pair of the token");
+});
+
+test("links: https websites and X profiles only", () => {
+  assert.deepEqual(linksOf({ websites: [{ url: "http://a.xyz" }, { url: "https://192.168.0.1/" }, { url: "https://b.xyz/app" }], socials: [{ type: "telegram", url: "https://t.me/x" }, { type: "twitter", url: "https://twitter.com/Orbit_X" }] }), { website: "https://b.xyz/app", x: "orbit_x" });
+  assert.equal(xHandleOfUrl("https://x.com/home"), null);
+  assert.equal(xHandleOfUrl("https://x.com/orbit/status/1"), null);
+  assert.equal(xHandleOfUrl("https://mobile.twitter.com/orbit?s=1"), "orbit");
+});
+
+test("claim records and the X post check", async () => {
+  const keyHash = await hashKey(newOwnerKey());
+  assert.equal(claimRecord(TOKEN.toUpperCase().replace("0X", "0x"), keyHash), `lumeo-claim=${TOKEN};key=${keyHash}`);
+  assert.equal(claimCode(keyHash).length, "lumeo-claim:".length + 24);
+  assert.deepEqual(postRef("https://twitter.com/Orbit/status/1866000000000000001?s=20"), { handle: "orbit", id: "1866000000000000001", url: "https://x.com/Orbit/status/1866000000000000001" });
+  assert.equal(postRef("https://x.com/orbit"), null);
+  assert.equal(postRef("http://x.com/orbit/status/123456"), null);
+  const html = `<blockquote><p>Claiming our page ${claimCode(keyHash)}</p></blockquote>`;
+  assert.ok(oembedProves({ author_url: "https://x.com/Orbit", html }, "orbit", claimCode(keyHash)));
+  assert.ok(!oembedProves({ author_url: "https://x.com/someone", html }, "orbit", claimCode(keyHash)), "the author decides, not the link sent");
+  assert.ok(!oembedProves({ author_url: "https://x.com/orbit", html: "<p>hello</p>" }, "orbit", claimCode(keyHash)));
+});
+
+test("unclaimed pages never read as the project's own; examples use the site's words or a plain fact", () => {
+  const p = { name: "Orbit", symbol: "ORB", claim: null, team: null };
+  assert.match(projectMeta(p).title, /unclaimed/);
+  assert.match(projectMeta(p).description, /Not made or endorsed by Orbit/);
+  assert.match(projectMeta({ ...p, claim: { method: "x", subject: "orbit", at: "" } }).title, /claimed by the team/);
+  assert.deepEqual(exampleLine({ name: "Orbit", draft: null }), { text: "Orbit on Robinhood Chain", from: "the token's name" });
+  const draft = draftFrom({ source: "orbit.xyz", name: "Orbit", description: null, headings: ["Hi", "Trade every stock in one tap"], logos: [{ src: PNG, label: "Logo", aspect: null }, { src: "x".repeat(400_000), label: "Big", aspect: 1 }], colors: [], fonts: null, notes: [] }, NOW);
+  assert.ok(draft.ok && draft.logos.length === 1, "logos over the size limit are dropped");
+  assert.equal(exampleLine({ name: "Orbit", draft }).text, "Trade every stock in one tap");
+  assert.equal(typeof cleanTeam({ name: "", kit: {} }), "string");
+});
+
+// ---- the service, with a store in memory -----------------------------------------------------------------------
+
+function memStore() {
+  const state = new Map<string, string>(), pools = new Map<string, PoolRow>(), projects = new Map<string, StoredProject>(), takedowns: Takedown[] = [];
+  const c = <T,>(v: T): T => structuredClone(v);
+  const store: ChainStore = {
+    getState: async (k) => state.get(k) ?? null,
+    setState: async (k, v) => { state.set(k, v); },
+    addPools: async (rows) => { for (const r of rows) { const h = pools.get(r.pool); pools.set(r.pool, h ? { ...h, token: h.token ?? r.token, launch: h.launch ?? r.launch } : c(r)); } },
+    duePools: async (seen, now, limit) => [...pools.values()].filter((p) => (!p.checkedAt && Date.parse(p.foundAt) <= now.getTime() - 86_400_000) || (seen.includes(p.pool) && !p.checkedAt)).slice(0, limit).map(c),
+    markChecked: async (ps, now) => { for (const p of ps) pools.get(p)!.checkedAt = now.toISOString(); },
+    project: async (t) => c(projects.get(t) ?? null),
+    projects: async (ts) => ts.flatMap((t) => (projects.has(t) ? [c(projects.get(t)!)] : [])),
+    saveProjects: async (ps) => { for (const p of ps) projects.set(p.token, c(p)); },
+    stale: async (before, limit) => [...projects.values()].filter((p) => p.status !== "removed" && (!p.market || Date.parse(p.market.checkedAt) < before.getTime())).slice(0, limit).map(c),
+    needsDraft: async () => c([...projects.values()].find((p) => p.status === "listed" && !p.claim && !p.draft) ?? null),
+    listed: async () => [] as ListItem[],
+    addTakedown: async (t) => { takedowns.push(t); },
+  };
+  return { store, state, pools, projects, takedowns };
+}
+
+const HEAD = 136_126_471;
+function chain(logs: ChainLog[]) {
+  const calls: string[] = [];
+  const rpc = async (cs: { method: string; params: unknown[] }[]) => cs.map((c) => {
+    calls.push(c.method);
+    if (c.method === "eth_blockNumber") return `0x${HEAD.toString(16)}`;
+    if (c.method === "eth_getLogs") {
+      const f = c.params[0] as { topics: string[][]; fromBlock: string };
+      return f.topics[0].includes(CHAIN_TOPIC.initialize) ? (f.fromBlock === `0x${(HEAD - 40_000).toString(16)}` ? logs : []) : [];
+    }
+    if (c.method === "eth_getTransactionReceipt") return { from: LAUNCHER, transactionHash: "0xaa", blockNumber: "0x10", logs: [{ address: TOKEN, topics: [TOPIC.transfer, pad(ZERO), pad(LAUNCHER)] }] };
+    if (c.method === "eth_call") return pad("0x" + "ab".repeat(20));
+    return null;
+  });
+  return { rpc, calls };
+}
+const dsFetch = (pairs: unknown[]): typeof fetch => (async (url: string | URL) => {
+  const u = String(url);
+  if (u.includes("/latest/dex/pairs/")) return new Response(JSON.stringify({ pairs }));
+  if (u.includes("/tokens/v1/")) return new Response(JSON.stringify(pairs));
+  return new Response("not found", { status: 404 });
+}) as typeof fetch;
+
+test("discover: a new Pons pool waits a day, then clears the bar and becomes a page with its launch wallet", async () => {
+  const m = memStore();
+  const { rpc } = chain([initLog(POOL_ID, ZERO, TOKEN)]);
+  const r1 = await discover({ store: m.store, rpc, fetch: dsFetch([pair()]), now: () => NOW });
+  assert.equal(r1.pools, 1);
+  assert.equal(r1.checked, 0, "a new pool is looked up only after a day");
+  assert.equal(m.pools.get(POOL_ID)!.launch!.wallet, LAUNCHER);
+  assert.equal(Number(m.state.get("cursor")), HEAD - 40_000 + 19 * 2_000, "19 ranges of 2,000 blocks a tick; the next tick carries on");
+  const later = new Date(NOW.getTime() + 25 * 3_600_000);
+  const r2 = await discover({ store: m.store, rpc, fetch: dsFetch([pair()]), now: () => later });
+  assert.deepEqual([r2.checked, r2.added], [1, 1]);
+  const p = m.projects.get(TOKEN)!;
+  assert.deepEqual([p.status, p.name, p.launch?.wallet, p.links.x], ["listed", "Lumeo", LAUNCHER, "lumeotechnology"]);
+  // Six hours on, the page is refreshed; below the bar it leaves the directory with a date.
+  const r3 = await discover({ store: m.store, rpc, fetch: dsFetch([pair({ liquidity: { usd: 100 } })]), now: () => new Date(later.getTime() + 7 * 3_600_000) });
+  assert.equal(r3.refreshed, 1);
+  assert.equal(m.projects.get(TOKEN)!.status, "below");
+  assert.ok(m.projects.get(TOKEN)!.belowSince);
+});
+
+test("discover: a pool below the bar is not a page, and a removed token is never listed again", async () => {
+  const m = memStore();
+  const { rpc } = chain([initLog(POOL_ID, ZERO, TOKEN)]);
+  await discover({ store: m.store, rpc, fetch: dsFetch([]), now: () => NOW });
+  const later = new Date(NOW.getTime() + 25 * 3_600_000);
+  await discover({ store: m.store, rpc, fetch: dsFetch([pair({ txns: { h24: { buys: 1, sells: 0 } } })]), now: () => later });
+  assert.equal(m.projects.size, 0);
+  m.projects.set(TOKEN, { token: TOKEN, status: "removed", name: "", symbol: "", market: null, links: { website: null, x: null }, launch: null, draft: null, claim: null, team: null, keyHash: null, belowSince: null, createdAt: "", updatedAt: "" });
+  m.pools.get(POOL_ID)!.checkedAt = null;
+  await discover({ store: m.store, rpc, fetch: dsFetch([pair()]), now: () => later });
+  assert.equal(m.projects.get(TOKEN)!.status, "removed");
+});
+
+const listed = (over: Partial<StoredProject> = {}): StoredProject => ({
+  token: TOKEN, status: "listed", name: "Lumeo", symbol: "LUMEO", market: readPair(pair(), NOW)!.market, links: { website: "https://lumeo.technology/", x: "lumeotechnology" },
+  launch: { wallet: LAUNCHER, tx: "0xaa", block: 1 }, draft: null, claim: null, team: null, keyHash: null, belowSince: null, createdAt: NOW.toISOString(), updatedAt: NOW.toISOString(), ...over,
+});
+
+test("draft kit: read once, kept as found, failures dated; a claimed page is never rewritten", async () => {
+  const m = memStore();
+  m.projects.set(TOKEN, listed());
+  const r = await draftTick({ store: m.store, now: () => NOW, readLink: async (l) => ({ source: new URL(l).hostname, name: "Lumeo", description: null, headings: ["Post on brand"], logos: [{ src: PNG, label: "Logo", aspect: null }], colors: [], fonts: null, notes: [] }) });
+  assert.deepEqual(r, { token: TOKEN, ok: true });
+  assert.equal(m.projects.get(TOKEN)!.draft!.ok, true);
+  m.projects.set(TOKEN, listed());
+  assert.deepEqual(await draftTick({ store: m.store, now: () => NOW, readLink: async () => { throw new Error("That site answered with an error (500)."); } }), { token: TOKEN, ok: false });
+  assert.match((m.projects.get(TOKEN)!.draft as { error: string }).error, /500/);
+});
+
+test("claim: by DNS on the listed domain, by an X post, by the launch wallet; edits need the key", async () => {
+  const m = memStore();
+  m.projects.set(TOKEN, listed());
+  const { rpc } = chain([]);
+  const key = newOwnerKey();
+  const keyHash = await hashKey(key);
+  const dns = (async (url: string | URL) => String(url).includes("_lumeo.lumeo.technology")
+    ? new Response(JSON.stringify({ Answer: [{ type: 16, data: `"${claimRecord(TOKEN, keyHash)}"` }] }))
+    : new Response("", { status: 404 })) as typeof fetch;
+  const base = { store: m.store, rpc, now: () => NOW, wallet: null };
+  assert.equal((await claim({ token: TOKEN, key, method: "domain" }, { ...base, fetch: (async () => new Response("", { status: 404 })) as typeof fetch })).ok, false);
+  const r = await claim({ token: TOKEN, key, method: "domain" }, { ...base, fetch: dns });
+  assert.ok(r.ok);
+  assert.deepEqual(m.projects.get(TOKEN)!.claim, { method: "dns", subject: "lumeo.technology", at: NOW.toISOString() });
+  assert.ok(r.ok && !("keyHash" in r.project), "the key hash never leaves the server");
+
+  // Another proof cannot take a claimed page over; the same proof replaces a lost key.
+  const other = newOwnerKey();
+  const xFetch = (async (url: string | URL) => String(url).startsWith("https://publish.twitter.com/oembed")
+    ? new Response(JSON.stringify({ author_url: "https://x.com/lumeotechnology", html: `<p>${claimCode(await hashKey(other))}</p>` }))
+    : new Response("", { status: 404 })) as typeof fetch;
+  const taken = await claim({ token: TOKEN, key: other, method: "x", post: "https://x.com/lumeotechnology/status/1866000000000000001" }, { ...base, fetch: xFetch });
+  assert.deepEqual(taken.ok ? null : taken.status, 409);
+
+  // Fresh page: X post, then the wallet.
+  m.projects.set(TOKEN, listed());
+  assert.ok((await claim({ token: TOKEN, key: other, method: "x", post: "https://x.com/lumeotechnology/status/1866000000000000001" }, { ...base, fetch: xFetch })).ok);
+  m.projects.set(TOKEN, listed());
+  const noWallet = await claim({ token: TOKEN, key, method: "wallet" }, { ...base, fetch: dns });
+  assert.deepEqual(noWallet.ok ? null : noWallet.status, 401);
+  const stranger = await claim({ token: TOKEN, key, method: "wallet" }, { ...base, fetch: dns, wallet: "0x" + "cd".repeat(20) });
+  assert.deepEqual(stranger.ok ? null : stranger.status, 403);
+  assert.ok((await claim({ token: TOKEN, key, method: "wallet" }, { ...base, fetch: dns, wallet: LAUNCHER })).ok);
+  m.projects.set(TOKEN, listed());
+  assert.ok((await claim({ token: TOKEN, key, method: "wallet" }, { ...base, fetch: dns, wallet: "0x" + "ab".repeat(20) })).ok, "the token's owner() counts too");
+
+  const team = { name: "Lumeo", tagline: "Brand studio", kit: { name: "Lumeo", colors: ["#0b0a0a", "#ff6b35", "#f4f1ea"], useExtra: false, display: "display", body: "text", logo: { src: PNG, aspect: 1, name: "l.png" } }, links: [] };
+  assert.equal((await update({ token: TOKEN, key: other, content: team }, base)).ok, false);
+  const u = await update({ token: TOKEN, key, content: team }, base);
+  assert.ok(u.ok && u.project.team?.kit.colors[1] === "#FF6B35");
+});
+
+test("takedown: with the key or a proof the page goes at once; without, a request is kept and nothing changes", async () => {
+  const m = memStore();
+  const key = newOwnerKey();
+  m.projects.set(TOKEN, listed({ claim: { method: "x", subject: "lumeotechnology", at: "" }, keyHash: await hashKey(key) }));
+  const { rpc } = chain([]);
+  const d = { store: m.store, rpc, fetch: dsFetch([]), now: () => NOW, wallet: null, newId: () => "t1" };
+  assert.deepEqual(await takedown({ token: TOKEN, reason: "x" }, d), { ok: false, status: 400, error: "Say in a few words why the page should go." });
+  assert.deepEqual(await takedown({ token: TOKEN, reason: "We did not ask for this page", contact: "team@orbit.xyz" }, d), { ok: true, removed: false });
+  assert.equal(m.takedowns.length, 1);
+  assert.equal(m.projects.get(TOKEN)!.status, "listed");
+  assert.deepEqual(await takedown({ token: TOKEN, key }, d), { ok: true, removed: true });
+  const gone = m.projects.get(TOKEN)!;
+  assert.deepEqual([gone.status, gone.name, gone.draft, gone.keyHash], ["removed", "", null, null]);
+  assert.equal((await claim({ token: TOKEN, key, method: "wallet" }, { ...d, wallet: LAUNCHER })).ok, false, "a removed page cannot be claimed back");
+});

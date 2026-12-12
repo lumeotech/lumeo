@@ -2,7 +2,7 @@
  * Hub publishing and editing (update 27), with storage, the network and chain reads passed in, so it is tested
  * without any of them. The route (src/app/api/hub) wires the real ones.
  */
-import { cleanContent, cleanDomain, hashKey, metaMatches, OWNER_KEY, postFigure, siteOf, slugProblem, txtName, txtMatches, type Hub, type HubContent, type HubPost } from "../../lib/hub.ts";
+import { cleanContent, cleanDomain, hashKey, metaHas, OWNER_KEY, ownerRecord, postFigure, siteOf, slugProblem, txtHas, txtName, type Hub, type HubContent, type HubPost } from "../../lib/hub.ts";
 
 export type StoredHub = Hub & { keyHash: string };
 export type HubStore = {
@@ -19,12 +19,17 @@ const fail = (status: number, error: string): Result => ({ ok: false, status, er
 const MAX_NEW_POSTS = 4;
 
 /** Reads the owner record: DNS TXT at _lumeo.<domain> (DNS over HTTPS), else the meta tag on https://<domain>/. */
-export async function domainProof(domain: string, slug: string, keyHash: string, f: typeof fetch, deployer: string | null = null): Promise<"dns" | "meta" | null> {
+export function domainProof(domain: string, slug: string, keyHash: string, f: typeof fetch, deployer: string | null = null): Promise<"dns" | "meta" | null> {
+  return recordProof(domain, "lumeo-hub", ownerRecord(slug, keyHash, deployer), f);
+}
+
+/** Looks for `want` as a TXT record at _lumeo.<domain>, else as <meta name="<metaName>" content="<want>"> on https://<domain>/. */
+export async function recordProof(domain: string, metaName: string, want: string, f: typeof fetch): Promise<"dns" | "meta" | null> {
   try {
     const r = await f(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(txtName(domain))}&type=TXT`, { headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(5000) });
     if (r.ok) {
       const j = (await r.json()) as { Answer?: { type: number; data: string }[] };
-      if (txtMatches((j.Answer ?? []).filter((a) => a.type === 16).map((a) => a.data), slug, keyHash, deployer)) return "dns";
+      if (txtHas((j.Answer ?? []).filter((a) => a.type === 16).map((a) => a.data), want)) return "dns";
     }
   } catch { /* try the meta tag */ }
   try {
@@ -41,7 +46,7 @@ export async function domainProof(domain: string, slug: string, keyHash: string,
         if (/<\/head>/i.test(html)) break;
       }
       void reader.cancel().catch(() => {});
-      if (metaMatches(html, slug, keyHash, deployer)) return "meta";
+      if (metaHas(html, metaName, want)) return "meta";
     }
   } catch { /* not reachable */ }
   return null;

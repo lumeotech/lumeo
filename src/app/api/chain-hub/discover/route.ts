@@ -1,0 +1,41 @@
+import { timingSafeEqual } from "node:crypto";
+import { NextResponse, type NextRequest } from "next/server";
+import { discover, draftTick } from "@/server/chain-hub/service";
+import { rpcBatch } from "@/server/chain-hub/rpc";
+import { chainStore } from "@/server/chain-hub/store";
+import { readLink } from "@/server/link-kit";
+
+/**
+ * GET or POST /api/chain-hub/discover with "Authorization: Bearer <CRON_SECRET>": one tick of the Robinhood Chain Hub
+ * (docs/chain-hub-plan.md). Without ?step: scan new pools and a sample of swaps, look pools up on DEX Screener, refresh
+ * stale pages. With ?step=kit: read one project's website into its draft kit. Called by the Cron Trigger
+ * (cloudflare/worker.ts), each step its own request. In next dev without CRON_SECRET it runs unauthenticated.
+ */
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "cache-control": "no-store" } });
+
+function authorized(req: NextRequest) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return process.env.NODE_ENV === "development";
+  const got = Buffer.from(req.headers.get("authorization") ?? "");
+  const want = Buffer.from(`Bearer ${secret}`);
+  return got.length === want.length && timingSafeEqual(got, want);
+}
+
+async function tick(req: NextRequest) {
+  if (!authorized(req)) return json({ error: "unauthorized" }, 401);
+  const store = chainStore();
+  if (!store) return json({ skipped: "DATABASE_URL not set" });
+  try {
+    if (req.nextUrl.searchParams.get("step") === "kit") return json({ draft: await draftTick({ store, readLink: (l) => readLink(l) }) });
+    return json(await discover({ store, rpc: rpcBatch, fetch }));
+  } catch (e) {
+    console.error(`[chain-hub] ${e instanceof Error ? e.message : String(e)}`);
+    return json({ error: e instanceof Error ? e.message.slice(0, 200) : "tick failed" }, 500);
+  }
+}
+
+export const GET = tick;
+export const POST = tick;

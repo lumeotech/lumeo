@@ -25,7 +25,7 @@ import LayoutSvg from "./LayoutSvg";
  * device. Saving hands one kit to the library; nothing about the site is kept anywhere else.
  */
 
-type Logo = { src: string; label: string; aspect: number; pixels: FoundColor[] };
+export type Logo = { src: string; label: string; aspect: number; pixels: FoundColor[] };
 const ROLE_ROWS: { i: number; label: string; note: string }[] = [
   { i: 0, label: "Background", note: "The ground of every post" },
   { i: 2, label: "Text", note: "Headlines and lines" },
@@ -38,7 +38,7 @@ const FALLBACK_LINE = "Weekend update: v2 is live";
 const PLAIN = (ground: string) => (contrast("#0B0A0A", ground) >= contrast("#F4F1EA", ground) ? "#0B0A0A" : "#F4F1EA");
 
 /** An SVG logo drawn in currentColor (it takes the page's text color on the site) gets the kit's text color here. */
-function tinted(src: string, color: string) {
+export function tinted(src: string, color: string) {
   const m = /^data:image\/svg\+xml;base64,(.*)$/.exec(src);
   if (!m) return src;
   const svg = new TextDecoder().decode(Uint8Array.from(atob(m[1]), (c) => c.charCodeAt(0)));
@@ -58,7 +58,7 @@ const loadImage = (src: string) => new Promise<HTMLImageElement>((ok, fail) => {
 });
 
 /** A logo the kit can keep (SVG or PNG, under the store's size limit), with its aspect and its pixel colors. */
-async function prepare(l: Pick<LinkLogo, "src" | "label" | "aspect">): Promise<Logo | null> {
+export async function prepare(l: Pick<LinkLogo, "src" | "label" | "aspect">): Promise<Logo | null> {
   try {
     const img = await loadImage(l.src);
     const w = img.naturalWidth, h = img.naturalHeight;
@@ -85,7 +85,7 @@ async function prepare(l: Pick<LinkLogo, "src" | "label" | "aspect">): Promise<L
   }
 }
 
-function sourceOf(hex: string, found: FoundColor[]) {
+export function sourceOf(hex: string, found: FoundColor[]) {
   const f = found.find((c) => c.hex === hex.toUpperCase());
   if (!f) return { text: "Set by you or Lumeo", exact: false };
   if (f.from === "pixels") return { text: `Sampled from ${f.label.replace(/, pixels$/, "").toLowerCase()} pixels`, exact: false };

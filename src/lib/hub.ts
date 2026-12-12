@@ -109,18 +109,24 @@ export const metaTag = (slug: string, keyHash: string, deployer: string | null =
 
 /** Does any TXT string name this slug and key? (Long TXT values arrive split into quoted chunks; the caller joins them.) */
 export function txtMatches(records: string[], slug: string, keyHash: string, deployer: string | null = null): boolean {
-  const want = ownerRecord(slug, keyHash, deployer);
+  return txtHas(records, ownerRecord(slug, keyHash, deployer));
+}
+/** Does any TXT string equal `want`, once its quoted chunks are joined? */
+export function txtHas(records: string[], want: string): boolean {
   return records.some((r) => r.replace(/^"|"$/g, "").replace(/"\s*"/g, "").trim() === want);
 }
 
 /** Does the homepage carry <meta name="lumeo-hub" content="lumeo-hub=<slug>;key=<hash>"> (attributes in either order)? */
 export function metaMatches(html: string, slug: string, keyHash: string, deployer: string | null = null): boolean {
-  const want = ownerRecord(slug, keyHash, deployer);
+  return metaHas(html, "lumeo-hub", ownerRecord(slug, keyHash, deployer));
+}
+/** Does the page carry <meta name="<metaName>" content="<want>"> (attributes in either order)? */
+export function metaHas(html: string, metaName: string, want: string): boolean {
   for (const m of html.matchAll(/<meta\b[^>]*>/gi)) {
     const tag = m[0];
     const name = tag.match(/\bname\s*=\s*["']([^"']*)["']/i)?.[1];
     const content = tag.match(/\bcontent\s*=\s*["']([^"']*)["']/i)?.[1];
-    if (name?.toLowerCase() === "lumeo-hub" && content?.trim() === want) return true;
+    if (name?.toLowerCase() === metaName && content?.trim() === want) return true;
   }
   return false;
 }
