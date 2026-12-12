@@ -42,7 +42,8 @@ export function rasterize(l: Layout, palette: string[], style: BgStyle, seed: nu
         blend(px, py, x.color, stopAt(x.stops, t));
       }
     } else if (x.type === "logo") {
-      paint({ type: "fill", shape: "rect", rect: x.rect, color: palette[2] ?? palette[0], opacity: 1, radius: 0 });
+      // A pattern tile stands in as its cell washed at the mark's opacity (a mark covers about half its cell).
+      paint({ type: "fill", shape: "rect", rect: x.rect, color: palette[2] ?? palette[0], opacity: x.mark ? x.mark.opacity * 0.5 : 1, radius: 0 });
     } else if (x.type === "text") {
       const b = x.block;
       for (const ln of b.lines) {

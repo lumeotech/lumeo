@@ -4,6 +4,7 @@ import { useEffect, useId } from "react";
 import { qrModule, type Fx, type GradientLayer, type Layer, type Layout } from "@/lib/layout";
 import { qrFor, qrPathD } from "@/lib/qr";
 import { cn } from "@/lib/utils";
+import { markTransform } from "@/lib/pattern";
 import { svgText, withScriptFallback } from "@/lib/scripts";
 import { FONT_VAR, backgroundLayers, type Background } from "./render";
 import { loadScriptFonts } from "./script-fonts";
@@ -88,7 +89,7 @@ export default function LayoutSvg({ layout: l, logoSrc, bg, showGuides = false, 
     }
     if (layer.type === "logo") {
       const r = layer.rect;
-      return <image key={i} href={logoSrc} x={r.x} y={r.y} width={r.w} height={r.h} preserveAspectRatio="xMidYMid meet" />;
+      return <image key={i} href={logoSrc} x={r.x} y={r.y} width={r.w} height={r.h} preserveAspectRatio="xMidYMid meet" {...(layer.mark ? { opacity: layer.mark.opacity, transform: markTransform({ ...layer, mark: layer.mark }) } : {})} />;
     }
     if (layer.type === "qr") {
       const r = layer.rect, m = qrModule(layer);

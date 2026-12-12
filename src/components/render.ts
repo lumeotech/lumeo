@@ -144,8 +144,18 @@ export function drawLayout(ctx: CanvasRenderingContext2D, l: Layout, a: Assets, 
     if (layer.stroke && layer.strokeWidth > 0) { ctx.globalAlpha = base * layer.opacity; ctx.strokeStyle = layer.stroke; ctx.lineWidth = layer.strokeWidth; ctx.stroke(shape); }
     ctx.restore();
   };
-  // Backgrounds are fills, gradients and (grid, halftone) paths.
-  const paint = (x: Layer) => (x.type === "fill" ? fill(x) : x.type === "gradient" ? gradient(x) : x.type === "path" ? drawPath(x) : null);
+  /** A logo pattern's tile: the whole mark contain-fit in its square cell, turned and mirrored about the centre. */
+  const drawMark = (x: Layer) => {
+    if (x.type !== "logo" || !x.mark) return;
+    const r = x.rect, img = a.logo, nw = img.naturalWidth || 1, nh = img.naturalHeight || 1, k = Math.min(r.w / nw, r.h / nh);
+    ctx.globalAlpha *= x.mark.opacity;
+    ctx.translate(r.x + r.w / 2, r.y + r.h / 2);
+    ctx.rotate((x.mark.turn * Math.PI) / 2);
+    ctx.scale(x.mark.flip ? -1 : 1, 1);
+    ctx.drawImage(img, (-nw * k) / 2, (-nh * k) / 2, nw * k, nh * k);
+  };
+  // Backgrounds are fills, gradients, (grid, halftone) paths and the tiles of a logo pattern.
+  const paint = (x: Layer) => (x.type === "fill" ? fill(x) : x.type === "gradient" ? gradient(x) : x.type === "path" ? drawPath(x) : x.type === "logo" ? drawMark(x) : null);
   /** Runs draw() with a pose applied: alpha, offset, scale about (cx, cy), and a wipe across [x0, x0 + w]. */
   const posed = (p: LayerPose | undefined, cx: number, cy: number, wipe: [number, number] | null, draw: () => void) => {
     if (!p) return draw();
@@ -218,7 +228,7 @@ export function drawLayout(ctx: CanvasRenderingContext2D, l: Layout, a: Assets, 
       posed(p, cx, cy, wipe, () => drawPath(layer));
     } else if (layer.type === "logo") {
       const [cx, cy] = centre(layer.rect);
-      posed(p, cx, cy, null, () => ctx.drawImage(a.logo, layer.rect.x, layer.rect.y, layer.rect.w, layer.rect.h));
+      posed(p, cx, cy, null, () => { if (layer.mark) { ctx.save(); drawMark(layer); ctx.restore(); } else ctx.drawImage(a.logo, layer.rect.x, layer.rect.y, layer.rect.w, layer.rect.h); });
     } else if (layer.type === "qr") {
       // The tile and its modules on whole pixels (the tile is a whole number of modules), so the code stays sharp.
       const [cx, cy] = centre(layer.rect);

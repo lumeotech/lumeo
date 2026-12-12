@@ -129,7 +129,8 @@ test("every background is built from the kit palette only, the same for the same
     assert.deepEqual(a, mockBackground(pal, f.width, f.height, 5, style), style);
     assert.ok(a.length >= 2 && a.length < 100, `${style} ${f.id}: ${a.length} layers`);
     for (const x of a) {
-      assert.ok(x.type === "fill" || x.type === "gradient" || x.type === "path", style);
+      assert.ok(x.type === "fill" || x.type === "gradient" || x.type === "path" || (x.type === "logo" && !!x.mark), style);
+      if (x.type === "logo") continue; // a logo pattern's tile: the kit's own file, checked in identity.test.ts
       if (x.type === "path") {
         for (const c of [x.fill, x.stroke]) if (c) assert.ok(pal.includes(c.toUpperCase()), `${style}: ${c} is a kit color`);
         continue;

@@ -1,5 +1,6 @@
 import type { FontKey } from "./kit.ts";
 import { mockBackground, qrModule, type BgStyle, type Fx, type GradientLayer, type Layer, type Layout } from "./layout.ts";
+import { markTransform } from "./pattern.ts";
 import { qrFor, qrPathD } from "./qr.ts";
 import { notoCssUrl, notoFamiliesOf, svgText, withScriptFallback } from "./scripts.ts";
 
@@ -66,7 +67,10 @@ function paintBare(x: Layer, id: string, logoHref: string | null): string {
     return `<clipPath id="${clip}"><rect x="${n(r.x)}" y="${n(r.y)}" width="${n(r.w)}" height="${n(r.h)}" rx="${n(x.radius)}"/></clipPath><image href="${esc(x.src)}" x="${n(r.x)}" y="${n(r.y)}" width="${n(r.w)}" height="${n(r.h)}" preserveAspectRatio="xMidYMid slice" opacity="${n(x.opacity)}" clip-path="url(#${clip})"/>${x.fx?.stroke ? `<rect x="${n(r.x)}" y="${n(r.y)}" width="${n(r.w)}" height="${n(r.h)}" rx="${n(x.radius)}" fill="none"${strokeAttrs(x.fx)}/>` : ""}`;
   }
   if (x.type === "path") return x.hidden ? "" : `<path d="${esc(x.d)}" fill="${x.fill ?? "none"}" fill-opacity="${n(x.fillOpacity)}" stroke="${x.stroke ?? "none"}" stroke-width="${n(x.strokeWidth)}" stroke-linecap="round" stroke-linejoin="round" opacity="${n(x.opacity)}"/>`;
-  if (x.type === "logo") return logoHref ? `<image href="${esc(logoHref)}" x="${n(x.rect.x)}" y="${n(x.rect.y)}" width="${n(x.rect.w)}" height="${n(x.rect.h)}" preserveAspectRatio="xMidYMid meet"/>` : "";
+  if (x.type === "logo") {
+    const pose = x.mark ? ` opacity="${n(x.mark.opacity)}" transform="${markTransform({ ...x, mark: x.mark })}"` : "";
+    return logoHref ? `<image href="${esc(logoHref)}" x="${n(x.rect.x)}" y="${n(x.rect.y)}" width="${n(x.rect.w)}" height="${n(x.rect.h)}" preserveAspectRatio="xMidYMid meet"${pose}/>` : "";
+  }
   if (x.type === "qr") {
     if (x.hidden) return "";
     const m = qrModule(x), r = x.rect;

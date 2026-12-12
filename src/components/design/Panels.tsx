@@ -528,7 +528,8 @@ function FramePanel({ doc, kit, f, onChange }: { doc: Doc; kit: Kit; f: FrameNod
             <select value={f.scene ?? ""} onChange={(e) => one({ scene: (e.target.value || null) as BgStyle | null } as Patch)}
               className="h-7 min-w-0 flex-1 rounded-md bg-white/[0.045] px-2 text-xs ring-1 ring-white/10 outline-none focus:ring-orange-400/60">
               <option value="">None</option>
-              {BG_STYLES.map((s) => <option key={s} value={s}>{BG_LABEL[s]}</option>)}
+              {/* The logo pattern stays out of Design for now: its checks treat every logo layer as the one placed logo. */}
+              {BG_STYLES.filter((s) => !s.startsWith("mark-")).map((s) => <option key={s} value={s}>{BG_LABEL[s]}</option>)}
             </select>
             <button type="button" disabled={!f.scene} onClick={() => one({ seed: 1 + Math.floor(Math.random() * 99999) } as Patch)} className="h-7 rounded-md px-2.5 text-xs text-muted-foreground ring-1 ring-white/10 hover:text-foreground disabled:opacity-40">Shuffle</button>
           </div>

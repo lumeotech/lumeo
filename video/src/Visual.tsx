@@ -4,6 +4,7 @@ import { FORMATS, type FormatId } from "../../src/lib/formats.ts";
 import type { Kit } from "../../src/lib/kit.ts";
 import { mockBackground, planLayouts, type BgStyle, type GradientLayer, type Layer, type Layout } from "../../src/lib/layout.ts";
 import { parseAnnouncement } from "../../src/lib/parse.ts";
+import { markTransform } from "../../src/lib/pattern.ts";
 import { DISPLAY, MONO, TEXT } from "./Ad";
 
 /**
@@ -60,7 +61,7 @@ function Paint({ x, id, logo }: { x: Layer; id: string; logo: string }) {
     return <rect x={x.rect.x} y={x.rect.y} width={x.rect.w} height={x.rect.h} rx={x.radius} fill={x.color} fillOpacity={x.opacity} />;
   }
   if (x.type === "gradient") return <rect x={x.rect.x} y={x.rect.y} width={x.rect.w} height={x.rect.h} fill={`url(#${id})`} />;
-  if (x.type === "logo") return <image href={logo} x={x.rect.x} y={x.rect.y} width={x.rect.w} height={x.rect.h} preserveAspectRatio="xMidYMid meet" />;
+  if (x.type === "logo") return <image href={logo} x={x.rect.x} y={x.rect.y} width={x.rect.w} height={x.rect.h} preserveAspectRatio="xMidYMid meet" {...(x.mark ? { opacity: x.mark.opacity, transform: markTransform({ ...x, mark: x.mark }) } : {})} />;
   if (x.type === "text") {
     const b = x.block;
     return (

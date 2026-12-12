@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import {
   LuArrowLeft, LuBot, LuCheck, LuClipboardCopy, LuCopy, LuDownload, LuEye, LuEyeOff, LuFileDown, LuFileUp, LuGrid2X2, LuImage, LuLayers, LuLink, LuLoaderCircle, LuPenTool, LuPlus,
-  LuCalendarDays, LuRotateCcw, LuRows3, LuShieldCheck, LuShuffle, LuSparkles, LuSquare, LuTrash2, LuTriangleAlert, LuUpload, LuVideo, LuX,
+  LuCalendarDays, LuContrast, LuIdCard, LuRotateCcw, LuRows3, LuShieldCheck, LuShuffle, LuSparkles, LuSquare, LuTrash2, LuTriangleAlert, LuUpload, LuVideo, LuX,
 } from "react-icons/lu";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -53,6 +53,9 @@ import RenderBadge from "./RenderBadge";
 import AgentPanel from "./AgentPanel";
 import { MOTION_LABEL, MOTION_PRESETS, VIDEO_SECONDS, type MotionPreset, type VideoSeconds } from "@/lib/motion";
 import OwnRulesForm from "./OwnRulesForm";
+import BrandSheet from "./BrandSheet";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { signalColors } from "@/lib/signal";
 import Workspace from "./Workspace";
 import CardStudio from "./cards/CardStudio";
 import { READY_CARDS } from "./cards/CardForm";
@@ -796,6 +799,20 @@ export default function Studio() {
                 <KitAction label="Import" onClick={() => importRef.current?.click()}><LuFileUp className="size-3.5" /></KitAction>
                 <KitAction label="Delete" onClick={deleteKit} disabled={store.kits.length < 2}><LuTrash2 className="size-3.5" /></KitAction>
               </div>
+              <Sheet>
+                <SheetTrigger asChild>
+                  <button type="button" className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg text-xs text-muted-foreground ring-1 ring-white/10 transition hover:bg-white/[0.06] hover:text-foreground">
+                    <LuIdCard className="size-3.5" aria-hidden />Brand sheet
+                  </button>
+                </SheetTrigger>
+                <SheetContent side="right" className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-4xl">
+                  <SheetHeader>
+                    <SheetTitle>{k.name}: brand sheet</SheetTitle>
+                    <SheetDescription>One page from this kit: the logo with its clear space and minimum size, the palette, the type, the logo pattern and four applications. Download it as PNG or PDF.</SheetDescription>
+                  </SheetHeader>
+                  <div className="px-4 pb-6"><BrandSheet kit={kit} /></div>
+                </SheetContent>
+              </Sheet>
               {health.passed < health.total && (
                 <p className="px-1 text-[11px] leading-snug text-amber-300">
                   This kit passes all six checks in {health.passed} of {health.total} X formats. {health.failures[0].format}: {health.failures[0].check}, {health.failures[0].detail.replace(/\.$/, "")}.
@@ -871,6 +888,10 @@ export default function Studio() {
                 <LuPlus className="size-3.5" />Add a fourth color
               </Button>
             )}
+            <Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" title="Black, white and grey, plus your primary color tuned to read on black. Saved as a new kit, this one stays as it is."
+              onClick={() => { if (addKit({ ...k, id: newId(), name: `${k.name} Signal`.slice(0, 40), colors: signalColors(k.colors[1], kit.rules.minTextContrast), useExtra: true })) toast.success("Signal palette saved as a new kit"); }}>
+              <LuContrast className="size-3.5" />Signal palette (as a new kit)
+            </Button>
           </div>
 
           <div className="space-y-2.5">

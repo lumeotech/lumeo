@@ -5,6 +5,7 @@ import type { Parsed } from "./parse.ts";
 import { withOwnRules } from "./own-rules.ts";
 import { QUIET, qrFor } from "./qr.ts";
 import { breakUnits, graphemes, isRtl, keepRules, scriptCharWidth, trackingFor, unspaced } from "./scripts.ts";
+import { markPattern, type MarkPose, type PatternPreset } from "./pattern.ts";
 
 /**
  * Layout engine: steps 2, 4 and 5 of the pipeline ("Plan", "Compose", "Check"). Given a kit, a format and the parsed
@@ -57,7 +58,8 @@ export type Layer =
   | { type: "background" }
   | { type: "fill"; shape: "rect" | "circle"; rect: Rect; color: string; opacity: number; radius: number; user?: boolean; hidden?: boolean; fx?: Fx; sweep?: string[]; signal?: "gain" | "loss" }
   | GradientLayer
-  | { type: "logo"; rect: Rect }
+  /** `mark`: a tile of a logo pattern (backgrounds only), drawn contain-fit in its square cell with a whole-mark pose. */
+  | { type: "logo"; rect: Rect; mark?: MarkPose }
   | QrLayer
   | ImageLayer
   | PathLayer
@@ -708,10 +710,11 @@ export const qrLayerOf = (l: Layout) => l.layers.find((x): x is QrLayer => x.typ
 
 // ---- mock background -------------------------------------------------------------------------------------------
 
-export const BG_STYLES = ["glow", "mesh", "horizon", "orbit", "calm", "aurora", "grid", "halftone", "spotlight", "bands", "split"] as const;
+export const BG_STYLES = ["glow", "mesh", "horizon", "orbit", "calm", "aurora", "grid", "halftone", "spotlight", "bands", "split", "mark-tile", "mark-closeup", "mark-posneg", "mark-giant"] as const;
 export type BgStyle = (typeof BG_STYLES)[number];
 export const BG_LABEL: Record<BgStyle, string> = {
   glow: "Glow", mesh: "Mesh", horizon: "Horizon", orbit: "Orbit", calm: "Calm", aurora: "Aurora", grid: "Grid", halftone: "Halftone", spotlight: "Spotlight", bands: "Bands", split: "Split",
+  "mark-tile": "Logo tile", "mark-closeup": "Logo close-up", "mark-posneg": "Logo pos/neg", "mark-giant": "Logo giant crop",
 };
 
 /**
@@ -728,8 +731,10 @@ export const BG_LABEL: Record<BgStyle, string> = {
  * - spotlight: a tall beam of light from the top edge.
  * - bands: stacked bands of light rising from the bottom, a little retro.
  * - split: two tones with a hard edge, one side washed in the accent.
+ * - mark-*: a pattern of the kit's own logo (pattern.ts), quiet enough to sit behind words.
  */
 export function mockBackground(palette: string[], W: number, H: number, seed: number, style: BgStyle = "glow"): Layer[] {
+  if (style.startsWith("mark-")) return markPattern(palette, W, H, seed, style.slice(5) as PatternPreset);
   let s = seed >>> 0 || 1;
   const rnd = () => ((s = (Math.imul(s ^ (s >>> 15), 2246822507) + 0x9e3779b9) >>> 0) / 4294967296);
   const ground = palette[0], accent = palette[1] ?? palette[0], second = palette[3] ?? palette[2] ?? accent;

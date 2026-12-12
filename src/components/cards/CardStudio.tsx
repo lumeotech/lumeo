@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { LuCheck, LuClipboardCopy, LuDownload, LuPenTool, LuPlay, LuVideo, LuX } from "react-icons/lu";
 import { toast } from "sonner";
 import { CARD_LABEL, DEFAULT_STYLE, planCard, type CardSpec, type CardStyle, type CardType } from "@/lib/cards";
-import { BG_STYLES, type BgStyle } from "@/lib/layout";
+import { BG_LABEL, BG_STYLES, type BgStyle } from "@/lib/layout";
 import { colorOf, textPair } from "@/lib/kit";
 import { formatById, type FormatId } from "@/lib/formats";
 import { palette as paletteOf, type Kit } from "@/lib/kit";
@@ -155,7 +155,7 @@ export default function CardStudio({ type, kit, stored, bg, startTyped, classNam
           <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Card background">
             {BG_STYLES.map((st) => (
               <button key={st} type="button" role="radio" aria-checked={scene === st} onClick={() => setScene(st)} disabled={!!bg.imageUrl}
-                className={cn("rounded-full px-2.5 py-1 text-[11px] capitalize ring-1 transition disabled:opacity-40", scene === st ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "text-muted-foreground ring-white/10 hover:text-foreground")}>{st}</button>
+                className={cn("rounded-full px-2.5 py-1 text-[11px] capitalize ring-1 transition disabled:opacity-40", scene === st ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "text-muted-foreground ring-white/10 hover:text-foreground")}>{BG_LABEL[st]}</button>
             ))}
           </div>
         </div>

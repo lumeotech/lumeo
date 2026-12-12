@@ -79,7 +79,8 @@ export function flattenFrame(d: Doc, kit: Kit, frameId: string, opts: { skip?: S
       case "frame":
         if (n.fill) push({ type: "fill", shape: "rect", rect: r, color: paintHex(kit, n.fill), opacity: n.opacity, radius: root ? 0 : n.radius, ...(root ? {} : fx({ shadow: true, stroke: n.stroke })) }, id);
         else if (!root && (n.shadow || n.stroke)) push({ type: "fill", shape: "rect", rect: r, color: paintHex(kit, "ground"), opacity: 0, radius: n.radius, ...fx({ shadow: false, stroke: n.stroke }) }, id);
-        if (n.scene) for (const x of mockBackground(palette, r.w, r.h, n.seed, n.scene)) push(shift(x, r.x, r.y), id);
+        // shortcut: a logo pattern scene (from a file) draws its ground only; Design's checks expect one logo layer.
+        if (n.scene) for (const x of mockBackground(palette, r.w, r.h, n.seed, n.scene)) if (x.type !== "logo") push(shift(x, r.x, r.y), id);
         n.children.forEach((c) => visit(c, turn));
         return;
       case "rect":
