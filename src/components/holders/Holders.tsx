@@ -94,7 +94,7 @@ export default function Holders() {
       </section>
 
       <div className="mt-14 grid gap-x-12 gap-y-8 text-[17px] text-foreground/80 md:grid-cols-3 [&_h2]:mb-2 [&_h2]:font-heading [&_h2]:text-2xl [&_h2]:font-extrabold [&_h2]:tracking-[-0.03em] [&_h2]:text-foreground">
-        <section><h2>New tools, 14 days early</h2><p>The brand board comes first: one kit in, a full set of brand visuals out. It&apos;s being built now. Holders open it on day one, everyone else two weeks later.</p></section>
+        <section><h2>New tools, 14 days early</h2><p>The <Link href="/board" className="underline underline-offset-4">brand board</Link> comes first: one kit in, a full set of brand visuals out. Holders open it on day one, everyone else two weeks later.</p></section>
         <section><h2>How it&apos;s checked</h2><p>Lumeo reads your $LUMEO balance from Robinhood Chain when you use your access or vote. Votes are checked again when the poll closes, so moved tokens count once.</p></section>
         <section><h2>What it isn&apos;t</h2><p>Access to the product, not an investment. Lumeo promises nothing about price or income. What is stored is listed in <Link href="/privacy" className="underline underline-offset-4">Privacy</Link>.</p></section>
       </div>
