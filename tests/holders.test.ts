@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { earlyOpen, HOLDER_MIN, isHolder, type Poll } from "../src/lib/holders.ts";
-import { view, vote, type Deps, type Vote, type VoteStore } from "../src/server/holders/service.ts";
+import { testWallets, view, vote, type Deps, type Vote, type VoteStore } from "../src/server/holders/service.ts";
 
 const E18 = 10n ** 18n, MIN = BigInt(HOLDER_MIN) * E18;
 const A = `0x${"a".repeat(40)}`, B = `0x${"b".repeat(40)}`, C = `0x${"c".repeat(40)}`;
@@ -68,5 +68,20 @@ test("when the chain can't be read nobody gets access, no vote is taken and no r
   s.now = CLOSE;
   assert.equal((await view(null, d)).poll.counts, null);
   s.down = false;
+  assert.deepEqual((await view(null, d)).poll.counts, { x: 1, y: 0 });
+});
+
+test("a test wallet gets access and can vote without the tokens, and its vote is never counted", async () => {
+  const { s, d } = setup({ [A]: MIN });
+  d.testers = testWallets(` ${B.toUpperCase().replace("0X", "0x")}, nonsense`);
+  assert.deepEqual([...d.testers], [B]);
+  await vote(A, "x", d);
+  assert.deepEqual(await vote(B, "y", d), { ok: true });
+  const v = await view(B, d);
+  assert.deepEqual([v.holder, v.testing, v.poll.mine], [true, true, "y"]);
+  assert.deepEqual(v.poll.counts, { x: 1, y: 0 });
+  assert.equal((await vote(C, "y", d) as { status: number }).status, 403);
+  assert.equal((await view(A, d)).testing, false);
+  s.now = CLOSE;
   assert.deepEqual((await view(null, d)).poll.counts, { x: 1, y: 0 });
 });

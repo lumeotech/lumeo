@@ -1,14 +1,14 @@
 import type { NextRequest } from "next/server";
 import { POLL } from "@/lib/holders";
 import { json, OFF, sameOrigin, withSession } from "@/server/account/http";
-import { view, vote, type Deps } from "@/server/holders/service";
+import { testWallets, view, vote, type Deps } from "@/server/holders/service";
 import { lumeoBalances, voteStore } from "@/server/holders/store";
 
 /**
  * GET /api/holders — the open poll, and for a signed-in wallet its $LUMEO balance, its access and its vote.
  * POST /api/holders {choice} — votes with the signed-in wallet.
  */
-const deps = (): Deps | null => { const store = voteStore(); return store && { store, balances: lumeoBalances, poll: POLL }; };
+const deps = (): Deps | null => { const store = voteStore(); return store && { store, balances: lumeoBalances, poll: POLL, testers: testWallets(process.env.HOLDER_TEST_WALLETS) }; };
 const DOWN = "Storage is not reachable right now. Try again in a minute.";
 
 export async function GET(req: NextRequest) {

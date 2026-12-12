@@ -51,7 +51,7 @@ export default function Holders() {
             <>
               <p className="font-mono text-sm">{shortAddress(v.wallet)}</p>
               <p className="font-heading text-5xl leading-none font-extrabold tracking-[-0.04em]">{v.tokens === null ? "Not read" : n(v.tokens)}<span className="mt-2 block text-xl tracking-normal">$LUMEO</span></p>
-              <p className="font-medium">{v.holder ? "You have holder access." : v.tokens === null ? "The chain could not be read. Reload in a minute." : `${n(HOLDER_MIN - v.tokens)} more for holder access.`}</p>
+              <p className="font-medium">{v.testing ? "Test access. Your vote works here but isn't counted." : v.holder ? "You have holder access." : v.tokens === null ? "The chain could not be read. Reload in a minute." : `${n(HOLDER_MIN - v.tokens)} more for holder access.`}</p>
             </>
           ) : asking ? (
             // The sign-in is drawn for the dark site, so it keeps its ground here.

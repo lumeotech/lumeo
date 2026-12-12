@@ -28,4 +28,5 @@ export const POLL: Poll = {
 };
 
 export type PollView = { id: string; question: string; closesAt: string; closed: boolean; counts: Record<string, number> | null; mine: string | null };
-export type HolderView = { wallet: string | null; tokens: number | null; holder: boolean; poll: PollView };
+/** `testing`: access given by HOLDER_TEST_WALLETS and not by the balance. */
+export type HolderView = { wallet: string | null; tokens: number | null; holder: boolean; testing: boolean; poll: PollView };

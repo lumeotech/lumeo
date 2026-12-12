@@ -25,7 +25,7 @@ import { SIGNED_IN } from "./AccountSync";
 import { DesignsView, Dialog, go, NewDesign, quiet, useDesigns } from "./Designs";
 import { accountLocal, hubSlugs, loadRecent, loadTemplates, LOCAL_CHANGE, ownKits, removeTemplate } from "./local";
 import { forgetSync, mergeOnSignIn, syncOnce } from "./sync";
-import { findWallets, signInWith, signOutNow, type WalletOption } from "./wallet";
+import { findWallets, signInWith, signOutNow, walletHint, type SignInStep, type WalletOption } from "./wallet";
 
 /**
  * /dashboard: the team's workspace. Its designs first (this browser's, one click from the editor), then brand kits, My
@@ -41,17 +41,21 @@ const link = "text-orange-300 underline underline-offset-4";
 
 export function SignIn({ onSignedIn, bare }: { onSignedIn: (wallet: string) => void; bare?: boolean }) {
   const [wallets, setWallets] = useState<WalletOption[] | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<{ id: string; name: string; step: SignInStep } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => { void findWallets().then(setWallets); }, []);
+  const attempt = useRef<AbortController | null>(null);
+  useEffect(() => { void findWallets().then(setWallets); return () => attempt.current?.abort(); }, []);
+  function stop() { attempt.current?.abort(); setBusy(null); }
   async function go(w: WalletOption) {
-    setBusy(w.id); setError(null);
+    attempt.current?.abort(); // another wallet was still being asked
+    const { signal } = (attempt.current = new AbortController());
+    setError(null);
     try {
-      const wallet = await signInWith(w);
+      const wallet = await signInWith(w, signal, (step) => setBusy({ id: w.id, name: w.name, step }));
       await mergeOnSignIn(wallet);
       window.dispatchEvent(new Event(SIGNED_IN));
       onSignedIn(wallet);
-    } catch (e) { setError((e as Error).message); } finally { setBusy(null); }
+    } catch (e) { if (!signal.aborted) setError((e as Error).message); } finally { if (!signal.aborted) setBusy(null); }
   }
   return (
     <div className={cn(!bare && card, "space-y-3")}>
@@ -66,14 +70,22 @@ export function SignIn({ onSignedIn, bare }: { onSignedIn: (wallet: string) => v
         : wallets.length ? (
           <div className="flex flex-wrap gap-2">
             {wallets.map((w) => (
-              <button key={w.id} type="button" onClick={() => go(w)} disabled={!!busy}
+              <button key={w.id} type="button" onClick={() => go(w)} disabled={busy?.id === w.id || busy?.step === "check"}
                 className="inline-flex h-10 min-w-44 items-center gap-2 rounded-lg bg-orange-400/15 px-3 text-sm font-medium text-orange-100 ring-1 ring-orange-400/30 transition hover:bg-orange-400/25 disabled:opacity-50">
-                {busy === w.id ? <LuLoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : w.icon ? <img src={w.icon} alt="" className="size-5 rounded" /> : <LuWallet aria-hidden="true" className="size-4" />}
+                {busy?.id === w.id ? <LuLoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : w.icon ? <img src={w.icon} alt="" width={20} height={20} className="size-5 rounded" /> : <LuWallet aria-hidden="true" className="size-4" />}
                 Sign in with {w.name}
               </button>
             ))}
           </div>
         ) : <p className="text-sm text-muted-foreground">No browser wallet on this page. Open it in your wallet app&apos;s browser, or keep going without an account: everything else still works on this device.</p>}
+      <div role="status" className="text-sm">
+        {busy?.step === "check" ? <p>Signed. Checking it with Lumeo…</p> : busy && (
+          <>
+            <p>{walletHint(busy)}</p>
+            <button type="button" onClick={stop} className="inline-flex min-h-11 items-center underline underline-offset-4">Cancel</button>
+          </>
+        )}
+      </div>
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
     </div>
   );

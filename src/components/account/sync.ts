@@ -11,7 +11,7 @@ let lastSent = "";
 
 type Remote = { data: AccountData; updatedAt: number | null };
 async function pull(): Promise<Remote | "signed-out"> {
-  const r = await fetch("/api/account", { cache: "no-store" });
+  const r = await fetch("/api/account", { cache: "no-store", signal: AbortSignal.timeout(20_000) });
   if (r.status === 401) return "signed-out";
   const j = (await r.json()) as { data?: unknown; updatedAt?: number | null; error?: string };
   if (!r.ok) throw new Error(j.error ?? "The account could not be read.");
@@ -20,7 +20,7 @@ async function pull(): Promise<Remote | "signed-out"> {
 
 async function push(d: AccountData): Promise<number> {
   const body = JSON.stringify({ data: d });
-  const r = await fetch("/api/account", { method: "PUT", headers: { "content-type": "application/json" }, body });
+  const r = await fetch("/api/account", { method: "PUT", headers: { "content-type": "application/json" }, body, signal: AbortSignal.timeout(20_000) });
   const j = (await r.json().catch(() => ({}))) as { updatedAt?: number; error?: string };
   if (!r.ok) throw new Error(j.error ?? "The account could not be saved.");
   lastSent = JSON.stringify(d);

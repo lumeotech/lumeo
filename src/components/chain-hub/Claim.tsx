@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LuCheck, LuCopy, LuDownload, LuGlobe, LuLoaderCircle, LuTrash2, LuUpload, LuWallet, LuX } from "react-icons/lu";
 import { FaXTwitter } from "react-icons/fa6";
-import { findWallets, signInWith } from "@/components/account/wallet";
+import { findWallets, signInWith, walletHint, type SignInStep } from "@/components/account/wallet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { claimCode, claimDomain, claimMetaTag, claimPostText, claimRecord, type ChainProject } from "@/lib/chain-hub";
@@ -66,6 +66,9 @@ export function ClaimPanel({ project: p, mode = "claim", onClose, onClaimed, onR
   const [post, setPost] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [asking, setAsking] = useState<{ name: string; step: SignInStep } | null>(null);
+  const attempt = useRef<AbortController | null>(null);
+  useEffect(() => () => attempt.current?.abort(), []); // closing the form stops waiting for the wallet
   useEffect(() => {
     const k = savedKey(p.token) ?? newOwnerKey();
     setKey(k);
@@ -78,11 +81,12 @@ export function ClaimPanel({ project: p, mode = "claim", onClose, onClaimed, onR
       if (method === "wallet") {
         const ws = await findWallets();
         if (!ws.length) throw new Error("No browser wallet found on this page. Open it in a browser with your wallet.");
-        await signInWith(ws[0]);
+        attempt.current = new AbortController();
+        await signInWith(ws[0], attempt.current.signal, (step) => setAsking({ name: ws[0].name, step }));
       }
       const j = await send({ action: mode === "claim" ? "claim" : "takedown", token: p.token, key, method, post });
       if (mode === "claim") { saveKey(p.token, key); onClaimed?.(j.project as ChainProject, key); } else { saveKey(p.token, null); onRemoved?.(); }
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); setAsking(null); }
   };
   const keyFile = () => {
     const a = document.createElement("a");
@@ -129,6 +133,7 @@ export function ClaimPanel({ project: p, mode = "claim", onClose, onClaimed, onR
           <p className="text-sm text-muted-foreground">Sign one message with {p.launch ? <>the wallet that launched the token on Pons (<code className="font-mono text-foreground">{p.launch.wallet.slice(0, 6)}…{p.launch.wallet.slice(-4)}</code>)</> : "the wallet the token's owner() names"}{p.launch ? ", or the token's owner()" : ""}. It is a sign-in message only: no transaction, no approval.</p>
         )}
       </div>
+      <p role="status" className="text-sm empty:hidden">{asking && asking.step !== "check" ? walletHint(asking) : ""}</p>
       {error && <p role="alert" className="rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-200 ring-1 ring-red-400/25">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <Button className="h-10 rounded-lg px-4" disabled={busy || !hash || (method === "x" && !post.trim())} onClick={() => void go()} variant={mode === "remove" ? "destructive" : "default"}>
