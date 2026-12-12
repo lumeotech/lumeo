@@ -1,6 +1,6 @@
 # Holder access film: post
 
-Video: `brand/video/lumeo-holder-access.mp4` (26 s, 1920 x 1080, 60 fps, with sound). No link and no CA in the main post.
+Video: `brand/video/lumeo-holder-access.mp4` (29 s, 1920 x 1080, 60 fps, with sound). No link and no CA in the main post.
 Best slot: 8 to 11 AM ET (20:00 to 23:00 WIB). Post it before the vote closes on December 21.
 
 ## Main post
@@ -8,9 +8,9 @@ Best slot: 8 to 11 AM ET (20:00 to 23:00 WIB). Post it before the vote closes on
 ```
 Why hold $LUMEO?
 
-Hold 1M and you get Lumeo's new tools 7 days before everyone else. The brand board is open to holders now: your kit goes in, a full set of brand visuals comes out.
+Hold 1M and you get Lumeo's new tools 7 days before everyone else. The brand board is open to holders now: one kit in, a full set of brand visuals out.
 
-You also get three times the AI use in Studio, and a vote on what we build next.
+You also get three times the AI use, and a vote on what we build next.
 
 Everything free today stays free.
 ```

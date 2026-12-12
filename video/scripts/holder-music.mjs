@@ -5,7 +5,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 
 const SR = 44100, BEAT = 0.6;
-const BEATS = { why: 6, hold: 7, tools: 7, set: 6, pick: 7, free: 4, end: 6 };
+const BEATS = { why: 6, hold: 7, tools: 7, set: 6, ai: 5, pick: 7, free: 4, end: 6 };
 const S = {}; let total = 0;
 for (const [k, n] of Object.entries(BEATS)) { S[k] = total; total += n; }
 const LEN = Math.round(total * BEAT * SR);
@@ -52,12 +52,14 @@ cell(S.hold, DM, 2); cell(S.hold + 2, G, 2); cell(S.hold + 4, CM, 3); kick(S.hol
 // 3 new tools: everyone, with a stab on each flip (beats 3, 4 and 5)
 cell(S.tools, AM, 3); cell(S.tools + 2, DM, 3); cell(S.tools + 4, G, 3); [3, 4, 5].forEach((b, i) => chord(S.tools + b, [DM, G, CM][i][1].map((m) => m + 12), 0.5, 1.1)); kick(S.tools + 6); snap(S.tools + 6.5); snap(S.tools + 6.75, 0.7);
 // 4 the set
-chord(S.set, CM[1], 2, 1.3); cell(S.set, CM, 3); cell(S.set + 2, AM, 3); cell(S.set + 4, DM, 3); rise(S.pick, 1);
-// 5 the vote: thinner, so the click is heard (it is at beat 3.9)
+chord(S.set, CM[1], 2, 1.3); cell(S.set, CM, 3); cell(S.set + 2, AM, 3); cell(S.set + 4, DM, 3); rise(S.ai, 1);
+// 5 three times the AI: one hit when the coin lands (beat 1), three quick ones when the request becomes three (from 2.25)
+cell(S.ai, AM, 1); kick(S.ai + 1, 1.1); bass(S.ai + 1, 45, 0.6); [0, 1, 2].forEach((i) => { chord(S.ai + 2.25 + i * 0.25, AM[1].map((m) => m + i * 5), 0.25, 1.3); pluck(S.ai + 2.25 + i * 0.25, 81 + i * 5, 1, i - 1 && (i - 1) * 0.5); }); kick(S.ai + 2.25, 1.1); cell(S.ai + 3, CM, 3); rise(S.pick, 0.9, 1.1);
+// 6 the vote: thinner, so the click is heard (it is at beat 3.9)
 cell(S.pick, G, 2); cell(S.pick + 2, CM, 1); chord(S.pick + 4, AM[1], 1.5); cell(S.pick + 4, AM, 2); rise(S.free, 0.9, 1.2);
-// 6 free stays free: one hit for each hop, climbing
+// 7 free stays free: one hit for each hop, climbing
 [[0, G, 79], [1, AM, 81], [2, CM, 83], [3, DM, 86]].forEach(([b, c, m]) => { kick(S.free + b, 1.1); bass(S.free + b, c[0], 0.5); chord(S.free + b, c[1], 0.45, 1.2); pluck(S.free + b, m, 1.1); snap(S.free + b + 0.5, 0.7); });
-// 7 the end: the groove once more, then one long chord
+// 8 the end: the groove once more, then one long chord
 cell(S.end, CM, 3); chord(S.end, CM[1], 2, 1.2); cell(S.end + 2, G, 2); kick(S.end + 4); bass(S.end + 4, 36, 2); chord(S.end + 4, [...CM[1], 74], 4, 1.5); [67, 71, 74, 79, 83].forEach((m, i) => pluck(S.end + 4 + i * 0.25, m, 0.9 - i * 0.1, i % 2 ? 0.4 : -0.4));
 
 // room: four combs and two all-passes a side

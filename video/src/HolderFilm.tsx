@@ -3,7 +3,7 @@ import { createTimeline, cubicBezier, spring } from "animejs";
 import { ThreeCanvas } from "@remotion/three";
 import { AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
-import { EARLY_DAYS, HOLDER_MIN, POLL } from "../../src/lib/holders.ts";
+import { EARLY_DAYS, HOLDER_AI_TIMES, HOLDER_MIN, POLL } from "../../src/lib/holders.ts";
 import { C, MONO, TEXT } from "./Ad";
 import { CA } from "./Demo";
 import { SUNSET } from "./HubFilm";
@@ -12,10 +12,10 @@ import { Coin3D, Env, R, sunsetAt } from "./Logo3D";
 import { LIGHT } from "./StyleStudy";
 
 /**
- * What $LUMEO holders get (13 Dec 2026), after lumeo.technology/holders: hold 1M, new tools 14 days early, one vote, and
- * free stays free. Access only: no price, reward or return, and no vote counts.
+ * What $LUMEO holders get (13 Dec 2026), after lumeo.technology/holders: hold 1M, new tools 7 days early, three times
+ * the AI use, one vote, and free stays free. Access only: no price, reward or return, and no vote counts.
  * One coin runs through the whole film. It knocks the O out of $LUMEO, becomes a key, opens the next scene through its
- * keyhole, marks the vote, hops over the last line and lands as the logo.
+ * keyhole, stamps one AI request into three, marks the vote, hops over the last line and lands as the logo.
  * The coin is three.js (Logo3D.tsx), its path and every spring come from anime.js, and the frames are Remotion's. All of
  * it is a function of `t` in seconds. 100 BPM, so a beat is 0.6 s and a bar is 2.4 s.
  * To add a scene, give it a length in LEN where it belongs and a <Scene>; everything after it moves along.
@@ -23,7 +23,7 @@ import { LIGHT } from "./StyleStudy";
  * Board pictures: scripts/holder-film-assets.mjs. Render: see index-holder-film.tsx.
  */
 
-const LEN = { why: 3.6, hold: 4.2, tools: 4.2, set: 3.6, pick: 4.2, free: 2.4, end: 3.6 };
+const LEN = { why: 3.6, hold: 4.2, tools: 4.2, set: 3.6, ai: 3, pick: 4.2, free: 2.4, end: 3.6 };
 type SceneId = keyof typeof LEN;
 const S = (() => { let t = 0; return Object.fromEntries(Object.entries(LEN).map(([k, d]) => { const s = t; t += d; return [k, s]; })) as Record<SceneId, number>; })();
 export const HOLDER_FPS = 60;
@@ -106,6 +106,10 @@ const Q1_Y = -185, Q2_Y = 170;
 const O = Q2[5], O_Y = Q2_Y, O_R = 105;
 const HIT = S.why + 0.95;
 
+// the AI scene: one request card, and where its two copies go
+const ASKS = { x: 590, w: 540, h: 390, y: 135 }, STAMP = S.ai + BEAT, SPLIT = S.ai + BEAT * 2, STAMP_R = 92, STAMP_Y = ASKS.y - ASKS.h / 2;
+const splitAt = (t: number) => spr(t, SPLIT + 0.12, "loose");
+
 /* ---------- the coin's path, in anime.js: pixels from the centre, y down; `key` grows the shaft, `tw` twists it ---------- */
 
 const PICK = { x: 470, w: 840, h: 196, y: [-240, 0, 240] };
@@ -131,7 +135,12 @@ const path = (() => {
   // turns to point away from us, into the keyhole, and twists
   go(S.tools - 0.85, 0.55, { x: 0, y: 0, r: 120, ry: 810, rx: 0, rz: 0 }, "inOutBack(1.2)");
   go(S.tools - 0.28, 0.26, { tw: 90 }, "outBack(2)"); go(S.tools - 0.02, 0.2, { r: 0.01 }, "inQuad");
-  tl.set(coin, { x: RADIO.x, y: RADIO.y, key: 0, tw: 0, ry: -160, rx: 0, rz: 0, r: 0.01 }, ms(S.tools + 1));
+  // falls on the one request, stamps it into three, and all three leap out
+  tl.set(coin, { x: 0, y: -760, key: 0, tw: 0, ry: -200, rx: 0, rz: 0, r: STAMP_R }, ms(S.tools + 1));
+  go(STAMP - 0.3, 0.3, { y: STAMP_Y }, "inQuad"); go(STAMP - 0.3, 0.6, { ry: 0 }, "outQuart");
+  go(STAMP + 0.02, SPLIT - STAMP - 0.02, { y: STAMP_Y - 120 }, "outQuad"); go(SPLIT, 0.14, { y: STAMP_Y }, "inQuad"); go(SPLIT - 0.2, 1, { ry: 360 }, "outQuart");
+  go(S.pick - 0.4, 0.14, { y: STAMP_Y + 24 }); go(S.pick - 0.26, 0.26, { y: -800 }, "inQuad"); go(S.pick - 0.4, 0.3, { rx: 50 });
+  tl.set(coin, { x: RADIO.x, y: RADIO.y, rx: 0, ry: -160, r: 0.01 }, ms(S.pick + 0.5));
   // marks the vote
   go(CLICK, 0.7, { r: 36 }, SPRINGS.loose); go(CLICK, 0.9, { ry: 18 }, "outQuart");
   // hops over the words, a beat each, then up and down into the logo
@@ -159,6 +168,9 @@ const Coin: React.FC<{ t: number }> = ({ t }) => {
       <Env />
       <ambientLight intensity={0.2} />
       <directionalLight position={[-5, 7, 9]} intensity={1.3} color="#FFFFFF" />
+      {t > SPLIT && t < S.pick && [-1, 1].map((side) => (
+        <group key={side} position={[side * ASKS.x * splitAt(t), -c.y, 0]} rotation={[c.rx * d, (c.ry + sway) * d, side * (1 - splitAt(t)) * 2]} scale={c.r / (R + 0.1)}><Coin3D /></group>
+      ))}
       <group position={[c.x, -c.y, 0]} rotation={[c.rx * d, (c.ry + sway) * d, c.rz * d]} scale={Math.max(0.0001, c.r / (R + 0.1))}>
         <group rotation={[c.tw * d, 0, 0]}>
           <Coin3D />
@@ -263,7 +275,7 @@ const TILES = [
   { box: [0.4417, 0.5585, 0.2133, 0.4148], x: 0, y: 345, w: 225, z: 0, rz: 4, name: "Logo" },
 ] as const;
 const SetOut: React.FC<{ t: number }> = ({ t }) => {
-  const a = S.set, flat = 1 - spr(t, a, "soft"), out = S.pick - 0.02;
+  const a = S.set, flat = 1 - spr(t, a, "soft"), out = S.ai - 0.02;
   return (
     <World t={t} sway={1.2}>
       <div style={{ position: "absolute", left: 0, top: 0, transformStyle: "preserve-3d", transform: `translate3d(${HERO.x * flat}px, ${HERO.y * flat}px, ${HERO.z * flat}px) rotateX(${HERO.rx * flat}deg) rotateY(${HERO.ry * flat}deg) rotateZ(${HERO.rz * flat}deg)` }}>
@@ -291,11 +303,40 @@ const SetOut: React.FC<{ t: number }> = ({ t }) => {
   );
 };
 
+/* ---------- 5 three times the AI: one request, stamped into three ---------- */
+
+if (HOLDER_AI_TIMES !== 3) throw new Error("the AI scene says three times: change its words and its cards");
+const REQUESTS = [ // the first is the one the coin lands on
+  { side: 0, ground: C.ember, ink: INK, tool: "Art director", ask: ["Three ideas for", "our launch post"] },
+  { side: -1, ground: C.amber, ink: INK, tool: "Captions", ask: ["Write a caption", "for this one"] },
+  { side: 1, ground: C.violet, ink: C.cream, tool: "Translations", ask: ["Now say it", "in Spanish"] },
+];
+const More: React.FC<{ t: number }> = ({ t }) => {
+  const a = S.ai, off = S.pick - 0.16, p = splitAt(t);
+  return (
+    <World t={t} sway={0.6}>
+      {/* the copies start behind the first card */}
+      {[...REQUESTS].reverse().map((r) => (r.side && t < SPLIT + 0.1 ? null : (
+        <Fly key={r.tool} t={t} at={a + 0.02} to={{ x: r.side * ASKS.x * p, y: ASKS.y, z: r.side ? (1 - p) * -340 : 0, ry: r.side * (1 - p) * 70, rz: r.side * 2.5 * p }} from={{ y: 900, rz: -10 }} out={off + Math.abs(r.side) * 0.05} away={{ y: -1300, rz: r.side * 12 }}
+          nudge={(u) => ({ y: knock(u, STAMP, 2.6, 6) * 46 + knock(u, SPLIT + 0.14, 2.6, 6) * 46 })}>
+          <div style={{ width: ASKS.w, height: ASKS.h, boxSizing: "border-box", padding: "128px 40px 34px", display: "flex", flexDirection: "column", justifyContent: "space-between", borderRadius: 34, background: r.ground, color: r.ink, boxShadow: "0 60px 90px -40px rgba(0,0,0,.8)" }}>
+            <span style={{ fontFamily: LIGHT, fontWeight: 600, fontSize: 62, lineHeight: 1.06, letterSpacing: "-0.04em", whiteSpace: "nowrap" }}>{r.ask.map((l) => <span key={l} style={{ display: "block" }}>{l}</span>)}</span>
+            <span style={{ fontFamily: TEXT, fontWeight: 600, fontSize: 32 }}>{r.tool}</span>
+          </div>
+        </Fly>
+      )))}
+      <Fly t={t} at={a + 0.1} to={{ x: -270, y: -345, z: 30 }} from={{ x: -1400, rz: -10 }} out={off} away={{ y: -700 }} float={1}><Type size={186} color={C.cream}>Three times</Type></Fly>
+      <Fly t={t} at={a + 0.26} kind="loose" to={{ x: 500, y: -345, z: 30 }} from={{ x: 1400, rz: 12 }} out={off + 0.03} away={{ y: -700 }} float={2}><Type size={186} sun={ALL}>the AI.</Type></Fly>
+      <Fly t={t} at={SPLIT + 0.4} to={{ x: 0, y: 432 }} from={{ y: 300 }} out={off + 0.02} away={{ y: -1300 }}><Say size={42} color={C.cream}>Three times the requests for holders, in Studio and Design.</Say></Fly>
+    </World>
+  );
+};
+
 // the keyhole: a round head and a flared foot, `s` times its resting size, around the centre
 const keyhole = (s: number) => { const r = 70 * s, n = 22 * s, f = 46 * s, b = 175 * s; return `path("M ${960 - n} ${540 + r * 0.86} A ${r} ${r} 0 1 1 ${960 + n} ${540 + r * 0.86} L ${960 + f} ${540 + b} L ${960 - f} ${540 + b} Z")`; };
 const keyholeAt = (t: number) => spr(t, S.tools - 0.7, "snap") * 1.15 + Math.pow(clamp01((t - S.tools + 0.04) / 0.5), 3) * 34;
 
-/* ---------- 5 you pick what's next ---------- */
+/* ---------- 6 you pick what's next ---------- */
 
 const cursorState = { x: 1100, y: 700, s: 1 };
 const cursorPath = createTimeline({ autoplay: false })
@@ -347,7 +388,7 @@ const Cursor: React.FC<{ t: number }> = ({ t }) => {
   );
 };
 
-/* ---------- 6 free stays free, and 7 the end: the orange ground shrinks into the address ---------- */
+/* ---------- 7 free stays free, and 8 the end: the orange ground shrinks into the address ---------- */
 
 const PILL = { w: 980, h: 132, y: 138 };
 const Free: React.FC<{ t: number }> = ({ t }) => {
@@ -385,7 +426,7 @@ const SFX: [file: string, at: number, volume: number][] = [
   ["boom", HIT, 0.45], ["tick", HIT + 0.4, 0.3], ["tick", HIT + 0.6, 0.15],
   ["whoosh", S.hold - 0.12, 0.4], ["flip", S.hold + 0.95, 0.5], ...[0, 1, 2].map((i) => ["tick", S.hold + 1.2 + i * 0.09, 0.3] as [string, number, number]),
   ["lock", S.tools - 0.28, 0.55], ["whoosh", S.tools, 0.4], ...FLIPS.map((f) => ["flip", f, 0.45] as [string, number, number]),
-  ["whoosh", S.set - 0.05, 0.4], ["whoosh", S.pick - 0.3, 0.35], ["click", CLICK, 0.7], ["tick", CLICK + 0.06, 0.4],
+  ["whoosh", S.set - 0.05, 0.4], ["whoosh", S.ai - 0.05, 0.4], ["boom", STAMP, 0.3], ["lock", SPLIT + 0.14, 0.5], ["flip", SPLIT + 0.2, 0.4], ["whoosh", S.pick - 0.3, 0.35], ["click", CLICK, 0.7], ["tick", CLICK + 0.06, 0.4],
   ["whoosh", S.free - 0.18, 0.4], ...WORDS.map((w) => ["tick", w.at, 0.4] as [string, number, number]), ["whoosh", S.end - 0.02, 0.35], ["boom", LAND, 0.3],
 ];
 
@@ -398,7 +439,7 @@ export const HolderFilm: React.FC = () => {
       {SFX.map(([file, at, volume]) => <Sequence key={`${file}${at}`} from={Math.round(at * HOLDER_FPS)} layout="none"><Audio src={staticFile(`v2/sfx/${file}.wav`)} volume={volume} /></Sequence>)}
       {t < S.hold + 0.4 && <Why t={t} />}
       {t > S.hold - 0.2 && t < S.tools && <Hold t={t} />}
-      {t > S.tools - 0.7 && t < S.pick + 0.6 && <AbsoluteFill style={{ clipPath: hole < 30 ? keyhole(hole) : undefined }}><Tools t={t} />{t >= S.set && <SetOut t={t} />}</AbsoluteFill>}
+      {t > S.tools - 0.7 && t < S.pick + 0.6 && <AbsoluteFill style={{ clipPath: hole < 30 ? keyhole(hole) : undefined }}><Tools t={t} />{t >= S.set && t < S.ai + 0.4 && <SetOut t={t} />}{t > S.ai && <More t={t} />}</AbsoluteFill>}
       {t > S.pick - 0.4 && t < S.free + 0.5 && <Pick t={t} />}
       {t > S.free - 0.2 && <Free t={t} />}
       {t > S.end && <End t={t} />}
