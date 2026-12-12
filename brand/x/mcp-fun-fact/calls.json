@@ -1,0 +1,118 @@
+{
+  "endpoint": "https://lumeo.technology/api/mcp",
+  "calls": [
+    {
+      "at": "2026-12-12T12:04:30.000Z",
+      "status": 200,
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+          "name": "make_post",
+          "arguments": {
+            "text": "The new mobile app is open to every workspace on the free plan",
+            "kit": "midnight",
+            "format": "x-banner"
+          }
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "No layout passes all six checks for this sentence in this kit and format, so no image was made. Try a shorter sentence or another format.\n- Text limits: FAIL (headline 62/48 characters)"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "at": "2026-12-12T12:04:30.000Z",
+      "status": 200,
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "tools/call",
+        "params": {
+          "name": "make_post",
+          "arguments": {
+            "text": "The new mobile app is open to every workspace on the free plan",
+            "kit": "midnight",
+            "format": "post-16x9"
+          }
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Image: https://lumeo.technology/api/v1/image?text=The+new+mobile+app+is+open+to+every+workspace+on+the+free+plan&format=post-16x9&kit=midnight&layout=post-16x9-center-3\nPost image, 1600x900, layout post-16x9-center-3. All six brand checks pass:\n- Logo integrity: pass (kit file placed at its own ratio 1.00, not generated)\n- Clear space: pass (0.5 × logo height kept clear)\n- Color accuracy: pass (flat brand areas use exact kit values)\n- Text contrast: pass (10.46:1 worst case over any pixel, under a 86% kit-ground scrim (kit minimum 4.5:1))\n- Safe area: pass (headline and logo inside the safe area)\n- Text limits: pass (headline 62/64 characters)"
+            }
+          ],
+          "structuredContent": {
+            "version": "2026-12-01",
+            "image": "https://lumeo.technology/api/v1/image?text=The+new+mobile+app+is+open+to+every+workspace+on+the+free+plan&format=post-16x9&kit=midnight&layout=post-16x9-center-3",
+            "layout": "post-16x9-center-3",
+            "variant": "center",
+            "format": {
+              "id": "post-16x9",
+              "name": "Post image",
+              "width": 1600,
+              "height": 900
+            },
+            "parsed": {
+              "headline": "The new mobile app is open to every workspace on the free plan",
+              "support": null,
+              "figures": []
+            },
+            "checks": [
+              {
+                "name": "Logo integrity",
+                "pass": true,
+                "detail": "kit file placed at its own ratio 1.00, not generated"
+              },
+              {
+                "name": "Clear space",
+                "pass": true,
+                "detail": "0.5 × logo height kept clear"
+              },
+              {
+                "name": "Color accuracy",
+                "pass": true,
+                "detail": "flat brand areas use exact kit values"
+              },
+              {
+                "name": "Text contrast",
+                "pass": true,
+                "detail": "10.46:1 worst case over any pixel, under a 86% kit-ground scrim (kit minimum 4.5:1)"
+              },
+              {
+                "name": "Safe area",
+                "pass": true,
+                "detail": "headline and logo inside the safe area"
+              },
+              {
+                "name": "Text limits",
+                "pass": true,
+                "detail": "headline 62/64 characters"
+              }
+            ]
+          }
+        }
+      },
+      "image": {
+        "status": 200,
+        "type": "image/svg+xml; charset=utf-8",
+        "layout": "post-16x9-center-3"
+      }
+    }
+  ]
+}
