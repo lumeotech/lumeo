@@ -111,7 +111,7 @@ export default function Directory() {
   const figures = [
     { label: "Projects", value: full(all.length), note: `${all.filter((p) => p.claimed).length} claimed by their team` },
     { label: "Volume, 24 hours", value: usd(total("volume24hUsd")), note: `${full(total("trades24h"))} trades` },
-    { label: "Liquidity", value: usd(total("liquidityUsd")), note: "deepest pool of each" },
+    { label: "Liquidity", value: usd(total("liquidityUsd")), note: "main pool of each" },
     { label: "Brand kits", value: full(all.filter((p) => p.hasLogo).length), note: "read from sites or set by the team" },
   ];
 
@@ -135,7 +135,7 @@ export default function Directory() {
               </div>
             ))}
           </dl>
-          <p className="mt-6 min-h-4 text-xs text-muted-foreground">{Number.isFinite(oldest) && `Added up from DEX Screener. Oldest reading ${age(oldest)} ago.`}</p>
+          <p className="mt-6 min-h-4 text-xs text-muted-foreground">{Number.isFinite(oldest) && `Each project's main pool on DEX Screener, added up. Oldest reading ${age(oldest)} ago.`}</p>
         </div>
       </section>
 
@@ -146,7 +146,7 @@ export default function Directory() {
           <section aria-labelledby="top">
             <div className="flex items-baseline justify-between gap-4">
               <h2 id="top" className="font-heading text-2xl font-extrabold tracking-tight">Most traded today</h2>
-              <p className="text-sm text-muted-foreground">24-hour volume</p>
+              <p className="text-sm text-muted-foreground">24-hour volume, main pool</p>
             </div>
             <ol className="-mx-4 mt-5 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:scroll-px-0 sm:px-0 lg:grid lg:grid-cols-6 lg:overflow-visible">
               {top.map((p, i) => (

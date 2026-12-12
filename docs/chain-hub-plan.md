@@ -117,5 +117,11 @@ by volume, liquidity or trades and filters by kit, age and claim. Each row shows
 site; a stand-in color is never shown there. The project page keeps the unclaimed notice first, then the figures, the
 kit, the examples and the stats card, with links, facts and the claim box beside them.
 
+Figures come from each token's main pool, the one DEX Screener returns for the token. Many tokens trade in several
+pools, so volume and liquidity across all of them are higher than the page shows, and the pages say "main pool".
+
+A website link that is a page on a platform (TikTok, Medium, Know Your Meme and others) does not count as the project's
+site: the kit would carry the platform's logo. The X profile is read instead.
+
 The kit reader skips button icons in a site's header (the X mark, icon-library glyphs, plain line icons, and SVGs
 painted by the page's own classes). Drafts remember which reader made them (`reader`), so older ones are read again.

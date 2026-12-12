@@ -3,7 +3,7 @@
  * in, so all of it is tested without them. The routes in src/app/api/chain-hub wire the real ones.
  */
 import {
-  barProblem, bestByToken, BASE_ASSETS, CHAIN_TOPIC, CLAIM_META, claimCode, claimDomain, claimRecord, cleanTeam, DRAFT_READER, draftFrom, draftLogos, DEXSCREENER, DS_CHAIN, isToken,
+  barProblem, bestByToken, BASE_ASSETS, CHAIN_TOPIC, CLAIM_META, isSharedSite, claimCode, claimDomain, claimRecord, cleanTeam, DRAFT_READER, draftFrom, draftLogos, DEXSCREENER, DS_CHAIN, isToken,
   launchOf, oembedProves, oembedUrl, poolsFromLogs, postRef, projectSide, publicProject, readPair, V3_FACTORY,
   type ChainLog, type ChainProject, type ListItem, type Claim, type ClaimMethod, type Draft, type Launch, type ReadPair,
 } from "../../lib/chain-hub.ts";
@@ -123,7 +123,11 @@ export async function discover(d: Deps): Promise<TickResult> {
   for (const c of chunks(due, DS_BATCH)) {
     const got = await pairsOf(d.fetch, c.map((p) => p.pool), now);
     if (!got) continue;
-    read.push(...got);
+    // The pool found here may be a side pool. The page shows the token's main one, as the refresh below does.
+    const tokens = [...new Set(got.map((p) => p.token.address))];
+    const main = tokens.length ? await tokenPairs(d.fetch, tokens, now) : [];
+    if (!main) continue;
+    read.push(...main);
     checked.push(...c.map((p) => p.pool));
   }
   if (checked.length) await d.store.markChecked(checked, now);
@@ -166,7 +170,7 @@ export async function draftTick(d: Pick<Deps, "store" | "now"> & { readLink: (li
   const now = nowOf(d);
   const p = await d.store.needsDraft(new Date(now.getTime() - DRAFT_RETRY_MS));
   if (!p) return null;
-  const link = p.links.website ?? (p.links.x ? `@${p.links.x}` : null);
+  const link = (p.links.website && !isSharedSite(p.links.website) ? p.links.website : null) ?? (p.links.x ? `@${p.links.x}` : null);
   let draft: Draft;
   if (!link) draft = { ok: false, readAt: now.toISOString(), error: "no website or X account listed" };
   else {
@@ -177,7 +181,7 @@ export async function draftTick(d: Pick<Deps, "store" | "now"> & { readLink: (li
   const cur = await d.store.project(p.token);
   if (!cur || cur.claim || cur.status === "removed") return null;
   // The site did not answer a second reading: keep the kit from the first.
-  if (!draft.ok && cur.draft?.ok) draft = { ...cur.draft, logos: draftLogos(cur.draft.logos), reader: DRAFT_READER };
+  if (!draft.ok && cur.draft?.ok && !isSharedSite(cur.draft.source)) draft = { ...cur.draft, logos: draftLogos(cur.draft.logos), reader: DRAFT_READER };
   await d.store.saveProjects([{ ...cur, draft, updatedAt: now.toISOString() }]);
   return { token: p.token, ok: draft.ok };
 }

@@ -201,7 +201,7 @@ export default function ProjectView({ token }: { token: string }) {
               <Figure label="Liquidity" value={usd(p.market.liquidityUsd)} href={p.market.url} />
               <Figure label="Pool opened" value={p.market.pairCreatedAt ? day(p.market.pairCreatedAt) : "Not given"} href={p.market.url} />
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">From the token&apos;s deepest pool on DEX Screener, read {new Date(p.market.checkedAt).toUTCString().slice(5, 22)} UTC. Each figure opens that pool.</p>
+            <p className="mt-2 text-xs text-muted-foreground">From the token&apos;s main pool on DEX Screener, read {new Date(p.market.checkedAt).toUTCString().slice(5, 22)} UTC. Each figure opens that pool.</p>
           </div>
         )}
       </header>

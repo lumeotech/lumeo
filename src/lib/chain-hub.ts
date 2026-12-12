@@ -117,11 +117,16 @@ export function xHandleOfUrl(url: string): string | null {
   return m && !["home", "i", "intent", "search", "share"].includes(m[1].toLowerCase()) ? m[1].toLowerCase() : null;
 }
 
-/** The team's website (https, a public host) and X handle from a pair's info. */
+// shortcut: a hand-kept list of sites where anyone can have a page, add a host when a page shows a platform's logo.
+const SHARED = /(^|\.)(x|twitter|t|telegram|discord|discordapp|tiktok|douyin|iesdouyin|youtube|youtu|instagram|facebook|reddit|medium|substack|github|linktr|google|notion|wikipedia|knowyourmeme|memedepot|dexscreener|pump|weibo|bilibili)\.(com|me|gg|be|ee|org|fun|tv|so)$/i;
+/** A page on a platform: its logo and colors are the platform's, not the project's. */
+export const isSharedSite = (url: string) => SHARED.test(cleanDomain(url) ?? "");
+
+/** The team's own website (https, a public host, not a page on a platform) and X handle from a pair's info. */
 export function linksOf(info: unknown): ProjectLinks {
   const i = (info ?? {}) as Raw;
   const sites = Array.isArray(i.websites) ? (i.websites as Raw[]) : [];
-  const website = sites.map((w) => s(w?.url, 300)).find((u) => { try { const x = new URL(u); return x.protocol === "https:" && !x.username && !!cleanDomain(x.hostname); } catch { return false; } }) ?? null;
+  const website = sites.map((w) => s(w?.url, 300)).find((u) => { try { const x = new URL(u); return x.protocol === "https:" && !x.username && !!cleanDomain(x.hostname) && !isSharedSite(u); } catch { return false; } }) ?? null;
   const socials = Array.isArray(i.socials) ? (i.socials as Raw[]) : [];
   const x = socials.filter((o) => o?.type === "twitter").map((o) => xHandleOfUrl(s(o?.url, 300))).find(Boolean) ?? null;
   return { website, x };

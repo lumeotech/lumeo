@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  barProblem, bestByToken, CHAIN_TOPIC, claimCode, claimRecord, cleanTeam, draftFrom, draftLogos, exampleLine, launchOf, linksOf, listColors, oembedProves, poolsFromLogs,
+  barProblem, bestByToken, CHAIN_TOPIC, claimCode, claimRecord, cleanTeam, draftFrom, draftLogos, exampleLine, isSharedSite, launchOf, linksOf, listColors, oembedProves, poolsFromLogs,
   postRef, projectMeta, projectSide, readPair, V3_FACTORY, xHandleOfUrl, type ChainLog, type ListItem,
 } from "../src/lib/chain-hub.ts";
 import { hashKey, newOwnerKey } from "../src/lib/hub.ts";
@@ -125,7 +125,7 @@ function memStore() {
     projects: async (ts) => ts.flatMap((t) => (projects.has(t) ? [c(projects.get(t)!)] : [])),
     saveProjects: async (ps) => { for (const p of ps) projects.set(p.token, c(p)); },
     stale: async (before, limit) => [...projects.values()].filter((p) => p.status !== "removed" && (!p.market || Date.parse(p.market.checkedAt) < before.getTime())).slice(0, limit).map(c),
-    needsDraft: async () => c([...projects.values()].find((p) => p.status === "listed" && !p.claim && !p.draft) ?? null),
+    needsDraft: async () => c([...projects.values()].find((p) => p.status === "listed" && !p.claim && (!p.draft || (p.draft.ok && (p.draft.reader ?? 1) < 2))) ?? null),
     listed: async () => [] as ListItem[],
     addTakedown: async (t) => { takedowns.push(t); },
   };
@@ -175,6 +175,21 @@ test("discover: a new Pons pool waits a day, then clears the bar and becomes a p
   assert.ok(m.projects.get(TOKEN)!.belowSince);
 });
 
+test("discover: a side pool never replaces the figures of the token's main pool", async () => {
+  const m = memStore();
+  const { rpc } = chain([initLog(POOL_ID, ZERO, TOKEN)]);
+  const side = pair({ liquidity: { usd: 6_000 } }), main = pair({ liquidity: { usd: 900_000 } });
+  let up = false;
+  const f = (async (url: string | URL) => String(url).includes("/latest/dex/pairs/") ? new Response(JSON.stringify({ pairs: [side] })) : up ? new Response(JSON.stringify([main])) : new Response("", { status: 500 })) as typeof fetch;
+  await discover({ store: m.store, rpc, fetch: f, now: () => NOW });
+  const later = new Date(NOW.getTime() + 25 * 3_600_000);
+  const r = await discover({ store: m.store, rpc, fetch: f, now: () => later });
+  assert.deepEqual([r.checked, r.added], [0, 0], "no main pool read: the pool stays due");
+  up = true;
+  await discover({ store: m.store, rpc, fetch: f, now: () => later });
+  assert.equal(m.projects.get(TOKEN)!.market!.liquidityUsd, 900_000);
+});
+
 test("discover: a pool below the bar is not a page, and a removed token is never listed again", async () => {
   const m = memStore();
   const { rpc } = chain([initLog(POOL_ID, ZERO, TOKEN)]);
@@ -191,6 +206,20 @@ test("discover: a pool below the bar is not a page, and a removed token is never
 const listed = (over: Partial<StoredProject> = {}): StoredProject => ({
   token: TOKEN, status: "listed", name: "Lumeo", symbol: "LUMEO", market: readPair(pair(), NOW)!.market, links: { website: "https://lumeo.technology/", x: "lumeotechnology" },
   launch: { wallet: LAUNCHER, tx: "0xaa", block: 1 }, draft: null, claim: null, team: null, keyHash: null, belowSince: null, createdAt: NOW.toISOString(), updatedAt: NOW.toISOString(), ...over,
+});
+
+test("a page on a platform is not the project's site: no link, no kit from it, and an old kit from it goes", async () => {
+  const yes = ["https://v.douyin.com/a/", "iesdouyin.com", "https://knowyourmeme.com/memes/wofl", "https://t.me/x", "https://x.com/i/communities/1"];
+  const no = ["https://uniwall.org/", "https://newjazzcity.pages.dev/jazz/", "@fugui_cto", "https://zzz.link/", "https://pools.xyz/"];
+  assert.deepEqual([yes.filter((u) => !isSharedSite(u)), no.filter(isSharedSite)], [[], []]);
+  assert.equal(linksOf({ websites: [{ url: yes[0] }, { url: "https://b.xyz/" }] }).website, "https://b.xyz/");
+  const m = memStore();
+  const old = draftFrom({ source: "iesdouyin.com", name: "A", description: null, headings: [], logos: [{ src: PNG, label: "Logo", aspect: null }], colors: [], fonts: null, notes: [] }, NOW);
+  m.projects.set(TOKEN, listed({ links: { website: yes[0], x: "fugui_cto" }, draft: { ...old, reader: undefined } as StoredProject["draft"] }));
+  let asked = "";
+  await draftTick({ store: m.store, now: () => NOW, readLink: async (l) => { asked = l; throw new Error("X did not answer"); } });
+  assert.equal(asked, "@fugui_cto");
+  assert.equal(m.projects.get(TOKEN)!.draft!.ok, false);
 });
 
 test("draft kit: read once, kept as found, failures dated; a claimed page is never rewritten", async () => {
