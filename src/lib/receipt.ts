@@ -19,11 +19,11 @@ export type Receipt = {
   layout: { id: string; variant: string };
   checks: { name: string; pass: boolean }[];
   kit: { name: string; colors: string[]; logoSha256: string | null };
-  /** gpu: a job verified on GPU nodes, with its public receipt page. workers-ai: the labelled fallback renderer. */
+  /** gpu: a job verified on GPU nodes, with its public receipt page. workers-ai: the labelled fallback renderer. The hash is of the picture as rendered; finish: the shader drawn over it in the browser. */
   background:
     | { source: "drawn"; style: string; seed: number }
-    | { source: "gpu"; job: string | null; sha256: string | null; model?: string; receipt?: string; explorer?: string }
-    | { source: "workers-ai"; model: string; sha256: string | null };
+    | { source: "gpu"; job: string | null; sha256: string | null; model?: string; receipt?: string; explorer?: string; finish?: string }
+    | { source: "workers-ai"; model: string; sha256: string | null; finish?: string };
   /** Present when the words came from a chain event: chain id 4663, the tx, its block, the token and the exact amount. */
   source?: ChainSource;
   created: string;
