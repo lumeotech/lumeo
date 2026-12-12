@@ -13,9 +13,14 @@ Post only after the deploy that carries the "every refusal names the failed chec
 it, a sentence so long that no layout fits at all got no image but no check name either, so "says which check failed"
 was not always true. The answers in the still are the same before and after the fix.
 
+Video: `brand/video/lumeo-mcp-refuses.mp4` (1920x1080, 32 s, with music). The same two calls in motion: an AI asks, the
+request is typed out, the sentence is counted to 62 against a limit of 48, the server refuses word for word, the same
+sentence passes 6 of 6 as a 16:9 post, and the end card has the docs address and the CA. Source: `video/src/McpFilm.tsx`,
+music `video/scripts/mcp-music.mjs`. Attach the video or the still to the post, not both.
+
 Owner's rule: no URL and no CA in the main post. Both go in the first reply. English, no emoji. A person posts.
 
-## Main post (with the still)
+## Main post (with the video or the still)
 
 ```
 Fun fact: Lumeo's MCP server will refuse to give your AI an image.
