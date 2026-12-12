@@ -270,7 +270,7 @@ export default function CheckImage() {
                   <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Block</dt><dd className="font-mono">{e.block.toLocaleString("en-US")}{proof.time ? ` · ${utc(proof.time)}` : ""}</dd></div>
                 </dl>
                 <div className="flex flex-wrap gap-3 text-xs">
-                  <Link href={proofPath(e.tx)} className="inline-flex items-center gap-1 text-emerald-300 underline underline-offset-4"><LuShieldCheck className="size-3.5" />Proof page</Link>
+                  <a href={proofPath(e.tx)} className="inline-flex items-center gap-1 text-emerald-300 underline underline-offset-4"><LuShieldCheck className="size-3.5" />Proof page</a>
                   <a href={e.explorer} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-muted-foreground underline underline-offset-4">Explorer<LuExternalLink className="size-3" /></a>
                 </div>
               </div>
@@ -284,7 +284,7 @@ export default function CheckImage() {
           <div className="flex gap-2">
             <Input id="check-tx" value={manual} spellCheck={false} onChange={(e) => setManual(e.target.value.trim())} placeholder="0x… transaction hash" className="h-10 border-0 bg-white/[0.05] font-mono text-xs ring-1 ring-white/10" />
             <Button asChild={isTxHash(manual)} disabled={!isTxHash(manual)} className="h-10 rounded-full">
-              {isTxHash(manual) ? <Link href={proofPath(manual)}>Open</Link> : <span>Open</span>}
+              {isTxHash(manual) ? <a href={proofPath(manual)}>Open</a> : <span>Open</span>}
             </Button>
           </div>
         </section>

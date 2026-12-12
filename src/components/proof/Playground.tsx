@@ -179,7 +179,7 @@ export default function Playground() {
               <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Block</dt><dd className="font-mono">{event.block.toLocaleString("en-US")}{proof!.time ? ` · ${new Date(proof!.time * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC` : ""}</dd></div>
             </dl>
             <div className="flex flex-wrap gap-3 text-xs">
-              <Link href={proofPath(event.tx)} target="_blank" className="inline-flex items-center gap-1 text-emerald-300 underline underline-offset-4"><LuShieldCheck className="size-3.5" />Proof page</Link>
+              <a href={proofPath(event.tx)} target="_blank" className="inline-flex items-center gap-1 text-emerald-300 underline underline-offset-4"><LuShieldCheck className="size-3.5" />Proof page</a>
               <a href={event.explorer} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-muted-foreground underline underline-offset-4">Explorer<LuExternalLink className="size-3" /></a>
             </div>
           </section>

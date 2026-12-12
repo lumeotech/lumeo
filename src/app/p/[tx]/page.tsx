@@ -80,7 +80,8 @@ export default async function ProofPage({ params }: Params) {
     <div className="relative min-h-screen">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[420px] bg-hero-glow" />
       <SiteHeader cta={{ href: "/try", label: "Try it", icon: LuSparkles }} />
-      <main className="mx-auto max-w-3xl space-y-8 px-4 pt-12 pb-20 sm:px-6">
+      {/* data-final: the figure was read from the chain, so cloudflare/edge-cache.ts may keep this page. Never on an error. */}
+      <main data-final={("proof" in r && r.proof.events.length > 0) || undefined} className="mx-auto max-w-3xl space-y-8 px-4 pt-12 pb-20 sm:px-6">
         <div className="space-y-3">
           <p className="flex items-center gap-2 font-mono text-xs tracking-wider text-emerald-300 uppercase"><LuShieldCheck aria-hidden="true" className="size-3.5" />Proof · read from {AGENT_CHAIN.name}</p>
           <h1 className="font-heading text-4xl leading-[0.95] font-extrabold tracking-[-0.04em] sm:text-5xl">

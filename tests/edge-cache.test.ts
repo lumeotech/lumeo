@@ -8,7 +8,7 @@ function setup() {
   const cache = { match: async (k: string) => kept.get(k)?.clone(), put: async (k: string, r: Response) => { kept.set(k, r); } };
   let runs = 0;
   const get = async (path: string, status = 200, method = "GET") => {
-    const r = await withEdgeCache(new Request(`https://lumeo.technology${path}`, { method }), { waitUntil: (p) => { wait.push(p); } }, cache, async () => { runs++; return new Response(`run ${runs}`, { status }); });
+    const r = await withEdgeCache(new Request(`https://lumeo.technology${path}`, { method }), { waitUntil: (p) => { wait.push(p); } }, cache, "build1", async () => { runs++; return new Response(`run ${runs}`, { status }); });
     await Promise.all(wait);
     return r.text();
   };
@@ -32,4 +32,59 @@ test("edge cache: a failed answer is never kept, and nothing else is cached", as
   await s.get("/api/chain-hub", 200, "POST");
   assert.equal(s.runs(), n + 1);
   assert.equal(s.kept.size, 1);
+});
+
+const TX = "0x" + "ab".repeat(32), PAGE = `https://lumeo.technology/p/${TX}`, OWN = "private, no-cache, no-store, max-age=0, must-revalidate";
+const doc = (head: string, main: string) => `<html><head>${head}</head><body><main${main}>x</main></body></html>`;
+const GOOD = doc("<title>Proof: 1.00 A burned</title>", ' data-final="true" class="a"');
+/** Asks for a page through the cache; `ran` says whether the app server was started. */
+function proofs() {
+  const kept = new Map<string, Response>();
+  const cache = { match: async (k: string) => kept.get(k)?.clone(), put: async (k: string, r: Response) => { kept.set(k, r); } };
+  const ask = async (url: string, o: { body?: string; build?: string; status?: number; headers?: Record<string, string> } = {}) => {
+    const wait: Promise<unknown>[] = [];
+    let ran = false;
+    const res = await withEdgeCache(new Request(url, { headers: o.headers }), { waitUntil: (p) => { wait.push(p); } }, cache, o.build ?? "b1", async () => { ran = true; return new Response(o.body ?? GOOD, { status: o.status ?? 200, headers: { "cache-control": OWN, "content-type": "text/html; charset=utf-8" } }); });
+    const text = await res.text();
+    await Promise.all(wait);
+    return { ran, res, text };
+  };
+  return { ask, kept };
+}
+
+test("edge cache: a finished proof page runs once per build, and browsers are told not to keep it", async () => {
+  const { ask, kept } = proofs();
+  assert.equal((await ask(PAGE)).ran, true);
+  assert.match([...kept.values()][0].headers.get("cache-control")!, /^s-maxage=\d+$/);
+  const second = await ask(PAGE);
+  assert.equal(second.ran, false);
+  assert.equal(second.text, GOOD);
+  assert.equal(second.res.headers.get("cache-control"), OWN);
+  assert.equal(second.res.headers.get("x-own-cache-control"), null);
+  assert.match(second.res.headers.get("content-type")!, /^text\/html/);
+  assert.equal((await ask(PAGE, { build: "b2" })).ran, true, "a deploy starts over: the kept page names the old build's files");
+});
+
+test("edge cache: an error, the rate limit, or a page whose title came late is never kept", async () => {
+  const { ask, kept } = proofs();
+  await ask(PAGE, { body: doc("<title>Proof · Lumeo</title>", "") }); // could not read the chain
+  await ask(PAGE, { body: doc("<title>Proof: 1.00 A burned</title>", "") }); // rate limit: the title is right, the page is not
+  await ask(PAGE, { body: doc("", ' data-final="true"') + "<title>Proof: 1.00 A burned</title>" });
+  await ask(PAGE, { status: 500 });
+  assert.equal(kept.size, 0);
+});
+
+test("edge cache: router data, a query and other /p pages always run, also after the document is kept", async () => {
+  const { ask, kept } = proofs();
+  await ask(PAGE);
+  for (const [url, headers] of [[PAGE, { RSC: "1" }], [`${PAGE}?_rsc=a`, { RSC: "1", "Next-Router-Prefetch": "1" }], [`${PAGE}?a=1`, {}], ["https://lumeo.technology/p/pnl/abc", {}], [`https://lumeo.technology/p/${T}`, {}]] as [string, Record<string, string>][]) assert.equal((await ask(url, { headers })).ran, true, url);
+  assert.equal(kept.size, 1);
+});
+
+test("edge cache: a kept directory keeps its own cache-control", async () => {
+  const { ask } = proofs();
+  await ask("https://lumeo.technology/api/chain-hub");
+  const r = await ask("https://lumeo.technology/api/chain-hub");
+  assert.equal(r.ran, false);
+  assert.equal(r.res.headers.get("cache-control"), OWN);
 });

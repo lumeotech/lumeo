@@ -65,7 +65,7 @@ function Post({ hub, i }: { hub: Hub; i: number }) {
       <div className="flex flex-1 flex-col gap-2 px-2 pt-4 pb-2">
         <p className="text-sm leading-relaxed">{p.text}</p>
         <p className="flex items-center gap-1.5 text-xs text-emerald-300"><LuShieldCheck aria-hidden="true" className="size-3.5" />{p.figure} matches its transaction</p>
-        <Link href={proofPath(p.tx)} className="mt-auto inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">Check it on the chain<LuExternalLink aria-hidden="true" className="size-3" /></Link>
+        <a href={proofPath(p.tx)} className="mt-auto inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">Check it on the chain<LuExternalLink aria-hidden="true" className="size-3" /></a>
       </div>
     </article>
   );

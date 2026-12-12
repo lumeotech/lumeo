@@ -37,6 +37,6 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     copy(`${f}.rsc`, `${f}/rsc.txt`);
     for (const s of segments) copy(`${f}.segments${s}.segment.rsc`, `${f}/segments${s}.txt`);
   }
-  writeFileSync(".open-next/pages.js", `export default ${JSON.stringify(pages)};\n`);
+  writeFileSync(".open-next/pages.js", `export default ${JSON.stringify(pages)};\nexport const buildId = ${JSON.stringify(readFileSync(".next/BUILD_ID", "utf8").trim())};\n`);
   console.log(`static-pages: ${Object.keys(pages).length} pages are served without the app server`);
 }

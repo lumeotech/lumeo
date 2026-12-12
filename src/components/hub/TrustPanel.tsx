@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { LuCheck, LuCircleAlert, LuCode, LuDownload, LuExternalLink, LuShieldCheck } from "react-icons/lu";
 import { Button } from "@/components/ui/button";
@@ -140,12 +139,12 @@ export default function TrustPanel({ hub }: { hub: Hub }) {
               <ul className="space-y-1.5">
                 {proofs.map((p) => (
                   <li key={`${p.source}:${p.tx}:${p.text}`}>
-                    <Link href={proofPath(p.tx)} className="group flex items-center gap-2 rounded-xl bg-black/20 px-3 py-2 text-sm ring-1 ring-white/[0.06] hover:ring-white/20">
+                    <a href={proofPath(p.tx)} className="group flex items-center gap-2 rounded-xl bg-black/20 px-3 py-2 text-sm ring-1 ring-white/[0.06] hover:ring-white/20">
                       <LuShieldCheck aria-hidden="true" className="size-4 shrink-0 text-emerald-300" />
                       <span className="min-w-0 flex-1 truncate">{p.text}</span>
                       <span className="shrink-0 font-mono text-[11px] text-muted-foreground group-hover:text-foreground">{shortTx(p.tx)}</span>
                       <LuExternalLink aria-hidden="true" className="size-3 shrink-0 text-muted-foreground" />
-                    </Link>
+                    </a>
                   </li>
                 ))}
                 {t.proof.posts.length > SHOW_PROOFS && <li><button type="button" onClick={() => setAll(!all)} className="text-xs text-orange-300 hover:text-orange-200">{all ? "Show fewer" : `Show all ${t.proof.posts.length}`}</button></li>}

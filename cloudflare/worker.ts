@@ -9,7 +9,7 @@
 // @ts-expect-error: built by `opennextjs-cloudflare build` before wrangler bundles this file.
 import { default as handler } from "../.open-next/worker.js";
 // @ts-expect-error: written by scripts/static-pages.mjs after the build.
-import pages from "../.open-next/pages.js";
+import pages, { buildId } from "../.open-next/pages.js";
 import { withEdgeCache } from "./edge-cache.ts";
 import { staticPage } from "./static-pages.ts";
 
@@ -50,7 +50,7 @@ async function vault(env: Env, ctx: Ctx, cron: string) {
 
 export default {
   async fetch(request: Request, env: Env, ctx: Ctx) {
-    return (await staticPage(request, pages, env.ASSETS)) ?? withEdgeCache(request, ctx, (caches as unknown as { default: Cache }).default, () => handler.fetch(request, env, ctx));
+    return (await staticPage(request, pages, env.ASSETS)) ?? withEdgeCache(request, ctx, (caches as unknown as { default: Cache }).default, buildId, () => handler.fetch(request, env, ctx));
   },
 
   async scheduled(controller: { cron: string; scheduledTime: number }, env: Env, ctx: Ctx) {
