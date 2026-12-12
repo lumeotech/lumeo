@@ -5,12 +5,16 @@ Still: `brand/x/updates-40-48/update-40.png` (1920x1080, captured from the live 
 financial advice"). On the right, the Stack layout at 6/7 checks: Own rules fails on "moon" and on the missing line, with
 the reason. Below, the post as it shows on X.
 
-Video (the one to post): `brand/video/lumeo-update-40-explainer.mp4` (1920x1080, 30 fps, 35 s, no sound), an animated
-explainer in the pixel look on warm paper, the same palette and parts as the update 42 video (`video/src/Pixel.tsx`):
-the kit box and a post with six checks, the rules form filling in and a seventh light on the kit, the post failing the
-seventh check with Studio's reasons, the word changed by hand, Auto-fix adding the line (7/7), the rules saved with the
-kit, then the mark with the URL and the CA chip. Subtitles on screen, one sentence at a time. Source:
-`video/src/Update40Pixel.tsx` (render with `src/index-40-pixel.tsx`).
+Video (the one to post): `brand/video/lumeo-update-40-motion.mp4` (1920x1080, 30 fps, 33 s, no sound), a dark 3D motion
+explainer in the look of the update 46 video (the owner's pick on 12 Dec): glass check tiles in a ring around the chrome
+mark, six green, then a seventh joins as the team's rules are typed in; the engine's post for "Weekend update: v2 sends
+exports to the moon" at 6/7 with the two reasons; the word changed by hand; Auto-fix adds the line, the post splits into
+its layers and lands at 7/7; the mark, the URL and the CA. The posts, checks and reasons come from the site's own code
+(layout engine, editor Auto-fix). Source: `video/src/Update40Motion.tsx`. Render:
+`cd video && npx remotion render src/index-40m.tsx Update40Motion ../brand/video/lumeo-update-40-motion.mp4 --codec h264 --crf 18 --gl=angle --config=remotion.site.config.js`
+
+Other cuts: `brand/video/lumeo-update-40-explainer.mp4` (pixel look on paper, `Update40Pixel.tsx`) and the light ad
+version below.
 
 Light ad version (an alternative): `brand/video/lumeo-update-40-your-rules.mp4` (1920x1080, 30 fps, 45 s, no sound), in the light ad look, can go with
 the same post in place of the still. Recorded on the live studio (Worker 311af275, header CA chip hidden): the team types
