@@ -30,21 +30,21 @@ export const HOLDER_FPS = 60;
 export const HOLDER_FRAMES = Math.round((S.end + LEN.end) * HOLDER_FPS);
 const BEAT = 0.6;
 
-const INK = "#141211", INK_GROUND = "#0B0A0A", PAPER = "#F5F2EC", MUTED = "#B3AEA6", SOFT = "#5F5A53";
+export const INK = "#141211", INK_GROUND = "#0B0A0A", PAPER = "#F5F2EC", MUTED = "#B3AEA6", SOFT = "#5F5A53";
 const million = `${HOLDER_MIN / 1e6}M`;
 const closes = new Date(POLL.closesAt).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "America/New_York" });
 
 /* ---------- motion ---------- */
 
 const SPRINGS = { soft: spring({ bounce: 0.28, duration: 620 }), loose: spring({ bounce: 0.46, duration: 560 }), snap: spring({ bounce: 0.36, duration: 380 }) };
-type Kind = keyof typeof SPRINGS;
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-const mix = (a: number, b: number, p: number) => a + (b - a) * p;
+export type Kind = keyof typeof SPRINGS;
+export const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+export const mix = (a: number, b: number, p: number) => a + (b - a) * p;
 /** 0 to 1 from `at`, past 1 and back on the way. */
-const spr = (t: number, at: number, kind: Kind = "soft") => { const s = SPRINGS[kind]; return t <= at ? 0 : s.ease(clamp01((t - at) / (s.settlingDuration / 1000))); };
+export const spr = (t: number, at: number, kind: Kind = "soft") => { const s = SPRINGS[kind]; return t <= at ? 0 : s.ease(clamp01((t - at) / (s.settlingDuration / 1000))); };
 const OUT = cubicBezier(0.6, -0.25, 0.9, 0.4); // a small step back, then away
 /** A knock at `at`: 0, a kick, and a few shrinking swings. */
-const knock = (t: number, at: number, hz = 3.2, fade = 6) => (t < at ? 0 : Math.exp(-(t - at) * fade) * Math.sin((t - at) * hz * Math.PI * 2));
+export const knock = (t: number, at: number, hz = 3.2, fade = 6) => (t < at ? 0 : Math.exp(-(t - at) * fade) * Math.sin((t - at) * hz * Math.PI * 2));
 
 type Pose = { x: number; y: number; z: number; rx: number; ry: number; rz: number; s: number };
 const ZERO: Pose = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, s: 1 };
@@ -57,7 +57,7 @@ const poseAt = ({ to, from = {}, at, kind, out, away = {}, float = 0, nudge }: O
   return r;
 };
 /** A child centred on a point (or starting at it, with `left`), sprung in from an offset and thrown out again. Its blur is its speed over half a 30 fps frame. */
-const Fly: React.FC<FlyProps> = ({ t, left, children, ...f }) => {
+export const Fly: React.FC<FlyProps> = ({ t, left, children, ...f }) => {
   const id = `b${useId().replace(/:/g, "")}`;
   if (t < f.at || (f.out !== undefined && t > f.out + 0.36)) return null;
   const a = poseAt(f, t), b = poseAt(f, t - 1 / 120), bx = Math.abs(a.x - b.x) * 0.55, by = Math.abs(a.y - b.y) * 0.55, blur = bx + by > 2.5;
@@ -70,22 +70,22 @@ const Fly: React.FC<FlyProps> = ({ t, left, children, ...f }) => {
   );
 };
 
-const Type: React.FC<{ size: number; color?: string; sun?: string; children: React.ReactNode }> = ({ size, color = INK, sun, children }) => (
+export const Type: React.FC<{ size: number; color?: string; sun?: string; children: React.ReactNode }> = ({ size, color = INK, sun, children }) => (
   <span style={{ display: "block", fontFamily: LIGHT, fontWeight: 500, fontSize: size, lineHeight: 1.16, letterSpacing: "-0.05em", whiteSpace: "nowrap", padding: "0 0.06em", color, ...(sun ? grad(sun) : {}) }}>{children}</span>
 );
-const Say: React.FC<{ size?: number; color?: string; children: React.ReactNode }> = ({ size = 44, color = INK, children }) => (
+export const Say: React.FC<{ size?: number; color?: string; children: React.ReactNode }> = ({ size = 44, color = INK, children }) => (
   <span style={{ display: "block", fontFamily: TEXT, fontWeight: 500, fontSize: size, lineHeight: 1.25, whiteSpace: "nowrap", color }}>{children}</span>
 );
-const ALL = `linear-gradient(100deg, ${C.amber}, ${C.ember} 34%, ${C.rose} 68%, ${C.violet})`;
+export const ALL = `linear-gradient(100deg, ${C.amber}, ${C.ember} 34%, ${C.rose} 68%, ${C.violet})`;
 
 /* ---------- the grounds: paper or ink, with the same fine grid ---------- */
 
-const Grid: React.FC<{ dark?: boolean }> = ({ dark }) => (
+export const Grid: React.FC<{ dark?: boolean }> = ({ dark }) => (
   <AbsoluteFill style={{ background: `repeating-linear-gradient(0deg, ${dark ? "rgba(255,255,255,.05)" : "rgba(20,18,17,.05)"} 0 1px, transparent 1px 60px), repeating-linear-gradient(90deg, ${dark ? "rgba(255,255,255,.05)" : "rgba(20,18,17,.05)"} 0 1px, transparent 1px 60px), ${dark ? INK_GROUND : PAPER}` }} />
 );
 
 /** A scene in depth, with a camera that never quite stands still. */
-const World: React.FC<{ t: number; sway?: number; children: React.ReactNode }> = ({ t, sway = 1, children }) => (
+export const World: React.FC<{ t: number; sway?: number; children: React.ReactNode }> = ({ t, sway = 1, children }) => (
   <AbsoluteFill style={{ perspective: 1600 }}>
     <div style={{ position: "absolute", left: 960, top: 540, transformStyle: "preserve-3d", transform: `rotateY(${Math.sin(t * 0.8) * 2.2 * sway}deg) rotateX(${Math.cos(t * 0.65) * 1.4 * sway}deg) rotateZ(${Math.sin(t * 0.5) * 0.5 * sway}deg)` }}>{children}</div>
   </AbsoluteFill>
