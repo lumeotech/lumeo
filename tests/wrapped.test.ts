@@ -4,7 +4,7 @@ import { planCard, type CardSpec } from "../src/lib/cards.ts";
 import { formatById } from "../src/lib/formats.ts";
 import { SAMPLE_KIT, type Kit } from "../src/lib/kit.ts";
 import { ETH, TOPIC, USDG, WETH, type RawLog, type RawTx, type Trade } from "../src/lib/pnl.ts";
-import { byToken, parseWrapped, sentBlocks, swapOf, swapUsdE6, tally, tokensOf, usdShort, wrappedPath, wrappedSpec, yearPnl, type WrappedFigures } from "../src/lib/wrapped.ts";
+import { byToken, parseWrapped, sentBlocks, swapOf, swapUsdE6, tally, tokensOf, usdExact, usdShort, wrappedPath, wrappedSpec, yearPnl, type WrappedFigures } from "../src/lib/wrapped.ts";
 
 const ME = "0x1111111111111111111111111111111111111111";
 const POOL = "0x2222222222222222222222222222222222222222";
@@ -79,6 +79,8 @@ test("dollars: USDG exactly, ETH at the block's price, nothing for a token-for-t
   assert.equal(usdShort(482_199_000_000n), "$482.1K");
   assert.equal(usdShort(1_249_999_000_000n), "$1.24M");
   assert.equal(usdShort(1_204_530_000n, true), "+$1,204");
+  assert.equal(usdExact(1_933_400_000n), "+$1,933.40");
+  assert.equal(usdExact(-5_009_999n), "-$5.00");
 });
 
 test("best token: realized PnL per token, and none when a sell has no buy before it", () => {
@@ -115,8 +117,9 @@ test("the card: figures, proof QR to the same year, and the six checks in every 
   assert.equal(parseWrapped(new URLSearchParams(`w=${FIG.wallet}&b=-1`)), null);
   passes(s, "wrapped");
   // What cannot be read is left off, never guessed.
-  const bare = wrappedSpec({ ...FIG, swaps: 1, volumeE6: null, unpriced: 2, best: null, top: { symbol: "PUNCH", count: 1 } });
+  const bare = wrappedSpec({ ...FIG, swaps: 1, volumeE6: null, unpriced: 2, best: null, top: { symbol: "PUNCH", count: 1 }, months: [0, 0, 0, 0, 0, 0, 0, 0, 1] });
   assert.deepEqual(bare.tiles!.map((t) => t.label), ["Tokens traded", "Days trading"]);
   assert.equal(bare.sub, "swap · most traded: PUNCH, 1x");
+  assert.equal(bare.chart, null, "one month is not a chart");
   passes(bare, "wrapped without volume and best");
 });

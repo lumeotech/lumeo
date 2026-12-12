@@ -1,5 +1,5 @@
 import type { CardSpec, Tile } from "./cards.ts";
-import { computePnl, decodeTrade, ETH, NOT_ADVICE, PnlError, shortAddr, signedUnits, USDG, walletDeltas, WETH, type Pnl, type RawTx, type Trade } from "./pnl.ts";
+import { computePnl, decodeTrade, ETH, NOT_ADVICE, PnlError, shortAddr, USDG, walletDeltas, WETH, type Pnl, type RawTx, type Trade } from "./pnl.ts";
 import { SITE } from "./proof.ts";
 
 /**
@@ -157,6 +157,8 @@ export function parseWrapped(q: URLSearchParams): { wallet: string; to: number }
 
 /** The card: the year's swaps, the most-traded token, then tokens, dollars traded, days and the best token. */
 export function wrappedSpec(f: WrappedFigures): CardSpec {
+  // Bars from the month of the first swap (the empty months before it say nothing); one month alone is no chart.
+  const months = f.months.slice(Math.max(0, f.months.findIndex((m) => m > 0)));
   const tiles: Tile[] = [
     { label: "Tokens traded", value: group(f.tokens) },
     ...(f.volumeE6 !== null ? [{ label: "Volume", value: usdShort(f.volumeE6) }] : []),
@@ -167,8 +169,7 @@ export function wrappedSpec(f: WrappedFigures): CardSpec {
     kicker: `${YEAR} on Robinhood Chain · Wrapped`,
     hero: group(f.swaps),
     sub: `swap${f.swaps === 1 ? "" : "s"}${f.top ? ` · most traded: ${f.top.symbol}, ${group(f.top.count)}x` : ""}`,
-    // Bars from the month of the first swap: the empty months before it say nothing.
-    chart: { kind: "bars", series: f.months.slice(Math.max(0, f.months.findIndex((m) => m > 0))) },
+    chart: months.length >= 2 ? { kind: "bars", series: months } : null,
     tiles,
     footer: [shortAddr(f.wallet), f.first ? `first swap ${dayText(f.first)}` : null].filter(Boolean).join(" · "),
     proof: { line: `Checked on Robinhood Chain: lumeo.technology/p/wrapped · to block ${group(f.to)}`, qr: wrappedUrl(f.wallet, f.to) },
@@ -177,4 +178,7 @@ export function wrappedSpec(f: WrappedFigures): CardSpec {
 }
 
 /** Signed dollars for the proof page: "+$1,204.53". */
-export const usdExact = (e6: bigint) => signedUnits(e6, 6, 2).replace(/^([+-]?)/, "$1$");
+export function usdExact(e6: bigint): string {
+  const cents = (e6 < 0n ? -e6 : e6) / 10_000n; // cut toward zero, like every figure
+  return `${e6 < 0n ? "-" : e6 > 0n ? "+" : ""}$${(cents / 100n).toLocaleString("en-US")}.${String(cents % 100n).padStart(2, "0")}`;
+}

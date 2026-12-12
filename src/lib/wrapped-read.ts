@@ -1,7 +1,7 @@
 import { isAddress } from "./agent.ts";
 import { blockTime, call, headBlock } from "./chain-read.ts";
-import { asset, deepestEthUsdPool, ethUsdInPool } from "./pnl-read.ts";
-import { ETH, USDG, type RawTx, type Trade } from "./pnl.ts";
+import { asset, ethUsdInPool } from "./pnl-read.ts";
+import { ETH, ETH_USD_POOLS, USDG, type RawTx, type Trade } from "./pnl.ts";
 import { withBackoff } from "./tx-cache.ts";
 import { batch, PER_BATCH } from "./wallet-read.ts";
 import { byToken, mapLimit, MAX_SENT, sentBlocks, swapOf, swapUsdE6, tally, YEAR, YEAR_END, yearPnl, type Sent, type WrappedFigures } from "./wrapped.ts";
@@ -117,15 +117,21 @@ export async function readWrapped(wallet: string, opts: { to?: number; signal?: 
   const dayPool = new Map<number, Promise<string | null>>();
   const firstOfDay = new Map<number, number>();
   for (const s of real) { const d = Math.floor(s.time / 86400); if (!firstOfDay.has(d)) firstOfDay.set(d, s.block); }
+  // Every pool's balance must answer: a pool left out by a busy RPC would change which pool prices the day.
+  const deepestPool = async (b: number): Promise<string | null> => {
+    const bal = await Promise.all(ETH_USD_POOLS.map((p) => withBackoff(() => call<string>("eth_call", [{ to: USDG, data: `0x70a08231${p.slice(2).padStart(64, "0")}` }, hex(b)], signal), 5, 1000).then((h) => BigInt(h.slice(0, 66)))));
+    const i = bal.reduce((bi, v, k) => (v > bal[bi] ? k : bi), 0);
+    return bal[i] === 0n ? null : ETH_USD_POOLS[i];
+  };
   const ethAt = new Map<number, Promise<bigint | null>>();
-  const perEth = (b: number, time: number) => {
+  const perEth =(b: number, time: number) => {
     const d = Math.floor(time / 86400);
-    if (!dayPool.has(d)) dayPool.set(d, deepestEthUsdPool(firstOfDay.get(d) ?? b, signal).catch(() => null));
-    if (!ethAt.has(b)) ethAt.set(b, dayPool.get(d)!.then((p) => (p ? withBackoff(() => ethUsdInPool(p, b, signal), 3, 500) : null)).catch(() => null));
+    if (!dayPool.has(d)) dayPool.set(d, deepestPool(firstOfDay.get(d) ?? b).catch(() => null));
+    if (!ethAt.has(b)) ethAt.set(b, dayPool.get(d)!.then((p) => (p ? withBackoff(() => ethUsdInPool(p, b, signal), 5, 1000) : null)).catch(() => null));
     return ethAt.get(b)!;
   };
   let priced = 0;
-  const usd = await mapLimit(real, 6, async (s) => {
+  const usd = await mapLimit(real, 3, async (s) => {
     const v = swapUsdE6(s, s.quote === ETH && s.token !== USDG ? await perEth(s.block, s.time) : null);
     onStep?.(`Reading ETH's dollar price at each swap: ${Math.round((++priced / real.length) * 100)}%`);
     return v;
