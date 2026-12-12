@@ -4,7 +4,7 @@
 //   node scripts/cloudflare.mjs preview  -> build, then run it locally in workerd (wrangler dev)
 // NEXT_PUBLIC_* values are inlined at build time, so they are read from wrangler.jsonc "vars" and passed to the build.
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { cpSync, readFileSync } from "node:fs";
 
 const config = JSON.parse(readFileSync("wrangler.jsonc", "utf8").replace(/^\s*\/\/.*$/gm, "").replace(/,(\s*[}\]])/g, "$1"));
 const publicVars = Object.fromEntries(Object.entries(config.vars ?? {}).filter(([k]) => k.startsWith("NEXT_PUBLIC_")));
@@ -25,5 +25,10 @@ run("node scripts/ocr-assets.mjs");
 run("npx opennextjs-cloudflare build");
 // The installed app's service worker gets this build's version, so a deploy drops the old caches (update 25).
 run("node scripts/sw-version.mjs");
+// The prerendered pages and the 404, where cloudflare/memory-cache.ts reads them. OpenNext copies them only for its own
+// cache by name; without this every fresh isolate rendered each page again, over the CPU limit of Workers Free (1102).
+cpSync(".open-next/cache", ".open-next/assets/cdn-cgi/_next_cache", { recursive: true });
+// Pages that never change between builds are served without the app server (cloudflare/static-pages.ts).
+run("node scripts/static-pages.mjs");
 if (task === "deploy") run("npx wrangler deploy");
 if (task === "preview") run("npx wrangler dev --port 8787");

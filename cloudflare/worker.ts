@@ -8,10 +8,13 @@
 // until X_CLIENT_ID is set.
 // @ts-expect-error: built by `opennextjs-cloudflare build` before wrangler bundles this file.
 import { default as handler } from "../.open-next/worker.js";
+// @ts-expect-error: written by scripts/static-pages.mjs after the build.
+import pages from "../.open-next/pages.js";
 import { withEdgeCache } from "./edge-cache.ts";
+import { staticPage } from "./static-pages.ts";
 
 type Ctx = { waitUntil(p: Promise<unknown>): void };
-type Env = { CRON_SECRET?: string; VAULT_ADDRESS?: string; LUMEO_START_BLOCK?: string; X_CLIENT_ID?: string; SITE_URL?: string; WORKER_SELF_REFERENCE?: { fetch(req: Request): Promise<Response> } };
+type Env = { ASSETS?: { fetch(url: string): Promise<Response> }; CRON_SECRET?: string; VAULT_ADDRESS?: string; LUMEO_START_BLOCK?: string; X_CLIENT_ID?: string; SITE_URL?: string; WORKER_SELF_REFERENCE?: { fetch(req: Request): Promise<Response> } };
 
 const TICKS_PER_CRON = 4;
 
@@ -46,8 +49,8 @@ async function vault(env: Env, ctx: Ctx, cron: string) {
 }
 
 export default {
-  fetch(request: Request, env: Env, ctx: Ctx) {
-    return withEdgeCache(request, ctx, (caches as unknown as { default: Cache }).default, () => handler.fetch(request, env, ctx));
+  async fetch(request: Request, env: Env, ctx: Ctx) {
+    return (await staticPage(request, pages, env.ASSETS)) ?? withEdgeCache(request, ctx, (caches as unknown as { default: Cache }).default, () => handler.fetch(request, env, ctx));
   },
 
   async scheduled(controller: { cron: string; scheduledTime: number }, env: Env, ctx: Ctx) {
