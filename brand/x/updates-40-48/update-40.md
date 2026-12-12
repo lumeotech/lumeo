@@ -6,10 +6,11 @@ financial advice"). On the right, the Stack layout at 6/7 checks: Own rules fail
 the reason. Below, the post as it shows on X.
 
 Video (the one to post): `brand/video/lumeo-update-40-explainer.mp4` (1920x1080, 30 fps, 35 s, no sound), an animated
-explainer in the dark pixel look the owner sent as a reference on 12 Dec: line-art kit box and post, the rules form
-filling in, the post failing the seventh check with Studio's reasons, the word changed by hand, Auto-fix adding the line,
-the rules saved with the kit, then the mark with the URL and the CA chip. Subtitles on screen, one sentence at a time.
-Source: `video/src/Update40Pixel.tsx` (render with `src/index-40-pixel.tsx`).
+explainer in the pixel look on warm paper, the same palette and parts as the update 42 video (`video/src/Pixel.tsx`):
+the kit box and a post with six checks, the rules form filling in and a seventh light on the kit, the post failing the
+seventh check with Studio's reasons, the word changed by hand, Auto-fix adding the line (7/7), the rules saved with the
+kit, then the mark with the URL and the CA chip. Subtitles on screen, one sentence at a time. Source:
+`video/src/Update40Pixel.tsx` (render with `src/index-40-pixel.tsx`).
 
 Light ad version (an alternative): `brand/video/lumeo-update-40-your-rules.mp4` (1920x1080, 30 fps, 45 s, no sound), in the light ad look, can go with
 the same post in place of the still. Recorded on the live studio (Worker 311af275, header CA chip hidden): the team types
