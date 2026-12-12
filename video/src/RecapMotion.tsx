@@ -176,7 +176,7 @@ const CHECKS = ["Logo", "Clear space", "Color", "Contrast", "Safe area", "Text l
 const HERO_KIT = starter("midnight");
 
 /** The engine's layers in five groups, bottom to top; -1 is the generated background. */
-const groupsOf = (l: Layout) => {
+export const groupsOf = (l: Layout) => {
   const idx = (pred: (x: Layout["layers"][number], i: number) => boolean) => l.layers.map((x, i) => (pred(x, i) ? i : -2)).filter((i) => i > -2);
   const big = (x: Layout["layers"][number]) => x.type === "fill" && x.rect.w * x.rect.h > l.width * l.height * 0.2;
   const texts = idx((x) => x.type === "text");
@@ -190,7 +190,7 @@ const groupsOf = (l: Layout) => {
 };
 
 /** CSS that shows only the given layers of one engine post (-1 = its background). */
-const only = (li: number[]) => (c: string) =>
+export const only = (li: number[]) => (c: string) =>
   `.${c} svg > g{display:none}` + li.map((i) => (i < 0 ? `.${c} svg > g:not([data-li]){display:inline}` : `.${c} svg > g[data-li="${i}"]{display:inline}`)).join("");
 
 const Hero: React.FC = () => {
