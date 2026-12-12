@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description: "What Lumeo Studio keeps, what it never collects, and how the opt-in that improves the layout model works.",
 };
 
-const UPDATED = "12 December 2026";
+const UPDATED = "13 December 2026";
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -52,6 +52,10 @@ export default function PrivacyPage() {
             <li>the names of the Hubs you manage.</li>
           </ul>
           <p>A sign-in lasts 24 hours and uses one cookie, only for that. Signing out stops the syncing but does not delete what is stored. To have your account deleted, message us on X (see Contact).</p>
+        </Block>
+
+        <Block title="Holder access and votes">
+          <p>When a signed-in wallet opens the holder page, Lumeo reads its $LUMEO balance from Robinhood Chain. The balance is not stored. If you vote, Lumeo stores your wallet address, your choice and the time. Only the totals are shown, never who voted for what.</p>
         </Block>
 
         <Block title="When you publish a Hub or claim a page">

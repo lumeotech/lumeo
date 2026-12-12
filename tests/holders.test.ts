@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { earlyOpen, HOLDER_MIN, isHolder, type Poll } from "../src/lib/holders.ts";
+import { view, vote, type Deps, type Vote, type VoteStore } from "../src/server/holders/service.ts";
+
+const E18 = 10n ** 18n, MIN = BigInt(HOLDER_MIN) * E18;
+const A = `0x${"a".repeat(40)}`, B = `0x${"b".repeat(40)}`, C = `0x${"c".repeat(40)}`;
+const poll: Poll = { id: "p1", question: "Next?", closesAt: "2026-12-21T15:00:00Z", options: [{ id: "x", label: "X", note: "" }, { id: "y", label: "Y", note: "" }] };
+const CLOSE = Date.parse(poll.closesAt);
+
+function setup(balances: Record<string, bigint>) {
+  const votes = new Map<string, Vote>(), results = new Map<string, Record<string, number>>();
+  const store: VoteStore = {
+    votes: async () => [...votes.values()], put: async (_p, v) => { votes.set(v.wallet, v); },
+    result: async (p) => results.get(p) ?? null, putResult: async (p, c) => { if (!results.has(p)) results.set(p, c); },
+  };
+  const s = { now: CLOSE - 1000, down: false, balances };
+  const d: Deps = { store, poll, now: () => s.now, balances: async (w) => { if (s.down) throw new Error("rpc"); return w.map((x) => s.balances[x] ?? 0n); } };
+  return { s, d };
+}
+
+test("the minimum is exactly 1,000,000 $LUMEO", () => {
+  assert.ok(isHolder(MIN));
+  assert.ok(!isHolder(MIN - 1n));
+});
+
+test("early access opens for holders at release and for everyone 14 days later", () => {
+  const at = "2026-12-15T00:00:00Z", t = Date.parse(at), day = 86_400_000;
+  assert.equal(earlyOpen(at, true, t - 1), false);
+  assert.equal(earlyOpen(at, true, t), true);
+  assert.equal(earlyOpen(at, false, t + 14 * day - 1), false);
+  assert.equal(earlyOpen(at, false, t + 14 * day), true);
+});
+
+test("only holders vote, once each, and a second vote replaces the first", async () => {
+  const { d } = setup({ [A]: MIN, [B]: MIN - 1n });
+  assert.deepEqual(await vote(A, "x", d), { ok: true });
+  assert.deepEqual(await vote(A, "y", d), { ok: true });
+  assert.equal((await vote(B, "x", d) as { status: number }).status, 403);
+  assert.equal((await vote(A, "z", d) as { status: number }).status, 400);
+  const v = await view(A, d);
+  assert.deepEqual(v.poll.counts, { x: 0, y: 1 });
+  assert.equal(v.poll.mine, "y");
+  assert.equal(v.holder, true);
+});
+
+test("tokens passed on after voting count once, and the result then stays fixed", async () => {
+  const { s, d } = setup({ [A]: MIN, [C]: MIN });
+  await vote(A, "x", d);
+  s.balances = { [B]: MIN, [C]: MIN }; // A sent its tokens to B
+  await vote(B, "x", d);
+  await vote(C, "y", d);
+  s.now = CLOSE;
+  assert.equal((await vote(C, "x", d) as { status: number }).status, 409);
+  assert.deepEqual((await view(null, d)).poll.counts, { x: 1, y: 1 });
+  s.balances = {};
+  assert.deepEqual((await view(null, d)).poll.counts, { x: 1, y: 1 });
+});
+
+test("when the chain can't be read nobody gets access, no vote is taken and no result is written", async () => {
+  const { s, d } = setup({ [A]: MIN });
+  await vote(A, "x", d);
+  s.down = true;
+  assert.equal((await vote(A, "y", d) as { status: number }).status, 503);
+  const open = await view(A, d);
+  assert.equal(open.holder, false);
+  assert.equal(open.tokens, null);
+  s.now = CLOSE;
+  assert.equal((await view(null, d)).poll.counts, null);
+  s.down = false;
+  assert.deepEqual((await view(null, d)).poll.counts, { x: 1, y: 0 });
+});

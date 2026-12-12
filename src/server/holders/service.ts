@@ -1,0 +1,54 @@
+import { isHolder, type HolderView, type Poll, wholeTokens } from "../../lib/holders.ts";
+
+/**
+ * Holder access and the poll, with chain and storage passed in so it runs in tests. One wallet, one vote, changeable
+ * until the poll closes. The balance is read when a vote is cast and once more for every voter when the poll closes, so
+ * tokens passed from wallet to wallet count once.
+ */
+export type Vote = { wallet: string; choice: string };
+export type VoteStore = {
+  votes(poll: string): Promise<Vote[]>;
+  /** One row per wallet and poll; a second vote replaces the first. */
+  put(poll: string, v: Vote): Promise<void>;
+  result(poll: string): Promise<Record<string, number> | null>;
+  /** Keeps the first result written, so two visitors closing the poll at once can't change it. */
+  putResult(poll: string, counts: Record<string, number>): Promise<void>;
+};
+export type Deps = { store: VoteStore; balances: (wallets: string[]) => Promise<bigint[]>; poll: Poll; now?: () => number };
+type Fail = { ok: false; status: number; error: string };
+
+const count = (poll: Poll, votes: Vote[]) => Object.fromEntries(poll.options.map((o) => [o.id, votes.filter((v) => v.choice === o.id).length]));
+const closed = (d: Deps) => (d.now?.() ?? Date.now()) >= Date.parse(d.poll.closesAt);
+
+async function counts(d: Deps, votes: Vote[]): Promise<Record<string, number> | null> {
+  if (!closed(d)) return count(d.poll, votes);
+  const done = await d.store.result(d.poll.id);
+  if (done) return done;
+  try {
+    const held = await d.balances(votes.map((v) => v.wallet));
+    await d.store.putResult(d.poll.id, count(d.poll, votes.filter((_, i) => isHolder(held[i]))));
+    return await d.store.result(d.poll.id);
+  } catch {
+    return null; // the chain can't be read: no result yet, the next visit tries again
+  }
+}
+
+export async function view(wallet: string | null, d: Deps): Promise<HolderView> {
+  const votes = await d.store.votes(d.poll.id);
+  const wei = wallet ? await d.balances([wallet]).then((b) => b[0], () => null) : null;
+  return {
+    wallet, tokens: wei === null ? null : wholeTokens(wei), holder: wei !== null && isHolder(wei),
+    poll: { id: d.poll.id, question: d.poll.question, closesAt: d.poll.closesAt, closed: closed(d), counts: await counts(d, votes), mine: votes.find((v) => v.wallet === wallet)?.choice ?? null },
+  };
+}
+
+export async function vote(wallet: string, choice: unknown, d: Deps): Promise<{ ok: true } | Fail> {
+  const fail = (status: number, error: string): Fail => ({ ok: false, status, error });
+  if (closed(d)) return fail(409, "This vote has closed.");
+  if (typeof choice !== "string" || !d.poll.options.some((o) => o.id === choice)) return fail(400, "Pick one of the options.");
+  let wei: bigint;
+  try { [wei] = await d.balances([wallet]); } catch { return fail(503, "The chain could not be read. Try again in a minute."); }
+  if (!isHolder(wei)) return fail(403, "This wallet holds less than 1,000,000 $LUMEO.");
+  await d.store.put(d.poll.id, { wallet, choice });
+  return { ok: true };
+}

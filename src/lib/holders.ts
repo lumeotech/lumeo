@@ -1,0 +1,31 @@
+/**
+ * Holder access: a wallet that holds HOLDER_MIN $LUMEO gets new tools EARLY_DAYS before everyone else and one vote in
+ * the open poll. Everything that is free stays free. Nothing is locked or moved: the server reads the balance.
+ */
+export const HOLDER_MIN = 1_000_000;
+export const EARLY_DAYS = 14;
+
+/** $LUMEO has 18 decimals. */
+export const isHolder = (wei: bigint) => wei >= BigInt(HOLDER_MIN) * 10n ** 18n;
+export const wholeTokens = (wei: bigint) => Number(wei / 10n ** 18n);
+
+/** True when a tool released at `releasedAt` (ISO) is open to this visitor: holders at once, everyone after EARLY_DAYS. */
+export const earlyOpen = (releasedAt: string, holder: boolean, now = Date.now()) =>
+  now >= Date.parse(releasedAt) && (holder || now >= Date.parse(releasedAt) + EARLY_DAYS * 86_400_000);
+
+export type Poll = { id: string; question: string; closesAt: string; options: { id: string; label: string; note: string }[] };
+
+// shortcut: the poll lives in code, so a new one needs a deploy; move it to the database if polls change between deploys.
+export const POLL: Poll = {
+  id: "2026-12-next",
+  question: "What should we build next?",
+  closesAt: "2026-12-21T15:00:00Z",
+  options: [
+    { id: "telegram", label: "Telegram bot", note: "Send a sentence or a transaction, get the post back in your kit." },
+    { id: "video", label: "Brand videos as MP4", note: "Save the video you see in Studio as a file." },
+    { id: "keys", label: "Your own API key", note: "Make a key in the dashboard, with higher limits for bots." },
+  ],
+};
+
+export type PollView = { id: string; question: string; closesAt: string; closed: boolean; counts: Record<string, number> | null; mine: string | null };
+export type HolderView = { wallet: string | null; tokens: number | null; holder: boolean; poll: PollView };
