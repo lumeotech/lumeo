@@ -17,7 +17,7 @@ import { Post, starter } from "./RecapMotion";
  */
 
 const W = 1920, H = 1080;
-const DISPLAY = loadDisplay("normal", { weights: ["500", "600"], subsets: ["latin"] }).fontFamily;
+export const LIGHT = loadDisplay("normal", { weights: ["500", "600"], subsets: ["latin"] }).fontFamily;
 const PAPER = "#F5F2EC", INK = "#141211", SOFT = "#6F6A63", MUTED = "#9A948B", CARD = "#141211";
 const SUNSET = `linear-gradient(100deg, ${C.amber}, ${C.ember} 34%, ${C.rose} 68%, ${C.violet})`;
 const sunset: React.CSSProperties = { backgroundImage: SUNSET, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" };
@@ -31,7 +31,7 @@ const plan = (id: string): Layout => {
 };
 
 /** Paper, the faint pixel grid, and one glow. */
-const Ground: React.FC<{ glow: [number, number] }> = ({ glow: [gx, gy] }) => {
+export const Ground: React.FC<{ glow?: [number, number] }> = ({ glow }) => {
   const cols = W / CELL, rows = Math.ceil(H / CELL), cells: React.ReactNode[] = [];
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const k = r * cols + c;
@@ -40,14 +40,14 @@ const Ground: React.FC<{ glow: [number, number] }> = ({ glow: [gx, gy] }) => {
   return (
     <AbsoluteFill style={{ background: PAPER }}>
       <svg width={W} height={H}>{cells}</svg>
-      <AbsoluteFill style={{ background: `radial-gradient(34% 46% at ${gx}% ${gy}%, rgba(255,107,53,.16), rgba(224,52,140,.07) 55%, transparent 75%)` }} />
+      {glow ? <AbsoluteFill style={{ background: `radial-gradient(34% 46% at ${glow[0]}% ${glow[1]}%, rgba(255,107,53,.16), rgba(224,52,140,.07) 55%, transparent 75%)` }} /> : null}
       <AbsoluteFill style={{ background: "radial-gradient(80% 80% at 50% 45%, transparent 55%, rgba(236,230,221,.85) 100%)" }} />
     </AbsoluteFill>
   );
 };
 
 /** "02 ─── BRAND CHECKS": chapter number in ink, a hairline, the label in ember. */
-const Eyebrow: React.FC<{ n: string; label: string }> = ({ n, label }) => (
+export const Eyebrow: React.FC<{ n: string; label: string }> = ({ n, label }) => (
   <div style={{ display: "flex", alignItems: "center", gap: 18, fontFamily: MONO, fontWeight: 500, fontSize: 22, letterSpacing: "0.2em" }}>
     <span style={{ color: INK }}>{n}</span>
     <span style={{ width: 72, height: 1.5, background: "rgba(20,18,17,.25)" }} />
@@ -56,7 +56,7 @@ const Eyebrow: React.FC<{ n: string; label: string }> = ({ n, label }) => (
 );
 
 const Headline: React.FC<{ a: string; b: string; size?: number }> = ({ a, b, size = 128 }) => (
-  <div style={{ fontFamily: DISPLAY, fontWeight: 500, fontSize: size, lineHeight: 1.02, letterSpacing: "-0.045em", color: INK, whiteSpace: "nowrap" }}>
+  <div style={{ fontFamily: LIGHT, fontWeight: 500, fontSize: size, lineHeight: 1.02, letterSpacing: "-0.045em", color: INK, whiteSpace: "nowrap" }}>
     <div>{a}</div>
     <div style={{ ...sunset, paddingBottom: size * 0.12 }}>{b}</div>
   </div>
@@ -150,7 +150,7 @@ export const StudyFormats: React.FC = () => {
       </div>
       <div style={{ position: "absolute", left: 128, bottom: 70, display: "flex", alignItems: "center", gap: 14 }}>
         <Burst size={30} />
-        <span style={{ fontFamily: DISPLAY, fontWeight: 600, fontSize: 30, letterSpacing: "-0.03em", color: INK }}>Lumeo</span>
+        <span style={{ fontFamily: LIGHT, fontWeight: 600, fontSize: 30, letterSpacing: "-0.03em", color: INK }}>Lumeo</span>
       </div>
       <span style={{ position: "absolute", right: 128, bottom: 62, fontFamily: MONO, fontWeight: 500, fontSize: 24, color: C.cream, background: INK, padding: "12px 22px", borderRadius: 12 }}>lumeo.technology/studio</span>
     </AbsoluteFill>

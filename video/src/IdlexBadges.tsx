@@ -17,7 +17,7 @@ import { InkSubtitle, PaperGrid, Wipe } from "./Update46Motion";
 
 export const P = { ink: "#141211", muted: "#7A746C", paper: "#F7F4EF", field: "#F1EDE6", white: "#FFFFFF", hair: "rgba(20,18,17,.1)", lime: "#86CC23", deep: "#3F6600", tint: "#EEF7DC" };
 const SUNSET = `linear-gradient(100deg, ${C.amber}, ${C.ember} 34%, ${C.rose} 68%, ${C.violet})`;
-const LIME = "linear-gradient(100deg, #A6E23A, #86CC23 40%, #5E9410 75%, #3F6600)";
+export const LIME = "linear-gradient(100deg, #A6E23A, #86CC23 40%, #5E9410 75%, #3F6600)";
 const SHADOW = `0 0 0 1px ${P.hair}, 0 50px 110px -30px rgba(70,45,25,.3)`;
 const CARD: React.CSSProperties = { background: P.white, boxShadow: SHADOW };
 const gradText = (g: string): React.CSSProperties => ({ backgroundImage: g, WebkitBackgroundClip: "text", backgroundClip: "text", WebkitTextFillColor: "transparent", color: "transparent" });
@@ -37,7 +37,7 @@ const PETALS = [45, 135, 225, 315].map(capsule);
 const CORE = "M61 50A11 11 0 1 1 39 50A11 11 0 1 1 61 50Z";
 
 /** The mark in a 100-unit box; `fly` 0..1 brings the petals in from outside and spins them into place. */
-const Mark: React.FC<{ size: number; color?: string; fly?: number }> = ({ size, color = P.ink, fly = 1 }) => (
+export const Mark: React.FC<{ size: number; color?: string; fly?: number }> = ({ size, color = P.ink, fly = 1 }) => (
   <svg width={size} height={size} viewBox="-10 -10 120 120" style={{ overflow: "visible" }}>
     {PETALS.map((d, i) => {
       const a = ((45 + i * 90) * Math.PI) / 180, k = 1 - fly;
@@ -75,12 +75,12 @@ const Sweep: React.FC<{ text: string; size: number; at: number; grad: string }> 
 
 const pop = (f: number, fps: number, at: number, damping = 12) => spring({ frame: f - at, fps, config: { damping, stiffness: 140 } });
 
-const LumeoDot: React.FC<{ size: number; grow?: number; spin?: number }> = ({ size, grow = 1, spin = 0 }) => (
+export const LumeoDot: React.FC<{ size: number; grow?: number; spin?: number }> = ({ size, grow = 1, spin = 0 }) => (
   <div style={{ width: size, height: size, flexShrink: 0, borderRadius: 999, background: P.ink, display: "flex", alignItems: "center", justifyContent: "center" }}>
     <Burst size={size * 0.7} grow={grow} spin={spin} />
   </div>
 );
-const IdlexDot: React.FC<{ size: number; fly?: number }> = ({ size, fly = 1 }) => (
+export const IdlexDot: React.FC<{ size: number; fly?: number }> = ({ size, fly = 1 }) => (
   <div style={{ width: size, height: size, flexShrink: 0, borderRadius: 999, background: "radial-gradient(circle at 35% 30%, #DDF98A, #86CC23 72%)", boxShadow: `inset 0 0 0 1px ${P.hair}`, display: "flex", alignItems: "center", justifyContent: "center" }}>
     <Mark size={size * 0.58} fly={fly} />
   </div>

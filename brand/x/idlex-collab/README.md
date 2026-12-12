@@ -41,5 +41,10 @@ sunset gradient, what is Idlex's wears the same gradient in Idlex lime. Code: `v
 - `brand/video/lumeo-x-idlex.mp4`: about 25 s in the badge style: the lockup badge builds itself, the "same team"
   badge, the kit as a paint-chip badge, the "rendered on Idlex" stamp, the stats card, and the end card with the
   tagline, links and CA. Entry: `video/src/index-idlex.tsx`. `stills/` has the three frames sent for the owner's OK.
+- `brand/video/lumeo-x-idlex-v2.mp4`: the second cut, 34 s with music, in the quieter style of
+  `brand/x/STYLE-premium-study.md`. Same facts, a new layout per scene (centered lockup, split, top-left build, a
+  studio-to-node-to-Explorer flow, the stats card beside its sources, a left-aligned end card) and a different cut each
+  time (blur push, sunset pixel wipe, slide, lime pixel wipe, zoom through). The track is original, synthesized by
+  `video/scripts/collab-music.mjs` at 120 BPM so every cut lands on a downbeat. Entry: `video/src/IdlexCollab.tsx`.
 - `post.md`: the drafts. They stay unposted until a live sd15 job from Lumeo is verified on the Idlex Explorer.
 - `usage-note.md`: the "how Lumeo uses Idlex" note, to fill in after a week of real use.
