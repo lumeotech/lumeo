@@ -7,6 +7,7 @@
  */
 import { isAddress } from "./agent.ts";
 import { cleanContent, cleanDomain, type HubKit, type HubLink } from "./hub.ts";
+import type { FontKey } from "./kit.ts";
 import { isUiIcon, proposeKit, type FoundColor, type FoundFonts } from "./link-kit.ts";
 import { POOL_MANAGER, TOPIC, USDG, WETH } from "./pnl.ts";
 
@@ -49,13 +50,13 @@ export type ChainProject = {
 };
 
 /** A directory row: no kit files, the logo is served by /api/chain-hub/<token>/logo. */
-export type ListItem = { token: string; name: string; symbol: string; market: Market | null; claimed: boolean; hasLogo: boolean; colors: string[]; listedAt: string };
+export type ListItem = { token: string; name: string; symbol: string; market: Market | null; claimed: boolean; hasLogo: boolean; /** Background, accent, text, extra; "" for one the site does not use. */ colors: string[]; /** The kit's headline face. */ face: FontKey; x: string | null; listedAt: string };
 
-/** The colors a directory row shows: the team's kit, else the draft's, leaving out any the site itself does not use. */
+/** The colors a directory row shows, by role: the team's kit, else the draft's, with "" for any the site itself does not use. */
 export function listColors(team: Pick<HubKit, "colors" | "useExtra"> | null, found: FoundColor[] | null): string[] {
   if (team) return team.colors.slice(0, team.useExtra ? 4 : 3);
   if (!found?.length) return [];
-  return [...new Set(proposeKit(found).colors)].filter((c) => found.some((f) => f.hex === c));
+  return proposeKit(found).colors.map((c) => (found.some((f) => f.hex === c) ? c : ""));
 }
 
 export const projectPath = (token: string) => `/hub/robinhood/${token.toLowerCase()}`;

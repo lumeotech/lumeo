@@ -43,7 +43,8 @@ A token gets a page when its best pair on DEX Screener meets all of these at the
   robinhood.com). They are listed shares, not a team that could claim a page. Ones stored before this rule are hidden
   at read time and drop below the bar on their next refresh.
 
-Pages are checked again every 6 hours. A page that drops below the bar leaves the directory, but its link keeps
+Figures are read again every hour, 30 projects per tick, oldest first. A refresh writes the figures only, so a kit
+read or a claim made meanwhile is kept. A page that drops below the bar leaves the directory, but its link keeps
 working and shows the date it fell below. Pools below the bar are checked again at most once a day, and only when
 they trade.
 
@@ -70,8 +71,9 @@ they trade.
 - A Stats card from the chain: transfers in the last hour, read in the visitor's browser, with its proof QR to `/chart`.
 - Figures: liquidity, 24 h volume and trades (each linked to the DEX Screener pair), plus the contract, launch wallet
   and launch transaction (linked to robin.etherscan.io).
-- An unclaimed page offers no downloads of the logo or the examples, so nothing leaves the page without its label.
-  The page can be indexed, and its title says "unclaimed".
+- The examples are chosen one at a time, shown large, and downloaded as PNG. On an unclaimed page the file carries a strip
+  under the visual, "Example by Lumeo, not from <name>" (`labelled`), so it never leaves the page without its label. The
+  logo has no download of its own until the team claims the page. The page can be indexed, and its title says "unclaimed".
 
 ## Claim
 
@@ -115,15 +117,23 @@ The existing cron (every 5 minutes, `cloudflare/worker.ts`) also calls `/api/cha
 recheck) and `/api/chain-hub/discover?step=kit` (one draft kit per call). Both send `CRON_SECRET`. They are separate
 requests so each gets its own 50 outgoing calls.
 
-## Design (second version, 12 Dec 2026)
+## Design (third version, 13 Dec 2026)
 
-The directory opens with totals added up from DEX Screener, then the six most traded projects, then a table that sorts
-by volume, liquidity or trades and filters by kit, age and claim. Each row shows the colors found on the project's own
-site; a stand-in color is never shown there. The project page keeps the unclaimed notice first, then the figures, the
-kit, the examples and the stats card, with links, facts and the claim box beside them.
+The directory opens with totals added up from DEX Screener, then every project as a grid of brand visuals or as a table;
+the visitor's choice is remembered. Filters combine: a kit, an X account, listed this week, a minimum liquidity and a
+color family (the accent's hue). Claimed is offered once a team has claimed. View, filters, sort, search and how many are
+shown all live in the address (`src/lib/chain-list.ts`), so a view can be shared, back works, and a project page's back
+link returns to it. Table rows show the colors found on the project's own site; a stand-in color is never shown there.
+
+A tile is drawn at once from the colors in the list, with the project's initial where the logo goes, and the logo takes
+its place when it arrives. The logo route reads only the first logo from the database, not the whole project.
+
+The project page keeps the unclaimed notice first, then the name with X, website and contract right under it (in view on
+a 375 px phone without scrolling), the figures, the examples, the kit and the stats card, with the remaining facts and
+the claim box beside them.
 
 The directory and the logos are kept in Cloudflare's cache at each location (`cloudflare/edge-cache.ts`): 60 seconds for
-the list, 10 minutes for a logo. Without it every visitor costs a full Worker run per logo.
+the list, an hour for a logo. Without it every visitor costs a full Worker run per logo.
 
 Figures come from each token's main pool, the one DEX Screener returns for the token. Many tokens trade in several
 pools, so volume and liquidity across all of them are higher than the page shows, and the pages say "main pool".

@@ -41,7 +41,7 @@ export function worstContrastOnScrim(text: string, scrim: string, alpha: number)
   return Math.min(contrast(t, blend(s, [0, 0, 0], alpha)), contrast(t, blend(s, [255, 255, 255], alpha)));
 }
 
-function hsl([r, g, b]: RGB): [number, number, number] {
+export function hsl([r, g, b]: RGB): [number, number, number] {
   const [R, G, B] = [r / 255, g / 255, b / 255];
   const max = Math.max(R, G, B), min = Math.min(R, G, B);
   const l = (max + min) / 2;

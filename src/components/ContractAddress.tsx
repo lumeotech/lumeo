@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 type Variant = "hero" | "nav" | "menu" | "footer";
 
 /** Clipboard API first; in-app browsers (X, Telegram) and some webviews refuse it, so fall back to a hidden textarea. */
-async function writeClipboard(text: string) {
+export async function writeClipboard(text: string) {
   try {
     await navigator.clipboard.writeText(text);
     return true;

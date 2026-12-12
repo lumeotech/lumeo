@@ -124,6 +124,8 @@ function memStore() {
     project: async (t) => c(projects.get(t) ?? null),
     projects: async (ts) => ts.flatMap((t) => (projects.has(t) ? [c(projects.get(t)!)] : [])),
     saveProjects: async (ps) => { for (const p of ps) projects.set(p.token, c(p)); },
+    saveFigures: async (ps) => { for (const { token, status, market, links, launch, belowSince, updatedAt } of ps) { const cur = projects.get(token); if (cur && cur.status !== "removed") projects.set(token, c({ ...cur, status, market, links, launch, belowSince, updatedAt })); } },
+    logo: async () => null,
     stale: async (before, limit) => [...projects.values()].filter((p) => p.status !== "removed" && (!p.market || Date.parse(p.market.checkedAt) < before.getTime())).slice(0, limit).map(c),
     needsDraft: async () => c([...projects.values()].find((p) => p.status === "listed" && !p.claim && (!p.draft || (p.draft.ok && (p.draft.reader ?? 1) < 3))) ?? null),
     listed: async () => [] as ListItem[],
@@ -168,11 +170,13 @@ test("discover: a new Pons pool waits a day, then clears the bar and becomes a p
   assert.deepEqual([r2.checked, r2.added], [1, 1]);
   const p = m.projects.get(TOKEN)!;
   assert.deepEqual([p.status, p.name, p.launch?.wallet, p.links.x], ["listed", "Lumeo", LAUNCHER, "lumeotechnology"]);
-  // Six hours on, the page is refreshed; below the bar it leaves the directory with a date.
+  // Hours on, the page is refreshed; below the bar it leaves the directory with a date. A kit read meanwhile stays.
+  m.projects.set(TOKEN, { ...p, draft: { ok: false, readAt: later.toISOString(), error: "no answer" } });
   const r3 = await discover({ store: m.store, rpc, fetch: dsFetch([pair({ liquidity: { usd: 100 } })]), now: () => new Date(later.getTime() + 7 * 3_600_000) });
   assert.equal(r3.refreshed, 1);
   assert.equal(m.projects.get(TOKEN)!.status, "below");
   assert.ok(m.projects.get(TOKEN)!.belowSince);
+  assert.equal(m.projects.get(TOKEN)!.draft?.ok, false, "a refresh writes the figures only");
 });
 
 test("discover: a side pool never replaces the figures of the token's main pool", async () => {
@@ -293,8 +297,8 @@ test("takedown: with the key or a proof the page goes at once; without, a reques
 
 test("directory colors: the team's kit, else only colors the site uses, never Lumeo's stand-ins", () => {
   const c = (hex: string, hint: "ground" | "text" | "accent" | null) => ({ hex, from: "css" as const, label: "css", weight: 10, hint });
-  assert.deepEqual(listColors(null, [c("#101010", "ground"), c("#FFFFFF", "text")]), ["#101010", "#FFFFFF"], "no accent found, none shown");
-  assert.deepEqual(listColors(null, [c("#101010", "ground"), c("#FFFFFF", "text"), c("#22CC88", "accent")]), ["#101010", "#22CC88", "#FFFFFF"]);
+  assert.deepEqual(listColors(null, [c("#101010", "ground"), c("#FFFFFF", "text")]), ["#101010", "", "#FFFFFF", ""], "no accent found, none shown, and each color keeps its role");
+  assert.deepEqual(listColors(null, [c("#101010", "ground"), c("#FFFFFF", "text"), c("#22CC88", "accent")]), ["#101010", "#22CC88", "#FFFFFF", ""]);
   assert.deepEqual(listColors({ colors: ["#0B0A0A", "#FF6B35", "#F4F1EA", "#7B3FE4"], useExtra: false }, null), ["#0B0A0A", "#FF6B35", "#F4F1EA"]);
   assert.deepEqual(listColors(null, null), []);
 });

@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { luminance } from "@/lib/color";
+import { contrast, hexToRgb, luminance } from "@/lib/color";
 import { cn } from "@/lib/utils";
 
-/** "light": a dark mark on transparency, which would vanish on the dark page. "full": a picture with its own ground, which fills the tile. */
-function groundFor(img: HTMLImageElement): "light" | "full" | null {
+/** What goes under a loaded logo: "full" for a picture with its own ground, which fills the tile; else a ground its mark can be seen on. */
+function groundFor(img: HTMLImageElement, own: string): string {
   try {
     const c = document.createElement("canvas");
     c.width = c.height = 24;
@@ -15,19 +15,21 @@ function groundFor(img: HTMLImageElement): "light" | "full" | null {
     let n = 0, lum = 0;
     for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { n++; lum += luminance([d[i], d[i + 1], d[i + 2]]); }
     if (n > 24 * 24 * 0.95) return "full";
-    return n > 0 && lum / n < 0.08 ? "light" : null;
-  } catch { return null; }
+    const mark = n ? lum / n : 0.5, under = luminance(hexToRgb(own));
+    if ((Math.max(mark, under) + 0.05) / (Math.min(mark, under) + 0.05) >= 1.6) return own;
+    return mark < 0.3 ? "#F4F1EA" : "#191614";
+  } catch { return own; }
 }
 
-/** A project's logo as its site serves it, on a ground it can be seen on; its initial until there is one. */
-export default function LogoTile({ token, name, hasLogo, className }: { token: string; name: string; hasLogo: boolean; className?: string }) {
-  const [ok, setOk] = useState(hasLogo);
-  const [ground, setGround] = useState<ReturnType<typeof groundFor>>(null);
+/** A project's logo as its site serves it. Until it is in, and for good when there is none, its initial in the project's colors. */
+export default function LogoTile({ token, name, hasLogo, colors, className }: { token: string; name: string; hasLogo: boolean; colors: string[]; className?: string }) {
+  const own = colors[0] || "#191614", ink = [colors[1], colors[2]].find((c) => c && contrast(c, own) >= 3) ?? (contrast("#F4F1EA", own) >= 3 ? "#A8A29A" : "#191614");
+  const [ground, setGround] = useState<string | null>(null);
   return (
-    <span className={cn("grid shrink-0 place-items-center overflow-hidden rounded-lg ring-1 ring-white/10 transition-colors", ground === "light" ? "bg-[#f4f1ea]" : "bg-[#191614]", className)}>
+    <span className={cn("relative grid shrink-0 place-items-center overflow-hidden rounded-lg", className)} style={{ background: ground && ground !== "full" ? ground : own }}>
+      {!ground && <span aria-hidden="true" className="font-heading text-[1.25em] font-extrabold" style={{ color: ink }}>{[...name][0]?.toUpperCase()}</span>}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {ok ? <img src={`/api/chain-hub/${token}/logo`} alt="" loading="lazy" onLoad={(e) => setGround(groundFor(e.currentTarget))} onError={() => setOk(false)} className={ground === "full" ? "size-full object-cover" : "size-[72%] object-contain"} />
-        : <span aria-hidden="true" className="font-heading text-[1.25em] font-extrabold text-muted-foreground">{name.slice(0, 1).toUpperCase()}</span>}
+      {hasLogo && <img src={`/api/chain-hub/${token}/logo`} alt="" loading="lazy" onLoad={(e) => setGround(groundFor(e.currentTarget, own))} className={cn("absolute inset-0 m-auto transition-opacity", ground ? "opacity-100" : "opacity-0", ground === "full" ? "size-full object-cover" : "size-[72%] object-contain")} />}
     </span>
   );
 }

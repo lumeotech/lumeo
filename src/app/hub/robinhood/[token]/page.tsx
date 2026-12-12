@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { LuArrowLeft } from "react-icons/lu";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
+import BackLink from "@/components/chain-hub/BackLink";
 import ProjectView from "@/components/chain-hub/ProjectView";
 import { isToken, isTokenizedAsset, projectMeta } from "@/lib/chain-hub";
 import { chainStore } from "@/server/chain-hub/store";
@@ -25,7 +24,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ token:
     <div className="relative min-h-screen">
       <SiteHeader here="hub" />
       <main className="mx-auto max-w-6xl space-y-6 px-4 pt-8 sm:px-6">
-        <Link href="/hub/robinhood" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><LuArrowLeft aria-hidden="true" className="size-4" />Robinhood Chain Hub</Link>
+        <BackLink />
         {isToken(token) ? <ProjectView token={token} /> : <p className="rounded-xl border border-white/10 p-8 text-center text-muted-foreground">That is not a token address.</p>}
       </main>
       <SiteFooter />

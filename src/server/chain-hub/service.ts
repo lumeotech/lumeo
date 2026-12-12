@@ -12,6 +12,8 @@ import { POOL_MANAGER } from "../../lib/pnl.ts";
 import { recordProof } from "../hub/service.ts";
 
 export type StoredProject = ChainProject & { keyHash: string | null };
+/** A project without its kits: the logo files in them make up most of a row. */
+export type SlimProject = Omit<StoredProject, "draft" | "team">;
 export type PoolRow = { pool: string; token: string | null; launch: Launch | null; foundAt: string; checkedAt: string | null };
 export type Takedown = { id: string; token: string; reason: string; contact: string; createdAt: string };
 export type ChainStore = {
@@ -23,12 +25,16 @@ export type ChainStore = {
   duePools(seen: string[], now: Date, limit: number): Promise<PoolRow[]>;
   markChecked(pools: string[], now: Date): Promise<void>;
   project(token: string): Promise<StoredProject | null>;
-  projects(tokens: string[]): Promise<StoredProject[]>;
+  projects(tokens: string[]): Promise<SlimProject[]>;
   saveProjects(ps: StoredProject[]): Promise<void>;
+  /** Writes only what a refresh reads (status, figures, links, launch), so a kit or a claim saved meanwhile stays. */
+  saveFigures(ps: SlimProject[]): Promise<void>;
   /** Listed or below-bar projects whose figures are older than `before`, oldest first. */
-  stale(before: Date, limit: number): Promise<StoredProject[]>;
+  stale(before: Date, limit: number): Promise<SlimProject[]>;
   /** An unclaimed listed project with no draft kit yet; else one whose last read failed before `retryBefore`, or was made by an older reader. */
   needsDraft(retryBefore: Date): Promise<StoredProject | null>;
+  /** The first logo of a project's kit, without reading the rest of it; null when it has none. */
+  logo(token: string): Promise<{ name: string; links: StoredProject["links"]; src: string } | null>;
   /** Listed projects, deepest pool first. */
   listed(limit: number): Promise<ListItem[]>;
   addTakedown(t: Takedown): Promise<void>;
@@ -52,7 +58,7 @@ export const SWAP_SAMPLE = 250;
 const FIRST_BACK = 40_000;
 const DS_BATCH = 30;
 const MAX_DUE = 90;
-const REFRESH_MS = 6 * 3_600_000;
+const REFRESH_MS = 3_600_000;
 const DRAFT_RETRY_MS = 3 * DAY;
 const MAX_RECEIPTS = 40;
 
@@ -116,7 +122,7 @@ export async function discover(d: Deps): Promise<TickResult> {
   if (rows.length) await d.store.addPools(rows);
   if (ok) await d.store.setState("cursor", String(ranges[ok - 1][1] + 1));
 
-  // DEX Screener: due pools, then pages whose figures are older than six hours.
+  // DEX Screener: due pools, then pages whose figures are older than an hour.
   const due = await d.store.duePools(found.filter((p) => p.via === "swap").map((p) => p.pool), now, MAX_DUE);
   const read: ReadPair[] = [];
   const checked: string[] = [];
@@ -138,7 +144,7 @@ export async function discover(d: Deps): Promise<TickResult> {
   const launchOfToken = new Map(due.filter((p) => p.token && p.launch).map((p) => [p.token!, p.launch!]));
   const known = new Map((await d.store.projects([...best.keys()].filter((t) => !stale.some((s) => s.token === t)))).map((p) => [p.token, p]));
   for (const s of stale) known.set(s.token, s);
-  const save: StoredProject[] = [];
+  const save: StoredProject[] = [], fresher: SlimProject[] = [];
   let added = 0;
   for (const [token, r] of best) {
     if (BASE_ASSETS.has(token)) continue;
@@ -154,14 +160,15 @@ export async function discover(d: Deps): Promise<TickResult> {
       });
       continue;
     }
-    save.push({
+    fresher.push({
       ...cur, market: r.market, links: r.links, launch: cur.launch ?? launchOfToken.get(token) ?? null,
       status: problem ? "below" : "listed", belowSince: problem ? cur.belowSince ?? now.toISOString() : null, updatedAt: now.toISOString(),
     });
   }
   // A stale page DEX Screener had nothing for keeps its figures, dated, and drops below the bar.
-  if (fresh) for (const s of stale) if (!best.has(s.token)) save.push({ ...s, market: s.market && { ...s.market, checkedAt: now.toISOString() }, status: "below", belowSince: s.belowSince ?? now.toISOString(), updatedAt: now.toISOString() });
+  if (fresh) for (const s of stale) if (!best.has(s.token)) fresher.push({ ...s, market: s.market && { ...s.market, checkedAt: now.toISOString() }, status: "below", belowSince: s.belowSince ?? now.toISOString(), updatedAt: now.toISOString() });
   if (save.length) await d.store.saveProjects(save);
+  if (fresher.length) await d.store.saveFigures(fresher);
   return { scanned: ok ? [ranges[0][0], ranges[ok - 1][1]] : null, pools: found.length, checked: checked.length, added, refreshed: fresh ? stale.length : 0 };
 }
 

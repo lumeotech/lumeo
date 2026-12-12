@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { contrast } from "../src/lib/color.ts";
-import { chainVisuals, type VisualFacts } from "../src/lib/chain-visuals.ts";
+import { chainVisuals, labelled, type VisualFacts } from "../src/lib/chain-visuals.ts";
 import { SAMPLE_KIT, type Kit } from "../src/lib/kit.ts";
 import type { Layout, Rect } from "../src/lib/layout.ts";
 
@@ -44,5 +44,15 @@ test("words on the ground and in the label pill read at 4.5:1, whatever the acce
     const { layout } = chainVisuals(kit(["#FFFFFF", accent, "#111111"]), facts)[0], [label, ...rest] = texts(layout);
     assert.ok(contrast(label.color, accent) >= 4.5, accent);
     for (const b of rest) assert.ok(contrast(b.color, "#FFFFFF") >= 4.5);
+  }
+});
+
+test("a downloaded example says who made it, under the unchanged visual, however long the project's name", () => {
+  for (const name of ["Pons", "The Extremely Long Project Name of Robinhood Chain, Second Edition".slice(0, 60), "富贵"]) for (const { label, layout } of chainVisuals(kit(["#F5F5F7", "#00C805", "#0C1500"]), facts)) {
+    const l = labelled(layout, name), said = texts(l).at(-1)!;
+    assert.deepEqual(l.layers.slice(0, layout.layers.length), layout.layers);
+    assert.ok(l.height > layout.height && l.width === layout.width);
+    assert.match(said.lines[0].text, /^Example by Lumeo, not from /, label);
+    assert.ok(within(said.box, l) && said.box.y >= layout.height, label);
   }
 });

@@ -1,60 +1,42 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { FaXTwitter } from "react-icons/fa6";
-import { LuBadgeCheck, LuExternalLink, LuGlobe, LuInfo, LuLoaderCircle, LuPencil, LuShieldCheck, LuTrash2 } from "react-icons/lu";
+import { LuBadgeCheck, LuExternalLink, LuInfo, LuLoaderCircle, LuPencil, LuShieldCheck, LuTrash2 } from "react-icons/lu";
 import LayoutSvg from "@/components/LayoutSvg";
-import { prepare, sourceOf, tinted } from "@/components/LinkKitReview";
+import { sourceOf } from "@/components/LinkKitReview";
 import { Button } from "@/components/ui/button";
 import { planCard, type CardSpec } from "@/lib/cards";
-import { addressUrl, claimLabel, DEXSCREENER, draftLogos, exampleLine, listColors, tokenUrl, xHandleOfUrl, type ChainProject } from "@/lib/chain-hub";
+import { addressUrl, claimLabel, DEXSCREENER, exampleLine, listColors, tokenUrl, xHandleOfUrl, type ChainProject } from "@/lib/chain-hub";
 import { chartPath } from "@/lib/chart";
 import { statsSpec } from "@/lib/data-cards";
 import { kitFromStored } from "@/lib/design/kits";
 import { chainVisuals } from "@/lib/chain-visuals";
 import { formatById } from "@/lib/formats";
 import type { HubKit } from "@/lib/hub";
-import { healthiestColors } from "@/lib/kit-library";
 import { palette, type Kit } from "@/lib/kit";
 import type { Layout } from "@/lib/layout";
-import { proposeKit, type FoundColor } from "@/lib/link-kit";
 import { cn } from "@/lib/utils";
 import { ClaimPanel, savedKey, TakedownPanel, TeamEditor } from "./Claim";
+import { pageKit, type ShownKit } from "./kit";
+import Reach from "./Reach";
+import Visuals from "./Visuals";
 
 const FONT_NAME = { display: "Bricolage Grotesque", text: "Instrument Sans", mono: "JetBrains Mono" } as const;
 const ROLE = ["Background", "Accent", "Text", "Extra"];
 const FACE_CLASS = { display: "font-heading font-extrabold tracking-tight", text: "font-sans font-medium", mono: "font-mono" } as const;
-const card = "overflow-hidden rounded-xl border border-white/10 bg-white/[0.02]";
+const card = "overflow-hidden rounded-xl bg-white/[0.05]";
 const h2 = "font-heading text-2xl font-extrabold tracking-tight";
 const usd = (n: number) => `$${Math.trunc(n).toLocaleString("en-US")}`;
 const day = (ms: number) => new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
-/** The kit a page shows: the team's, as locked; else the draft, finished here from what the reader found (as the Studio's review does). */
-type ShownKit = { kit: HubKit; found: FoundColor[] | null; plate: string | null };
 function useShownKit(p: ChainProject | null): { shown: ShownKit | null; busy: boolean } {
   const [shown, setShown] = useState<ShownKit | null>(null);
   const [busy, setBusy] = useState(true);
   useEffect(() => {
     let off = false;
     setBusy(true);
-    (async () => {
-      if (!p) return null;
-      if (p.team) return { kit: p.team.kit, found: null, plate: (await prepare({ ...p.team.kit.logo, label: "" }))?.plate ?? null };
-      if (!p.draft?.ok) return null;
-      const logos = (await Promise.all(draftLogos(p.draft.logos).map(prepare))).filter((l) => !!l);
-      if (!logos.length) return null;
-      const found = [...p.draft.colors, ...logos.slice(0, 2).flatMap((l) => l.pixels)];
-      const prop = proposeKit(found);
-      // No color anywhere but black, white and grays: the kit stays so, rather than taking the Studio's stand-in accent.
-      if (!found.some((f) => f.hex === prop.colors[1])) prop.colors[1] = prop.colors[2];
-      const { colors } = healthiestColors(prop.colors, prop.useExtra, logos[0].aspect);
-      const kit: HubKit = {
-        name: p.draft.name || p.name, colors: colors.map((c) => c.toUpperCase()), useExtra: prop.useExtra, display: p.draft.fonts?.display ?? "display", body: p.draft.fonts?.text ?? "text",
-        logo: { src: tinted(logos[0].src, colors[2]), aspect: logos[0].aspect, name: `${p.draft.source} ${logos[0].label}`.toLowerCase() },
-      };
-      return { kit, found, plate: logos[0].plate };
-    })().then((s) => { if (!off) { setShown(s); setBusy(false); } }, () => { if (!off) { setShown(null); setBusy(false); } });
+    (p ? pageKit(p) : Promise.resolve(null)).then((s) => { if (!off) { setShown(s); setBusy(false); } }, () => { if (!off) { setShown(null); setBusy(false); } });
     return () => { off = true; };
   }, [p]);
   return { shown, busy };
@@ -70,12 +52,6 @@ function Visual({ layout, kit, label, unclaimed, name, seed }: { layout: Layout;
     </figure>
   );
 }
-
-/** Each example's width: two rows whose visuals end level (16:9 beside 9:16, then 1:1 beside 16:9), then the banner. On a phone the post and the card get their own rows. */
-const WIDTH: Record<string, string> = {
-  Post: "w-full sm:w-[calc((100%-1.05rem)*0.7596)]", Story: "w-[calc((100%-1.05rem)*0.36)] sm:w-[calc((100%-1.05rem)*0.2404)]", Square: "w-[calc((100%-1.05rem)*0.64)] sm:w-[calc((100%-1.05rem)*0.36)]",
-  "Market card": "w-full sm:w-[calc((100%-1.05rem)*0.64)]", "X banner": "w-full",
-};
 
 /** The Stats card, read from the chain in this browser: the token's transfers over the last 15 minutes, with its proof QR. */
 function useStats(token: string) {
@@ -96,10 +72,9 @@ function useStats(token: string) {
 
 function Figure({ label, value, href }: { label: string; value: string; href: string }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`${label}: ${value}. Source: DEX Screener`} className="group relative block bg-background p-4 outline-none transition-colors hover:bg-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:p-5">
-      <span className="block text-xs text-muted-foreground">{label}</span>
+    <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`${label}: ${value}. Source: DEX Screener`} className="group block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <span className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors group-hover:text-foreground">{label}<LuExternalLink aria-hidden="true" className="size-3 opacity-60" /></span>
       <span className="mt-1 block font-heading text-2xl font-extrabold tracking-tight tabular-nums sm:text-3xl">{value}</span>
-      <LuExternalLink aria-hidden="true" className="absolute top-4 right-4 size-3.5 text-muted-foreground opacity-50 transition-opacity group-hover:opacity-100" />
     </a>
   );
 }
@@ -149,13 +124,13 @@ export default function ProjectView({ token }: { token: string }) {
 
   const name = p.team?.name ?? p.name;
   const unclaimed = !p.claim;
-  const site = p.links.website ? new URL(p.links.website).hostname.replace(/^www\./, "") : null;
+  const links = p.team?.links ?? [];
+  const x = links.map((l) => xHandleOfUrl(l.url)).find(Boolean) ?? p.links.x, site = links.find((l) => /^website$/i.test(l.label))?.url ?? p.links.website;
+  const host = p.links.website ? new URL(p.links.website).hostname.replace(/^www\./, "") : null;
+  // What the row under the name does not already show.
+  const more = links.filter((l) => l.url !== site && xHandleOfUrl(l.url) !== x);
   const ground = shown?.kit.colors[0] ?? "#141211";
   const siteColors = p.draft?.ok ? listColors(null, p.draft.colors) : [];
-  const links = p.team?.links.length ? p.team.links : [
-    ...(p.links.website ? [{ label: "Website", url: p.links.website }] : []),
-    ...(p.links.x ? [{ label: "X", url: `https://x.com/${p.links.x}` }] : []),
-  ];
   // The panels open under the header, so a button further down brings them into view.
   const openTop = (which: "claim" | "remove") => () => { setPanel(which); window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
 
@@ -164,7 +139,7 @@ export default function ProjectView({ token }: { token: string }) {
       {unclaimed ? (
         <div role="note" className="flex items-start gap-3 rounded-xl border border-amber-300/25 bg-amber-400/[0.06] p-4 text-sm">
           <LuInfo aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-300" />
-          <p className="text-amber-100/80"><span className="font-medium text-amber-100">Unclaimed. Made by Lumeo from public data.</span> {name}&apos;s team did not make or approve this page. The draft kit comes from {site ?? "the project's public profile"}, the figures from Robinhood Chain and DEX Screener.</p>
+          <p className="text-amber-100/80"><span className="font-medium text-amber-100">Unclaimed. Made by Lumeo from public data.</span> {name}&apos;s team did not make or approve this page. The draft kit comes from {host ?? "the project's public profile"}, the figures from Robinhood Chain and DEX Screener.</p>
         </div>
       ) : (
         <div role="note" className="flex items-start gap-3 rounded-xl border border-emerald-300/25 bg-emerald-400/[0.06] p-4 text-sm">
@@ -174,15 +149,16 @@ export default function ProjectView({ token }: { token: string }) {
       )}
 
       <header className="space-y-8">
-        <div className="flex flex-col gap-6 md:flex-row md:items-end">
-          <div className="grid size-28 shrink-0 place-items-center rounded-xl p-5 ring-1 ring-white/10" style={{ background: ground }}>
+        <div className="flex flex-col gap-6 md:flex-row md:items-start">
+          <div className="grid size-16 shrink-0 place-items-center rounded-xl p-3 md:size-32 md:p-6" style={{ background: ground }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {shown ? <img src={shown.kit.logo.src} alt={`${name} logo`} className="max-h-full w-auto max-w-full object-contain" /> : <span className="font-heading text-4xl font-extrabold text-muted-foreground">{name.slice(0, 1)}</span>}
+            {shown ? <img src={shown.kit.logo.src} alt={`${name} logo`} className="max-h-full w-auto max-w-full object-contain" /> : <span aria-hidden="true" className="font-heading text-3xl font-extrabold" style={{ color: siteColors[1] || "#A8A29A" }}>{[...name][0]}</span>}
           </div>
           <div className="min-w-0 flex-1">
-            <h1 className="font-heading text-4xl leading-[0.95] font-extrabold tracking-[-0.04em] text-balance sm:text-6xl">{name}{p.symbol && <span className="ml-3 align-middle font-sans text-base font-medium tracking-normal text-muted-foreground">{p.symbol}</span>}</h1>
-            {p.team?.tagline ? <p className="mt-3 max-w-xl text-foreground/75">{p.team.tagline}</p>
-              : p.draft?.ok && p.draft.description ? <p className="mt-3 line-clamp-2 max-w-xl text-foreground/75" title={p.draft.description}>{p.draft.description}</p> : null}
+            <h1 className="font-heading text-4xl leading-[0.95] font-extrabold tracking-[-0.04em] text-balance break-words sm:text-6xl">{name}{p.symbol && <span className="ml-3 align-middle font-sans text-base font-medium tracking-normal text-muted-foreground">{p.symbol}</span>}</h1>
+            <Reach words name={name} token={p.token} x={x} site={site} className="mt-4" />
+            {p.team?.tagline ? <p className="mt-4 max-w-xl text-foreground/75">{p.team.tagline}</p>
+              : p.draft?.ok && p.draft.description ? <p className="mt-4 line-clamp-2 max-w-xl text-foreground/75" title={p.draft.description}>{p.draft.description}</p> : null}
             {p.status === "below" && <p className="mt-2 text-sm text-amber-200/80">Below the activity bar right now, so it is not in the directory.</p>}
           </div>
           {unclaimed ? <Button className="h-11 shrink-0 rounded-lg px-5" onClick={() => setPanel("claim")}><LuBadgeCheck />Claim this brand</Button>
@@ -195,19 +171,27 @@ export default function ProjectView({ token }: { token: string }) {
 
         {p.market && (
           <div>
-            <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-white/10 bg-white/10 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-6 lg:grid-cols-4">
               <Figure label="Volume, 24 hours" value={usd(p.market.volume24hUsd)} href={p.market.url} />
               <Figure label="Trades, 24 hours" value={p.market.trades24h.toLocaleString("en-US")} href={p.market.url} />
               <Figure label="Liquidity" value={usd(p.market.liquidityUsd)} href={p.market.url} />
               <Figure label="Pool opened" value={p.market.pairCreatedAt ? day(p.market.pairCreatedAt) : "Not given"} href={p.market.url} />
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">From the token&apos;s main pool on DEX Screener, read {new Date(p.market.checkedAt).toUTCString().slice(5, 22)} UTC. Each figure opens that pool.</p>
+            <p className="mt-4 text-xs text-muted-foreground">From the token&apos;s main pool on DEX Screener, read {new Date(p.market.checkedAt).toUTCString().slice(5, 22)} UTC. Each figure opens that pool.</p>
           </div>
         )}
       </header>
 
       <div className="grid gap-x-12 gap-y-14 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0 space-y-14">
+          {shown && visuals.length > 0 && (
+            <section aria-labelledby="examples">
+              <h2 id="examples" className={h2}>{unclaimed ? "Example visuals" : "Visuals in the kit"}</h2>
+              <p className="mt-1 mb-4 max-w-xl text-sm text-muted-foreground">{visuals.length === 5 ? "Five" : "Four"} places to post, drawn in this kit by Lumeo. The post&apos;s words are {line!.from}{line!.from === "the token's name" ? "" : ", as written"}.{unclaimed ? ` ${name} did not post them.` : ""}</p>
+              <Visuals visuals={visuals} name={name} logoSrc={shown.kit.logo.src} unclaimed={unclaimed} />
+            </section>
+          )}
+
           <section aria-labelledby="kit">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
               <h2 id="kit" className={h2}>Brand kit</h2>
@@ -216,16 +200,16 @@ export default function ProjectView({ token }: { token: string }) {
             {busy ? <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground"><LuLoaderCircle className="size-4 animate-spin" aria-hidden="true" />Finishing the kit…</p>
               : !shown ? (
                 <div className={cn(card, "mt-4 space-y-5 p-5 text-sm text-muted-foreground")}>
-                  <p>{p.draft && !p.draft.ok ? `Lumeo could not read a kit from ${site ?? "the project's profile"}: ${p.draft.error}` : p.draft ? "No logo could be read from the site." : "Lumeo has not read this project's site yet. It reads a few sites every few minutes."}
+                  <p>{p.draft && !p.draft.ok ? `Lumeo could not read a kit from ${host ?? "the project's profile"}: ${p.draft.error}` : p.draft ? "No logo could be read from the site." : "Lumeo has not read this project's site yet. It reads a few sites every few minutes."}
                   {unclaimed && " The team can claim the page and upload the real kit."}</p>
-                  {siteColors.length > 0 && (
+                  {siteColors.some(Boolean) && (
                     <ul aria-label="Colors the site uses" className="flex flex-wrap gap-4">
-                      {siteColors.map((c) => <li key={c}><span className="block h-14 w-24 rounded-md ring-1 ring-white/15" style={{ background: c }} /><span className="mt-2 block font-mono text-xs">{c}</span></li>)}
+                      {siteColors.filter(Boolean).map((c) => <li key={c}><span className="block h-14 w-24 rounded-md ring-1 ring-white/15" style={{ background: c }} /><span className="mt-2 block font-mono text-xs">{c}</span></li>)}
                     </ul>
                   )}
                 </div>
               ) : (
-                <div className={cn(card, "mt-4 divide-y divide-white/10")}>
+                <div className={cn(card, "mt-4")}>
                   <div className="grid grid-cols-2">
                     {[ground, ground.toUpperCase() === "#FFFFFF" ? "#0B0A0A" : "#FFFFFF"].map((bg) => (
                       <div key={bg} className="grid h-44 place-items-center p-8" style={{ background: bg }}>
@@ -248,7 +232,7 @@ export default function ProjectView({ token }: { token: string }) {
                       );
                     })}
                   </ul>
-                  <div className="grid sm:grid-cols-2 sm:divide-x sm:divide-white/10">
+                  <div className="grid sm:grid-cols-2">
                     {([["Headlines", shown.kit.display, "headline"], ["Text", shown.kit.body, "body"]] as const).map(([label, face, role]) => {
                       const own = p.draft?.ok && !p.team ? p.draft.fonts?.[role] : null;
                       return (
@@ -260,25 +244,10 @@ export default function ProjectView({ token }: { token: string }) {
                       );
                     })}
                   </div>
-                  <p className="p-4 text-xs text-muted-foreground">{unclaimed ? `Logo as found on ${p.draft?.ok ? p.draft.source : "the site"}, shown as-is. No downloads until the team claims the page.` : shown.kit.logo.name}</p>
+                  <p className="p-4 text-xs text-muted-foreground">{unclaimed ? `Logo as found on ${p.draft?.ok ? p.draft.source : "the site"}, shown as-is. The kit's files can be downloaded once the team claims the page.` : shown.kit.logo.name}</p>
                 </div>
               )}
           </section>
-
-          {shown && visuals.length > 0 && (
-            <section aria-labelledby="examples">
-              <h2 id="examples" className={h2}>{unclaimed ? "Example visuals" : "Visuals in the kit"}</h2>
-              <p className="mt-1 max-w-xl text-sm text-muted-foreground">One set for five places, drawn in this kit by Lumeo. The post&apos;s words are {line!.from}{line!.from === "the token's name" ? "" : ", as written"}.{unclaimed ? ` ${name} did not post them.` : ""}</p>
-              <div className="mt-4 flex flex-wrap gap-4">
-                {visuals.map((v) => (
-                  <figure key={v.label} className={WIDTH[v.label]}>
-                    <div className="overflow-hidden rounded-xl ring-1 ring-white/10"><LayoutSvg layout={v.layout} logoSrc={shown.kit.logo.src} bg={{ imageUrl: null, palette: [], seed: 0 }} label={`${v.label} for ${name}`} /></div>
-                    <figcaption className="mt-2 text-xs text-muted-foreground">{v.label}{unclaimed && <span className="text-amber-200/80">. Example by Lumeo, not from {name}</span>}</figcaption>
-                  </figure>
-                ))}
-              </div>
-            </section>
-          )}
 
           {(shown || busy) && <section aria-labelledby="live">
             <h2 id="live" className={h2}>Live stats card</h2>
@@ -295,20 +264,17 @@ export default function ProjectView({ token }: { token: string }) {
 
         <aside className="space-y-10 lg:sticky lg:top-24 lg:self-start">
           <section aria-labelledby="facts">
-            <h2 id="facts" className="text-sm font-medium">Links and facts</h2>
+            <h2 id="facts" className="text-sm font-medium">Facts</h2>
             <dl className="mt-2 divide-y divide-white/[0.06] text-sm">
-              {links.map((l) => {
-                const handle = xHandleOfUrl(l.url);
-                return <Fact key={l.url} label={<>{handle ? <FaXTwitter aria-hidden="true" className="size-3.5" /> : <LuGlobe aria-hidden="true" className="size-3.5" />}{l.label}</>} href={l.url} nofollow>{handle ? `@${handle}` : new URL(l.url).hostname.replace(/^www\./, "")}</Fact>;
-              })}
-              <Fact label="Contract" href={tokenUrl(p.token)}><span className="font-mono text-xs">{short(p.token)}</span></Fact>
+              {more.map((l) => <Fact key={l.url} label={l.label} href={l.url} nofollow>{new URL(l.url).hostname.replace(/^www\./, "")}</Fact>)}
+              <Fact label="Block explorer" href={tokenUrl(p.token)}>Open contract</Fact>
               {p.launch && <Fact label="Launched on Pons by" href={addressUrl(p.launch.wallet)}><span className="font-mono text-xs" title={`Transaction ${p.launch.tx}, block ${p.launch.block}`}>{short(p.launch.wallet)}</span></Fact>}
               <Fact label="DEX Screener" href={`${DEXSCREENER.replace("api.", "")}/robinhood/${p.token}`}>Open token</Fact>
               {p.draft?.ok && !p.team && <Fact label="Kit read">{day(Date.parse(p.draft.readAt))}</Fact>}
               <Fact label="Listed">{day(Date.parse(p.createdAt))}</Fact>
             </dl>
           </section>
-          <section aria-labelledby="run" className="rounded-xl border border-white/10 bg-card p-5">
+          <section aria-labelledby="run" className="rounded-xl bg-white/[0.05] p-5">
             <h2 id="run" className="font-heading text-lg leading-tight font-extrabold tracking-tight">{unclaimed ? `Do you run ${name}?` : "Something wrong?"}</h2>
             <p className="mt-2 text-sm text-muted-foreground">{unclaimed ? "Prove it with a DNS record, a post from your X account, or the wallet that launched the token. Then you set the kit, lock it and decide what this page shows." : "The team controls this page. To remove it, use the team's proof or owner key."}</p>
             {unclaimed && <Button className="mt-4 h-10 w-full rounded-lg" onClick={openTop("claim")}>Claim this brand</Button>}

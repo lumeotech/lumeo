@@ -1,7 +1,7 @@
 import type { Market } from "./chain-hub.ts";
 import { contrast, hexToRgb, rgbToHex } from "./color.ts";
 import { formatById, type FormatId } from "./formats.ts";
-import { colorOf, textPair, type FontKey, type Kit } from "./kit.ts";
+import { colorOf, SAMPLE_KIT, textPair, type FontKey, type Kit } from "./kit.ts";
 import { fit, measure, type Layer, type Layout, type PathLayer, type Rect, type TextBlock } from "./layout.ts";
 
 /**
@@ -86,9 +86,10 @@ export function motif(c: Ctx, r: Rect, on: string, kind: number) {
     // Diagonal stripes, cut by the field's own edges.
     const n = 7, w = (r.w + r.h) / n;
     for (let k = 0; k < n; k++) {
-      const x0 = r.x - r.h + k * w, x1 = x0 + w * 0.5, pts: [number, number][] = [];
-      for (let t = 0; t <= 24; t++) pts.push([x0 + (r.h * t) / 24, r.y + r.h - (r.h * t) / 24]);
-      for (let t = 24; t >= 0; t--) pts.push([x1 + (r.h * t) / 24, r.y + r.h - (r.h * t) / 24]);
+      const x0 = r.x - r.h + k * w;
+      // Both long sides, with a point where each crosses the field's left and right edge, so the cut is straight.
+      const side = (x: number) => [0, r.x - x, r.x + r.w - x, r.h].filter((t) => t >= 0 && t <= r.h).sort((p, q) => p - q).map((t): [number, number] => [x + t, r.y + r.h - t]);
+      const pts = [...side(x0), ...side(x0 + w * 0.5).reverse()];
       path(c, `M${pts.map(([x, y]) => clip(x, y).map(f1).join(" ")).join("L")}Z`, { fill: k % 3 === 1 ? a : b });
     }
   } else if (kind === 2) {
@@ -161,7 +162,7 @@ const tickerOf = (f: VisualFacts) => { const s = (f.symbol || f.name).replace(/^
 // ---- the five --------------------------------------------------------------------------------------------------
 
 /** Feed post: the words on the kit's ground, a field of the accent with its pattern, and the coin across the seam. */
-function post(kit: Kit, f: VisualFacts): Layout {
+export function chainPost(kit: Kit, f: VisualFacts): Layout {
   const c = context(kit, f, "post-16x9", 0), { W, H } = c, m = 80, field = { x: W * 0.64, y: 0, w: W * 0.36, h: H };
   rect(c, { x: 0, y: 0, w: W, h: H }, c.ground);
   rect(c, field, c.accent);
@@ -236,8 +237,26 @@ function banner(kit: Kit, f: VisualFacts): Layout {
   return done(c, "x-banner");
 }
 
+export type Visual = { label: string; layout: Layout };
+
 /** The set in page order: post, story, square, market card (when the pool has figures), X banner. */
-export function chainVisuals(kit: Kit, f: VisualFacts): { label: string; layout: Layout }[] {
+export function chainVisuals(kit: Kit, f: VisualFacts): Visual[] {
   const m = market(kit, f);
-  return [{ label: "Post", layout: post(kit, f) }, { label: "Story", layout: story(kit, f) }, { label: "Square", layout: square(kit, f) }, ...(m ? [{ label: "Market card", layout: m }] : []), { label: "X banner", layout: banner(kit, f) }];
+  return [{ label: "Post", layout: chainPost(kit, f) }, { label: "Story", layout: story(kit, f) }, { label: "Square", layout: square(kit, f) }, ...(m ? [{ label: "Market card", layout: m }] : []), { label: "X banner", layout: banner(kit, f) }];
+}
+
+export const exampleLabel = (name: string) => `Example by Lumeo, not from ${name}`;
+
+/** The visual with the example label in a strip under it, so a downloaded file still says who made it. The visual itself is unchanged. */
+export function labelled(l: Layout, name: string): Layout {
+  const h = Math.round(Math.max(l.width, l.height) * 0.045), box = { x: h * 0.7, y: l.height + h * 0.22, w: l.width - h * 1.4, h: h * 0.56 };
+  const put = (text: string) => {
+    const c: Ctx = { kit: SAMPLE_KIT, W: l.width, H: l.height + h, ground: BLACK, text: WHITE, accent: WHITE, second: WHITE, plate: BLACK, rnd: () => 0, out: [] };
+    rect(c, { x: 0, y: l.height, w: l.width, h }, BLACK);
+    say(c, text, box, { size: h * 0.42, min: 14, font: "text", weight: 600, color: "#FCD34D" });
+    return c.out;
+  };
+  // A name too long for the strip is left out; the label never is.
+  const strip = put(exampleLabel(name));
+  return { ...l, height: l.height + h, layers: [...l.layers, ...(strip.length > 1 ? strip : put("Example by Lumeo, not from the project"))] };
 }
