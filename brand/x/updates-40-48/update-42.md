@@ -4,6 +4,12 @@ Still: `brand/x/updates-40-48/update-42.png` (1920x1080, captured from the live 
 the deploy, with the site header's CA chip hidden). It shows the edited card below being caught: the image reads +83.33%,
 the chain says +3.33%.
 
+Video: `brand/video/lumeo-update-42-pnl-check.mp4` (1920x1080, about 35 s, no sound, light ad look, CA chip on the end
+card). It was recorded on lumeo.technology/check after the deploy (Worker 04b64923) with
+`video/scripts/record-update42.mjs`, with the header's CA chip hidden. The real card goes in and matches; the edited card
+goes in and is caught figure by figure. Source: `video/src/Update42.tsx`, entry `video/src/index-42.tsx`. Post the video
+or the still with the same text.
+
 The two cards used to test it (both 1200x675, Midnight starter kit, a real PUNCH/ETH trade read from Robinhood Chain,
 wallet not shown):
 - `update-42-card-real.png`: the card as Lumeo made it. /check says it matches the chain.
@@ -21,7 +27,7 @@ match" only when the chain clearly says otherwise. PnL cards can also show wheth
 Owner's rule from 11 Dec: no URL and no CA in the main post. Both go in the first reply. English, no emoji, no price talk.
 The post names no person or app. A person posts; nothing here is posted by a session.
 
-## Main post (with the still)
+## Main post (with the video or the still)
 
 ```
 Lumeo can now check a PnL screenshot against Robinhood Chain.
