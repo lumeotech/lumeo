@@ -31,7 +31,7 @@ const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
 const RAYS = Array.from({ length: 12 }, (_, i) => (i * Math.PI * 2) / 12);
 
-const Burst3D: React.FC<{ frame: number }> = ({ frame }) => {
+export const Burst3D: React.FC<{ frame: number }> = ({ frame }) => {
   const { gl, scene } = useThree();
   useMemo(() => {
     const pm = new THREE.PMREMGenerator(gl);
