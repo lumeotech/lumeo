@@ -1,6 +1,7 @@
 import "server-only";
 import { WORKERS_AI_MODEL } from "@/lib/background";
 import { gpunodeConfig, listModels } from "@/lib/gpunode";
+import { imageModels } from "@/lib/gpunode-models";
 import { workersAi } from "@/lib/workers-ai";
 import { jobStore } from "./store";
 
@@ -22,7 +23,7 @@ export async function networkStatus(recent = 10) {
   const [models, lumeo] = await Promise.all([
     cfg.mode === "live"
       ? listModels()
-        .then((m) => m.data.filter((x) => x.gpunode.kind === "image").map((x) => ({ id: x.id, nodesOnline: x.gpunode.nodes_online })))
+        .then(imageModels)
         .catch(() => null)
       : Promise.resolve(null),
     jobStore().stats(recent).catch(() => null),

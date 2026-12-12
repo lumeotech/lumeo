@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { WORKERS_AI_MODEL, backgroundJob, fluxImage, fluxInput } from "../src/lib/background.ts";
 import { formatById } from "../src/lib/formats.ts";
 import { sha256Hex } from "../src/lib/receipt.ts";
+import { imageModels } from "../src/lib/gpunode-models.ts";
 import { signGpuNodePayload, signatureHeader, verifyGpuNodeSignature } from "../src/lib/gpunode-signature.ts";
 import { applyEvent, readBackground, upscaleScale, type JobSpec, cacheKey, dailyLimits, fileBackground, median, memoryJobStore, readJob, teamOf, type JobDeps, type Network } from "../src/server/compute/jobs.ts";
 
@@ -234,4 +235,17 @@ test("upscale input over 500,000 bytes: no upscale job, the SD 1.5 picture is ke
   assert.equal(calls.submit, 1);
   assert.equal((await d.store.get(first))!.upscaledAs, "none");
   assert.equal((await readBackground(d, first))!.done, true);
+});
+
+test("the model list is read in the network's live shape (its facts in an object named after it)", () => {
+  const live = { object: "list", data: [
+    { id: "sd15", object: "model", created: 1, owned_by: "network", network: { kind: "image", listed_usdg: 0.004, unit: "512 × 512 · 20 steps", nodes_online: 1 } },
+    { id: "sdxl", object: "model", created: 1, owned_by: "network", network: { kind: "image", listed_usdg: 0.012, unit: "1024²", nodes_online: 0 } },
+    { id: "realesrgan-x4plus", object: "model", created: 1, owned_by: "network", network: { kind: "upscale", listed_usdg: 0.002, unit: "upscale", nodes_online: 1 } },
+    { id: "byo-1", object: "model", owned_by: "byo", byo: { name: "x" } },
+  ] };
+  assert.deepEqual(imageModels(live), [{ id: "sd15", nodesOnline: 1 }, { id: "sdxl", nodesOnline: 0 }]);
+  assert.deepEqual(imageModels({ data: [{ id: "sd15", gpunode: { kind: "image", nodes_online: 2 } }] }), [{ id: "sd15", nodesOnline: 2 }]);
+  assert.deepEqual(imageModels(null), []);
+  assert.deepEqual(imageModels({ error: "x" }), []);
 });

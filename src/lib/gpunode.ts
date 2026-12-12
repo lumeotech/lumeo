@@ -103,11 +103,9 @@ export function getJob(id: string) {
   return call<GpuNodeJob>(`/api/network/jobs/${id}`, { auth: !!gpunodeConfig().apiKey });
 }
 
-export type GpuNodeModel = { id: string; gpunode: { kind: string; listed_usdg: number; unit: string; nodes_online: number } };
-
-/** Public: every model, its listed price and how many nodes offer it right now. */
+/** Public: every model, its listed price and how many nodes offer it right now. Read it with imageModels(). */
 export function listModels() {
-  return call<{ data: GpuNodeModel[] }>("/api/v1/models");
+  return call<unknown>("/api/v1/models");
 }
 
 /**
