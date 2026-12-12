@@ -1,0 +1,84 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Lumeo MCP, live calls</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400;500&display=block" rel="stylesheet">
+<!--
+  Update 46 video: real JSON-RPC calls to the live MCP endpoint, shown as they happen (no chat, nothing scripted on the
+  answer side). Each request is typed out, sent with fetch to https://lumeo.technology/api/mcp, and its answer printed.
+  The image from make_post is fetched from the link it returns and drawn inline (inline, so the SVG's fonts load).
+  record-update46.mjs drives it by calling window.step(n).
+-->
+<style>
+  :root { --ink:#0B0A0A; --panel:#141211; --line:rgba(255,255,255,.08); --muted:#8C867E; --text:#F4F1EA; --ok:#3DDC97; --bad:#FF6B6B; --ember:#FF6B35; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--ink); color: var(--text); font-family: "Instrument Sans", sans-serif; overflow: hidden; }
+  header { display: flex; align-items: center; gap: 14px; padding: 22px 34px; border-bottom: 1px solid var(--line); }
+  header b { font-weight: 600; font-size: 20px; }
+  header code { font: 500 17px "JetBrains Mono", monospace; color: var(--muted); }
+  header .dot { width: 10px; height: 10px; border-radius: 99px; background: var(--ok); box-shadow: 0 0 12px var(--ok); }
+  main { display: grid; grid-template-columns: 1fr 640px; gap: 28px; padding: 26px 34px; height: calc(100% - 72px); }
+  #log { overflow: hidden; display: flex; flex-direction: column; gap: 14px; justify-content: flex-end; }
+  .call { border: 1px solid var(--line); border-radius: 16px; background: var(--panel); padding: 16px 20px; font: 400 16px/1.55 "JetBrains Mono", monospace; white-space: pre-wrap; word-break: break-word; }
+  .call .req { color: #FFB627; }
+  .call .req::before { content: "→ "; color: var(--ember); }
+  .call .res { color: #D9D4CB; margin-top: 8px; }
+  .call .res::before { content: "← "; color: var(--muted); }
+  .pass { color: var(--ok); } .fail { color: var(--bad); }
+  #art { display: flex; align-items: center; justify-content: center; border: 1px dashed var(--line); border-radius: 20px; color: var(--muted); font: 400 15px "JetBrains Mono", monospace; }
+  #art svg { width: 600px; height: 600px; border-radius: 14px; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+  .caret::after { content: "▍"; color: var(--ember); animation: b 1s steps(1) infinite; } @keyframes b { 50% { opacity: 0; } }
+</style></head>
+<body>
+<header><span class="dot"></span><b>Live calls</b><code>POST https://lumeo.technology/api/mcp</code></header>
+<main><div id="log"></div><div id="art">the image link opens here</div></main>
+<script>
+const URL_ = "https://lumeo.technology/api/mcp";
+const log = document.getElementById("log"), art = document.getElementById("art");
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+let id = 0;
+
+async function type(el, text) {
+  el.classList.add("caret");
+  for (const ch of text) { el.textContent += ch; await wait(18); }
+  el.classList.remove("caret");
+}
+async function call(label, method, params) {
+  const box = document.createElement("div"); box.className = "call";
+  const req = document.createElement("div"); req.className = "req"; box.appendChild(req);
+  log.appendChild(box);
+  await type(req, label);
+  const r = await fetch(URL_, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }) });
+  const j = await r.json();
+  const res = document.createElement("div"); res.className = "res"; box.appendChild(res);
+  return { j, res, box };
+}
+const lines = (text) => esc(text).replace(/: pass\b/g, ': <span class="pass">pass</span>').replace(/: FAIL\b/g, ': <span class="fail">FAIL</span>');
+const short = (text) => text.split("\n").map((l) => l.replace(/ \((?:[^()]|\([^()]*\))*\)$/, "")).join("\n");
+
+window.step = async (n) => {
+  if (n === 1) {
+    const { j, res } = await call('initialize', "initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "update-46-video", version: "1" } });
+    res.textContent = `server: ${j.result.serverInfo.title}, protocol ${j.result.protocolVersion}`;
+    await wait(500);
+    const t = await call("tools/list", "tools/list", {});
+    t.res.textContent = t.j.result.tools.map((x) => x.name).join("   ");
+  }
+  if (n === 2) {
+    const args = { text: "Orbit 2.0 is live: sync is 40% faster", kit: "midnight", format: "square" };
+    const { j, res } = await call(`tools/call make_post ${JSON.stringify(args)}`, "tools/call", { name: "make_post", arguments: args });
+    const t = j.result.content[0].text;
+    res.innerHTML = lines(short(t.replace(/^Image: .*\n/, ""))) + `\n<span style="color:#8C867E">image: ${esc(j.result.structuredContent.image.replace("https://", "").slice(0, 58))}…</span>`;
+    window.__image = j.result.structuredContent.image;
+  }
+  if (n === 3) {
+    const svg = await (await fetch(window.__image)).text();
+    art.style.border = "none"; art.innerHTML = svg;
+  }
+  if (n === 4) {
+    const args = { text: "Orbit 2.0 is live", colors: ["#777777", "#787878", "#797979"] };
+    const { j, res } = await call(`tools/call check_post ${JSON.stringify(args)}`, "tools/call", { name: "check_post", arguments: args });
+    res.innerHTML = lines(j.result.content[0].text.split("\n").slice(0, 3).join("\n"));
+  }
+};
+</script>
+</body></html>

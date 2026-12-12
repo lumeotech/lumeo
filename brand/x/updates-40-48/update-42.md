@@ -10,6 +10,13 @@ card). It was recorded on lumeo.technology/check after the deploy (Worker 04b649
 goes in and is caught figure by figure. Source: `video/src/Update42.tsx`, entry `video/src/index-42.tsx`. Post the video
 or the still with the same text.
 
+Second video, the pixel look: `brand/video/lumeo-update-42-pnl-check-pixel.mp4` (1920x1080, 33.3 s, no sound, warm
+paper). It is all motion graphics, with no screen recording. A faint grid has cells that light up, and each caption
+decodes letter by letter. Isometric blocks stand for Robinhood Chain. Pixel wipes to a full sunset frame split it into
+four chapters, and at the end particles gather into the burst mark, followed by the URL and the CA chip. The figures
+are the real ones from the live check. Source: `video/src/Update42Pixel.tsx` (the pixel kit itself is in
+`video/src/Pixel.tsx`), entry `video/src/index-42p.tsx`.
+
 The two cards used to test it (both 1200x675, Midnight starter kit, a real PUNCH/ETH trade read from Robinhood Chain,
 wallet not shown):
 - `update-42-card-real.png`: the card as Lumeo made it. /check says it matches the chain.

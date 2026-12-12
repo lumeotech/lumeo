@@ -40,7 +40,7 @@ const kitOf = (name: string, logo: string, colors: string[], display: Kit["type"
   version: 1, name, ticker: "", logo: { src: staticFile(logo), aspect: 1 },
   colors: colors.map((value, i) => ({ role: ROLES[i], value })), type: { display, text }, rules: { logoClearSpace: 0.5, minTextContrast: 4.5 },
 });
-const starter = (id: string) => {
+export const starter = (id: string) => {
   const s = STARTER_KITS.find((k) => k.id === id)!;
   return kitOf(s.name, `kits/${id}.svg`, s.colors, s.display, s.body);
 };
@@ -62,7 +62,7 @@ const bgOf = (kit: Kit) => ({ imageUrl: null, palette: kit.colors.map((c) => c.v
  * One engine post. `css(cls)` adds rules for this instance only: the background is `svg > g:not([data-li])`, each plan
  * layer is `svg > g[data-li="i"]`, so a scene can reveal layers one by one or show a single one.
  */
-const Post: React.FC<{ kit: Kit; layout: Layout; width: number; css?: (cls: string) => string; radius?: number; shadow?: string }> = ({ kit, layout, width, css, radius = 20, shadow }) => {
+export const Post: React.FC<{ kit: Kit; layout: Layout; width: number; css?: (cls: string) => string; radius?: number; shadow?: string }> = ({ kit, layout, width, css, radius = 20, shadow }) => {
   const cls = "p" + useId().replace(/:/g, "");
   return (
     <div className={cls} style={{ width, borderRadius: radius, overflow: "hidden", boxShadow: shadow, ...FONT_VARS }}>
