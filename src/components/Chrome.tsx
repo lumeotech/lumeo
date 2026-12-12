@@ -36,7 +36,6 @@ const MORE: NavLink[] = [
   { href: "/check", label: "Check an image", icon: LuScanLine },
   { href: "/audit", label: "Brand audit", icon: LuFileSearch },
   { href: "/hub", label: "Official Hub", icon: LuBadgeCheck },
-  { href: SITE.xUrl, label: `X ${SITE.xHandle}`, icon: FaXTwitter },
   { href: SITE.githubUrl, label: "GitHub", icon: FaGithub },
 ];
 const STUDIO: NavLink = { href: "/studio", label: "Open Studio", icon: LuWandSparkles };
@@ -103,6 +102,7 @@ export function SiteHeader({ here, cta = STUDIO }: { here?: string; cta?: NavLin
         </nav>
         <div className="ml-auto flex items-center gap-2">
           <ContractAddress variant="nav" />
+          <a href={SITE.xUrl} target="_blank" rel="noopener noreferrer" aria-label={`Lumeo on X, ${SITE.xHandle}`} className="grid size-10 shrink-0 place-items-center rounded-full text-foreground/85 transition-colors hover:bg-white/[0.06] hover:text-foreground md:size-9"><FaXTwitter aria-hidden="true" className="size-4" /></a>
           {cta && (
             <Button size="sm" className="hidden h-9 rounded-full px-4 md:inline-flex" asChild>
               <Link href={cta.href}>{CtaIcon && <CtaIcon aria-hidden="true" />}{cta.label}</Link>
