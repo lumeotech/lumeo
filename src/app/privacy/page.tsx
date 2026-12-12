@@ -33,6 +33,7 @@ export default function PrivacyPage() {
           <ul>
             <li><strong>Your logo file</strong> never leaves your browser. It is placed by the layout engine on your device and is not uploaded to Lumeo.</li>
             <li><strong>Your brand kit</strong> (colors, typefaces, the last sentence you typed) is saved in your browser&apos;s local storage so it is there when you come back. Clearing your browser data removes it.</li>
+            <li><strong>Your designs</strong>, with their pictures and the kit they use, are saved in your browser&apos;s own database and listed on your dashboard. They are not sent to Lumeo, also not when you sign in. Deleting a design removes it from that list; clearing your browser data removes them all, so save the ones you care about to a file.</li>
             <li><strong>Your exports</strong>, images and short videos, are drawn, encoded and downloaded in your browser.</li>
             <li><strong>Kit files</strong> you export are saved by your browser to your device. They contain the kit, including its logo.</li>
             <li><strong>API requests</strong> to /api/v1 are planned in memory and answered at once. The kit, the words and any logo link are not stored or logged with the content; only a count per address or key is kept for rate limits.</li>

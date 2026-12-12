@@ -23,6 +23,11 @@ const paint = (v: unknown, d: Paint): Paint => (PAINTS.includes(v as Paint) ? (v
 const isId = (v: unknown): v is string => typeof v === "string" && /^[\w-]{1,48}$/.test(v);
 /** Pictures live in the file as data URLs (PNG, JPEG, WebP, GIF), never as links to other sites. */
 export const validImageSrc = (v: unknown): v is string => typeof v === "string" && v.length < 12_000_000 && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v);
+/**
+ * A card's chart, rules and badges, and a partner's logo, are SVG pictures. They are only ever painted as an image,
+ * where a browser runs no script and loads nothing else, so any inline SVG is safe to keep.
+ */
+const validSvgSrc = (v: unknown): v is string => typeof v === "string" && v.length < 1_500_000 && /^data:image\/svg\+xml(?:;base64,[A-Za-z0-9+/=]+|;charset=utf-8,[\w%.~!*'()-]+)$/.test(v);
 const PROOF = /^https:\/\/lumeo\.technology\/p\/0x[0-9a-f]{64}$/;
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
 
@@ -65,6 +70,7 @@ export function cleanNode(id: string, v: unknown): Node | null {
     ...(typeof n.shadow === "number" && n.shadow > 0 ? { shadow: num(n.shadow, 0, 1, 0) } : {}),
   };
   const st = stroke(n.stroke), lined = st ? { stroke: st } : {};
+  const signal: { signal?: "gain" | "loss" } = n.signal === "gain" || n.signal === "loss" ? { signal: n.signal } : {};
   switch (n.type) {
     case "frame":
       return {
@@ -80,16 +86,16 @@ export function cleanNode(id: string, v: unknown): Node | null {
         ...base, type: "text", text: str(n.text, 2000, "Text"), font: n.font === "body" || n.font === "mono" ? n.font : "display", size: num(n.size, 4, 1000, 48),
         weight: WEIGHTS.includes(n.weight as 400) ? (n.weight as 400) : 700, color: paint(n.color, "text"), align: n.align === "middle" ? "middle" : "start",
         lineHeight: num(n.lineHeight, 0.7, 3, 1.1), letterSpacing: num(n.letterSpacing, -0.2, 1, 0), role: n.role === "body" ? "body" : "headline", ...(n.autoWidth === true ? { autoWidth: true } : {}),
-        ...(src ? { source: src } : {}), ...(n.sweep === true ? { sweep: true } : {}),
+        ...(src ? { source: src } : {}), ...(n.sweep === true ? { sweep: true } : {}), ...signal,
       };
     }
     case "rect":
     case "ellipse": {
       const f = fade(n.fade);
-      return { ...base, type: n.type, fill: paint(n.fill, "accent"), radius: num(n.radius, 0, 5000, 0), ...(f ? { fade: f } : {}), ...lined, ...(n.sweep === true ? { sweep: true } : {}) };
+      return { ...base, type: n.type, fill: paint(n.fill, "accent"), radius: num(n.radius, 0, 5000, 0), ...(f ? { fade: f } : {}), ...lined, ...(n.sweep === true ? { sweep: true } : {}), ...signal };
     }
     case "image":
-      return validImageSrc(n.src) ? { ...base, type: "image", src: n.src, radius: num(n.radius, 0, 5000, 0), ...lined } : null;
+      return validImageSrc(n.src) || validSvgSrc(n.src) ? { ...base, type: "image", src: n.src, radius: num(n.radius, 0, 5000, 0), ...lined } : null;
     case "logo":
       return { ...base, type: "logo" };
     case "qr":

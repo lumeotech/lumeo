@@ -15,21 +15,21 @@ import { describeChange } from "@/lib/design/describe";
 import { designFile, parseDesign, validImageSrc } from "@/lib/design/file";
 import { flattenFrame } from "@/lib/design/flatten";
 import { canRedo, canUndo, commit, redo, redoName, seal, startHistory, undo, undoName, type History } from "@/lib/design/history";
-import { activeKitId, kitChoices, kitFromStored, STUDIO_STORE_KEY, type KitChoice } from "@/lib/design/kits";
+import { activeKitId, carriedKit, kitChoices, kitFromStored, storedFromKit, STUDIO_STORE_KEY, type KitChoice } from "@/lib/design/kits";
 import { sameNodes, subtree } from "@/lib/design/layers";
 import { absRect, ASCENT, emptyDoc, fontOf, paintHex, rootFrameOf, unionRect, type Doc, type FrameNode, type Node, type TextNode } from "@/lib/design/model";
 import {
   addNode, deleteNodes, duplicateNodes, frameAt, groupNodes, makeNode, moveNodes, pasteNodes, reorder, setAutoLayout, ungroup, updateNode, updateNodes, DEFAULT_AUTO,
 } from "@/lib/design/ops";
 import { alignNodes, type Align } from "@/lib/design/snap";
-import { loadSaved, save } from "@/lib/design/storage";
+import { describeDesign, designHref, lookOf, nameFrom, readStart, START_SEED } from "@/lib/design/library";
+import { loadDesign, newDesignId, saveDesign } from "@/lib/design/storage";
 import { easeOut, lerpView, viewToFit, zoomAt, type View } from "@/lib/design/view";
 import { formatById, type FormatId } from "@/lib/formats";
 import { SAMPLE_KIT, type Kit } from "@/lib/kit";
-import { importIntoStore, libraryFile, parseKitImport, storedKits } from "@/lib/kit-library";
-import { cleanKit } from "@/lib/studio-store";
 import { cn } from "@/lib/utils";
 import { saveBlob, slug } from "../export";
+import { addKits, downloadKits } from "../kit-files";
 import { KitSwitcher } from "../KitSwitcher";
 import { drawLayout, FONT_VAR, type Assets } from "../render";
 import { loadScriptFonts } from "../script-fonts";
@@ -37,8 +37,9 @@ import { isRtl, trackingFor, withScriptFallback } from "@/lib/scripts";
 import { ExportPanel, LumeoPanel } from "./Actions";
 import { HUB_DRAFT_HANDOFF, shipLayout, type HubDraftHandoff } from "../hub/ShipVisual";
 import { takeWeekHandoff } from "./WeekPlanner";
+import { drawThumb } from "./thumb";
 import { CARD_HANDOFF, type CardHandoff } from "../cards/CardStudio";
-import type { WeekHandoff } from "@/lib/design/calendar";
+import { WEEK_HANDOFF_KEY, type WeekHandoff } from "@/lib/design/calendar";
 import CanvasView, { type Tool } from "./CanvasView";
 import { CommandPalette, Menu, ShortcutSheet, type MenuItem } from "./Overlays";
 import { AssetsPanel, ChecksCard, DesignPanel, HistoryGroup, IconBtn, Kbd, LayersPanel } from "./Panels";
@@ -50,7 +51,8 @@ import "./editor.css";
  * rulers, smart guides and red measuring lines, a command menu, named undo steps), locked to one brand kit: colors are
  * kit roles and type is the kit's, every frame runs the six brand checks live with Auto-fix, figures can come from the
  * chain with a proof QR, the AI art director lays frames out, and one frame becomes every X format and a video.
- * Everything stays in this browser (IndexedDB autosave, .lumeo files).
+ * Everything stays in this browser (IndexedDB autosave, .lumeo files). /design?d=<id> opens one design, /design alone the
+ * one edited last; a post, card, draft or template sent from another page starts a design of its own.
  */
 
 type Tab = "design" | "export" | "lumeo";
@@ -78,6 +80,22 @@ const STARTER_LINE = "One brand. Every visual.";
 function starterDoc(kit: Kit): Doc {
   const r = planFrame(emptyDoc("My first design"), kit, STARTER_LINE, "post-16x9", { variant: "stack", seed: 7, at: { x: 0, y: 0 }, name: "Post image" });
   return r?.doc ?? emptyDoc("My first design");
+}
+
+/** What another page sent here, as the name of the new design it starts. Only looks: each handoff below takes its own. */
+function incomingName(): string | null {
+  const t = /^#template=([\w-]{1,40})$/.exec(window.location.hash)?.[1];
+  if (t) return loadTemplates().find((x) => x.id === t)?.name ?? null;
+  const remade = decodeRemake(window.location.hash);
+  if (remade) return nameFrom(remade.sentence);
+  try {
+    const sent = (key: string) => JSON.parse(sessionStorage.getItem(key) ?? "null") as { name?: string; headline?: string; template?: { name?: string } } | null;
+    const draft = sent(HUB_DRAFT_HANDOFF), card = sent(CARD_HANDOFF), template = sent(TEMPLATE_HANDOFF);
+    if (draft) return nameFrom(draft.headline ?? "");
+    if (card) return (card.name || "Card").slice(0, 80);
+    if (template) return template.template?.name?.slice(0, 80) || "From your post";
+    return sessionStorage.getItem(WEEK_HANDOFF_KEY) ? "Content week" : null;
+  } catch { return null; }
 }
 
 function useMedia(q: string) {
@@ -120,10 +138,12 @@ export default function DesignEditor() {
   const [mobileLayers, setMobileLayers] = useState(false);
   const [canvasSize, setCanvasSize] = useState({ w: 0, h: 0 });
   // Studio's Batch can hand its lines to the week planner (update 21): open the Lumeo tab with them.
+  const [incoming, setIncoming] = useState<string | null>(null);
   const [weekHandoff, setWeekHandoff] = useState<WeekHandoff | null>(null);
-  useEffect(() => { const h = takeWeekHandoff(); if (h) { setWeekHandoff(h); setTab("lumeo"); } }, []);
   const [assets, setAssets] = useState<Assets | null>(null);
-  const [saved, setSaved] = useState<"saved" | "saving" | "off">("saved");
+  const [saved, setSaved] = useState<"new" | "saved" | "saving" | "off">("new");
+  /** Another tab wrote to this design, or deleted it: nothing is saved over that until the person chooses. */
+  const [clash, setClash] = useState<"changed" | "gone" | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const clip = useRef<{ doc: Doc; ids: string[] } | null>(null);
   const canvasBox = useRef<HTMLDivElement>(null);
@@ -150,21 +170,75 @@ export default function DesignEditor() {
     window.setTimeout(() => setNotice((x) => (x === n ? null : x)), action ? 5000 : 3200);
   }, []);
 
-  // ---- start: kits from the studio, the autosaved design (or a first one) ----
+  // ---- the open design in this browser's storage ----
+  /** What is stored of the open design: its id, the revision this tab last saw, and what it holds. */
+  const design = useRef<{ id: string; rev: number; doc: Doc | null; kitId: string | null }>({ id: newDesignId(), rev: 0, doc: null, kitId: null });
+  const started = useRef(false);
+  const live = useRef<{ doc: Doc; kit: Kit; kitId: string | null; assets: Assets | null; reports: Record<string, FrameReport>; on: boolean }>(null!);
+  const writing = useRef<Promise<void>>(Promise.resolve());
+  /** Stores the open design if it changed since it was last stored. One write at a time, each with the newest state. */
+  const store = useCallback(() => (writing.current = writing.current.then(async () => {
+    const now = live.current, d = design.current;
+    if (!now.on || (d.doc === now.doc && d.kitId === now.kitId) || (!d.rev && !now.doc.roots.length)) return;
+    const r = await saveDesign({ id: d.id, doc: now.doc, kitId: now.kitId, kit: storedFromKit(now.kit, now.kitId) },
+      { savedAt: Date.now(), look: now.assets ? lookOf(now.kit) : "", thumb: now.assets && drawThumb(now.doc, now.kit, now.assets), kitId: now.kitId, ...describeDesign(now.doc, (id) => now.reports[id]) }, d.rev);
+    if (design.current !== d) return; // another design was opened meanwhile
+    if (r.state === "saved") {
+      if (!d.rev) {
+        window.history.replaceState(null, "", designHref(d.id));
+        // Ask once that the browser keeps the designs when it runs out of space.
+        try { if (!localStorage.getItem("lumeo.persist")) { localStorage.setItem("lumeo.persist", "asked"); void navigator.storage?.persist?.(); } } catch { /* storage blocked */ }
+      }
+      Object.assign(d, { rev: r.rev, doc: now.doc, kitId: now.kitId });
+      setSaved("saved");
+    } else if (r.state === "off") setSaved("off");
+    else setClash(r.state);
+  })), []);
+  /** Goes on with a document as a design of its own, next to the ones already stored. */
+  const beginDesign = (d: Doc) => { design.current = { id: newDesignId(), rev: 0, doc: null, kitId: null }; setClash(null); setIncoming(null); setHist(startHistory(d)); setSelection([]); window.history.replaceState(null, "", window.location.pathname); };
+
+  // ---- start: kits from the studio, then the design asked for, one that another page sent, or the last one ----
   useEffect(() => {
     let raw: string | null = null;
     try { raw = localStorage.getItem(STUDIO_STORE_KEY); } catch { /* storage blocked */ }
     const list = kitChoices(raw);
     setChoices(list);
+    if (started.current) return;
+    started.current = true;
+    const sent = incomingName(), week = takeWeekHandoff();
+    setIncoming(sent);
+    if (week) { setWeekHandoff(week); setTab("lumeo"); }
     (async () => {
-      const s = await loadSaved();
-      const opened = s ? parseDesign(designFile(s.doc)) : null;
-      const id = s?.kitId && list.some((c) => c.id === s.kitId) ? s.kitId : activeKitId(raw) ?? list[0]?.id ?? null;
-      setKitId(id);
-      const k = list.find((c) => c.id === id)?.kit ?? SAMPLE_KIT;
-      setHist(startHistory(opened && opened.doc.roots.length ? opened.doc : starterDoc(k)));
+      const want = new URLSearchParams(window.location.search).get("d"), start = readStart(window.location.hash);
+      const rec = sent || start ? null : await loadDesign(want);
+      const opened = rec ? parseDesign(designFile(rec.doc)) : null;
+      const own = rec ? carriedKit(rec, list) : list.find((c) => c.id === start?.kitId);
+      if (own && !list.includes(own)) setFileKit(own);
+      const pick = own ?? list.find((c) => c.id === activeKitId(raw)) ?? list[0], k = pick?.kit ?? SAMPLE_KIT;
+      let first: Doc;
+      if (rec && opened) {
+        first = opened.doc;
+        design.current = { id: rec.id, rev: rec.meta.rev, doc: first, kitId: pick?.id ?? null };
+        window.history.replaceState(null, "", designHref(rec.id));
+        setSaved("saved");
+      } else if (start) {
+        // The checks measure real type, so lay out once the typefaces are in.
+        await document.fonts.ready;
+        const doc = emptyDoc(start.sentence ? nameFrom(start.sentence) : formatById(start.format)!.name);
+        const made = planFrame(doc, k, start.sentence ?? STARTER_LINE, start.format, { variant: start.variant ?? "stack", seed: START_SEED, at: { x: 0, y: 0 } });
+        first = made ? (checkFrame(made.doc, k, made.id).pass ? made.doc : autoFixFrame(made.doc, k, made.id)) : doc;
+        window.history.replaceState(null, "", window.location.pathname);
+      } else {
+        first = sent ? emptyDoc(sent) : want ? emptyDoc() : starterDoc(k);
+        // A first look at the starter is not a design yet: it is stored when something changes.
+        Object.assign(design.current, { doc: first, kitId: pick?.id ?? null });
+        if (want) { flash("That design is not in this browser. It may have been deleted, or made on another device."); window.history.replaceState(null, "", window.location.pathname); }
+      }
+      setKitId(pick?.id ?? null);
+      setHist(startHistory(first));
       setReady(true);
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // ---- kits changed in /studio in another tab show up here without a reload ----
@@ -181,14 +255,6 @@ export default function DesignEditor() {
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
-
-  // ---- autosave ----
-  useEffect(() => {
-    if (!ready) return;
-    setSaved("saving");
-    const t = window.setTimeout(async () => setSaved((await save({ doc, kitId, savedAt: Date.now() })) ? "saved" : "off"), 500);
-    return () => window.clearTimeout(t);
-  }, [doc, kitId, ready]);
 
   // ---- assets: the kit logo, pictures in the design, the kit typefaces ----
   const imageSrcs = useMemo(() => [...new Set(Object.values(doc.nodes).flatMap((n) => (n.type === "image" ? [n.src] : [])))], [doc]);
@@ -232,6 +298,26 @@ export default function DesignEditor() {
     }
     return out;
   }, [doc, kit]);
+
+  // Once something is on the canvas, an emptied canvas offers the sizes again.
+  useEffect(() => { if (doc.roots.length) setIncoming(null); }, [doc.roots.length]);
+
+  // ---- autosave: half a second after a change, and at once when the page goes away ----
+  live.current = { doc, kit, kitId, assets, reports, on: ready && !clash };
+  useEffect(() => {
+    const d = design.current;
+    if (!ready || clash || (d.doc === doc && d.kitId === kitId) || (!d.rev && !doc.roots.length)) return;
+    setSaved((s) => (s === "off" ? s : "saving")); // the warning stays until a save works
+    const t = window.setTimeout(store, 500);
+    return () => window.clearTimeout(t);
+  }, [doc, kitId, ready, clash, store]);
+  useEffect(() => {
+    const leaving = () => { if (document.visibilityState === "hidden") void store(); };
+    document.addEventListener("visibilitychange", leaving);
+    window.addEventListener("pagehide", store);
+    return () => { document.removeEventListener("visibilitychange", leaving); window.removeEventListener("pagehide", store); void store(); };
+  }, [store]);
+
   const focusFrame = selection.length && doc.nodes[selection[0]] ? rootFrameOf(doc, selection[0]) : null;
   const report = focusFrame ? reports[focusFrame] ?? null : null;
 
@@ -343,8 +429,8 @@ export default function DesignEditor() {
       if (raw) { sessionStorage.removeItem(CARD_HANDOFF); h = JSON.parse(raw) as CardHandoff; }
     } catch { /* storage blocked */ }
     if (!h?.kit || !h.layout?.layers) return;
-    const fk = { id: `card_${h.kit.id}`, name: `${h.kit.name} (from Studio)`, kit: kitFromStored(h.kit), own: false };
-    setFileKit(fk);
+    const mine = choices.find((c) => c.id === h.kit.id), fk = mine ?? { id: `card_${h.kit.id}`, name: `${h.kit.name} (from Studio)`, kit: kitFromStored(h.kit), own: false };
+    if (!mine) setFileKit(fk);
     setKitId(fk.id);
     const hd = h;
     void document.fonts.ready.then(() => {
@@ -492,8 +578,7 @@ export default function DesignEditor() {
   }
 
   function saveFile() {
-    const own = allKits.find((c) => c.kit === kit);
-    const kitOut = { name: kit.name, colors: [...kit.colors.map((c) => c.value), ...(kit.colors.length === 3 ? ["#7B3FE4"] : [])], useExtra: kit.colors.length === 4, logo: { ...kit.logo, name: "logo" }, display: kit.type.display, body: kit.type.text, id: own?.id };
+    const kitOut = storedFromKit(kit, allKits.find((c) => c.kit === kit)?.id);
     saveBlob(new Blob([designFile(doc, kitOut)], { type: "application/json" }), `${slug(doc.name)}.lumeo`);
     flash("Saved as a .lumeo file (design and kit).");
   }
@@ -503,14 +588,10 @@ export default function DesignEditor() {
     if (!file) return;
     const opened = parseDesign(await file.text());
     if (!opened) { flash("That file is not a Lumeo design."); return; }
-    const k = cleanKit(opened.kit, { src: SAMPLE_KIT.logo.src, aspect: SAMPLE_KIT.logo.aspect, name: "lumeo-icon.svg" });
-    if (k) {
-      const same = choices.find((c) => c.id === k.id);
-      if (same) setKitId(same.id);
-      else { const fk = { id: `file_${k.id}`, name: `${k.name} (from file)`, kit: kitFromStored(k), own: false }; setFileKit(fk); setKitId(fk.id); }
-    }
-    setHist(startHistory(opened.doc));
-    setSelection([]);
+    await store(); // the open design stays as it is; the file opens as a new one
+    const k = carriedKit({ kit: opened.kit }, choices);
+    if (k) { if (!choices.includes(k)) setFileKit(k); setKitId(k.id); }
+    beginDesign(opened.doc);
     didFit.current = false;
     pendingFocus.current = opened.doc.roots;
     flash(`Opened ${file.name}.`);
@@ -603,21 +684,12 @@ export default function DesignEditor() {
   }
 
   const kitOwn = allKits.find((c) => c.kit === kit);
-  const studioRaw = () => { try { return localStorage.getItem(STUDIO_STORE_KEY); } catch { return null; } };
   /** Import a library, kit or design file into the kit library (shared with /studio) and switch to the first new kit. */
   async function importKits(file: File) {
-    const incoming = file.size < 60_000_000 ? parseKitImport(await file.text(), { src: SAMPLE_KIT.logo.src, aspect: SAMPLE_KIT.logo.aspect, name: "lumeo-icon.svg" }) : null;
-    if (!incoming?.length) return flash("That file has no Lumeo kit in it.");
-    const { raw, merge } = importIntoStore(studioRaw(), incoming);
-    if (merge.added.length) {
-      try { localStorage.setItem(STUDIO_STORE_KEY, raw); } catch { return flash("This browser's storage is full: the kits could not be saved."); }
-      setChoices(kitChoices(raw));
-      setKitId(merge.added[0].id);
-    }
-    flash(merge.added.length ? `Imported ${merge.added.length} kit${merge.added.length > 1 ? "s" : ""}${merge.duplicates ? `, ${merge.duplicates} already here` : ""}${merge.refused ? `, ${merge.refused} not added (${merge.reason === "limit" ? "the library is full" : "storage is full"})` : ""}.`
-      : merge.refused ? `No kits added: ${merge.reason === "limit" ? "the library is full" : "storage is full"}.` : "Those kits are already in the library.");
+    const { raw, added, said } = await addKits(file);
+    if (raw) { setChoices(kitChoices(raw)); setKitId(added!); }
+    flash(said);
   }
-  const exportLibrary = () => { const kits = storedKits(studioRaw()); saveBlob(new Blob([libraryFile(kits)], { type: "application/json" }), `lumeo-kit-library-${kits.length}.lumeo-kits.json`); };
 
   // ---- menus ----
   function openCanvasMenu(at: { x: number; y: number; world: { x: number; y: number } }, ids = selection) {
@@ -642,7 +714,8 @@ export default function DesignEditor() {
     setMenu({ x: align === "end" ? r.right : r.left, y: r.bottom + 6, items, label, align });
   };
   const mainMenu: MenuItem[] = [
-    { label: "Back to Lumeo", run: () => { window.location.href = "/"; } },
+    { label: "All designs", run: () => { void store().then(() => { window.location.href = "/dashboard"; }); } },
+    { label: "New design", run: () => { void store().then(() => { beginDesign(emptyDoc()); setSaved("new"); }); } }, "sep",
     { label: "Edit kits in Studio", run: () => { window.location.href = "/studio"; } }, "sep",
     item("file.open"), item("file.save"), "sep",
     item("view.palette"), item("view.shortcuts"), "sep",
@@ -700,8 +773,8 @@ export default function DesignEditor() {
     { tool: "text", id: "tool.text", label: "Text", icon: LuType },
   ];
   const tip = "top";
-  const saveLabel = saved === "saving" ? "Saving…" : saved === "saved" ? "Saved" : "Not saved";
-  const empty = ready && !doc.roots.length;
+  const saveLabel = clash ? "Not saved" : saved === "saving" ? "Saving…" : saved === "saved" ? "Saved" : saved === "new" ? "No changes yet" : "Not saved";
+  const empty = ready && !doc.roots.length && !incoming;
 
   const dock = (
     <div role="toolbar" aria-label="Tools" className="dz-rise absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-xl border border-white/10 bg-[#1e1d1b]/95 p-1 shadow-[0_12px_40px_rgba(0,0,0,0.5)] backdrop-blur"
@@ -759,6 +832,14 @@ export default function DesignEditor() {
         </button>
       )}
       {!empty && dock}
+      {(clash || saved === "off") && (
+        <div role="alert" className="absolute inset-x-3 top-8 z-30 mx-auto flex w-fit max-w-[min(560px,calc(100%-24px))] flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-[#2b2724] px-4 py-3 text-[13px] shadow-lg">
+          <p className="min-w-0 flex-1 basis-56">{clash === "changed" ? "This design was changed in another tab. Nothing here has been saved over it." : clash === "gone" ? "This design was deleted in another tab. What you see is still here." : "Not saved: this browser's storage is full or blocked. Save a file so you keep this design."}</p>
+          {clash === "changed" && <button type="button" onClick={() => window.location.reload()} className="min-h-9 font-medium text-orange-300 hover:text-orange-200">Open that version</button>}
+          {clash ? <button type="button" onClick={() => beginDesign(clash === "changed" ? { ...doc, name: `${doc.name.slice(0, 74)} copy` } : doc)} className="min-h-9 font-medium text-orange-300 hover:text-orange-200">{clash === "changed" ? "Keep mine as a copy" : "Keep it"}</button>
+            : <button type="button" onClick={saveFile} className="min-h-9 font-medium text-orange-300 hover:text-orange-200">Save a .lumeo file</button>}
+        </div>
+      )}
       {notice && (
         <div key={notice.text} role="status" className="dz-rise absolute left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-lg border border-white/10 bg-[#262422] px-3.5 py-2 text-[12.5px] text-foreground shadow-lg"
           style={{ bottom: mobile ? (mobileSheet ? "calc(56dvh + 76px)" : 128) : 76 }}>
@@ -800,7 +881,7 @@ export default function DesignEditor() {
             </button>
             <input value={doc.name} onChange={(e) => change({ ...doc, name: e.target.value.slice(0, 80) }, "rename")} onBlur={sealH} aria-label="Design name"
               className="h-9 min-w-0 flex-1 rounded-md bg-transparent px-1.5 text-[15px] font-medium outline-none focus:bg-white/[0.06]" />
-            <KitSwitcher align="end" className="h-9 w-24 shrink-0" activeId={kitOwn?.id ?? null} onPick={setKitId} onImport={(f) => void importKits(f)} onExport={exportLibrary}
+            <KitSwitcher align="end" className="h-9 w-24 shrink-0" activeId={kitOwn?.id ?? null} onPick={setKitId} onImport={(f) => void importKits(f)} onExport={downloadKits}
               items={allKits.map((c) => ({ id: c.id, name: c.name, kit: c.kit, group: c.own ? "Your kits" : c.id.startsWith("starter_") ? "Ready-made" : "From the open file" }))} />
             <button type="button" onClick={() => openSide("export")} className="h-9 rounded-lg bg-orange-400 px-3.5 text-sm font-semibold text-black">Export</button>
           </header>
@@ -843,16 +924,16 @@ export default function DesignEditor() {
           </button>
           <IconBtn label={panels ? "Hide panels" : "Show panels"} keys={keysOf("view.panels")} onClick={() => setPanels((s) => !s)} className="size-8"><LuPanelLeft className="size-4" /></IconBtn>
           <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1 text-[13px]">
-            <Link href="/" className="hidden shrink-0 text-muted-foreground hover:text-foreground lg:inline">Lumeo Design</Link>
-            <span aria-hidden="true" className="hidden text-muted-foreground lg:inline">/</span>
+            <Link href="/dashboard" className="flex h-7 shrink-0 items-center rounded-md px-1.5 text-muted-foreground hover:bg-white/[0.05] hover:text-foreground">Designs</Link>
+            <span aria-hidden="true" className="text-muted-foreground">/</span>
             <input value={doc.name} onChange={(e) => change({ ...doc, name: e.target.value.slice(0, 80) }, "rename")} onBlur={sealH} aria-label="Design name"
               className="h-7 w-32 min-w-0 rounded-md bg-transparent px-1.5 font-medium outline-none hover:bg-white/[0.05] focus:bg-white/[0.07] xl:w-48" />
           </nav>
-          <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite" title={saved === "saved" ? "Saved in this browser" : undefined}>
-            <span aria-hidden="true" className={cn("size-1.5 rounded-full", saved === "saved" ? "bg-emerald-400" : saved === "saving" ? "animate-pulse bg-amber-300" : "bg-rose-400")} />{saveLabel}
+          <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite" title={saved === "saved" ? "Saved in this browser" : saved === "off" ? "This browser's storage is full or blocked. Save a .lumeo file from the menu." : undefined}>
+            <span aria-hidden="true" className={cn("size-1.5 rounded-full", clash ? "bg-rose-400" : saved === "saved" ? "bg-emerald-400" : saved === "saving" ? "animate-pulse bg-amber-300" : saved === "new" ? "bg-white/30" : "bg-rose-400")} />{saveLabel}
           </span>
           <div className="flex-1" />
-          <KitSwitcher align="end" className="h-7 w-36 shrink-0 rounded-md xl:w-44" activeId={kitOwn?.id ?? null} onPick={setKitId} onImport={(f) => void importKits(f)} onExport={exportLibrary}
+          <KitSwitcher align="end" className="h-7 w-36 shrink-0 rounded-md xl:w-44" activeId={kitOwn?.id ?? null} onPick={setKitId} onImport={(f) => void importKits(f)} onExport={downloadKits}
             items={allKits.map((c) => ({ id: c.id, name: c.name, kit: c.kit, group: c.own ? "Your kits" : c.id.startsWith("starter_") ? "Ready-made" : "From the open file" }))} />
           <button type="button" aria-haspopup="menu" aria-label={`Zoom ${Math.round(view.zoom * 100)}%`} onClick={(e) => openAt(e, zoomMenu, "Zoom", "end")}
             className="flex h-7 w-[68px] shrink-0 items-center justify-between rounded-md px-2 font-mono text-xs ring-1 ring-white/10 hover:bg-white/[0.05]">
