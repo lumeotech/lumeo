@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import {
-  LuChevronDown, LuCircle, LuFrame, LuHand, LuImagePlus, LuMousePointer2, LuPanelLeft, LuRedo2, LuSearch, LuShapes, LuSquare, LuType, LuUndo2,
+  LuChevronDown, LuCircle, LuFrame, LuHand, LuImagePlus, LuLock, LuMousePointer2, LuPanelLeft, LuRedo2, LuSearch, LuShapes, LuSquare, LuType, LuUndo2, LuX,
 } from "react-icons/lu";
 import { decodeRemake } from "@/lib/audit";
 import { adaptToAll, layoutToFrame, nextSpot, planFrame, X_FORMATS } from "@/lib/design/adapt";
@@ -25,7 +25,7 @@ import { alignNodes, type Align } from "@/lib/design/snap";
 import { describeDesign, designHref, lookOf, nameFrom, readStart, START_SEED } from "@/lib/design/library";
 import { loadDesign, newDesignId, saveDesign } from "@/lib/design/storage";
 import { easeOut, lerpView, viewToFit, zoomAt, type View } from "@/lib/design/view";
-import { formatById, type FormatId } from "@/lib/formats";
+import { FORMATS, formatById, type FormatId } from "@/lib/formats";
 import { SAMPLE_KIT, type Kit } from "@/lib/kit";
 import { cn } from "@/lib/utils";
 import { saveBlob, slug } from "../export";
@@ -34,7 +34,7 @@ import { KitSwitcher } from "../KitSwitcher";
 import { drawLayout, FONT_VAR, type Assets } from "../render";
 import { loadScriptFonts } from "../script-fonts";
 import { isRtl, trackingFor, withScriptFallback } from "@/lib/scripts";
-import { ExportPanel, LumeoPanel } from "./Actions";
+import { ExportPanel } from "./Actions";
 import { HUB_DRAFT_HANDOFF, shipLayout, type HubDraftHandoff } from "../hub/ShipVisual";
 import { takeWeekHandoff } from "./WeekPlanner";
 import { drawThumb } from "./thumb";
@@ -42,7 +42,9 @@ import { CARD_HANDOFF, type CardHandoff } from "../cards/CardStudio";
 import { WEEK_HANDOFF_KEY, type WeekHandoff } from "@/lib/design/calendar";
 import CanvasView, { type Tool } from "./CanvasView";
 import { CommandPalette, Menu, ShortcutSheet, type MenuItem } from "./Overlays";
-import { AssetsPanel, ChecksCard, DesignPanel, HistoryGroup, IconBtn, Kbd, LayersPanel } from "./Panels";
+import Frames from "./Frames";
+import { ChecksMark, ChecksPanel, DesignPanel, HistoryGroup, IconBtn, Kbd, KitPanel, LayersPanel, Seg } from "./Panels";
+import RailPanels, { Rail, type PanelId } from "./Rail";
 import Rulers from "./Rulers";
 import "./editor.css";
 
@@ -55,7 +57,7 @@ import "./editor.css";
  * one edited last; a post, card, draft or template sent from another page starts a design of its own.
  */
 
-type Tab = "design" | "export" | "lumeo";
+type Tab = "design" | "checks" | "export";
 type Notice = { text: string; action?: { label: string; run: () => void } };
 type MenuState = { x: number; y: number; items: MenuItem[]; label: string; align?: "start" | "end" };
 
@@ -130,14 +132,15 @@ export default function DesignEditor() {
   const [rulers, setRulers] = useState(true);
   const [panels, setPanels] = useState(true);
   const [tab, setTab] = useState<Tab>("design");
-  const [leftTab, setLeftTab] = useState<"layers" | "assets">("layers");
+  /** The open panel of the left rail; "props" is the right side, which a phone opens from the same rail. */
+  const [panel, setPanel] = useState<PanelId | "props" | null>(null);
+  const [lastPanel, setLastPanel] = useState<PanelId | null>(null);
+  if (panel && panel !== "props" && panel !== lastPanel) setLastPanel(panel);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [palette, setPalette] = useState(false);
   const [sheet, setSheet] = useState(false);
-  const [mobileSheet, setMobileSheet] = useState(false);
-  const [mobileLayers, setMobileLayers] = useState(false);
   const [canvasSize, setCanvasSize] = useState({ w: 0, h: 0 });
-  // Studio's Batch can hand its lines to the week planner (update 21): open the Lumeo tab with them.
+  // Studio's Batch can hand its lines to the week planner (update 21): Write opens with them.
   const [incoming, setIncoming] = useState<string | null>(null);
   const [weekHandoff, setWeekHandoff] = useState<WeekHandoff | null>(null);
   const [assets, setAssets] = useState<Assets | null>(null);
@@ -151,6 +154,8 @@ export default function DesignEditor() {
   const opener = useRef<HTMLInputElement>(null);
   const mobile = useMedia("(max-width: 767px)");
   const narrow = useMedia("(max-width: 1279px)");
+  // Too small for both sides: an open panel takes the place of the right side.
+  const tight = useMedia("(max-width: 1023px)");
   const [mac, setMac] = useState(false);
   useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)), []);
 
@@ -207,7 +212,8 @@ export default function DesignEditor() {
     started.current = true;
     const sent = incomingName(), week = takeWeekHandoff();
     setIncoming(sent);
-    if (week) { setWeekHandoff(week); setTab("lumeo"); }
+    if (week) setWeekHandoff(week);
+    if (week || !window.matchMedia("(max-width: 1023px)").matches) setPanel("write");
     (async () => {
       const want = new URLSearchParams(window.location.search).get("d"), start = readStart(window.location.hash);
       const rec = sent || start ? null : await loadDesign(want);
@@ -236,6 +242,8 @@ export default function DesignEditor() {
       }
       setKitId(pick?.id ?? null);
       setHist(startHistory(first));
+      // A new design starts with its frame selected, so the first sentence typed goes into it.
+      if (!rec && first.roots.length === 1) setSelection(first.roots);
       setReady(true);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -354,9 +362,10 @@ export default function DesignEditor() {
     const el = canvasBox.current;
     const r = unionRect((ids?.length ? ids : doc.roots).filter((id) => doc.nodes[id]).map((id) => absRect(doc, id)));
     if (!el || !r) return;
-    const v = viewToFit(r, el.clientWidth, el.clientHeight, ids?.length ? 96 : 64, ids?.length ? 4 : 1);
+    const v = viewToFit(r, el.clientWidth, el.clientHeight, ids?.length ? (mobile ? 40 : 96) : 64, ids?.length ? 4 : 1);
+    if (mobile && panel) v.y += 26; // clear of the marks above a short canvas
     if (instant) setViewNow(v); else animateTo(v);
-  }, [doc, animateTo, setViewNow]);
+  }, [doc, mobile, panel, animateTo, setViewNow]);
   const zoomBy = (k: number) => { const el = canvasBox.current; if (el) animateTo(zoomAt(viewRef.current, k, el.clientWidth / 2, el.clientHeight / 2)); };
   const zoomTo100 = () => { const el = canvasBox.current; if (el) animateTo(zoomAt(viewRef.current, 1 / viewRef.current.zoom, el.clientWidth / 2, el.clientHeight / 2)); };
   const didFit = useRef(false);
@@ -380,7 +389,7 @@ export default function DesignEditor() {
     // The checks measure real type, so plan once the kit's typefaces are in; Auto-fix what the plan's estimate missed.
     void document.fonts.ready.then(() => {
       const out = planFrame(doc, k, r.sentence, r.format, { name: `Remade · ${r.sentence.slice(0, 32)}` });
-      if (!out) return flash("The audited post's text could not be laid out; write it in the Lumeo tab.");
+      if (!out) return flash("The audited post's text could not be laid out; write it in the Write panel.");
       const d = checkFrame(out.doc, k, out.id).pass ? out.doc : autoFixFrame(out.doc, k, out.id);
       change(d);
       setSelection([out.id]);
@@ -444,7 +453,7 @@ export default function DesignEditor() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
   // My templates (update 37): a post read in /audit (sessionStorage), or a saved template opened from the dashboard
-  // (#template=<id>), arrives as a new frame with its own words, to review and save on the Lumeo tab.
+  // (#template=<id>), arrives as a new frame with its own words, to review and save in Templates.
   const templated = useRef(false);
   useEffect(() => {
     if (!ready || templated.current) return;
@@ -468,8 +477,8 @@ export default function DesignEditor() {
       change(photo ? fillPhotoSlot(out.doc, out.id, photo) : out.doc);
       setSelection([out.id]);
       pendingFocus.current = [out.id];
-      setTab("lumeo");
-      flash(h ? "Read from your post (an estimate): fix the slots, then save it as your template on the Lumeo tab." : `Opened ${t.name}: edit it like any frame.`);
+      if (h) openPanel("templates");
+      flash(h ? "Read from your post (an estimate): fix the slots, then save it as your template in Templates." : `Opened ${t.name}: edit it like any frame.`);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
@@ -519,7 +528,11 @@ export default function DesignEditor() {
     setSelection(r.ids);
     pendingFocus.current = [focusFrame, ...r.ids];
   };
-  const openSide = (t: Tab) => { setTab(t); setPanels(true); if (mobile) { setMobileLayers(false); setMobileSheet(true); } };
+  const openSide = (t: Tab) => { setTab(t); setPanels(true); if (mobile) setPanel("props"); else if (tight) setPanel(null); };
+  const openPanel = (p: PanelId) => {
+    setPanel(p); setPanels(true);
+    if (p === "write") requestAnimationFrame(() => document.getElementById("dz-say")?.focus());
+  };
 
   /** Copies the focused frame (or the selected top-level layer) as a PNG at its own size. */
   async function copyPng() {
@@ -621,7 +634,7 @@ export default function DesignEditor() {
     "tool.text": () => setTool("text"), "tool.hand": () => setTool("hand"), "insert.image": () => picker.current?.click(), "insert.logo": addLogo,
     "edit.undo": doUndo, "edit.redo": doRedo, "edit.copy": copy, "edit.cut": () => { copy(); remove(); }, "edit.paste": () => paste(), "edit.duplicate": duplicate, "edit.delete": remove,
     "edit.selectAll": () => { const p = selection[0] ? doc.nodes[selection[0]]?.parent ?? null : null; setSelection(p ? [...(doc.nodes[p] as FrameNode).children] : [...doc.roots]); },
-    "edit.rename": () => { if (sel1) { setRenaming(sel1.id); setLeftTab("layers"); setPanels(true); } },
+    "edit.rename": () => { if (sel1) { setRenaming(sel1.id); openPanel("layers"); } },
     "edit.escape": () => { setTool("select"); setSelection((s) => { const p = s[0] ? doc.nodes[s[0]]?.parent : null; return p ? [p] : []; }); },
     "edit.enter": () => { if (sel1?.type === "text") startEdit(sel1.id); else if (sel1?.type === "frame" && sel1.children.length) setSelection([...sel1.children]); },
     "edit.nudgeLeft": () => nudge(-1, 0), "edit.nudgeRight": () => nudge(1, 0), "edit.nudgeUp": () => nudge(0, -1), "edit.nudgeDown": () => nudge(0, 1),
@@ -636,7 +649,7 @@ export default function DesignEditor() {
     "view.zoomIn": () => zoomBy(1.5), "view.zoomOut": () => zoomBy(1 / 1.5), "view.zoom100": zoomTo100, "view.fit": () => fit(), "view.selection": () => fit(selection),
     "view.rulers": () => setRulers((r) => !r), "view.safe": () => setShowSafe((s) => !s), "view.panels": () => setPanels((s) => !s),
     "view.palette": () => { setMenu(null); setPalette(true); }, "view.shortcuts": () => { setMenu(null); setSheet(true); },
-    "lumeo.autofix": autoFix, "lumeo.formats": everyFormat, "lumeo.templates": () => openSide("lumeo"), "lumeo.export": () => openSide("export"),
+    "lumeo.autofix": autoFix, "lumeo.formats": everyFormat, "lumeo.write": () => openPanel("write"), "lumeo.templates": () => openPanel("templates"), "lumeo.cards": () => openPanel("cards"), "lumeo.languages": () => openPanel("languages"), "lumeo.checks": () => openSide("checks"), "lumeo.export": () => openSide("export"),
     "file.open": () => opener.current?.click(), "file.save": saveFile,
   };
   const run = (id: string) => { if (enabled(id)) runners[id]?.(); };
@@ -731,36 +744,48 @@ export default function DesignEditor() {
   const menuRef = useRef(openCanvasMenu);
   menuRef.current = openCanvasMenu;
   const onLayerMenu = useCallback((e: { clientX: number; clientY: number }, id: string) => menuRef.current({ x: e.clientX, y: e.clientY, world: { x: 0, y: 0 } }, [id]), []);
-  const leftPanel = useMemo(() => (
-    <>
-      <div className="flex h-9 shrink-0 items-center gap-4 border-b border-white/[0.07] px-3" role="tablist" aria-label="Left panel">
-        {(["layers", "assets"] as const).map((t) => (
-          <button key={t} type="button" role="tab" aria-selected={leftTab === t} onClick={() => setLeftTab(t)}
-            className={cn("h-9 border-b font-mono text-[11px] tracking-[0.06em] uppercase transition-colors", leftTab === t ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>{t}</button>
-        ))}
-      </div>
-      {leftTab === "layers"
-        ? <LayersPanel doc={doc} kit={kit} selection={selection} reports={reports} renaming={renaming} onRenaming={setRenaming} onSelect={setSelection} onChange={change} onMenu={onLayerMenu} />
-        : <AssetsPanel kit={kit} onLogo={addLogo} onTemplates={() => openSide("lumeo")} />}
-    </>
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [doc, kit, selection, reports, renaming, leftTab]);
+  const layers = useMemo(() => <LayersPanel doc={doc} kit={kit} selection={selection} reports={reports} renaming={renaming} onRenaming={setRenaming} onSelect={setSelection} onChange={change} onMenu={onLayerMenu} />, [doc, kit, selection, reports, renaming, change, onLayerMenu]);
+  const addLogoRef = useRef(addLogo);
+  addLogoRef.current = addLogo;
+  const leftPanel = useMemo(() => lastPanel && (
+    <RailPanels panel={lastPanel} onClose={() => setPanel(null)} doc={doc} kit={kit} frameId={focusFrame} onChange={change} onSelect={setSelection} onFocus={(ids) => { pendingFocus.current = ids; }} onSeal={sealH}
+      weekHandoff={weekHandoff} onWeekHandoffUsed={() => setWeekHandoff(null)} kitPanel={<KitPanel kit={kit} onLogo={() => addLogoRef.current()} />} layers={layers} />
+  ), [doc, kit, focusFrame, lastPanel, weekHandoff, layers, change, sealH]);
   const rightPanel = useMemo(() => (
     <>
-      <ChecksCard report={report} frameName={focusFrame ? doc.nodes[focusFrame]?.name ?? null : null} reports={reports} names={names} onFix={autoFix} onShow={(ids) => ids.length && setSelection(ids)} />
-      {/* On a phone the sheet has its own tabs. */}
-      <div className={cn("sticky top-0 z-10 h-9 items-center gap-4 border-b border-white/[0.07] bg-[#1b1a19] px-3", mobile ? "hidden" : "flex")} role="tablist" aria-label="Right panel">
-        {(["design", "export", "lumeo"] as const).map((t) => (
-          <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-            className={cn("h-9 border-b font-mono text-[11px] tracking-[0.06em] uppercase transition-colors", tab === t ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>{t}</button>
-        ))}
+      <div className="flex items-start">
+        <div className="grid min-w-0 flex-1"><ChecksMark report={report} reports={reports} onOpen={() => setTab("checks")} /></div>
+        {mobile && <button type="button" aria-label="Close panel" onClick={() => setPanel(null)} className="mt-3 mr-2 grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground"><LuX aria-hidden="true" className="size-[18px]" /></button>}
       </div>
+      <div className="sticky top-0 z-10 bg-card px-3 pt-1 pb-2.5"><Seg label="Right panel" value={tab} onChange={setTab} options={[["design", "Design"], ["checks", "Checks"], ["export", "Export"]] as const} /></div>
       {tab === "design" && <DesignPanel doc={doc} kit={kit} selection={selection} onChange={change} />}
-      {tab === "export" && <ExportPanel doc={doc} kit={kit} frameId={focusFrame} report={report} reports={reports} onFix={autoFix} />}
-      {tab === "lumeo" && <LumeoPanel doc={doc} kit={kit} frameId={focusFrame} weekHandoff={weekHandoff} onWeekHandoffUsed={() => setWeekHandoff(null)} onChange={(d) => change(d)} onSelect={setSelection} onFocus={(ids) => { pendingFocus.current = ids; }} />}
+      {tab === "checks" && <ChecksPanel report={report} frameName={focusFrame ? doc.nodes[focusFrame]?.name ?? null : null} reports={reports} names={names} onFix={autoFix} onShow={(ids) => ids.length && setSelection(ids)} />}
+      {tab === "export" && <ExportPanel doc={doc} kit={kit} frameId={focusFrame} report={report} reports={reports} onFix={autoFix} onEveryFormat={everyFormat} />}
     </>
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [doc, kit, selection, reports, report, focusFrame, tab, weekHandoff, names, mobile]);
+  ), [doc, kit, selection, reports, report, focusFrame, tab, names, mobile]);
+
+  const goRef = useRef<(id: string) => void>(() => {});
+  goRef.current = (id) => { setSelection([id]); fit([id]); };
+  const goToFrame = useCallback((id: string) => goRef.current(id), []);
+  const strip = useMemo(() => doc.roots.length > 0 && (
+    <Frames doc={doc} kit={kit} reports={reports} current={focusFrame} onPick={goToFrame}
+      onAdd={(e) => openAt(e, FORMATS.filter((f) => f.text).map((f) => ({ label: `${f.name} · ${f.width} × ${f.height}`, run: () => startFormat(f.id) })), "Add a frame")} />
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [doc, kit, reports, focusFrame, goToFrame]);
+
+  // On a phone an open panel takes half the screen, so the frame moves into the half that is left.
+  const sheetOpen = mobile && panel !== null;
+  const goFit = useRef(() => {});
+  goFit.current = () => fit(focusFrame ? [focusFrame] : undefined);
+  useEffect(() => { if (mobile && didFit.current) requestAnimationFrame(() => goFit.current()); }, [sheetOpen, mobile]);
+  const failing = report && !report.pass ? report : null;
+  const exportButton = (
+    <button type="button" onClick={() => openSide(failing ? "checks" : "export")} title={failing ? "Downloads open when every check passes" : undefined}
+      className={cn("flex h-9 shrink-0 items-center gap-2 rounded-lg px-3.5 text-[13px] font-semibold transition-colors max-md:h-11", failing ? "bg-rose-400/[0.14] text-rose-200 hover:bg-rose-400/[0.22]" : "bg-primary text-primary-foreground hover:bg-white")}>
+      {failing ? <><LuLock aria-hidden="true" className="size-4" />{failing.passed}/{failing.checks.length} checks</> : "Export"}
+    </button>
+  );
 
   // ---- the frame the rulers count from, and the selection band ----
   const rulerOrigin = useMemo(() => { const r = focusFrame && doc.nodes[focusFrame] ? absRect(doc, focusFrame) : null; return r ? { x: r.x, y: r.y } : { x: 0, y: 0 }; }, [doc, focusFrame]);
@@ -777,8 +802,9 @@ export default function DesignEditor() {
   const empty = ready && !doc.roots.length && !incoming;
 
   const dock = (
-    <div role="toolbar" aria-label="Tools" className="dz-rise absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-xl border border-white/10 bg-[#1e1d1b]/95 p-1 shadow-[0_12px_40px_rgba(0,0,0,0.5)] backdrop-blur"
-      style={mobile ? { bottom: mobileSheet ? "calc(56dvh + 12px)" : 64 } : undefined}>
+    <div role="toolbar" aria-label="Tools" className={cn("dz-rise absolute z-20 flex items-center gap-0.5 rounded-xl border border-white/10 bg-[#1e1d1b]/95 p-1 shadow-[0_12px_40px_rgba(0,0,0,0.5)] backdrop-blur", sheetOpen ? "top-2 right-2" : "bottom-4 left-1/2 -translate-x-1/2")}>
+      {/* Under an open panel on a phone only undo and redo stay, so the frame keeps the room. */}
+      {!sheetOpen && <>
       {tools.filter((t) => !mobile || t.tool !== "frame").map((t) => (
         <div key={t.id} className="relative flex items-center">
           <IconBtn label={t.label} keys={keysOf(t.id)} side={tip} active={tool === t.tool} onClick={() => setTool(t.tool)} className={mobile ? "size-11" : "size-9"}><t.icon className="size-[17px]" /></IconBtn>
@@ -792,6 +818,7 @@ export default function DesignEditor() {
       {!mobile && <IconBtn label="Place kit logo" keys={keysOf("insert.logo")} side={tip} onClick={addLogo} className="size-9"><LuShapes className="size-[17px]" /></IconBtn>}
       {!mobile && <IconBtn label="Hand" keys={keysOf("tool.hand")} side={tip} active={tool === "hand"} onClick={() => setTool("hand")} className="size-9"><LuHand className="size-[17px]" /></IconBtn>}
       <span aria-hidden="true" className="mx-1 h-5 w-px bg-white/10" />
+      </>}
       <IconBtn label={undoName(hist) ? `Undo ${undoName(hist)}` : "Nothing to undo"} keys={keysOf("edit.undo")} side={tip} disabled={!canUndo(hist)} onClick={doUndo} className={mobile ? "size-11" : "size-9"}><LuUndo2 className="size-[17px]" /></IconBtn>
       <IconBtn label={redoName(hist) ? `Redo ${redoName(hist)}` : "Nothing to redo"} keys={keysOf("edit.redo")} side={tip} disabled={!canRedo(hist)} onClick={doRedo} className={mobile ? "size-11" : "size-9"}><LuRedo2 className="size-[17px]" /></IconBtn>
     </div>
@@ -811,7 +838,7 @@ export default function DesignEditor() {
           onView={setViewNow} onSelect={setSelection} onChange={change} onSeal={sealH} onTool={setTool} onEditText={startEdit} onMenu={(at) => openCanvasMenu(at)} />
       )}
       {rulers && !mobile && canvasSize.w > 0 && <Rulers view={view} w={canvasSize.w} h={canvasSize.h} origin={rulerOrigin} band={band} />}
-      {empty && <EmptyState kit={kit} onFormat={startFormat} onTemplates={() => openSide("lumeo")} onOpen={() => opener.current?.click()} mobile={mobile} />}
+      {empty && <EmptyState kit={kit} onFormat={startFormat} onWrite={() => openPanel("write")} onTemplates={() => openPanel("templates")} onOpen={() => opener.current?.click()} mobile={mobile} />}
       {editNode && editBox && (
         <textarea autoFocus value={editNode.text} spellCheck={false} dir={isRtl(editNode.text) ? "rtl" : "auto"} aria-label="Edit text"
           onChange={(e) => change(updateNode(doc, kit, editNode.id, { text: e.target.value } as Partial<TextNode>), `type-${editNode.id}`)}
@@ -827,7 +854,7 @@ export default function DesignEditor() {
           }} />
       )}
       {mobile && report && (
-        <button type="button" onClick={() => { setTab("design"); setMobileLayers(false); setMobileSheet(true); }} className={cn("absolute top-3 left-3 z-20 flex h-9 items-center gap-2 rounded-lg border px-3 text-[13px]", report.pass ? "border-emerald-400/25 bg-emerald-500/10" : "border-rose-400/30 bg-rose-500/10")}>
+        <button type="button" onClick={() => openSide("checks")} className={cn("absolute top-2 left-2 z-20 flex h-11 items-center gap-2 rounded-lg border px-3 text-[13px]", report.pass ? "border-emerald-400/25 bg-emerald-500/10" : "border-rose-400/30 bg-rose-500/10")}>
           <b className={cn("font-mono", report.pass ? "text-emerald-400" : "text-rose-300")}>{report.passed}/{report.checks.length}</b>{report.pass ? `All ${report.checks.length === 7 ? "seven" : "six"} checks pass` : "Tap to fix"}
         </button>
       )}
@@ -842,7 +869,7 @@ export default function DesignEditor() {
       )}
       {notice && (
         <div key={notice.text} role="status" className="dz-rise absolute left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-lg border border-white/10 bg-[#262422] px-3.5 py-2 text-[12.5px] text-foreground shadow-lg"
-          style={{ bottom: mobile ? (mobileSheet ? "calc(56dvh + 76px)" : 128) : 76 }}>
+          style={{ bottom: sheetOpen ? 12 : 76 }}>
           <span>{notice.text}</span>
           {notice.action && <button type="button" onClick={() => { notice.action!.run(); setNotice(null); }} className="font-medium text-orange-300 hover:text-orange-200">{notice.action.label}</button>}
         </div>
@@ -873,38 +900,25 @@ export default function DesignEditor() {
   if (mobile) {
     return (
       <HistoryGroup.Provider value={historyGroup}>
-        <div className="flex h-dvh flex-col overflow-hidden bg-[#151514] text-foreground">
-          <header className="flex h-12 shrink-0 items-center gap-1 border-b border-white/[0.07] bg-[#1b1a19] px-1.5">
-            <button type="button" aria-label="Menu" onClick={(e) => openAt(e, mainMenu, "Lumeo menu")} className="grid size-11 place-items-center rounded-md hover:bg-white/[0.06]">
+        <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+          <header className="flex h-14 shrink-0 items-center gap-1 border-b border-white/[0.07] bg-card px-1.5">
+            <button type="button" aria-label="Menu" onClick={(e) => openAt(e, mainMenu, "Lumeo menu")} className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-white/[0.06]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/lumeo-icon.svg" alt="" className="size-5" />
             </button>
             <input value={doc.name} onChange={(e) => change({ ...doc, name: e.target.value.slice(0, 80) }, "rename")} onBlur={sealH} aria-label="Design name"
-              className="h-9 min-w-0 flex-1 rounded-md bg-transparent px-1.5 text-[15px] font-medium outline-none focus:bg-white/[0.06]" />
-            <KitSwitcher align="end" className="h-9 w-24 shrink-0" activeId={kitOwn?.id ?? null} onPick={setKitId} onImport={(f) => void importKits(f)} onExport={downloadKits}
+              className="h-11 min-w-0 flex-1 rounded-lg bg-transparent px-1.5 text-base font-medium outline-none focus:bg-white/[0.06]" />
+            <KitSwitcher align="end" className="h-11 w-24 shrink-0" activeId={kitOwn?.id ?? null} onPick={setKitId} onImport={(f) => void importKits(f)} onExport={downloadKits}
               items={allKits.map((c) => ({ id: c.id, name: c.name, kit: c.kit, group: c.own ? "Your kits" : c.id.startsWith("starter_") ? "Ready-made" : "From the open file" }))} />
-            <button type="button" onClick={() => openSide("export")} className="h-9 rounded-lg bg-orange-400 px-3.5 text-sm font-semibold text-black">Export</button>
+            {exportButton}
           </header>
           <div className="relative flex min-h-0 flex-1">{canvas}</div>
-          <section aria-label="Panels" className={cn("absolute inset-x-0 bottom-0 z-30 flex flex-col rounded-t-2xl border-t border-white/10 bg-[#1b1a19] shadow-[0_-20px_50px_rgba(0,0,0,0.45)] transition-[height] duration-200 ease-out motion-reduce:transition-none", mobileSheet ? "h-[56dvh]" : "h-14")}>
-            <button type="button" aria-label={mobileSheet ? "Close panels" : "Open panels"} onClick={() => setMobileSheet((s) => !s)} className="mx-auto mt-1.5 mb-0.5 h-3 w-16"><span className="mx-auto block h-1 w-9 rounded-full bg-white/25" /></button>
-            <div className="flex shrink-0 border-b border-white/[0.07]" role="tablist" aria-label="Panels">
-              {(["layers", "design", "export", "lumeo"] as const).map((t) => {
-                const on = mobileSheet && (t === "layers" ? mobileLayers : !mobileLayers && tab === t);
-                return (
-                  <button key={t} type="button" role="tab" aria-selected={on} onClick={() => { setMobileLayers(t === "layers"); if (t !== "layers") setTab(t); setMobileSheet(true); }}
-                    className={cn("h-10 flex-1 font-mono text-[11px] tracking-[0.06em] uppercase", on ? "text-foreground shadow-[inset_0_-1px_0_currentColor]" : "text-muted-foreground")}>{t}</button>
-                );
-              })}
-            </div>
-            {mobileSheet && (
-              <div className="min-h-0 flex-1 overflow-y-auto">
-                {mobileLayers
-                  ? <LayersPanel doc={doc} kit={kit} selection={selection} reports={reports} renaming={renaming} onRenaming={setRenaming} onSelect={setSelection} onChange={change} onMenu={onLayerMenu} />
-                  : rightPanel}
-              </div>
-            )}
+          <section aria-label="Panel" hidden={!panel} className="z-30 h-[min(50dvh,430px)] shrink-0 border-t border-white/[0.07] bg-card">
+            <div hidden={panel === "props"} className="flex h-full flex-col">{leftPanel}</div>
+            {panel === "props" && <div className="h-full overflow-y-auto">{rightPanel}</div>}
           </section>
+          {!panel && strip}
+          <Rail panel={panel} onPanel={setPanel} mobile />
           {files}
           {overlays}
         </div>
@@ -912,11 +926,12 @@ export default function DesignEditor() {
     );
   }
 
+  const leftOpen = panels && !!panel && panel !== "props";
   return (
     <HistoryGroup.Provider value={historyGroup}>
-      <div className="flex h-dvh flex-col overflow-hidden bg-[#151514] text-foreground">
+      <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
         {/* top bar */}
-        <header className="flex h-10 shrink-0 items-center gap-1.5 border-b border-white/[0.07] bg-[#1b1a19] px-1.5">
+        <header className="flex h-[52px] shrink-0 items-center gap-2 border-b border-white/[0.07] bg-card px-2.5">
           <button type="button" aria-label="Lumeo menu" aria-haspopup="menu" onClick={(e) => openAt(e, mainMenu, "Lumeo menu")} className="flex h-8 items-center gap-1 rounded-md px-1.5 hover:bg-white/[0.06]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/lumeo-icon.svg" alt="" className="size-[18px]" />
@@ -933,25 +948,29 @@ export default function DesignEditor() {
             <span aria-hidden="true" className={cn("size-1.5 rounded-full", clash ? "bg-rose-400" : saved === "saved" ? "bg-emerald-400" : saved === "saving" ? "animate-pulse bg-amber-300" : saved === "new" ? "bg-white/30" : "bg-rose-400")} />{saveLabel}
           </span>
           <div className="flex-1" />
-          <KitSwitcher align="end" className="h-7 w-36 shrink-0 rounded-md xl:w-44" activeId={kitOwn?.id ?? null} onPick={setKitId} onImport={(f) => void importKits(f)} onExport={downloadKits}
+          <KitSwitcher align="end" className="h-9 w-36 shrink-0 xl:w-44" activeId={kitOwn?.id ?? null} onPick={setKitId} onImport={(f) => void importKits(f)} onExport={downloadKits}
             items={allKits.map((c) => ({ id: c.id, name: c.name, kit: c.kit, group: c.own ? "Your kits" : c.id.startsWith("starter_") ? "Ready-made" : "From the open file" }))} />
           <button type="button" aria-haspopup="menu" aria-label={`Zoom ${Math.round(view.zoom * 100)}%`} onClick={(e) => openAt(e, zoomMenu, "Zoom", "end")}
-            className="flex h-7 w-[68px] shrink-0 items-center justify-between rounded-md px-2 font-mono text-xs ring-1 ring-white/10 hover:bg-white/[0.05]">
+            className="flex h-9 w-[72px] shrink-0 items-center justify-between rounded-lg px-2.5 text-[13px] tabular-nums hover:bg-white/[0.07]">
             {Math.round(view.zoom * 100)}%<LuChevronDown aria-hidden="true" className="size-3 text-muted-foreground" />
           </button>
-          <button type="button" onClick={() => setPalette(true)} aria-label="Command menu" className="hidden h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground ring-1 ring-white/10 hover:bg-white/[0.05] hover:text-foreground lg:flex">
+          <button type="button" onClick={() => setPalette(true)} aria-label="Command menu" className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs text-muted-foreground hover:bg-white/[0.07] hover:text-foreground lg:flex">
             <LuSearch aria-hidden="true" className="size-3.5" /><span className="font-mono text-[11px]">{mac ? "⌘K" : "Ctrl K"}</span>
           </button>
-          <button type="button" onClick={() => openSide("export")} className="h-7 shrink-0 rounded-md bg-orange-400 px-3 text-xs font-semibold text-black transition-colors hover:bg-orange-300">Export</button>
+          {exportButton}
           {files}
         </header>
 
         <div className="flex min-h-0 flex-1">
-          {panels && <aside aria-label="Layers and assets" className={cn("flex shrink-0 flex-col border-r border-white/[0.07] bg-[#1b1a19]", narrow ? "w-[220px]" : "w-60")}>{leftPanel}</aside>}
-          {canvas}
-          {panels && (
-            <aside aria-label="Properties" className={cn("flex shrink-0 flex-col border-l border-white/[0.07] bg-[#1b1a19]", narrow ? "w-[260px]" : "w-[280px]")}>
-              <div className="min-h-0 flex-1 overflow-y-auto">{rightPanel}</div>
+          <Rail panel={leftOpen ? panel : null} onPanel={(p) => { setPanel(p); if (p) setPanels(true); }} mobile={false} />
+          <aside aria-label="Panel" hidden={!leftOpen} className={cn("flex shrink-0 flex-col border-r border-white/[0.07] bg-card", narrow ? "w-[256px]" : "w-72")}>{leftPanel}</aside>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <div className="relative flex min-h-0 flex-1">{canvas}</div>
+            {strip}
+          </div>
+          {panels && !(tight && leftOpen) && (
+            <aside aria-label="Properties" className={cn("flex shrink-0 flex-col border-l border-white/[0.07] bg-card", narrow ? "w-[264px]" : "w-[296px]")}>
+              <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]">{rightPanel}</div>
             </aside>
           )}
         </div>
@@ -962,7 +981,7 @@ export default function DesignEditor() {
 }
 
 /** The empty canvas: pick a size (it starts laid out in the kit), a template, or a file. */
-function EmptyState({ kit, onFormat, onTemplates, onOpen, mobile }: { kit: Kit; onFormat: (f: FormatId) => void; onTemplates: () => void; onOpen: () => void; mobile: boolean }) {
+function EmptyState({ kit, onFormat, onWrite, onTemplates, onOpen, mobile }: { kit: Kit; onFormat: (f: FormatId) => void; onWrite: () => void; onTemplates: () => void; onOpen: () => void; mobile: boolean }) {
   const shape = (f: FormatId) => { const fm = formatById(f)!; const k = Math.min(84 / fm.width, 52 / fm.height); return { width: fm.width * k, height: fm.height * k }; };
   const Tile = ({ f }: { f: FormatId }): ReactNode => {
     const fm = formatById(f)!;
@@ -980,10 +999,10 @@ function EmptyState({ kit, onFormat, onTemplates, onOpen, mobile }: { kit: Kit; 
         <p className="font-mono text-[11px] tracking-[0.06em] text-orange-300 uppercase">{kit.name}</p>
         <h2 className="mt-2 font-heading text-[22px] font-semibold tracking-tight">Start a design in your kit</h2>
         <p className="mt-1.5 text-sm text-muted-foreground">Pick a size. It starts laid out in the kit, and every frame is checked as you work.</p>
-        <div className={cn("mt-6 grid gap-2.5", mobile ? "grid-cols-2" : "grid-cols-5")}>{X_FORMATS.map((f) => <Tile key={f} f={f} />)}</div>
+        <div className={"mt-6 grid grid-cols-[repeat(auto-fit,minmax(112px,1fr))] gap-2.5"}>{X_FORMATS.map((f) => <Tile key={f} f={f} />)}</div>
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           <button type="button" onClick={onTemplates} className="h-8 rounded-lg px-3 text-[12.5px] ring-1 ring-white/10 hover:bg-white/[0.05]">Start from a template</button>
-          <button type="button" onClick={onTemplates} className="h-8 rounded-lg px-3 text-[12.5px] ring-1 ring-white/10 hover:bg-white/[0.05]">Write one line, lay it out</button>
+          <button type="button" onClick={onWrite} className="h-8 rounded-lg px-3 text-[12.5px] ring-1 ring-white/10 hover:bg-white/[0.05]">Write one line, lay it out</button>
           <button type="button" onClick={onOpen} className="h-8 rounded-lg px-3 text-[12.5px] ring-1 ring-white/10 hover:bg-white/[0.05]">Open a .lumeo file</button>
         </div>
         {!mobile && <p className="mt-4 font-mono text-[11px] text-muted-foreground">or drop an image anywhere · press <Kbd>?</Kbd> for shortcuts</p>}

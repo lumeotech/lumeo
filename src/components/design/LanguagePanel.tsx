@@ -36,8 +36,8 @@ export default function LanguagePanel({ doc, kit, frameId, ai, onChange, onSelec
 
   if (!frame || !source) {
     return (
-      <Section title="Languages">
-        <p className="text-[11px] text-muted-foreground">{frame ? "This frame has no words of its own to translate." : "Select a frame to make it in other languages."}</p>
+      <Section title="Copy this frame into">
+        <p className="text-xs text-muted-foreground">{frame ? "This frame has no words of its own to translate." : "Select a frame to make it in other languages."}</p>
       </Section>
     );
   }
@@ -72,22 +72,22 @@ export default function LanguagePanel({ doc, kit, frameId, ai, onChange, onSelec
   }
 
   return (
-    <Section title="Languages" aside={<span className="font-mono text-[10px] text-muted-foreground">{langs.length}/{MAX_LANGS}</span>}>
+    <Section title="Copy this frame into" aside={<span className="font-mono text-[11px] text-muted-foreground">{langs.length}/{MAX_LANGS}</span>}>
       <LanguageRows source={source} maxChars={maxChars} format={frame.format ?? "post-16x9"} brand={kit.name} ai={ai} langs={langs} onLangs={setLangs} rows={rows} onRows={setRows}
         resetKey={`${frameId}|${source.headline}|${source.support}`} />
       <button type="button" onClick={make} disabled={!ready.length}
-        className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md bg-orange-500/90 text-xs font-medium text-black transition hover:bg-orange-400 disabled:opacity-40">
+        className="flex h-8 max-md:h-11 w-full items-center justify-center gap-1.5 rounded-md bg-primary text-xs font-semibold text-primary-foreground transition hover:bg-white disabled:opacity-40">
         <LuLanguages className="size-3.5" />Make {ready.length || ""} language frame{ready.length === 1 ? "" : "s"}
       </button>
       <button type="button" onClick={downloadAll} disabled={langFrames.length < 2 || zipping}
-        className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md bg-white/[0.06] text-xs font-medium ring-1 ring-white/10 transition hover:bg-white/[0.1] disabled:opacity-40">
+        className="flex h-8 max-md:h-11 w-full items-center justify-center gap-1.5 rounded-md bg-white/[0.06] text-xs font-medium ring-1 ring-white/10 transition hover:bg-white/[0.1] disabled:opacity-40">
         {zipping ? <LuLoaderCircle className="size-3.5 animate-spin" /> : <LuFileArchive className="size-3.5" />}Download every language ({Math.max(0, langFrames.length - 1)}) as ZIP
       </button>
-      {error && <p className="text-[11px] text-amber-300">{error}</p>}
+      {error && <p className="text-xs text-amber-300">{error}</p>}
       {results && (
         <ul className="space-y-1">
           {results.map((x) => (
-            <li key={x.id} className="flex items-start gap-1.5 text-[11px]">
+            <li key={x.id} className="flex items-start gap-1.5 text-xs">
               {x.pass ? <LuCheck className="mt-0.5 size-3 shrink-0 text-emerald-400" /> : <LuX className="mt-0.5 size-3 shrink-0 text-rose-400" />}
               <span>
                 <span className="font-medium">{langName(x.lang)}</span>{" "}
@@ -99,7 +99,7 @@ export default function LanguagePanel({ doc, kit, frameId, ai, onChange, onSelec
           ))}
         </ul>
       )}
-      <p className="text-[11px] text-muted-foreground">Each language becomes a copy of this frame under it, with the six checks run. Words that run longer step down in size to keep the layout, never below the readable minimum; figures must stay exactly as on the original, and chain text is never translated. Japanese, Korean, Chinese, Hindi, Thai and Arabic are drawn with a matching Noto face next to the kit's, loaded only when used; Arabic reads right to left.</p>
+      <p className="text-xs text-muted-foreground">Each language becomes a copy of this frame under it, with the six checks run. Words that run longer step down in size to keep the layout, never below the readable minimum; figures must stay exactly as on the original, and chain text is never translated. Japanese, Korean, Chinese, Hindi, Thai and Arabic are drawn with a matching Noto face next to the kit's, loaded only when used; Arabic reads right to left.</p>
     </Section>
   );
 }

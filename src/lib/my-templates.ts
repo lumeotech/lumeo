@@ -475,7 +475,7 @@ export function frameToTemplate(d: Doc, kit: Kit, frameId: string, name: string,
     if (!n || n.hidden || n.type === "qr" || k >= MAX_TEMPLATE_NODES) return null;
     const tid = `t${k++}`;
     if (n.type === "frame") {
-      nodes[tid] = { ...n, id: tid, parent, children: [], day: undefined } as FrameNode;
+      nodes[tid] = { ...n, id: tid, parent, children: [], day: undefined, sentence: undefined } as FrameNode;
       (nodes[tid] as FrameNode).children = n.children.map((c) => copy(c, tid)).filter((c): c is string => !!c);
     } else if (n.type === "image") {
       nodes[tid] = { id: tid, parent, name: PHOTO_SLOT, type: "rect", x: n.x, y: n.y, w: n.w, h: n.h, opacity: 0.1, fill: "text", radius: n.radius,

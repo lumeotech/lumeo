@@ -2,6 +2,7 @@ import { CHART_URL } from "../chart.ts";
 import { formatById } from "../formats.ts";
 import { BG_STYLES, type BgStyle } from "../layout.ts";
 import { isAddress, isTxHash } from "../agent.ts";
+import { MAX_TEXT } from "../parse.ts";
 import { WEIGHTS, type AutoLayout, type ChainSource, type Doc, type Fade, type Stroke, type Node, type Paint } from "./model.ts";
 
 /**
@@ -79,6 +80,7 @@ export function cleanNode(id: string, v: unknown): Node | null {
         seed: Math.round(num(n.seed, 1, 1e9, 1)), radius: num(n.radius, 0, 5000, 0), layout: autoLayout(n.layout), ...lined,
         children: Array.isArray(n.children) ? n.children.filter(isId) : [],
         ...(typeof n.day === "string" && isDay(n.day) ? { day: n.day } : {}),
+        ...(typeof n.sentence === "string" && n.sentence ? { sentence: n.sentence.slice(0, MAX_TEXT) } : {}),
       };
     case "text": {
       const src = source(n.source);

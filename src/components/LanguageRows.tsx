@@ -5,7 +5,7 @@ import { LuLoaderCircle, LuSparkles } from "react-icons/lu";
 import { LANGS, langName, langRtl, MAX_LANGS, translationProblem, type LangId, type Words } from "@/lib/translate";
 import { cn } from "@/lib/utils";
 
-const field = "h-7 w-full min-w-0 rounded-md bg-white/[0.05] px-2 text-[11px] ring-1 ring-white/10 outline-none focus:ring-orange-400/50";
+const field = "h-7 w-full max-md:h-11 min-w-0 rounded-md bg-white/[0.05] px-2 text-[11px] ring-1 ring-white/10 outline-none focus:ring-orange-400/50";
 
 export type LangRows = Partial<Record<LangId, Words>>;
 
@@ -50,7 +50,7 @@ export default function LanguageRows({ source, maxChars, format, brand, ai, lang
       <div className="flex flex-wrap gap-1">
         {LANGS.map((l) => (
           <button key={l.id} type="button" onClick={() => toggle(l.id)} aria-pressed={langs.includes(l.id)}
-            className={cn("h-6 rounded-full px-2 text-[10px] ring-1 transition", langs.includes(l.id) ? "bg-orange-500/15 text-orange-100 ring-orange-400/40" : "text-muted-foreground ring-white/10 hover:text-foreground")}>
+            className={cn("h-6 rounded-full px-2 text-[11px] max-md:h-10 max-md:px-3 max-md:text-xs ring-1 transition", langs.includes(l.id) ? "bg-orange-500/15 text-orange-100 ring-orange-400/40" : "text-muted-foreground ring-white/10 hover:text-foreground")}>
             {l.name}
           </button>
         ))}

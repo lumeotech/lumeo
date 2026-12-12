@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent as RMouseEvent, type ReactNode } from "react";
 import {
   LuAlignCenterHorizontal, LuAlignCenterVertical, LuAlignEndHorizontal, LuAlignEndVertical, LuAlignHorizontalSpaceAround, LuAlignStartHorizontal,
-  LuAlignStartVertical, LuAlignVerticalSpaceAround, LuChevronDown, LuChevronRight, LuCircle, LuCircleX, LuEye, LuEyeOff, LuFrame,
+  LuAlignStartVertical, LuAlignVerticalSpaceAround, LuChevronDown, LuChevronRight, LuCircle, LuCircleCheck, LuCircleX, LuEye, LuEyeOff, LuFrame,
   LuImage, LuLink, LuLock, LuLockOpen, LuQrCode, LuRotateCw, LuSearch, LuShapes, LuSquare, LuType, LuWandSparkles, LuX,
 } from "react-icons/lu";
 import type { FrameReport } from "@/lib/design/checks";
@@ -124,7 +124,7 @@ export function Seg<T extends string>({ value, options, onChange, label }: { val
     <div role="radiogroup" aria-label={label} className="flex rounded-md bg-white/[0.045] p-0.5">
       {options.map(([v, text]) => (
         <button key={v} type="button" role="radio" aria-checked={v === value} onClick={() => onChange(v)}
-          className={cn("flex h-6 flex-1 items-center justify-center rounded px-2 text-xs transition-colors duration-150", v === value ? "bg-white/[0.12] text-foreground" : "text-muted-foreground hover:text-foreground")}>{text}</button>
+          className={cn("flex h-7 flex-1 items-center justify-center rounded px-2 text-xs max-md:h-10 transition-colors duration-150", v === value ? "bg-white/[0.12] text-foreground" : "text-muted-foreground hover:text-foreground")}>{text}</button>
       ))}
     </div>
   );
@@ -271,115 +271,77 @@ export function LayersPanel({ doc, kit, selection, reports, renaming, onRenaming
   );
 }
 
-/** The kit at a glance (left panel, Assets): its colors with their roles, its typefaces and its logo. */
-export function AssetsPanel({ kit, onLogo, onTemplates }: { kit: Kit; onLogo: () => void; onTemplates: () => void }) {
+/** The kit at a glance: its logo, its colors with their roles, and its typefaces. */
+export function KitPanel({ kit, onLogo }: { kit: Kit; onLogo: () => void }) {
+  const row = "flex min-h-9 items-center gap-2.5 border-b border-white/[0.07] text-[13px] last:border-0", said = "ml-auto text-xs text-muted-foreground";
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
-      <Section title="Kit colors">
-        <ul className="space-y-1">
-          {kit.colors.map((c) => (
-            <li key={c.role} className="flex items-center gap-2 text-xs">
-              <span className="size-5 rounded ring-1 ring-white/20" style={{ background: c.value }} />
-              <span>{ROLE_NAME[c.role]}</span>
-              <span className="ml-auto font-mono text-[11px] text-muted-foreground">{c.value.toUpperCase()}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="text-xs text-muted-foreground">Layers can only use these. Edit the kit in Studio.</p>
-      </Section>
-      <Section title="Typefaces">
-        <ul className="space-y-1 text-xs">
-          <li className="flex justify-between"><span>Display</span><span className="text-muted-foreground">{FONT_NAME[kit.type.display]}</span></li>
-          <li className="flex justify-between"><span>Body</span><span className="text-muted-foreground">{FONT_NAME[kit.type.text]}</span></li>
-          <li className="flex justify-between"><span>Mono</span><span className="text-muted-foreground">JetBrains Mono</span></li>
-        </ul>
-      </Section>
-      <Section title="Logo">
+    <div className="grid grid-cols-1 gap-5 px-4 pt-1 pb-5">
+      <p className="text-[13px] leading-snug text-muted-foreground">Layers take every color and typeface from the kit. Switch the kit at the top and the whole design follows. <a href="/studio" className="text-orange-300 underline underline-offset-2">Edit kits in Studio</a></p>
+      <section><h3 className="mb-2 text-[13px] font-semibold">Logo</h3>
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={kit.logo.src} alt="" className="h-10 max-w-24 rounded bg-white/[0.04] object-contain p-1" />
-          <button type="button" onClick={onLogo} className="h-7 rounded-md px-2.5 text-xs ring-1 ring-white/10 hover:bg-white/[0.06]">Place logo <Kbd className="ml-1">L</Kbd></button>
+          <img src={kit.logo.src} alt={`${kit.name} logo`} className="h-12 max-w-28 rounded-lg bg-white/[0.06] object-contain p-1.5" />
+          <button type="button" onClick={onLogo} className="flex min-h-9 items-center rounded-lg bg-white/[0.07] px-3 text-[13px] font-medium hover:bg-white/[0.12] max-md:min-h-11">Place logo</button>
         </div>
-      </Section>
-      <Section title="Templates">
-        <button type="button" onClick={onTemplates} className="h-7 w-full rounded-md text-xs ring-1 ring-white/10 hover:bg-white/[0.06]">Ad templates and my templates</button>
-      </Section>
+      </section>
+      <section><h3 className="mb-1 text-[13px] font-semibold">Colors</h3>
+        <ul>{kit.colors.map((c) => <li key={c.role} className={row}><span className="size-[18px] rounded-[5px] ring-1 ring-white/20 ring-inset" style={{ background: c.value }} />{ROLE_NAME[c.role]}<span className={cn(said, "font-mono")}>{c.value.toUpperCase()}</span></li>)}</ul>
+      </section>
+      <section><h3 className="mb-1 text-[13px] font-semibold">Typefaces</h3>
+        <ul>{([["Display", FONT_NAME[kit.type.display]], ["Body", FONT_NAME[kit.type.text]], ["Mono", FONT_NAME.mono]] as const).map(([k, v]) => <li key={k} className={row}>{k}<span className={said}>{v}</span></li>)}</ul>
+      </section>
     </div>
   );
 }
 
 // ---- checks ----------------------------------------------------------------------------------------------------
 
-const SHORT: Record<string, string> = { "Logo integrity": "Logo", "Clear space": "Clear space", "Color accuracy": "Color", "Text contrast": "Contrast", "Safe area": "Safe area", "Text limits": "Text limits" };
+/** The one line that is always in view: how many checks the selected frame passes, or how many frames do. Opens Checks. */
+export function ChecksMark({ report, reports, onOpen }: { report: FrameReport | null; reports: Record<string, FrameReport>; onOpen: () => void }) {
+  const all = Object.values(reports), n = report ? report.passed : all.filter((r) => r.pass).length, of = report ? report.checks.length : all.length, ok = n === of;
+  if (!of) return null;
+  const bad = report?.checks.find((c) => !c.pass);
+  return (
+    <button type="button" onClick={onOpen} className={cn("mx-3 mt-3 mb-2 flex min-h-12 items-center gap-3 rounded-xl px-3.5 py-2 text-left text-[13px] leading-snug outline-none focus-visible:ring-2 focus-visible:ring-orange-400", ok ? "bg-emerald-400/[0.1]" : "bg-rose-400/[0.12]")}>
+      <b className={cn("font-heading text-2xl leading-none font-bold", ok ? "text-emerald-300" : "text-rose-300")}>{n}/{of}</b>
+      <span className="line-clamp-3">{report ? (bad ? `${bad.name}: ${bad.detail}` : "On brand. Ready to download.") : ok ? "Every frame passes its checks." : "frames pass. Open the others to fix them."}</span>
+    </button>
+  );
+}
 
 /**
- * The six brand checks, compact: a ring with n/6 and the six names as dots. A failing check opens with what is wrong;
- * clicking it selects the layers at fault. With no frame selected, the design's frames that fail are listed.
+ * The brand checks in full: each with what was measured. A failing one selects the layers at fault; Auto-fix repairs
+ * the frame. With no frame selected, the design's frames are listed with their marks.
  */
-export function ChecksCard({ report, frameName, reports, names, onFix, onShow }: {
+export function ChecksPanel({ report, frameName, reports, names, onFix, onShow }: {
   report: FrameReport | null; frameName: string | null; reports: Record<string, FrameReport>; names: Record<string, string>; onFix: () => void; onShow: (ids: string[]) => void;
 }) {
   if (!report) {
     const all = Object.values(reports);
-    const failing = all.filter((r) => !r.pass);
     return (
-      <section className="border-b border-white/[0.07] px-3 py-3" aria-label="Brand checks">
-        <div className="flex items-center justify-between"><Label>Brand checks</Label>{all.length > 0 && <span className={cn("font-mono text-xs", failing.length ? "text-rose-300" : "text-emerald-400")}>{all.length - failing.length}/{all.length} frames</span>}</div>
-        {!all.length && <p className="mt-2 text-xs text-muted-foreground">Checks show here as soon as there is a frame.</p>}
-        {all.length > 0 && !failing.length && <p className="mt-2 text-xs text-muted-foreground">Every frame passes all six checks. Select one to see them.</p>}
-        {failing.length > 0 && (
-          <ul className="mt-2 space-y-0.5">
-            {failing.slice(0, 6).map((r) => (
-              <li key={r.frame}>
-                <button type="button" onClick={() => onShow([r.frame])} className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs hover:bg-white/[0.05]">
-                  <LuCircleX aria-hidden="true" className="size-3.5 shrink-0 text-rose-400" /><span className="min-w-0 flex-1 truncate">{names[r.frame] ?? "Frame"}</span><span className="font-mono text-[11px] text-rose-300">{r.passed}/{r.checks.length}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+      <section aria-label="Brand checks" className="px-3 py-3">
+        <p className="mb-2 px-1 text-[13px] text-muted-foreground">{all.length ? "Select a frame to see what was measured." : "Checks show here as soon as there is a frame."}</p>
+        <ul>{all.map((r) => (
+          <li key={r.frame}><button type="button" onClick={() => onShow([r.frame])} className="flex min-h-9 w-full items-center gap-2.5 rounded-lg px-1.5 text-left text-[13px] hover:bg-white/[0.06] max-md:min-h-11">
+            {r.pass ? <LuCircleCheck aria-hidden="true" className="size-4 shrink-0 text-emerald-400" /> : <LuCircleX aria-hidden="true" className="size-4 shrink-0 text-rose-400" />}
+            <span className="min-w-0 flex-1 truncate">{names[r.frame] ?? "Frame"}</span><span className={cn("font-mono text-xs", r.pass ? "text-emerald-300" : "text-rose-300")}>{r.passed}/{r.checks.length}</span>
+          </button></li>
+        ))}</ul>
       </section>
     );
   }
-  const C = 2 * Math.PI * 7;
   return (
-    <section className="border-b border-white/[0.07] px-3 py-3" aria-label={`Brand checks: ${report.passed} of 6 pass`}>
-      <div className="flex items-center gap-2">
-        <Label>Brand checks</Label>
-        <span className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground">{frameName}</span>
-        <span className={cn("flex items-center gap-1.5 font-mono text-xs font-medium", report.pass ? "text-emerald-400" : "text-rose-300")}>
-          <svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true">
-            <circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" strokeOpacity="0.2" strokeWidth="2.5" />
-            <circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - report.passed / 6)} transform="rotate(-90 9 9)" className="transition-[stroke-dashoffset] duration-300 ease-out motion-reduce:transition-none" />
-          </svg>
-          {report.passed}/{report.checks.length}
-        </span>
-      </div>
-      <ul className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1">
-        {report.checks.filter((c) => c.pass).map((c) => (
-          <li key={c.name} title={`${c.name}: ${c.detail}`} className="flex min-w-0 items-center gap-1.5 text-xs text-foreground/85">
-            <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-emerald-400" /><span className="truncate">{SHORT[c.name] ?? c.name}</span>
-          </li>
-        ))}
-      </ul>
-      {!report.pass && (
-        <>
-          <ul className="mt-2 space-y-1">
-            {report.checks.filter((c) => !c.pass).map((c) => (
-              <li key={c.name}>
-                <button type="button" onClick={() => onShow(c.nodes)} className="flex w-full items-start gap-2 rounded-md bg-rose-500/[0.08] px-2 py-1.5 text-left hover:bg-rose-500/[0.14]">
-                  <LuCircleX aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-rose-400" />
-                  <span className="min-w-0"><span className="block text-xs text-foreground">{c.name}</span><span className="block text-xs leading-snug text-rose-200/90">{c.detail}</span></span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <button type="button" onClick={onFix} className="mt-2 flex h-7 w-full items-center justify-center gap-2 rounded-md bg-orange-400 text-xs font-semibold text-black transition-colors hover:bg-orange-300">
-            <LuWandSparkles aria-hidden="true" className="size-3.5" />Auto-fix <Kbd className="bg-black/15 text-black/70">Shift F</Kbd>
-          </button>
-        </>
-      )}
-      {report.pass && <p className="sr-only">{report.checks.map((c) => `${c.name}: ${c.detail}`).join(". ")}</p>}
+    <section aria-label={`Brand checks: ${report.passed} of ${report.checks.length} pass`} className="grid grid-cols-1 gap-3.5 px-4 py-4">
+      <h3 className="truncate text-[13px] font-semibold">{frameName}</h3>
+      <ul className="grid grid-cols-1 gap-3">{report.checks.map((c) => {
+        const words = <span className="min-w-0"><b className="block text-sm font-semibold">{c.name}</b><span className={cn("block text-[13px] leading-snug", c.pass ? "text-muted-foreground" : "text-rose-200")}>{c.detail}</span></span>;
+        return (
+          <li key={c.name}>{c.pass ? <div className="flex gap-2.5"><LuCircleCheck aria-label="Passes" className="mt-0.5 size-4 shrink-0 text-emerald-400" />{words}</div>
+            : <button type="button" onClick={() => onShow(c.nodes)} className="-mx-2 flex w-[calc(100%+16px)] gap-2.5 rounded-lg bg-rose-400/[0.1] p-2 text-left hover:bg-rose-400/[0.16]"><LuCircleX aria-label="Needs a fix" className="mt-0.5 size-4 shrink-0 text-rose-400" />{words}</button>}</li>
+        );
+      })}</ul>
+      {report.pass ? <p className="text-[13px] text-muted-foreground">Measured again with every change.</p>
+        : <button type="button" onClick={onFix} className="flex min-h-9 items-center justify-center gap-2 rounded-lg bg-primary text-[13px] font-semibold text-primary-foreground hover:bg-white max-md:min-h-11"><LuWandSparkles aria-hidden="true" className="size-4" />Auto-fix</button>}
     </section>
   );
 }
@@ -523,7 +485,7 @@ function FramePanel({ doc, kit, f, onChange }: { doc: Doc; kit: Kit; f: FrameNod
           <Swatches kit={kit} value={f.fill} allowNone onPick={(p) => one({ fill: p } as Patch)} />
         </div>
         <label className="block space-y-1">
-          <span className="text-xs text-muted-foreground">Scene (in the kit&apos;s colors)</span>
+          <span className="text-xs text-muted-foreground">Background (in the kit&apos;s colors)</span>
           <div className="flex gap-1.5">
             <select value={f.scene ?? ""} onChange={(e) => one({ scene: (e.target.value || null) as BgStyle | null } as Patch)}
               className="h-7 min-w-0 flex-1 rounded-md bg-white/[0.045] px-2 text-xs ring-1 ring-white/10 outline-none focus:ring-orange-400/60">
@@ -531,7 +493,7 @@ function FramePanel({ doc, kit, f, onChange }: { doc: Doc; kit: Kit; f: FrameNod
               {/* The logo pattern stays out of Design for now: its checks treat every logo layer as the one placed logo. */}
               {BG_STYLES.filter((s) => !s.startsWith("mark-")).map((s) => <option key={s} value={s}>{BG_LABEL[s]}</option>)}
             </select>
-            <button type="button" disabled={!f.scene} onClick={() => one({ seed: 1 + Math.floor(Math.random() * 99999) } as Patch)} className="h-7 rounded-md px-2.5 text-xs text-muted-foreground ring-1 ring-white/10 hover:text-foreground disabled:opacity-40">Shuffle</button>
+            <button type="button" disabled={!f.scene} onClick={() => one({ seed: 1 + Math.floor(Math.random() * 99999) } as Patch)} className="h-7 rounded-md px-2.5 text-xs text-muted-foreground ring-1 ring-white/10 hover:text-foreground disabled:opacity-40">New variation</button>
           </div>
         </label>
         {f.parent && <div className="grid grid-cols-2 gap-1.5"><Num label="Radius" value={f.radius} min={0} onCommit={(v) => one({ radius: v } as Patch)} /></div>}

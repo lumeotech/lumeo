@@ -1,23 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { LuLayoutTemplate, LuSave } from "react-icons/lu";
+import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
+import { LuSave } from "react-icons/lu";
 import { nextSpot } from "@/lib/design/adapt";
 import type { Doc, FrameNode } from "@/lib/design/model";
-import { formatById } from "@/lib/formats";
 import type { Kit } from "@/lib/kit";
 import { AD_TEMPLATES } from "@/lib/ad-templates";
 import { exampleSentence, frameToTemplate, templateLayout, templateToFrame, type MyTemplate } from "@/lib/my-templates";
-import LayoutSvg from "../LayoutSvg";
 import { addTemplate, loadTemplates, LOCAL_CHANGE } from "../account/local";
-import { Section } from "./Panels";
+import { Pick, Picks } from "./Pick";
 
 /**
  * My templates in /design (update 37): save the selected frame as a template of this team (geometry and kit roles
- * only, never its pictures), and start a new frame from one, with the sentence typed below or the template's own words.
+ * only, never its pictures), and start a new frame from one, with the sentence typed in Write or the template's own words.
  */
-export default function MyTemplatesPanel({ doc, kit, frameId, idea, onAdd }: { doc: Doc; kit: Kit; frameId: string | null; idea: string; onAdd: (r: { doc: Doc; id: string }) => void }) {
+export default function MyTemplatesPanel({ doc, kit, frameId, idea, onAdd, head, posts }: { doc: Doc; kit: Kit; frameId: string | null; idea: string; onAdd: (r: { doc: Doc; id: string }) => void; head: ReactNode; posts: ReactNode }) {
   const [list, setList] = useState<MyTemplate[]>([]);
   const [name, setName] = useState("");
   const [note, setNote] = useState<string | null>(null);
@@ -49,57 +47,34 @@ export default function MyTemplatesPanel({ doc, kit, frameId, idea, onAdd }: { d
     onAdd(r);
   }
 
+  const words = useDeferredValue(idea.trim().length >= 4 ? idea : "");
+  const drawn = (ts: MyTemplate[]) => ts.map((t) => ({ t, l: (words && templateLayout(t, kit, words)) || templateLayout(t, kit, exampleSentence(t)) }));
+  const ads = useMemo(() => drawn(AD_TEMPLATES), [kit, words]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mine = useMemo(() => drawn(list), [kit, words, list]); // eslint-disable-line react-hooks/exhaustive-deps
+  const title = "text-[13px] font-semibold";
   return (
-    <>
-    <AdTemplates kit={kit} onUse={use} />
-    <Section title="My templates">
-      {list.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {list.map((t) => (
-            <button key={t.id} type="button" onClick={() => use(t)} title={`${formatById(t.format)?.name}: a new frame with ${idea.trim().length >= 4 ? "the sentence below" : "its own words"}`}
-              className="inline-flex items-center gap-1 rounded-full bg-orange-400/10 px-2.5 py-1 text-[11px] text-orange-100 ring-1 ring-orange-400/30 transition hover:bg-orange-400/20">
-              <LuLayoutTemplate aria-hidden="true" className="size-3" />{t.name}
-            </button>
-          ))}
-        </div>
-      )}
-      {frame?.format ? (
-        <div className="flex gap-1.5">
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="Template name" placeholder="Template name"
-            className="h-8 min-w-0 flex-1 rounded-md bg-white/[0.05] px-2 text-xs ring-1 ring-white/10 outline-none focus:ring-orange-400/50" />
-          <button type="button" onClick={save} className="flex h-8 items-center gap-1.5 rounded-md bg-orange-500/90 px-2.5 text-xs font-medium text-black hover:bg-orange-400"><LuSave aria-hidden="true" className="size-3.5" />Save as my template</button>
-        </div>
-      ) : <p className="text-[11px] text-muted-foreground">Select a frame in an X format to save it as a template.</p>}
-      {note && <p role="status" className="text-[11px] text-orange-200">{note}</p>}
-      <p className="text-[11px] text-muted-foreground"><Link href="/community" className="text-orange-300 hover:underline">Community designs</Link>: take a layout another team shared, or <Link href={saved ? `/community/share?template=${saved}` : "/community/share"} className="text-orange-300 hover:underline">share one of yours</Link> (the layout only, never your brand or words).</p>
-      <p className="text-[11px] leading-relaxed text-muted-foreground">
-        A template keeps where the headline, supporting line, figure, logo and photo go, in your kit. Name the texts “Headline slot”, “Supporting line slot” or “Figure slot” in Layers to choose which words go where. Pictures are not kept: they become a photo slot.
-      </p>
-    </Section>
-    </>
+    <div className="grid grid-cols-1 gap-5 px-4 pt-1 pb-5">
+      <section className="grid grid-cols-1 gap-3">
+        <h3 className={title}>Yours</h3>
+        {mine.length > 0 && <Picks>{mine.map(({ t, l }) => <Pick key={t.id} l={l} kit={kit} name={t.name} label={`Add a frame from your template ${t.name}`} onPick={() => use(t)} />)}</Picks>}
+        {frame?.format ? (
+          <div className="flex gap-2">
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="Template name" placeholder="Template name"
+              className="h-9 min-w-0 flex-1 rounded-lg bg-white/[0.06] px-3 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-orange-400/70 max-md:h-11" />
+            <button type="button" onClick={save} title="Save the selected frame as a template" className="flex h-9 shrink-0 items-center gap-2 rounded-lg bg-white/[0.07] px-3 text-[13px] font-medium hover:bg-white/[0.12] max-md:h-11"><LuSave aria-hidden="true" className="size-4" />Save this frame</button>
+          </div>
+        ) : <p className={hint}>Select a frame in an X format to save it as a template.</p>}
+        {note && <p role="status" className="text-[13px] text-orange-200">{note}</p>}
+        <details className={hint}><summary className="cursor-pointer hover:text-foreground">What a template keeps</summary><p className="mt-1.5">Where the headline, supporting line, figure, logo and photo go, in your kit. Name a text “Headline slot”, “Supporting line slot” or “Figure slot” in Layers to choose which words go where. Your words and pictures are not kept.</p></details>
+      </section>
+      <section className="grid grid-cols-1 gap-3"><h3 className={title}>Posts</h3>{head}{posts}</section>
+      <section className="grid grid-cols-1 gap-3"><h3 className={title}>Ads</h3>
+        <Picks>{ads.map(({ t, l }) => <Pick key={t.id} l={l} kit={kit} name={t.name} label={`Add a frame from the ${t.name} ad template`} onPick={() => use(t)} />)}</Picks>
+        <p className={hint}>These and your own templates say the sentence in Write, when there is one.</p>
+      </section>
+      <p className={hint}><Link href="/community" className="text-orange-300 underline underline-offset-2">Community designs</Link>: take a layout another team shared, or <Link href={saved ? `/community/share?template=${saved}` : "/community/share"} className="text-orange-300 underline underline-offset-2">share one of yours</Link>. Only the layout is shared, never your brand or words.</p>
+    </div>
   );
 }
 
-/** Lumeo's ad templates, drawn in this kit with their own words, so the choice is made by looking. */
-function AdTemplates({ kit, onUse }: { kit: Kit; onUse: (t: MyTemplate) => void }) {
-  const previews = useMemo(() => AD_TEMPLATES.map((t) => ({ t, l: templateLayout(t, kit, exampleSentence(t)) })), [kit]);
-  const palette = kit.colors.map((c) => c.value);
-  return (
-    <Section title="Ad templates">
-      <div className="grid grid-cols-2 gap-2">
-        {previews.map(({ t, l }) => (
-          <button key={t.id} type="button" onClick={() => onUse(t)} aria-label={`New frame from the ${t.name} ad template`}
-            className="group space-y-1 rounded-lg p-1 text-left ring-1 ring-white/10 transition hover:bg-white/[0.04] hover:ring-orange-400/40 focus-visible:ring-orange-400/60 focus-visible:outline-none">
-            <div className="overflow-hidden rounded-md">
-              {l ? <LayoutSvg layout={l} logoSrc={kit.logo.src} bg={{ imageUrl: null, palette, seed: 1 }} label={`${t.name} preview`} /> : <div className="aspect-video bg-white/[0.04]" />}
-            </div>
-            <span className="block truncate px-0.5 text-[11px] text-muted-foreground group-hover:text-foreground">{t.name}</span>
-          </button>
-        ))}
-      </div>
-      <p className="text-[11px] leading-relaxed text-muted-foreground">
-        Drawn like a product site: a header, a medium-weight headline with a second tone, a button for the link, ribbons in your colors or your own product shot. The sentence below fills the slots; every part stays editable, and the six checks still apply.
-      </p>
-    </Section>
-  );
-}
+const hint = "text-[13px] leading-snug text-muted-foreground";

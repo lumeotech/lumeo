@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { Section } from "./Panels";
 import ChartBars from "../proof/ChartBars";
 
-const seg = (on: boolean) => cn("h-7 flex-1 rounded-md text-[11px] transition", on ? "bg-white/[0.1] text-foreground" : "text-muted-foreground hover:text-foreground");
+const seg = (on: boolean) => cn("h-7 max-md:h-11 flex-1 rounded-md text-xs transition", on ? "bg-white/[0.1] text-foreground" : "text-muted-foreground hover:text-foreground");
 
 /** The onchain chart card (update 22): a token's recent activity read in the browser, then added as a frame. */
 export default function ChartPanel({ doc, kit, format, onChange, onSelect, onFocus }: {
@@ -56,7 +56,7 @@ export default function ChartPanel({ doc, kit, format, onChange, onSelect, onFoc
   return (
     <Section title="Chart from the chain">
       <input value={token} onChange={(e) => setToken(e.target.value)} placeholder="Token contract on Robinhood Chain (0x…)" spellCheck={false}
-        className="h-8 w-full rounded-md bg-white/[0.05] px-2 font-mono text-[11px] ring-1 ring-white/10 outline-none focus:ring-orange-400/50" />
+        className="h-8 max-md:h-11 w-full rounded-md bg-white/[0.05] px-2 font-mono text-xs ring-1 ring-white/10 outline-none focus:ring-orange-400/50" />
       <div className="flex gap-0.5 rounded-lg bg-white/[0.03] p-0.5 ring-1 ring-white/10" role="radiogroup" aria-label="Figure">
         {CHART_METRICS.map((m) => <button key={m} type="button" role="radio" aria-checked={metric === m} onClick={() => setMetric(m)} className={seg(metric === m)}>{m === "addresses" ? "Addresses" : METRIC_LABEL[m]}</button>)}
       </div>
@@ -65,25 +65,25 @@ export default function ChartPanel({ doc, kit, format, onChange, onSelect, onFoc
       </div>
       <div className="grid grid-cols-2 gap-1.5">
         <button type="button" disabled={!valid || busy} onClick={() => read(token)}
-          className="flex h-8 items-center justify-center gap-1.5 rounded-md bg-orange-500/90 px-2.5 text-xs font-medium text-black transition hover:bg-orange-400 disabled:opacity-40">
+          className="flex h-8 max-md:h-11 items-center justify-center gap-1.5 rounded-md bg-primary px-2.5 text-xs font-semibold text-primary-foreground transition hover:bg-white disabled:opacity-40">
           {busy ? <LuLoaderCircle className="size-3.5 animate-spin" /> : <LuChartColumn className="size-3.5" />}Read the chain
         </button>
         {busy
-          ? <button type="button" onClick={() => abort.current?.abort()} className="h-8 rounded-md bg-white/[0.06] text-xs ring-1 ring-white/10 hover:bg-white/[0.1]">Cancel · {Math.round(progress! * 100)}%</button>
-          : <button type="button" onClick={() => { setToken(EXAMPLE_TOKEN); read(EXAMPLE_TOKEN); }} className="h-8 rounded-md bg-white/[0.06] text-xs ring-1 ring-white/10 hover:bg-white/[0.1]">Try WETH</button>}
+          ? <button type="button" onClick={() => abort.current?.abort()} className="h-8 max-md:h-11 rounded-md bg-white/[0.06] text-xs ring-1 ring-white/10 hover:bg-white/[0.1]">Cancel · {Math.round(progress! * 100)}%</button>
+          : <button type="button" onClick={() => { setToken(EXAMPLE_TOKEN); read(EXAMPLE_TOKEN); }} className="h-8 max-md:h-11 rounded-md bg-white/[0.06] text-xs ring-1 ring-white/10 hover:bg-white/[0.1]">Try WETH</button>}
       </div>
       {data && (
         <div className="space-y-1.5 rounded-md bg-emerald-500/[0.07] px-2.5 py-2 ring-1 ring-emerald-400/20">
           <p className="text-xs font-semibold text-emerald-100">{chartWords(data).headline}</p>
-          <p className="text-[10px] text-emerald-200/70">{data.token.name || data.token.symbol} · {chartWords(data).support}</p>
+          <p className="text-[11px] text-emerald-200/70">{data.token.name || data.token.symbol} · {chartWords(data).support}</p>
           <ChartBars data={data} className="h-14 w-full text-emerald-300" />
-          <button type="button" onClick={addFrame} className="flex h-8 w-full items-center justify-center rounded-md bg-orange-500/90 text-xs font-medium text-black hover:bg-orange-400">
+          <button type="button" onClick={addFrame} className="flex h-8 max-md:h-11 w-full items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-foreground hover:bg-white">
             Add as a {formatById(fmt)!.name.toLowerCase()} frame
           </button>
         </div>
       )}
-      {error && <p className="text-[11px] text-rose-300">{error}</p>}
-      <p className="text-[11px] text-muted-foreground">Read in your browser from Robinhood Chain&apos;s public endpoint: every transfer of the token in the window, counted exactly. The card&apos;s QR opens a page that reads the same blocks again, so anyone can check the figure.</p>
+      {error && <p className="text-xs text-rose-300">{error}</p>}
+      <p className="text-xs text-muted-foreground">Read in your browser from Robinhood Chain&apos;s public endpoint: every transfer of the token in the window, counted exactly. The card&apos;s QR opens a page that reads the same blocks again, so anyone can check the figure.</p>
     </Section>
   );
 }
