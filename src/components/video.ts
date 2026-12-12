@@ -33,7 +33,7 @@ export const videoSize = (l: Layout, depth: VideoDepth = "flat") => (depth === "
  * Encodes `frames` frames drawn on `canvas` by draw(t): MP4 (H.264) where the browser can encode it, WebM (VP9)
  * otherwise. Frames are timed exactly, so the clip is the same on every machine.
  */
-async function encode(canvas: HTMLCanvasElement, seconds: number, draw: (t: number) => void, onProgress?: (p: number) => void): Promise<VideoResult> {
+export async function encode(canvas: HTMLCanvasElement, seconds: number, draw: (t: number) => void, onProgress?: (p: number) => void): Promise<VideoResult> {
   const { Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, QUALITY_HIGH, canEncodeVideo } = await import("mediabunny");
   const { width, height } = canvas;
   const mp4 = await canEncodeVideo("avc", { width, height, frameRate: VIDEO_FPS, quality: QUALITY_HIGH });
