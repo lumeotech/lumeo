@@ -34,6 +34,7 @@ export async function networkStatus(recent = 10) {
     lumeo: lumeo && {
       jobsRendered: lumeo.verified,
       medianSeconds: lumeo.medianSeconds === null ? null : Math.round(lumeo.medianSeconds * 10) / 10,
+      // stats() answers backgrounds only, never upscale rows.
       recent: lumeo.recent.map((r) => ({ id: r.id, model: r.params.model, width: r.params.width, height: r.params.height, outputSha256: r.outputSha256, verifiedAt: r.endedAt, receipt: `/compute/r/${r.id}` })),
     },
   };

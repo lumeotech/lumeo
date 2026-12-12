@@ -7,7 +7,7 @@ import type { Gpu } from "./record";
 /**
  * GPU nodes for Autopilot drafts (update 30): a background in the Hub's palette, filed as a job and read later. Live
  * only when the compute key is set and AUTOPILOT_GPU is "on" (drafts spend the Compute Pass without anyone clicking);
- * otherwise mock, and drafts get the drawn background. Only the palette, format size and seed leave the server.
+ * otherwise mock, and drafts get the drawn background. SD 1.5: the model the network's online nodes run today. Only the palette, format size and seed leave the server.
  */
 export function hubGpu(): Gpu {
   const cfg = gpunodeConfig();
@@ -17,7 +17,7 @@ export function hubGpu(): Gpu {
     async submit(palette, format, seed) {
       const f = formatById(format);
       if (!f) throw new Error("format");
-      const s = await submitImageJob(backgroundJob(palette, f, "sdxl", seed), `lumeo-draft-${crypto.randomUUID()}`);
+      const s = await submitImageJob(backgroundJob(palette, f, "sd15", seed), `lumeo-draft-${crypto.randomUUID()}`);
       return { job: s.jobId, status: s.status };
     },
     async job(id) {

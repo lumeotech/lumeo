@@ -4,7 +4,7 @@ import { WORKERS_AI_MODEL, backgroundJob, fluxImage, fluxInput } from "../src/li
 import { formatById } from "../src/lib/formats.ts";
 import { sha256Hex } from "../src/lib/receipt.ts";
 import { signGpuNodePayload, signatureHeader, verifyGpuNodeSignature } from "../src/lib/gpunode-signature.ts";
-import { applyEvent, cacheKey, dailyLimits, fileBackground, median, memoryJobStore, readJob, teamOf, type JobDeps, type Network } from "../src/server/compute/jobs.ts";
+import { applyEvent, readBackground, upscaleScale, type JobSpec, cacheKey, dailyLimits, fileBackground, median, memoryJobStore, readJob, teamOf, type JobDeps, type Network } from "../src/server/compute/jobs.ts";
 
 const params = (seed = 7) => backgroundJob(["#0D1B2A", "#3DDC97"], formatById("post-16x9")!, "sdxl", seed);
 const PNG = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
@@ -134,7 +134,7 @@ test("stats: verified count, median seconds from filing to verified, newest firs
   assert.equal(s.verified, 3);
   assert.ok(Math.abs(s.medianSeconds! - 20) < 0.01);
   assert.equal(s.recent.length, 2);
-  assert.equal(s.recent[0].params.seed, 2, "the one verified last comes first");
+  assert.equal("seed" in s.recent[0].params && s.recent[0].params.seed, 2, "the one verified last comes first");
   assert.equal(median([]), null);
   assert.equal(median([4, 1, 3, 2]), 2.5);
 });
@@ -161,4 +161,59 @@ test("the webhook reads the network's own <name>-signature header and still chec
   assert.equal(signatureHeader(new Headers({ "x-signature": "not the format" })), null);
   assert.equal(signatureHeader(new Headers({ "content-type": "text/plain" })), null);
   assert.equal(verifyGpuNodeSignature(secret, signatureHeader(new Headers({ "x-signature": `t=${t},v1=${"0".repeat(64)}` })), body, t).ok, false);
+});
+
+test("upscale: a verified SD 1.5 background is upscaled once from its own output, and the studio waits for it", async () => {
+  const specs: JobSpec[] = [];
+  const { net, states } = fakeNet();
+  const submit = net.submit;
+  net.submit = async (spec, nonce) => { specs.push(spec); return submit(spec, nonce); };
+  const d: JobDeps = { store: memoryJobStore(), net, upscale: true };
+  const sd15 = backgroundJob(["#0D1B2A", "#3DDC97"], formatById("post-16x9")!, "sd15", 3);
+  const f = await fileBackground(d, sd15, "code:a");
+  const first = f.kind === "filed" ? f.row.id : "";
+  assert.equal(specs[0].kind, "image");
+
+  await applyEvent(d, { id: first, status: "verified", output_url: "/api/network/outputs/a.png" });
+  assert.equal(specs.length, 2);
+  const up = specs[1];
+  assert.equal(up.kind, "upscale");
+  if (up.kind === "upscale") {
+    assert.equal(up.params.model, "realesrgan-x4plus");
+    assert.equal(up.params.image, Buffer.from(PNG).toString("base64"), "the input is the verified output, raw base64");
+    assert.equal(up.params.scale, upscaleScale(sd15.width, sd15.height));
+    assert.deepEqual([up.params.width, up.params.height], [sd15.width, sd15.height]);
+  }
+  const row = (await d.store.get(first))!;
+  assert.ok(row.upscaledAs?.startsWith("0x"));
+
+  // While the upscale runs, the background is shown but not done; once verified, done.
+  let b = (await readBackground(d, first))!;
+  assert.equal(b.done, false);
+  states.set(row.upscaledAs!, { status: "verified", outputUrl: "/api/network/outputs/b.png", note: null });
+  b = (await readBackground(d, first))!;
+  assert.equal(b.done, true);
+  assert.equal(b.up?.outputSha256, await sha256Hex(PNG));
+  // Upscales are not counted against the quota or in the stats, and are never retried or upscaled again.
+  assert.deepEqual(await d.store.filedSince("2000-01-01T00:00:00.000Z", "code:a"), { team: 1, all: 1 });
+  assert.equal((await d.store.stats(10)).verified, 1);
+  await applyEvent(d, { id: row.upscaledAs!, status: "failed" });
+  assert.equal(specs.length, 2);
+
+  // A failed upscale keeps the SD 1.5 picture and ends.
+  const g = await fileBackground(d, backgroundJob(["#111111", "#EEEEEE"], formatById("post-16x9")!, "sd15", 4), "code:a");
+  const second = g.kind === "filed" ? g.row.id : "";
+  await applyEvent(d, { id: second, status: "verified", output_url: "/api/network/outputs/c.png" });
+  const upId = (await d.store.get(second))!.upscaledAs!;
+  states.set(upId, { status: "failed", outputUrl: null, note: null });
+  b = (await readBackground(d, second))!;
+  assert.equal(b.done, true);
+  assert.equal(b.row.outputSha256, await sha256Hex(PNG));
+});
+
+test("upscale size: 4x when it fits 2048 x 2048, else 2x", () => {
+  assert.equal(upscaleScale(512, 512), 4);
+  assert.equal(upscaleScale(768, 448), 2);
+  assert.equal(upscaleScale(768, 768), 2);
+  assert.equal(upscaleScale(4096, 4096), null);
 });
