@@ -22,7 +22,9 @@ export type ImageJobParams = {
 /** GpuNode IMAGE_LIMITS (node/src/protocol.ts): sides in steps of 64. */
 export const MODEL_LIMITS: Record<ImageModel, { minSide: number; maxSide: number; steps: number }> = {
   sdxl: { minSide: 768, maxSide: 1024, steps: 25 },
-  sd15: { minSide: 256, maxSide: 768, steps: 20 },
+  // 512, not the 768 the network allows: the online node renders 512 fastest, and a 512 PNG (about 385 KB) stays under
+  // the 500,000-byte input of the upscale step that takes it to 2048.
+  sd15: { minSide: 256, maxSide: 512, steps: 20 },
 };
 
 export const NEGATIVE =

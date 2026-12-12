@@ -216,4 +216,22 @@ test("upscale size: 4x when it fits 2048 x 2048, else 2x", () => {
   assert.equal(upscaleScale(768, 448), 2);
   assert.equal(upscaleScale(768, 768), 2);
   assert.equal(upscaleScale(4096, 4096), null);
+  // SD 1.5 renders at most 512 a side, so every format gets 4x.
+  for (const f of ["post-16x9", "square"]) {
+    const p = backgroundJob(["#0D1B2A"], formatById(f)!, "sd15", 1);
+    assert.ok(Math.max(p.width, p.height) <= 512, f);
+    assert.equal(upscaleScale(p.width, p.height), 4, f);
+  }
+});
+
+test("upscale input over 500,000 bytes: no upscale job, the SD 1.5 picture is kept and the job is done", async () => {
+  const big = new Uint8Array(500_001);
+  const { net, calls } = fakeNet({ async output() { return big; } });
+  const d: JobDeps = { store: memoryJobStore(), net, upscale: true };
+  const f = await fileBackground(d, params(), "code:a");
+  const first = f.kind === "filed" ? f.row.id : "";
+  await applyEvent(d, { id: first, status: "verified", output_url: "/api/network/outputs/a.png" });
+  assert.equal(calls.submit, 1);
+  assert.equal((await d.store.get(first))!.upscaledAs, "none");
+  assert.equal((await readBackground(d, first))!.done, true);
 });

@@ -17,6 +17,8 @@ import type { ImageJobParams } from "../../lib/background.ts";
 import { sha256Hex } from "../../lib/receipt.ts";
 
 export const UPSCALE_MODEL = "realesrgan-x4plus";
+/** The network takes at most this many bytes of input picture for an upscale. */
+export const UPSCALE_MAX_INPUT_BYTES = 500_000;
 /** What is stored for an upscale job (the picture itself is not: it is the output of job `of`). */
 export type UpscaleJobParams = { model: typeof UPSCALE_MODEL; scale: 2 | 4; width: number; height: number; of: string };
 export type JobParams = ImageJobParams | UpscaleJobParams;
@@ -108,8 +110,12 @@ async function submitWithRetry(d: JobDeps, spec: JobSpec) {
   }
 }
 
-/** The largest of 4x and 2x that keeps the result within 2048 × 2048 pixels and 4096 px a side; null when neither does. */
+/**
+ * The largest of 4x and 2x that keeps the result within 2048 × 2048 pixels and 4096 px a side; null when neither does
+ * or the input is over 2048 a side.
+ */
 export function upscaleScale(width: number, height: number): 2 | 4 | null {
+  if (Math.max(width, height) > 2048) return null;
   for (const s of [4, 2] as const) if (width * s * height * s <= 2048 * 2048 && Math.max(width, height) * s <= 4096) return s;
   return null;
 }
@@ -160,8 +166,11 @@ export async function settle(d: JobDeps, row: JobRow, status: string, outputUrl:
   const image = !isUpscale(row.params) ? row.params : null;
 
   if (image && bytes && d.upscale && !row.upscaledAs) {
-    const scale = upscaleScale(image.width, image.height);
-    if (scale && (await d.store.claim(row.id, "upscaledAs"))) {
+    const scale = bytes.byteLength <= UPSCALE_MAX_INPUT_BYTES ? upscaleScale(image.width, image.height) : null;
+    if (!scale) {
+      await d.store.update(row.id, { upscaledAs: "none" });
+      next = { ...next, upscaledAs: "none" };
+    } else if (await d.store.claim(row.id, "upscaledAs")) {
       let up = "none";
       try {
         const spec: JobSpec = { kind: "upscale", params: { model: UPSCALE_MODEL, image: Buffer.from(bytes).toString("base64"), scale, width: image.width, height: image.height } };
