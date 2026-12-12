@@ -9,9 +9,9 @@ requests and answers are in `calls.json`, and `returned-image.png` is a capture 
 The refusal is shown word for word. The passing card shows the first line of the answer and the six check names. The
 dashed "No image returned" frame is drawn by us and is not part of the answer.
 
-Post only after the deploy that carries the "every refusal names the failed check" fix (src/lib/api/mcp.ts). Before
-it, a sentence so long that no layout fits at all got no image but no check name either, so "says which check failed"
-was not always true. The answers in the still are the same before and after the fix.
+"Says which check failed" is true for every refusal since the deploy of Dec 12, 2026, 12:45 UTC (Worker version 0e8b28f1,
+commit 7ec4713). Checked on the live server with three refusals: 62 and 136 characters as an X banner, and one 30
+character word as a square. The answers in the still and the video are the same before and after that deploy.
 
 Video: `brand/video/lumeo-mcp-refuses.mp4` (1920x1080, 32 s, with music). The same two calls in motion: an AI asks, the
 request is typed out, the sentence is counted to 62 against a limit of 48, the server refuses word for word, the same
