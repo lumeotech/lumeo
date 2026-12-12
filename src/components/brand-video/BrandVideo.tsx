@@ -13,14 +13,17 @@ import { BV_TIMELINE, GLOW_ALPHA, PARTNER_TILE, type BvPlan, type BvScene, type 
  * and scaled; words and figures are drawn exactly as planned, never counted up or retyped.
  */
 
-const FONT = { display: "var(--font-display), sans-serif", text: "var(--font-text), sans-serif", mono: "var(--font-jetbrains), monospace" } as const;
+/** What the shared pieces need from a plan: its size and its colors. */
+export type Look = Pick<BvPlan, "width" | "height" | "ground" | "text" | "accent" | "extra">;
+
+export const FONT = { display: "var(--font-display), sans-serif", text: "var(--font-text), sans-serif", mono: "var(--font-jetbrains), monospace" } as const;
 const CELL = 40;
-const ease = Easing.bezier(0.16, 1, 0.3, 1);
-const io = (f: number, a: number, b: number) => interpolate(f, [a, b], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease });
+export const ease = Easing.bezier(0.16, 1, 0.3, 1);
+export const io = (f: number, a: number, b: number) => interpolate(f, [a, b], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease });
 const rgba = (hex: string, a: number) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
 
 /** Ground, two drifting glows in the kit's accent and extra, a faint grid and a few cells lighting and fading. */
-const Backdrop: React.FC<{ plan: BvPlan }> = ({ plan }) => {
+export const Backdrop: React.FC<{ plan: Look }> = ({ plan }) => {
   const f = useCurrentFrame();
   const { width: W, height: H } = plan;
   const drift = Math.sin(f / 70) * 4;
@@ -43,17 +46,20 @@ const Backdrop: React.FC<{ plan: BvPlan }> = ({ plan }) => {
 };
 
 /** One block of text, each line rising out of its own mask. A figure rises character by character, as written. */
-const Words: React.FC<{ t: BvText; at: number; chars?: boolean }> = ({ t, at, chars }) => {
+export const Words: React.FC<{ t: BvText & { fill?: string[]; align?: "left" | "right" | "center" }; at: number; chars?: boolean }> = ({ t, at, chars }) => {
   const f = useCurrentFrame();
   const lh = t.size * t.lh;
-  const style: React.CSSProperties = { fontFamily: FONT[t.font], fontSize: t.size, fontWeight: t.weight, letterSpacing: `${t.ls}em`, lineHeight: `${lh}px`, color: t.color, whiteSpace: "pre" };
+  const style: React.CSSProperties = { fontFamily: FONT[t.font], fontSize: t.size, fontWeight: t.weight, letterSpacing: `${t.ls}em`, lineHeight: `${lh}px`, color: t.color, whiteSpace: "pre",
+    // a gradient in kit colors (the series' accent line), clipped to the letters
+    ...(t.fill ? { backgroundImage: `linear-gradient(90deg, ${t.fill.join(", ")})`, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" } : {}) };
   return (
     <>
       {t.lines.map((ln, j) => {
         const p = io(f, at + j * 4, at + j * 4 + 24);
         const pad = t.size * 0.25;
         return (
-          <div key={j} style={{ position: "absolute", left: ln.x - pad, top: ln.y - pad, height: lh + pad * 2, padding: pad, boxSizing: "border-box", overflow: "hidden" }}>
+          // Right and centered lines hang from the box's edge or middle, so the browser's own text width decides, not the estimate.
+          <div key={j} style={{ position: "absolute", top: ln.y - pad, ...(t.align === "right" ? { left: t.box.x + t.box.w + pad, transform: "translateX(-100%)" } : t.align === "center" ? { left: t.box.x + t.box.w / 2, transform: "translateX(-50%)" } : { left: ln.x - pad }), height: lh + pad * 2, padding: pad, boxSizing: "border-box", overflow: "hidden" }}>
             {chars ? (
               <div style={{ ...style, display: "flex" }}>
                 {[...ln.text].map((ch, k) => {
@@ -106,7 +112,7 @@ const Scene: React.FC<{ plan: BvPlan; s: BvScene; at: number; step: number }> = 
 };
 
 /** Squares in the kit's accent and extra grow from the top left until they cover the frame at `at`, then shrink away the same way. */
-const PixelWipe: React.FC<{ plan: BvPlan; at: number }> = ({ plan, at }) => {
+export const PixelWipe: React.FC<{ plan: Look; at: number }> = ({ plan, at }) => {
   const f = useCurrentFrame();
   const t = f - at;
   if (t < -24 || t > 26) return null;
