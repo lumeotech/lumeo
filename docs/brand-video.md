@@ -115,3 +115,33 @@ The owner asked for a launch film at the level of a reference they sent. It foll
 | 21-24 | End | The Lumeo logo, "Brand video, in series.", lumeo.technology/studio and the CA |
 
 Everything shown is the product itself. Each video frame is `SeriesVideo` drawn from `planSeries`, the panels use the Studio's own labels, and the checks, sizes and lock come from the plan.
+
+## Identity tools film
+
+`brand/video/lumeo-identity-tools.mp4` is the video for the logo pattern, the brand sheet and the Signal palette.
+- Length and size: 48 s, 1920 x 1080.
+- Music: original, from `video/scripts/identity-music.mjs`. It runs at 120 BPM with its own chords, so cuts land on downbeats.
+- Code: `video/src/IdentityFilm.tsx`, entry `video/src/index-identity-film.tsx`.
+- Stills of each scene: `brand/video/identity-film/`.
+
+It keeps the series intro's styling rules:
+- paper with the faint grid;
+- a numbered mono eyebrow;
+- Bricolage at 500, with the second phrase in the sunset;
+- one glow per scene;
+- dark product cards;
+- blur cuts, with the sunset pixel wipe at bars 6, 12 and 16;
+- the end card with the URL pill and the CA.
+
+The layout is its own, as the owner asked. The intro puts the title on the left and the product on the right. Here every chapter centres a one-line title at the top and puts one large object under it.
+
+| Bars | Scene | What's on screen |
+|---|---|---|
+| 0-2 | Open | The mark alone, then it tiles out across the frame as the full-tile pattern |
+| 2-6 | 01 Pattern | "Your mark, as a pattern." The four presets on one frame, one per bar, with the preset switch under it |
+| 6-9 | 02 Whole mark | "Turned and mirrored. Never redrawn." The mark turns a quarter at a time, then mirrors. Beside it is the logo check: 66 of 66 tiles in square cells, and 0 stretched |
+| 9-12 | 03 Behind posts | "Behind the words, still readable." Three real posts on Logo tile, close-up and pos/neg, each at 12.3:1 worst-case text contrast |
+| 12-16 | 04 Brand sheet | "One kit. One sheet." The Lumeo sheet as `drawBrandSheet` drew it. Its header and five panels come in on beats, then the PNG, PDF and pattern downloads |
+| 16-18 | 05 Signal | "Black, white, grey. One signal." The strip with `signalPairs` values: 19.8, 7.0 and 5.9:1 |
+| 18-21 | 06 In Studio | "In Studio, on every kit." The Background row steps through the four logo styles on a live post, next to the Brand sheet and Signal palette buttons |
+| 21-24 | End | The Lumeo logo, "Your logo, as a system.", lumeo.technology/studio and the CA |
