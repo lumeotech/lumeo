@@ -9,9 +9,9 @@ requests and answers are in `calls.json`, and `returned-image.png` is a capture 
 The refusal is shown word for word. The passing card shows the first line of the answer and the six check names. The
 dashed "No image returned" frame is drawn by us and is not part of the answer.
 
-Accuracy note on "says which check failed": true when a layout is planned and fails a check, as here. When a sentence is
-so long that no layout fits at all (136 characters as an X banner, for example), the server still returns no image but
-lists no check.
+Post only after the deploy that carries the "every refusal names the failed check" fix (src/lib/api/mcp.ts). Before
+it, a sentence so long that no layout fits at all got no image but no check name either, so "says which check failed"
+was not always true. The answers in the still are the same before and after the fix.
 
 Owner's rule: no URL and no CA in the main post. Both go in the first reply. English, no emoji. A person posts.
 

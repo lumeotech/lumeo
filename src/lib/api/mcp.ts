@@ -2,7 +2,7 @@ import { FORMATS } from "../formats.ts";
 import type { HubKit } from "../hub.ts";
 import { STARTER_KITS } from "../starter-kits.ts";
 import { POST_TEMPLATES } from "../templates.ts";
-import { API_VERSION, ApiError, parseRequest, planRequest } from "./v1.ts";
+import { API_VERSION, ApiError, parseRequest, planRequest, type LayoutsResponse } from "./v1.ts";
 
 /**
  * Lumeo as a remote MCP server (update 46): JSON-RPC over Streamable HTTP, stateless, one JSON answer per POST. Three
@@ -108,6 +108,14 @@ const checkLines = (checks: { name: string; pass: boolean; detail: string }[]) =
 const ok = (text: string, structuredContent: Record<string, unknown>) => ({ content: [{ type: "text", text }], structuredContent });
 const fail = (text: string) => ({ content: [{ type: "text", text }], isError: true });
 
+/** Why nothing passed. The planner drops a layout whose words cannot fit, so with no layout left the failed check is the text limit. */
+function failedChecks(plan: LayoutsResponse) {
+  if (plan.layouts[0]) return plan.layouts[0].checks.filter((c) => !c.pass);
+  const n = plan.parsed?.headline.length ?? 0, max = FORMATS.find((f) => f.id === plan.format.id)!.maxChars;
+  const count = `headline ${n}/${max} characters`;
+  return [{ name: "Text limits", pass: false, detail: n > max ? count : `${count}, but the words are too wide to fit at a readable size` }];
+}
+
 async function callTool(name: string, args: Record<string, unknown>, deps: McpDeps) {
   if (name === "list_kits") {
     const out = {
@@ -133,12 +141,13 @@ async function callTool(name: string, args: Record<string, unknown>, deps: McpDe
     const firstFail = plan.layouts.find((l) => !l.pass);
     const text = `${passing.length} of ${plan.layouts.length} layouts pass all six checks for ${plan.format.name} (${plan.format.width}x${plan.format.height}).`
       + (passing[0] ? `\nBest: ${passing[0].id}\n${checkLines(passing[0].checks)}` : "")
-      + (firstFail ? `\nFirst failing layout: ${firstFail.id}\n${checkLines(firstFail.checks.filter((c) => !c.pass))}` : "");
+      + (firstFail ? `\nFirst failing layout: ${firstFail.id}\n${checkLines(firstFail.checks.filter((c) => !c.pass))}` : "")
+      + (plan.layouts.length ? "" : `\nNo layout fits this text:\n${checkLines(failedChecks(plan))}`);
     return ok(text, out);
   }
 
   const best = passing.find((l) => l.variant === variant) ?? passing[0];
-  if (!best) return fail(`No layout passes all six checks for this sentence in this kit and format, so no image was made. Try a shorter sentence or another format.\n${checkLines(plan.layouts[0]?.checks.filter((c) => !c.pass) ?? [])}`);
+  if (!best) return fail(`No layout passes all six checks for this sentence in this kit and format, so no image was made. Try a shorter sentence or another format.\n${checkLines(failedChecks(plan))}`);
   const image = imageUrl(deps.origin, body, hub, best.id);
   const out = { version: API_VERSION, image, layout: best.id, variant: best.variant, format: plan.format, parsed: plan.parsed, checks: best.checks };
   return ok(`Image: ${image}\n${plan.format.name}, ${plan.format.width}x${plan.format.height}, layout ${best.id}. All six brand checks pass:\n${checkLines(best.checks)}`, out);

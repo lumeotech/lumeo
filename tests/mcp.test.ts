@@ -94,3 +94,18 @@ test("imageUrl and queryToArgs round-trip the fields", () => {
   const u = new URL(imageUrl("https://x.test", { text: "A: b", format: "story", kit: "neon", style: "mesh", seed: 5 }, null, "story-stack-5"));
   assert.deepEqual(queryToArgs(u.searchParams), { text: "A: b", format: "story", kit: "neon", style: "mesh", seed: 5 });
 });
+
+test("every refusal names the failed check, also when the words fit no layout at all", async () => {
+  const long = "We are opening our new office in Austin, Texas next month and hiring engineers, designers and support leads for every team we have today";
+  const cases: [string, string, RegExp][] = [
+    ["The new mobile app is open to every workspace on the free plan", "x-banner", /- Text limits: FAIL \(headline 62\/48 characters\)$/],
+    [long, "x-banner", /- Text limits: FAIL \(headline 136\/48 characters\)$/],
+    ["W".repeat(30), "square", /- Text limits: FAIL \(headline 30\/48 characters, but the words are too wide to fit at a readable size\)$/],
+  ];
+  for (const [text, format, reason] of cases) {
+    const made = await call("make_post", { text, kit: "midnight", format });
+    assert.equal(made.isError, true);
+    assert.match(made.content[0].text, reason);
+    assert.match((await call("check_post", { text, kit: "midnight", format })).content[0].text, reason);
+  }
+});
