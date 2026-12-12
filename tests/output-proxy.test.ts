@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { isOutputUrl, outputHeaders, outputType } from "../src/lib/output-proxy.ts";
 
@@ -31,4 +32,10 @@ test("output proxy: GpuNode's outputs path, or only GpuNode's own Blob store onc
   const own = "gpu-store.public.blob.vercel-storage.com";
   assert.ok(isOutputUrl(`https://${own}/a.png`, BASE, own));
   assert.equal(isOutputUrl(ATTACKER, BASE, own), null, "another Blob store is refused once the host is set");
+});
+
+test("no server fetch uses redirect \"error\": Cloudflare Workers throw on it, so every GPU output failed to load", () => {
+  for (const f of ["src/app/api/compute/output/route.ts", "src/server/compute/store.ts", "src/server/hub/gpu.ts"]) {
+    assert.doesNotMatch(readFileSync(f, "utf8"), /redirect: "error"/, f);
+  }
 });

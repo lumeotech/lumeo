@@ -13,7 +13,8 @@ export const maxDuration = 15;
 export async function GET(req: NextRequest) {
   const u = allowedOutputUrl(req.nextUrl.searchParams.get("u") ?? "");
   if (!u) return NextResponse.json({ error: "not an allowed output URL" }, { status: 400 });
-  const res = await fetch(u, { redirect: "error", signal: AbortSignal.timeout(10_000) }).catch(() => null);
+  // "manual", not "error": Cloudflare Workers throw on "error". A redirect then is not ok, so it is refused below.
+  const res = await fetch(u, { redirect: "manual", signal: AbortSignal.timeout(10_000) }).catch(() => null);
   if (!res?.ok || !res.body) return NextResponse.json({ error: "output not available" }, { status: 502 });
   const type = outputType(res.headers.get("content-type"));
   if (!type) {

@@ -82,7 +82,7 @@ export function jobDeps(): JobDeps {
       async output(raw) {
         const u = allowedOutputUrl(raw);
         if (!u) return null;
-        const r = await fetch(u, { redirect: "error", signal: AbortSignal.timeout(10_000) }).catch(() => null);
+        const r = await fetch(u, { redirect: "manual", signal: AbortSignal.timeout(10_000) }).catch(() => null);
         if (!r?.ok || !/^image\/(png|jpeg|webp)/.test(r.headers.get("content-type") ?? "")) return null;
         const b = new Uint8Array(await r.arrayBuffer());
         return b.byteLength <= 12_000_000 ? b : null;

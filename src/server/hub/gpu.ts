@@ -27,7 +27,7 @@ export function hubGpu(): Gpu {
     async output(url) {
       const u = allowedOutputUrl(url);
       if (!u) return null;
-      const r = await fetch(u, { redirect: "error", signal: AbortSignal.timeout(10_000) }).catch(() => null);
+      const r = await fetch(u, { redirect: "manual", signal: AbortSignal.timeout(10_000) }).catch(() => null);
       if (!r?.ok || !(r.headers.get("content-type") ?? "").startsWith("image/")) return null;
       const b = new Uint8Array(await r.arrayBuffer());
       return b.byteLength <= 12_000_000 ? b : null;
