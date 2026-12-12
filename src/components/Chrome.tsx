@@ -1,13 +1,13 @@
 import Link from "next/link";
 import type { IconType } from "react-icons";
 import { FaGithub, FaXTwitter } from "react-icons/fa6";
-import { LuActivity, LuArrowRight, LuBadgeCheck, LuArrowUpRight, LuBookOpen, LuChevronDown, LuLayoutDashboard, LuLayoutGrid, LuLock, LuMenu, LuRocket, LuScanLine, LuShieldCheck, LuSparkles, LuUsers, LuWandSparkles, LuWorkflow } from "react-icons/lu";
+import { LuBadgeCheck, LuBookOpen, LuChevronDown, LuFileSearch, LuLayoutDashboard, LuLayoutGrid, LuMenu, LuScanLine, LuShieldCheck, LuUsers, LuWandSparkles } from "react-icons/lu";
 import ContractAddress from "@/components/ContractAddress";
 import InstallApp from "@/components/pwa/InstallApp";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { FOOTER_KITS, footerContrast, footerCss, footerGlow } from "@/lib/footer-kits";
 import { SITE } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
@@ -33,6 +33,7 @@ const MORE: NavLink[] = [
   { href: "/dashboard", label: "Dashboard", icon: LuLayoutDashboard },
   { href: "/community", label: "Community designs", icon: LuUsers },
   { href: "/check", label: "Check an image", icon: LuScanLine },
+  { href: "/audit", label: "Brand audit", icon: LuFileSearch },
   { href: "/hub", label: "Official Hub", icon: LuBadgeCheck },
   { href: SITE.xUrl, label: `X ${SITE.xHandle}`, icon: FaXTwitter },
   { href: SITE.githubUrl, label: "GitHub", icon: FaGithub },
@@ -113,58 +114,67 @@ export function SiteHeader({ here, cta = STUDIO }: { here?: string; cta?: NavLin
   );
 }
 
-type FooterItem = { href?: string; label: string; icon: IconType };
+const FOOTER_LINKS: { label: string; links: NavLink[] }[] = [
+  { label: "Product", links: [{ href: "/studio", label: "Studio" }, { href: "/use-cases", label: "Use cases" }, { href: "/try", label: "Try a transaction" }, { href: "/check", label: "Check an image" }, { href: "/hub", label: "Official Hub" }, { href: "/dashboard", label: "Dashboard" }] },
+  { label: "About Lumeo", links: [{ href: "/docs", label: "Docs" }, { href: SITE.releasesUrl, label: "Releases" }, { href: SITE.githubUrl, label: "GitHub" }, { href: SITE.xUrl, label: "X" }, { href: "/privacy", label: "Privacy" }] },
+];
 
-/** Footer with link columns and an oversized muted wordmark (after Watermelon UI footer-16). */
-export function SiteFooter() {
-  const cols: { title: string; items: FooterItem[] }[] = [
-    { title: "Product", items: [{ href: "/#how", label: "How it works", icon: LuWorkflow }, { href: "/use-cases", label: "Use cases", icon: LuLayoutGrid }, { href: "/dashboard", label: "Dashboard", icon: LuLayoutDashboard }, { href: "/community", label: "Community designs", icon: LuUsers }, { href: "/hub", label: "Official Hub", icon: LuBadgeCheck }, { href: "/#status", label: "Status", icon: LuActivity }, { href: "/try", label: "Try a transaction", icon: LuSparkles }, { href: "/check", label: "Check an image", icon: LuScanLine }, { href: "/audit", label: "Brand audit", icon: LuShieldCheck }] },
-    { title: "Docs", items: [{ href: "/docs#overview", label: "Overview", icon: LuBookOpen }, { href: "/docs#pipeline", label: "Generation pipeline", icon: LuSparkles }, { href: "/docs#brand-lock", label: "Brand lock checks", icon: LuShieldCheck }, { href: SITE.releasesUrl, label: "Releases", icon: LuRocket }] },
-    { title: "Contact", items: [{ href: SITE.xUrl, label: SITE.xHandle, icon: FaXTwitter }, { href: SITE.githubUrl, label: "GitHub", icon: FaGithub }, { href: "/privacy", label: "Privacy", icon: LuLock }] },
-  ];
-  const row = "group inline-flex items-center gap-2 text-foreground/80 transition-colors hover:text-foreground";
-  const icon = "size-4 shrink-0 text-muted-foreground transition duration-200 group-hover:text-orange-300 motion-safe:group-hover:-translate-y-px";
+/** The logo on its construction grid. Units: the icon is 280 high, and 0.5 of that stays clear on every side. */
+function LogoSheet() {
+  const H = 280, C = H / 2, x = C, y = C, W = 628, w = x + H + 80 + W + C, h = H + 2 * C, cx = x + H / 2, cy = y + H / 2, k = H / 1024;
+  const base = cy + 77, xh = base - 117, top = base - 158;
+  const line = { stroke: "currentColor", strokeOpacity: 0.28, strokeWidth: 1, vectorEffect: "non-scaling-stroke" as const };
   return (
-    <footer className="mt-24 overflow-hidden bg-gradient-to-b from-transparent to-white/[0.03]">
-      <div className="mx-auto max-w-6xl px-6 pt-16">
-        <div className="flex flex-col gap-10 md:flex-row md:justify-between">
-          <div className="max-w-xs space-y-3">
-            <Wordmark />
-            <p className="text-sm text-muted-foreground">Everything your project shows the world, on-brand and provable. In development.</p>
-            <ContractAddress variant="footer" />
-          </div>
-          <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
-            {cols.map((c) => (
-              <div key={c.title} className="space-y-3">
-                <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">{c.title}</p>
-                <ul className="space-y-2.5 text-sm">
-                  {c.items.map((it) => (
-                    <li key={it.label}>
-                      {it.href?.startsWith("http") ? (
-                        <a href={it.href} target="_blank" rel="noopener noreferrer" className={row}>
-                          <it.icon aria-hidden="true" className={icon} /><span className="link-sweep">{it.label}</span>
-                          <LuArrowUpRight aria-hidden="true" className="size-3.5 opacity-0 transition duration-200 group-hover:opacity-100 motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5" />
-                        </a>
-                      ) : it.href ? (
-                        <Link href={it.href} className={row}>
-                          <it.icon aria-hidden="true" className={icon} /><span className="link-sweep">{it.label}</span>
-                          <LuArrowRight aria-hidden="true" className="size-3.5 opacity-0 transition duration-200 group-hover:opacity-100 motion-safe:group-hover:translate-x-0.5" />
-                        </Link>
-                      ) : (
-                        <span className="inline-flex items-center gap-2 text-foreground/80"><it.icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />{it.label}</span>
-                      )}
-                    </li>
-                  ))}
+    <svg viewBox={`0 0 ${w} ${h}`} className="block w-full max-w-[600px]" role="img" aria-label="The Lumeo logo on its construction grid, with its clear space marked">
+      <g fill="none">
+        {Array.from({ length: 6 }, (_, i) => { const a = (i * Math.PI) / 6, R = 200; return <line key={i} {...line} x1={cx - Math.cos(a) * R} y1={cy - Math.sin(a) * R} x2={cx + Math.cos(a) * R} y2={cy + Math.sin(a) * R} />; })}
+        <circle {...line} cx={cx} cy={cy} r={406.4 * k} /><circle {...line} cx={cx} cy={cy} r={135.4 * k} />
+        {[base, xh, top].map((v) => <line key={v} {...line} x1={x + H} x2={w} y1={v} y2={v} />)}
+        {[x, x + H, x + H + 80, w - C].map((v) => <line key={v} {...line} y1={0} y2={h} x1={v} x2={v} />)}
+        {[y, y + H].map((v) => <line key={v} {...line} x1={0} x2={w} y1={v} y2={v} />)}
+        <rect {...line} strokeOpacity={0.7} strokeDasharray="5 5" x={0.5} y={0.5} width={w - 1} height={h - 1} />
+      </g>
+      <image href="/lumeo-icon.svg" x={x} y={y} width={H} height={H} />
+      <text x={x + H + 80} y={base} fontSize={220} textLength={W} fill="currentColor" className="font-heading font-extrabold" style={{ fontVariationSettings: "'opsz' 22" }}>lumeo</text>
+    </svg>
+  );
+}
+
+/** A page from Lumeo's brand sheet: the logo stays as it is, and everything around it follows the kit you pick. */
+export function SiteFooter() {
+  return (
+    <footer className="kit-footer mt-24 overflow-hidden">
+      <style dangerouslySetInnerHTML={{ __html: footerCss() }} />
+      <div className="mx-auto max-w-6xl px-4 pt-7 pb-5 sm:px-6">
+        <div className="grid gap-8 lg:grid-cols-[600px_1fr] lg:gap-20">
+          <LogoSheet />
+          <div className="grid grid-cols-2 content-center gap-x-6 lg:grid-cols-[auto_auto] lg:justify-between">
+            {FOOTER_LINKS.map((g) => (
+              <nav key={g.label} aria-label={g.label}>
+                <ul>
+                  {g.links.map((l) => {
+                    const cls = "flex min-h-11 items-center text-[17px] font-medium underline-offset-4 hover:underline lg:min-h-9";
+                    return <li key={l.href}>{l.href.startsWith("http") ? <a href={l.href} target="_blank" rel="noopener noreferrer" className={cls}>{l.label}</a> : <Link href={l.href} className={cls}>{l.label}</Link>}</li>;
+                  })}
                 </ul>
-              </div>
+              </nav>
             ))}
           </div>
         </div>
-        <Separator className="my-10" />
-        <p className="text-xs text-muted-foreground">Lumeo is in development. Features and dates on this site may change.</p>
-      </div>
-      <div aria-hidden="true" className="pointer-events-none mt-6 text-center font-heading text-[30vw] leading-[0.72] font-extrabold tracking-[-0.06em] text-white/[0.04] select-none lg:text-[22rem]">
-        lumeo
+        <div className="mt-5 flex flex-wrap items-center gap-x-8 gap-y-3 text-sm">
+          <fieldset className="-ml-2 flex items-center">
+            <legend className="sr-only">See this footer in another brand kit</legend>
+            {FOOTER_KITS.map((k, i) => (
+              <label key={k.id} title={k.name} className="grid size-11 cursor-pointer place-items-center rounded-full has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-current">
+                <input type="radio" name="footer-kit" value={k.id} defaultChecked={i === 0} aria-label={k.name} className="peer sr-only" />
+                <span aria-hidden="true" className="size-7 rounded-full ring-1 ring-current/40 ring-offset-2 ring-offset-[var(--kit-ground)] peer-checked:ring-2 peer-checked:ring-current" style={{ background: `linear-gradient(135deg,${k.colors[0]} 50%,${k.colors[1]} 50%)` }} />
+              </label>
+            ))}
+          </fieldset>
+          <p>{FOOTER_KITS.map((k) => <span key={k.id} data-kit={k.id}>{k.name} kit. Text contrast here: at least {(Math.floor(footerContrast(k.colors, footerGlow(k.colors)) * 10) / 10).toFixed(1)}:1.</span>)}</p>
+          <p className="lg:ml-auto">Lumeo is in development.</p>
+          <ContractAddress variant="footer" />
+        </div>
       </div>
     </footer>
   );

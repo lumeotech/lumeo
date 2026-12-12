@@ -67,9 +67,9 @@ export default function ContractAddress({ variant = "hero", className }: { varia
         className,
       )}
     >
-      <span className={cn("rounded-full bg-sunset font-mono font-medium tracking-wider text-white", nav ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-1 text-[11px]")}>CA</span>
+      <span className={cn("rounded-full font-mono font-medium tracking-wider", variant === "footer" ? "bg-foreground text-background" : "bg-sunset text-white", nav ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-1 text-[11px]")}>CA</span>
       <span
-        className={cn("font-mono text-foreground/80", nav ? "hidden px-1 text-[11px] lg:inline" : "px-2 text-xs sm:text-sm", wide && "flex-1")}
+        className={cn("font-mono", variant === "footer" ? "text-foreground" : "text-foreground/80", nav ? "hidden px-1 text-[11px] lg:inline" : "px-2 text-xs sm:text-sm", wide && "flex-1")}
         title={ca ?? "Contract address not published yet"}
       >
         {label}
@@ -81,7 +81,7 @@ export default function ContractAddress({ variant = "hero", className }: { varia
             <Button
               size="icon"
               variant="secondary"
-              className={cn("relative rounded-full", nav ? "size-7" : "size-8")}
+              className={cn("relative rounded-full", nav ? "size-7" : variant === "footer" ? "size-11 lg:size-8" : "size-8")}
               onClick={copy}
               disabled={!ca}
               aria-label={ca ? "Copy contract address" : "Contract address not published yet"}

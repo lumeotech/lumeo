@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { LuArrowRight, LuClapperboard, LuUsers, LuWandSparkles } from "react-icons/lu";
-import ContractAddress from "@/components/ContractAddress";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import { BrandLock, Roadmap, SectionHead } from "@/components/Features";
 import MakeCheckProve from "@/components/MakeCheckProve";
@@ -92,7 +91,6 @@ export default function Home() {
               <Link href="/studio"><LuWandSparkles aria-hidden="true" />Open Studio <LuArrowRight aria-hidden="true" className={arrow} /></Link>
             </Button>
           </div>
-          <ContractAddress variant="hero" className="mt-8" />
         </Reveal>
       </section>
 
