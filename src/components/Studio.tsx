@@ -20,7 +20,7 @@ import { aiPost, aiReady } from "@/lib/byok";
 import { contrast, isHex } from "@/lib/color";
 import { editables } from "@/lib/edit";
 import { FORMATS, formatById, type Format } from "@/lib/formats";
-import { finishImage, finishOf, type Finish } from "@/lib/finish";
+import { EmptyPicture, FINISH, finishImage } from "@/lib/finish";
 import { SAMPLE_KIT, palette as paletteOf, type ColorRole, type FontKey, type Kit } from "@/lib/kit";
 import { BG_LABEL, BG_STYLES, planLayouts, VARIANT_LABEL, type Layout } from "@/lib/layout";
 import { POST_TEMPLATES } from "@/lib/templates";
@@ -405,20 +405,25 @@ export default function Studio() {
   }, [view, kit, parsed.value, seed, proofText, proofQr]);
   const batchItems = useMemo(() => (view === "batch" && format.text ? planBatch(batch, kit, format, seed) : []), [view, batch, kit, format, seed]);
 
-  // A GPU picture goes on the post finished: a shader turns its light into a material in the kit's colors (lib/finish.ts).
+  // A GPU picture goes on the post in the kit's own colors, mapped by a shader (lib/finish.ts).
   // Where the browser can't do that, the picture is used as it came.
-  const raw = jobState?.imageUrl ?? null, colors = paletteOf(kit).join(), finishKey = raw && [raw, colors, format.id, seed].join("|");
-  const [finished, setFinished] = useState<{ key: string; url: string; finish: Finish | null } | null>(null);
+  const raw = jobState?.imageUrl ?? null, colors = paletteOf(kit).join(), finishKey = raw && [raw, colors, format.id].join("|");
+  const [finished, setFinished] = useState<{ key: string; url: string; finish: string | null } | null>(null);
   useEffect(() => {
     if (!raw || !finishKey) return;
     let off = false, url: string | null = null;
     const up = Math.max(1, 1600 / Math.max(format.width, format.height));
-    finishImage(raw, colors.split(","), Math.round(format.width * up), Math.round(format.height * up), seed).then(
-      (b) => { if (!off) setFinished({ key: finishKey, url: (url = URL.createObjectURL(b)), finish: finishOf(seed) }); },
-      () => { if (!off) setFinished({ key: finishKey, url: raw, finish: null }); },
+    finishImage(raw, colors.split(","), Math.round(format.width * up), Math.round(format.height * up)).then(
+      (b) => { if (!off) setFinished({ key: finishKey, url: (url = URL.createObjectURL(b)), finish: FINISH }); },
+      (e) => {
+        if (off) return;
+        if (!(e instanceof EmptyPicture)) return setFinished({ key: finishKey, url: raw, finish: null });
+        setJobState(null);
+        toast("The GPU picture came back empty", { description: "Kept the drawn background. Try New variation again." });
+      },
     );
     return () => { off = true; if (url) URL.revokeObjectURL(url); };
-  }, [raw, finishKey, colors, format.width, format.height, seed]);
+  }, [raw, finishKey, colors, format.width, format.height]);
   const done = finished?.key === finishKey ? finished : null;
   const bg = useMemo(() => ({ imageUrl: done?.url ?? null, palette: paletteOf(kit), seed, style }), [done, kit, seed, style]);
   // Live when GPU nodes are configured, or when only the labelled Workers AI fallback is.
@@ -1110,7 +1115,7 @@ export default function Studio() {
                 )}
                 {jobState?.imageUrl && (
                   <p className="max-lg:order-3 shrink-0 px-4 pb-2 text-center text-[11px] text-muted-foreground max-lg:bg-background max-lg:py-2">
-                    {jobState.provider === "workers-ai" ? `Background rendered on Workers AI, the fallback${jobState.reason ? `: ${jobState.reason}` : ""}.` : jobState.status === "verified" ? "Background rendered on GPU nodes, verified." : "Background rendered on GPU nodes, verification running."}{done?.finish ? ` Finished in your browser as ${done.finish}.` : ""}
+                    {jobState.provider === "workers-ai" ? `Background rendered on Workers AI, the fallback${jobState.reason ? `: ${jobState.reason}` : ""}.` : jobState.status === "verified" ? "Background rendered on GPU nodes, verified." : "Background rendered on GPU nodes, verification running."}{done?.finish ? " Set in your kit's colors." : ""}
                   </p>
                 )}
                 <Strip label="Layouts for this sentence" items={layouts.map((l, i) => ({

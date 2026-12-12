@@ -1,4 +1,4 @@
-import { colorName } from "./color.ts";
+import { colorName, hexToRgb, luminance } from "./color.ts";
 import type { Format } from "./formats.ts";
 
 /**
@@ -22,15 +22,20 @@ export type ImageJobParams = {
 /** GpuNode IMAGE_LIMITS (node/src/protocol.ts): sides in steps of 64. */
 export const MODEL_LIMITS: Record<ImageModel, { minSide: number; maxSide: number; steps: number }> = {
   sdxl: { minSide: 768, maxSide: 1024, steps: 25 },
-  // 512, not the 768 the network allows: the online node renders 512 fastest, and a 512 PNG (about 385 KB) stays under
-  // the 500,000-byte input of the upscale step that takes it to 2048.
-  sd15: { minSide: 256, maxSide: 512, steps: 20 },
+  // 768 on the long side: at 512 the folds come out coarse. These PNGs are 0.5 to 0.85 MB, over the upscale step's 500,000
+  // bytes, so jobs.ts skips that step; the shader in finish.ts enlarges them instead.
+  sd15: { minSide: 256, maxSide: 768, steps: 30 },
 };
 
 export const NEGATIVE =
-  "text, letters, words, typography, numbers, logo, watermark, signature, caption, label, people, faces, hands, cluttered, noisy, blurry, low quality";
+  "text, letters, words, numbers, logo, watermark, signature, people, face, hands, body, clothes, furniture, blurry, low quality, noisy, grainy, scratches, frame, border";
 
-const STYLES = ["soft abstract gradient", "flowing abstract shapes", "minimal geometric abstract", "smooth layered paper waves"];
+/**
+ * The takes a variation walks through: a style and the seed it was tried with, on SD 1.5 with the node's own code and in
+ * four kits. Free seeds gave more black pictures (the model's safety filter) and colors nobody asked for; these takes gave
+ * 2 black ones in 63, which finish.ts catches.
+ */
+const TAKES = [["wavy layers", 0], ["wavy layers", 2], ["flowing ribbed waves", 2], ["wavy layers", 8], ["flowing ribbed waves", 5], ["wavy layers", 6], ["wavy layers", 4]] as const;
 
 /** Largest size inside the model's limits with the format's orientation (wide formats crop the middle). */
 export function workerSize(f: Pick<Format, "width" | "height">, model: ImageModel) {
@@ -38,16 +43,17 @@ export function workerSize(f: Pick<Format, "width" | "height">, model: ImageMode
   const r = f.width / f.height;
   if (Math.abs(r - 1) < 0.01) return { width: maxSide, height: maxSide };
   // Tall formats use the same rule turned on its side: the long side is maxSide, the short side follows the ratio.
-  const short = Math.max(minSide, Math.floor(maxSide / (r > 1 ? r : 1 / r) / 64) * 64);
+  const short = Math.max(minSide, Math.round(maxSide / (r > 1 ? r : 1 / r) / 64) * 64);
   return r > 1 ? { width: maxSide, height: short } : { width: short, height: maxSide };
 }
 
 /** Deterministic: the same palette, format, model and seed give the same job. */
 export function backgroundJob(palette: string[], f: Pick<Format, "width" | "height">, model: ImageModel, seed: number): ImageJobParams {
-  const names = [...new Set(palette.map(colorName))];
-  const style = STYLES[seed % STYLES.length];
-  const prompt = `${style} background, color palette of ${names.join(", ")}, ${names[0]} dominant, smooth lighting, clean composition with calm empty areas, no text, high quality`;
-  return { model, prompt, negative: NEGATIVE, ...workerSize(f, model), steps: MODEL_LIMITS[model].steps, guidance: 7, seed: seed >>> 0 };
+  const [ground, accent = ground, , extra] = palette, dark = luminance(hexToRgb(ground)) < 0.4;
+  const [style, noise] = TAKES[(seed >>> 0) % TAKES.length];
+  const colors = [...new Set([accent, extra].filter(Boolean).map(colorName))].join(" and ");
+  const prompt = `abstract ${colors} ${style}, smooth 3d curves, ${colorName(ground)} background, glossy, octane render, desktop wallpaper`;
+  return { model, prompt, negative: `${NEGATIVE}, ${dark ? "white" : "black"}`, ...workerSize(f, model), steps: MODEL_LIMITS[model].steps, guidance: 7, seed: noise };
 }
 
 /**

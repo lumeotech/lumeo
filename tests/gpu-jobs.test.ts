@@ -217,11 +217,11 @@ test("upscale size: 4x when it fits 2048 x 2048, else 2x", () => {
   assert.equal(upscaleScale(768, 448), 2);
   assert.equal(upscaleScale(768, 768), 2);
   assert.equal(upscaleScale(4096, 4096), null);
-  // SD 1.5 renders at most 512 a side, so every format gets 4x.
+  // SD 1.5 renders 768 on the long side.
   for (const f of ["post-16x9", "square"]) {
     const p = backgroundJob(["#0D1B2A"], formatById(f)!, "sd15", 1);
-    assert.ok(Math.max(p.width, p.height) <= 512, f);
-    assert.equal(upscaleScale(p.width, p.height), 4, f);
+    assert.equal(Math.max(p.width, p.height), 768, f);
+    assert.equal(upscaleScale(p.width, p.height), 2, f);
   }
 });
 
