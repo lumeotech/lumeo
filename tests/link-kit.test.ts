@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { contrast } from "../src/lib/color.ts";
-import { leadFamily, parseColor, proposeKit, readColors, readFonts, readPage, readXProfile, toneHint, xHandleOf } from "../src/lib/link-kit.ts";
+import { isUiIcon, leadFamily, parseColor, proposeKit, readColors, readFonts, readPage, readXProfile, toneHint, xHandleOf } from "../src/lib/link-kit.ts";
 import { readLink } from "../src/server/link-kit.ts";
 import { healthiestColors, kitHealth } from "../src/lib/kit-library.ts";
 import { SAMPLE_KIT, type Kit } from "../src/lib/kit.ts";
@@ -189,4 +189,16 @@ test("interface states and utility palettes are not the brand; the logo's colors
   assert.equal(proposeKit([...found, ...logo]).colors[1], "#FF6B35");
   const branded = readColors({ themeColors: [] }, [":root{--brand-primary:#533AFD}"], null);
   assert.equal(proposeKit([...branded, ...logo]).colors[1], "#533AFD");
+});
+
+test("button icons in a header are not its logo: the X mark, icon libraries, line icons", () => {
+  const x = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17z"/></svg>';
+  const lucide = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" class="lucide lucide-layout-grid"><rect width="7" height="7" x="3" y="3"></rect></svg>';
+  const menu = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>';
+  const styled = '<svg viewBox="0 0 32 32" class="size-4.5 fill-none stroke-current" stroke-width="2.1"><path d="M5 10 L7 5 L12 9 H20"></path></svg>';
+  const own = '<svg viewBox="0 0 24 24"><path d="M3 20 L10 4 L14 12 L21 4" fill="none" stroke="#B6FF4D" stroke-width="2.4"/></svg>';
+  const mark = '<svg viewBox="0 0 32 32" fill="currentColor"><path d="M17.4520 2.0080 L14.5480 2.0080 L14.5480 12.4946 L7.1329 5.0794"/></svg>';
+  assert.deepEqual([x, lucide, menu, styled, own, mark].map(isUiIcon), [true, true, true, true, false, false]);
+  const page = readPage(`<link rel="apple-touch-icon" href="/a.png"><header><a href="https://x.com/chump">${x}</a></header>`, new URL("https://chump.example/"));
+  assert.equal(page.logos[0].label, "App icon", "the site's own icon comes first, not the X button");
 });

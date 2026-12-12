@@ -18,7 +18,7 @@ const saveKey = (token: string, key: string | null) => {
   try { const k = keys(); if (key) k[token] = key; else delete k[token]; localStorage.setItem(KEYS, JSON.stringify(k)); } catch { /* the key file is the backup */ }
 };
 
-const box = "space-y-5 rounded-3xl bg-gradient-to-b from-white/[0.08] to-white/[0.03] p-6 ring-1 ring-white/15";
+const box = "space-y-5 rounded-xl border border-white/15 bg-card p-5 sm:p-6";
 const tab = (on: boolean) => cn("inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm ring-1 transition", on ? "bg-white text-black ring-white" : "text-muted-foreground ring-white/10 hover:text-foreground hover:ring-white/25");
 
 async function send(body: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -99,7 +99,7 @@ export function ClaimPanel({ project: p, mode = "claim", onClose, onClaimed, onR
       <div className="space-y-2">
         <p className="text-sm font-medium">1. Your owner key</p>
         <p className="text-xs text-muted-foreground">Made in this browser. Lumeo only ever stores its SHA-256. Keep the file: it is how you edit the page from another device.</p>
-        <div className="flex flex-wrap items-center gap-2"><div className="min-w-0 flex-1"><CopyLine value={key} label="Copy the owner key" /></div><Button variant="secondary" className="rounded-full" onClick={keyFile} disabled={!key}><LuDownload />Key file</Button></div>
+        <div className="flex flex-wrap items-center gap-2"><div className="min-w-0 flex-1"><CopyLine value={key} label="Copy the owner key" /></div><Button variant="secondary" className="h-10 rounded-lg px-4" onClick={keyFile} disabled={!key}><LuDownload />Key file</Button></div>
       </div>
       <div className="space-y-3">
         <p className="text-sm font-medium">2. One proof</p>
@@ -131,11 +131,11 @@ export function ClaimPanel({ project: p, mode = "claim", onClose, onClaimed, onR
       </div>
       {error && <p role="alert" className="rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-200 ring-1 ring-red-400/25">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button className="rounded-full" disabled={busy || !hash || (method === "x" && !post.trim())} onClick={() => void go()} variant={mode === "remove" ? "destructive" : "default"}>
+        <Button className="h-10 rounded-lg px-4" disabled={busy || !hash || (method === "x" && !post.trim())} onClick={() => void go()} variant={mode === "remove" ? "destructive" : "default"}>
           {busy ? <LuLoaderCircle className="animate-spin" /> : method === "wallet" ? <LuWallet /> : <LuCheck />}
           {mode === "claim" ? (method === "wallet" ? "Sign in and claim" : "Check and claim") : (method === "wallet" ? "Sign in and remove" : "Check and remove")}
         </Button>
-        <Button variant="ghost" className="rounded-full" onClick={onClose}>Cancel</Button>
+        <Button variant="ghost" className="h-10 rounded-lg px-4" onClick={onClose}>Cancel</Button>
       </div>
     </section>
   );
@@ -162,7 +162,7 @@ export function TakedownPanel({ project: p, ownerKey, onClose, onRemoved }: { pr
     <section id="remove" aria-label="Remove this page" className={box}>
       <Head title={`Remove ${name}'s page`} onClose={onClose} sub={ownerKey ? "You hold this page's owner key in this browser." : "If you run the project, prove it and the page goes at once. Anyone else can ask, and the Lumeo team reviews the request."} />
       {ownerKey ? (
-        <Button variant="destructive" className="rounded-full" disabled={busy} onClick={() => void go({ key: ownerKey })}>{busy ? <LuLoaderCircle className="animate-spin" /> : <LuTrash2 />}Remove the page now</Button>
+        <Button variant="destructive" className="h-10 rounded-lg px-4" disabled={busy} onClick={() => void go({ key: ownerKey })}>{busy ? <LuLoaderCircle className="animate-spin" /> : <LuTrash2 />}Remove the page now</Button>
       ) : sent ? (
         <p role="status" className="rounded-xl bg-emerald-500/10 px-3 py-2 text-sm text-emerald-100 ring-1 ring-emerald-400/25">Request sent. The Lumeo team will look at it; the page stays up until then.</p>
       ) : (
@@ -170,13 +170,13 @@ export function TakedownPanel({ project: p, ownerKey, onClose, onRemoved }: { pr
           <div className="space-y-3">
             <p className="text-sm font-medium">I run {name}</p>
             <p className="text-sm text-muted-foreground">Prove it with your website, X account or launch wallet, the same way as a claim.</p>
-            <Button variant="secondary" className="rounded-full" onClick={() => setProve(true)}>Prove it and remove now</Button>
+            <Button variant="secondary" className="h-10 rounded-lg px-4" onClick={() => setProve(true)}>Prove it and remove now</Button>
           </div>
           <div className="space-y-3">
             <label className="block space-y-1.5"><span className="text-sm font-medium">Why should it go?</span>
               <textarea aria-label="Why should it go?" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={3} className="w-full rounded-xl bg-black/30 px-3 py-2 text-sm ring-1 ring-white/10 outline-none focus-visible:ring-2 focus-visible:ring-orange-300/60" /></label>
             <label className="block space-y-1.5"><span className="text-sm font-medium">How to reach you (optional)</span><Input value={contact} onChange={(e) => setContact(e.target.value)} maxLength={120} placeholder="email or X handle" /></label>
-            <Button variant="secondary" className="rounded-full" disabled={busy || reason.trim().length < 5} onClick={() => void go({ reason, contact })}>{busy ? <LuLoaderCircle className="animate-spin" /> : null}Send request</Button>
+            <Button variant="secondary" className="h-10 rounded-lg px-4" disabled={busy || reason.trim().length < 5} onClick={() => void go({ reason, contact })}>{busy ? <LuLoaderCircle className="animate-spin" /> : null}Send request</Button>
           </div>
         </div>
       )}
@@ -256,7 +256,7 @@ export function TeamEditor({ project: p, ownerKey, start, onClose, onSaved }: { 
                 <button type="button" aria-label={`Remove link ${i + 1}`} onClick={() => setLinks(links.filter((_, j) => j !== i))} className="grid size-10 shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground"><LuX className="size-4" /></button>
               </div>
             ))}
-            {links.length < MAX_LINKS && <Button size="sm" variant="ghost" className="rounded-full" onClick={() => setLinks([...links, { label: "", url: "" }])}>Add a link</Button>}
+            {links.length < MAX_LINKS && <Button size="sm" variant="ghost" className="h-10 rounded-lg px-4" onClick={() => setLinks([...links, { label: "", url: "" }])}>Add a link</Button>}
           </div>
         </div>
         <div className="space-y-4">
@@ -282,8 +282,8 @@ export function TeamEditor({ project: p, ownerKey, start, onClose, onSaved }: { 
       </div>
       {error && <p role="alert" className="rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-200 ring-1 ring-red-400/25">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button className="rounded-full" disabled={busy || !logo.src} onClick={() => void save()}>{busy ? <LuLoaderCircle className="animate-spin" /> : <LuCheck />}Save and lock the kit</Button>
-        <Button variant="ghost" className="rounded-full" onClick={onClose}>Close</Button>
+        <Button className="h-10 rounded-lg px-4" disabled={busy || !logo.src} onClick={() => void save()}>{busy ? <LuLoaderCircle className="animate-spin" /> : <LuCheck />}Save and lock the kit</Button>
+        <Button variant="ghost" className="h-10 rounded-lg px-4" onClick={onClose}>Close</Button>
       </div>
     </section>
   );

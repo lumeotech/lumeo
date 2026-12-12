@@ -25,8 +25,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ token:
     <div className="relative min-h-screen">
       <SiteHeader here="hub" />
       <main className="mx-auto max-w-6xl space-y-6 px-4 pt-8 sm:px-6">
-        <Link href="/hub/robinhood" className="inline-flex min-h-9 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><LuArrowLeft aria-hidden="true" className="size-4" />Robinhood Chain Hub</Link>
-        {isToken(token) ? <ProjectView token={token} /> : <p className="rounded-3xl bg-white/[0.03] p-8 text-center text-muted-foreground ring-1 ring-white/10">That is not a token address.</p>}
+        <Link href="/hub/robinhood" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><LuArrowLeft aria-hidden="true" className="size-4" />Robinhood Chain Hub</Link>
+        {isToken(token) ? <ProjectView token={token} /> : <p className="rounded-xl border border-white/10 p-8 text-center text-muted-foreground">That is not a token address.</p>}
       </main>
       <SiteFooter />
     </div>

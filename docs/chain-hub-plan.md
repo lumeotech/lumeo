@@ -109,3 +109,13 @@ Once a page is claimed:
 The existing cron (every 5 minutes, `cloudflare/worker.ts`) also calls `/api/chain-hub/discover` (scan, DEX Screener,
 recheck) and `/api/chain-hub/discover?step=kit` (one draft kit per call). Both send `CRON_SECRET`. They are separate
 requests so each gets its own 50 outgoing calls.
+
+## Design (second version, 12 Dec 2026)
+
+The directory opens with totals added up from DEX Screener, then the six most traded projects, then a table that sorts
+by volume, liquidity or trades and filters by kit, age and claim. Each row shows the colors found on the project's own
+site; a stand-in color is never shown there. The project page keeps the unclaimed notice first, then the figures, the
+kit, the examples and the stats card, with links, facts and the claim box beside them.
+
+The kit reader skips button icons in a site's header (the X mark, icon-library glyphs, plain line icons, and SVGs
+painted by the page's own classes). Drafts remember which reader made them (`reader`), so older ones are read again.
