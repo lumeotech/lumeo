@@ -140,7 +140,7 @@ export async function discover(d: Deps): Promise<TickResult> {
     if (BASE_ASSETS.has(token)) continue;
     const cur = known.get(token);
     if (cur?.status === "removed") continue;
-    const problem = barProblem(r.market, r.links, now);
+    const problem = barProblem(r.market, r.links, now, r.token.name);
     if (!cur) {
       if (problem) continue;
       added++;

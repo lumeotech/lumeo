@@ -3,7 +3,7 @@ import Link from "next/link";
 import { LuArrowLeft } from "react-icons/lu";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import ProjectView from "@/components/chain-hub/ProjectView";
-import { isToken, projectMeta } from "@/lib/chain-hub";
+import { isToken, isTokenizedAsset, projectMeta } from "@/lib/chain-hub";
 import { chainStore } from "@/server/chain-hub/store";
 
 /**
@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
   if (isToken(token)) {
     try { p = await chainStore()?.project(token); } catch { /* title without the name */ }
   }
-  return p && p.status !== "removed" ? projectMeta(p) : { title: "Robinhood Chain Hub · Lumeo", robots: { index: false } };
+  return p && p.status !== "removed" && !isTokenizedAsset(p.name, p.links) ? projectMeta(p) : { title: "Robinhood Chain Hub · Lumeo", robots: { index: false } };
 }
 
 export default async function ProjectPage({ params }: { params: Promise<{ token: string }> }) {

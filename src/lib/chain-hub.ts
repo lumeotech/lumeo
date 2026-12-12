@@ -158,7 +158,15 @@ export function bestByToken(pairs: ReadPair[]): Map<string, ReadPair> {
 }
 
 /** Why a token is below the bar, in words, or null when it clears it. */
-export function barProblem(m: Market, links: ProjectLinks, now: Date): string | null {
+/** Robinhood's own tokenized stocks and ETFs trade on the chain too. They are listed shares, not a team that could claim a page. */
+export function isTokenizedAsset(name: string, links: ProjectLinks): boolean {
+  let host = "";
+  try { host = links.website ? new URL(links.website).hostname : ""; } catch { /* not a URL: no host */ }
+  return /\btokenized (stock|etf|fund)\b|\(robinhood\)\s*$/i.test(name) || /(^|\.)robinhood\.com$/i.test(host);
+}
+
+export function barProblem(m: Market, links: ProjectLinks, now: Date, name: string): string | null {
+  if (isTokenizedAsset(name, links)) return "a tokenized stock or ETF, not a project";
   if (m.liquidityUsd < BAR.liquidityUsd) return `liquidity under $${BAR.liquidityUsd.toLocaleString("en-US")}`;
   if (m.trades24h < BAR.trades24h) return `fewer than ${BAR.trades24h} trades in 24 hours`;
   if (m.pairCreatedAt === null || now.getTime() - m.pairCreatedAt < BAR.ageMs) return "pair younger than 24 hours";

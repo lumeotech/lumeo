@@ -38,7 +38,10 @@ A token gets a page when its best pair on DEX Screener meets all of these at the
 - a pair at least **24 hours** old (most launches that die, die on day one);
 - a **website or an X account** listed by the team, since without one there is nothing to build a kit from or claim
   with;
-- not a base asset (ETH, WETH, USDG).
+- not a base asset (ETH, WETH, USDG);
+- not one of Robinhood's own tokenized stocks or ETFs (name says "Tokenized Stock/ETF (Robinhood)", or the website is on
+  robinhood.com). They are listed shares, not a team that could claim a page. Ones stored before this rule are hidden
+  at read time and drop below the bar on their next refresh.
 
 Pages are checked again every 6 hours. A page that drops below the bar leaves the directory, but its link keeps
 working and shows the date it fell below. Pools below the bar are checked again at most once a day, and only when
