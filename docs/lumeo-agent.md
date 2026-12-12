@@ -129,7 +129,7 @@ Code: [src/lib/figure-read.ts](../src/lib/figure-read.ts) (tested), [src/compone
   duplicate, so "Every format" copies stay on their day). `planWeek` lays out one frame per filled day with
   `planFrame`, named "Mon 14 Dec · Post image"; `weekFiles` / `weekCsv` build the ZIP: "2026-12-14-mon/01-…png",
   passing frames only, plus week.csv (date, weekday, file, format, words). Days are counted in UTC.
-- /design, Lumeo tab: "Plan a week" (start date, seven rows of words + format, "Paste one post per line").
+- /design, Write panel, "Several at once": "Plan a week" (start date, seven rows of words + format, "Paste one post per line").
   Export tab: "Week" (days with pass counts, "Export the week (ZIP)").
 - Studio's Batch: "Plan as a week in Design" puts the lines and format in sessionStorage
   (src/lib/design/week-handoff.ts, kept apart so Studio does not bundle the design engine) and opens /design.
@@ -147,7 +147,7 @@ Code: [src/lib/figure-read.ts](../src/lib/figure-read.ts) (tested), [src/compone
   time until they take no more height than the original (never below `minTextSize`), then runs the checks; if one
   still fails, Auto-fix and a further 8% step at a time. Over the sample and starter kits × 4 X formats × 5
   languages: 120 copies, all pass, none needing Auto-fix.
-- /design, Lumeo tab: "Languages" (language chips, Translate with AI, editable words per language with the reason a
+- /design, Languages panel (language chips, Translate with AI, editable words per language with the reason a
   line is not used, Make N language frames, a result per language: fits / N% smaller / what fails).
 
 ## Chart from the chain (update 22)
@@ -274,6 +274,18 @@ Code: [src/lib/figure-read.ts](../src/lib/figure-read.ts) (tested), [src/compone
   Sending the PNG in the chat needs a server-side renderer, which needs Workers Paid.
 - Code: [src/lib/telegram.ts](../src/lib/telegram.ts), [src/server/telegram/bot.ts](../src/server/telegram/bot.ts)
   (tested with fakes), [src/app/api/telegram](../src/app/api/telegram), [/v](../src/components/VisualView.tsx).
+
+## The editor's left rail (workspace stage 2)
+
+- src/components/design/Rail.tsx: the rail (Write, Kit, Templates, Cards, Languages, Layers) and its panels. A panel
+  mounts on its first visit and is then hidden, not removed, so half-typed forms stay and the Agent keeps watching.
+  On a phone the same rail is at the bottom and also opens the right side ("Design").
+- src/lib/design/write.ts (tested): a frame may carry the `sentence` it was laid out from (kept by save/open, left out
+  of templates). `layoutOf` tells whether a frame still is one of the engine's layouts; only then does typing in Write
+  change it. `relayFrame` swaps its layers in place and refuses a frame with a picture, a chain figure or a proof QR.
+  `planLines` makes one frame per line, 12 at most.
+- src/components/design/Frames.tsx: the strip of frames under the canvas. It draws again only for a frame whose check
+  report changed.
 
 ## Installable app (update 25)
 

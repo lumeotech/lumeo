@@ -183,5 +183,7 @@ export function planFrame(d: Doc, kit: Kit, sentence: string, format: FormatId, 
   // strict: that layout or nothing (a sentence without a number has no big-number layout).
   const l = plans.find((x) => x.variant === opts.variant && x.pass) ?? (opts.strict ? undefined : plans.find((x) => x.pass) ?? plans[0]);
   if (!l) return null;
-  return layoutToFrame(d, kit, l, opts.at ?? nextSpot(d), { name: opts.name ?? f.name, scene: opts.scene ?? "glow", seed, source: opts.tx ?? undefined });
+  const r = layoutToFrame(d, kit, l, opts.at ?? nextSpot(d), { name: opts.name ?? f.name, scene: opts.scene ?? "glow", seed, source: opts.tx ?? undefined });
+  // Words from the chain are not the person's to rewrite, so only their own sentence is kept.
+  return opts.tx ? r : { id: r.id, doc: { ...r.doc, nodes: { ...r.doc.nodes, [r.id]: { ...(r.doc.nodes[r.id] as FrameNode), sentence } } } };
 }

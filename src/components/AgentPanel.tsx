@@ -40,9 +40,10 @@ async function ask(body: unknown) {
 
 type Writes = { busy: boolean; options: AgentWrite[]; link: string | null; error: string | null };
 
-export default function AgentPanel({ onUse: use, format, ai }: { onUse: (text: string, source: ChainSource) => void; format: { id: string; name: string }; ai: boolean }) {
+/** `watchOnly` leaves out the introduction and the field for one past transaction, where the page has its own. */
+export default function AgentPanel({ onUse: use, format, ai, watchOnly }: { onUse: (text: string, source: ChainSource, draft: Draft) => void; format: { id: string; name: string }; ai: boolean; watchOnly?: boolean }) {
   /** Every sentence the agent hands to the studio carries its chain source, for the proof line and the receipt. */
-  const onUse = (text: string, d: Draft) => use(text, sourceOf(d));
+  const onUse = (text: string, d: Draft) => use(text, sourceOf(d), d);
   const [writes, setWrites] = useState<Record<string, Writes>>({});
   const [s, setS] = useState<Saved>(EMPTY);
   const [tx, setTx] = useState("");
@@ -52,7 +53,13 @@ export default function AgentPanel({ onUse: use, format, ai }: { onUse: (text: s
   const live = useRef(s);
   live.current = s;
 
-  useEffect(() => { setS(load()); }, []);
+  useEffect(() => {
+    setS(load());
+    // Another tab (Studio or Design) approved or found something: take its queue, so neither writes an older one back.
+    const other = (e: StorageEvent) => { if (e.key === KEY) setS(load()); };
+    window.addEventListener("storage", other);
+    return () => window.removeEventListener("storage", other);
+  }, []);
   useEffect(() => { if (s !== EMPTY) localStorage.setItem(KEY, JSON.stringify(s)); }, [s]);
 
   const addDrafts = useCallback((incoming: Draft[]) => {
@@ -144,12 +151,12 @@ export default function AgentPanel({ onUse: use, format, ai }: { onUse: (text: s
 
   return (
     <div className="space-y-3">
-      <div className="flex items-start gap-2.5 rounded-2xl bg-violet-400/[0.06] p-3 ring-1 ring-violet-400/20">
+      {watchOnly ? <p className="text-[13px] leading-snug text-muted-foreground">Every burn or mint becomes a draft here while this page is open. Nothing is posted: you approve a draft and it becomes a frame.</p> : <div className="flex items-start gap-2.5 rounded-2xl bg-violet-400/[0.06] p-3 ring-1 ring-violet-400/20">
         <LuBot className="mt-0.5 size-4 shrink-0 text-violet-300" />
         <p className="text-[11px] leading-relaxed text-muted-foreground">
           <span className="font-medium text-foreground">Agent.</span> It reads {AGENT_CHAIN.name}: every burn or mint of your token becomes a draft here, with the figure copied from the chain.{ai ? " The AI can write each draft three ways; any option that changes the figure is dropped." : ""} <span className="text-foreground">It never posts.</span> You approve a draft, then export it like any design.
         </p>
-      </div>
+      </div>}
 
       <div className="space-y-1.5">
         <label htmlFor="agent-token" className="text-[11px] text-muted-foreground">Token to watch</label>
@@ -170,13 +177,13 @@ export default function AgentPanel({ onUse: use, format, ai }: { onUse: (text: s
         )}
       </div>
 
-      <div className="space-y-1.5">
+      {!watchOnly && <div className="space-y-1.5">
         <label htmlFor="agent-tx" className="text-[11px] text-muted-foreground">Or read one past transaction</label>
         <div className="flex gap-1.5">
           <Input id="agent-tx" value={tx} spellCheck={false} onChange={(e) => setTx(e.target.value)} placeholder="0x… transaction hash" className="h-9 border-0 bg-white/[0.05] font-mono text-[11px] ring-1 ring-white/10" />
           <Button variant="secondary" className="h-9 shrink-0 rounded-full bg-white/[0.06] px-3 text-xs ring-1 ring-white/10" onClick={() => void readTx()} disabled={busy === "tx"}>{busy === "tx" ? <LuLoaderCircle className="animate-spin" /> : null}Read</Button>
         </div>
-      </div>
+      </div>}
 
       <div className="space-y-2">
         <p className="flex items-center justify-between text-[11px] text-muted-foreground">
@@ -194,13 +201,13 @@ export default function AgentPanel({ onUse: use, format, ai }: { onUse: (text: s
             <p className="font-mono text-[10px] break-all text-muted-foreground" title="The exact amount on-chain; the visual shows it cut to two decimals, never rounded up">exact: {d.exact} {d.token.symbol}</p>
             {d.status === "waiting" ? (
               <div className="flex gap-1.5 pt-0.5">
-                <Button className="h-8 flex-1 rounded-full text-xs" onClick={() => { setStatus(d.id, "approved"); onUse(d.text, d); toast.success("Draft approved", { description: "It is in the studio now. Check it, then download." }); }}><LuCheck />Approve and use</Button>
+                <Button className="h-8 flex-1 rounded-full text-xs" onClick={() => { setStatus(d.id, "approved"); onUse(d.text, d); toast.success("Draft approved", { description: "Check it, then download." }); }}><LuCheck />Approve and use</Button>
                 <Button variant="secondary" className="h-8 rounded-full bg-white/[0.06] px-3 text-xs ring-1 ring-white/10" onClick={() => setStatus(d.id, "dismissed")} aria-label="Dismiss this draft"><LuX /></Button>
               </div>
             ) : (
               <p className="flex items-center gap-1 text-[11px] text-emerald-300"><LuCheck className="size-3" />Approved · <button type="button" className="underline underline-offset-2" onClick={() => onUse(d.text, d)}>use again</button></p>
             )}
-            {d.status === "waiting" && ai && <Options d={d} w={writes[d.id]} format={format.name} onWrite={() => void write(d)} onPick={(o) => { const t = writeSentence(o); setS((x) => ({ ...x, drafts: x.drafts.map((y) => (y.id === d.id ? { ...y, status: "approved", text: t } : y)) })); onUse(t, d); toast.success("Draft approved", { description: "It is in the studio now. Check it, then download." }); }} onCopy={(o) => void copyPost(o, d.tx)} />}
+            {d.status === "waiting" && ai && <Options d={d} w={writes[d.id]} format={format.name} onWrite={() => void write(d)} onPick={(o) => { const t = writeSentence(o); setS((x) => ({ ...x, drafts: x.drafts.map((y) => (y.id === d.id ? { ...y, status: "approved", text: t } : y)) })); onUse(t, d); toast.success("Draft approved", { description: "Check it, then download." }); }} onCopy={(o) => void copyPost(o, d.tx)} />}
           </div>
         ))}
       </div>

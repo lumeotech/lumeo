@@ -85,7 +85,11 @@ export const COMMANDS: Command[] = [
 
   { id: "lumeo.autofix", label: "Auto-fix this frame", group: "Lumeo", keys: ["Shift+F"], words: "checks brand repair" },
   { id: "lumeo.formats", label: "Every format from this frame", group: "Lumeo", words: "adapt square story banner" },
+  { id: "lumeo.write", label: "Write a post", group: "Lumeo", words: "sentence layout ai art director chain transaction agent batch week" },
   { id: "lumeo.templates", label: "Start from a template", group: "Lumeo", words: "ad templates" },
+  { id: "lumeo.cards", label: "Make a card", group: "Lumeo", words: "pnl milestone stats recap leaderboard countdown partnership wrapped chart" },
+  { id: "lumeo.languages", label: "Copy into other languages", group: "Lumeo", words: "translate language" },
+  { id: "lumeo.checks", label: "Brand checks", group: "Lumeo", words: "pass fail measured" },
   { id: "lumeo.export", label: "Export", group: "Lumeo", keys: ["Ctrl+Shift+E"], words: "png svg video download" },
 
   { id: "file.open", label: "Open a .lumeo file", group: "File", keys: ["Ctrl+O"] },

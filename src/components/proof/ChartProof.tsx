@@ -32,7 +32,7 @@ export default function ChartProof() {
     return (
       <div className="rounded-2xl bg-white/[0.03] p-6 ring-1 ring-white/10">
         <p className="flex items-center gap-2 font-semibold"><LuTriangleAlert className="size-4 text-amber-300" />This is not a chart link.</p>
-        <p className="mt-2 text-sm text-muted-foreground">A chart card&apos;s QR opens this page with its token, block range and figure. Make one in <Link href="/design" className="underline underline-offset-2">Design</Link>, Lumeo tab, Chart from the chain.</p>
+        <p className="mt-2 text-sm text-muted-foreground">A chart card&apos;s QR opens this page with its token, block range and figure. Make one in <Link href="/design" className="underline underline-offset-2">Design</Link>, in the Cards panel under Chart from the chain.</p>
       </div>
     );
   }
@@ -88,7 +88,7 @@ export default function ChartProof() {
           </tbody>
         </table>
       </div>
-      <p className="text-sm text-muted-foreground">Every figure here is a count or an exact sum of the token&apos;s Transfer logs in these blocks. Make a card like this in <Link href="/design" className="underline underline-offset-2">Design</Link>, Lumeo tab, Chart from the chain.</p>
+      <p className="text-sm text-muted-foreground">Every figure here is a count or an exact sum of the token&apos;s Transfer logs in these blocks. Make a card like this in <Link href="/design" className="underline underline-offset-2">Design</Link>, in the Cards panel under Chart from the chain.</p>
     </div>
   );
 }

@@ -56,6 +56,8 @@ export type FrameNode = Base & {
   children: string[];
   /** The day this frame is planned for in the content calendar (YYYY-MM-DD), when it is part of a week. */
   day?: string;
+  /** The sentence the layout engine laid this frame out from, so Write can show it and lay it out another way. */
+  sentence?: string;
 };
 export type TextNode = Base & {
   type: "text";

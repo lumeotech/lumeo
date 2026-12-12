@@ -55,43 +55,43 @@ export default function WeekPlanner({ doc, kit, format, handoff, onHandoffUsed, 
 
   return (
     <div ref={ref}>
-      <Section title="Plan a week" aside={<label className="flex items-center gap-1 text-[10px] text-muted-foreground">From
-        <input type="date" value={start} onChange={(e) => moveStart(e.target.value)} className="h-6 rounded bg-white/[0.05] px-1 font-mono text-[10px] ring-1 ring-white/10 outline-none [color-scheme:dark]" /></label>}>
-        {handoff && <p className="rounded-md bg-orange-500/10 px-2 py-1.5 text-[11px] text-orange-100 ring-1 ring-orange-400/20">Your batch from Studio, one line per day. Check the days, then lay out the week.</p>}
+      <Section title="Plan a week" aside={<label className="flex items-center gap-1 text-[11px] text-muted-foreground">From
+        <input type="date" value={start} onChange={(e) => moveStart(e.target.value)} className="h-6 rounded bg-white/[0.05] px-1 font-mono text-[11px] ring-1 ring-white/10 outline-none [color-scheme:dark]" /></label>}>
+        {handoff && <p className="rounded-md bg-orange-500/10 px-2 py-1.5 text-xs text-orange-100 ring-1 ring-orange-400/20">Your batch from Studio, one line per day. Check the days, then lay out the week.</p>}
         <div className="space-y-1">
           {days.map((d, i) => (
             <div key={i} className="grid grid-cols-[52px_1fr_72px] items-center gap-1">
-              <span className={cn("font-mono text-[10px]", d.text.trim() ? "text-foreground" : "text-muted-foreground")}>{dayLabel(d.day).replace(/ \w+$/, "")}</span>
+              <span className={cn("font-mono text-[11px]", d.text.trim() ? "text-foreground" : "text-muted-foreground")}>{dayLabel(d.day).replace(/ \w+$/, "")}</span>
               <input value={d.text} onChange={(e) => set(i, { text: e.target.value })} maxLength={160} placeholder="Nothing this day" aria-label={`Post for ${dayLabel(d.day)}`}
-                className="h-7 min-w-0 rounded-md bg-white/[0.05] px-2 text-[11px] ring-1 ring-white/10 outline-none focus:ring-orange-400/50" />
+                className="h-7 max-md:h-11 min-w-0 rounded-md bg-white/[0.05] px-2 text-xs ring-1 ring-white/10 outline-none focus:ring-orange-400/50" />
               <select value={d.format} onChange={(e) => set(i, { format: e.target.value as FormatId })} aria-label={`Format for ${dayLabel(d.day)}`}
-                className="h-7 min-w-0 rounded-md bg-white/[0.05] px-1 text-[10px] ring-1 ring-white/10 outline-none">
+                className="h-7 max-md:h-11 min-w-0 rounded-md bg-white/[0.05] px-1 text-[11px] ring-1 ring-white/10 outline-none">
                 {TEXT_FORMATS.map((f) => <option key={f.id} value={f.id}>{SHORT[f.id] ?? f.name}</option>)}
               </select>
             </div>
           ))}
         </div>
         {lines === null ? (
-          <button type="button" onClick={() => setLines(days.map((d) => d.text).join("\n").trim())} className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground">
+          <button type="button" onClick={() => setLines(days.map((d) => d.text).join("\n").trim())} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
             <LuListPlus className="size-3" />Paste one post per line
           </button>
         ) : (
           <div className="space-y-1.5">
             <textarea value={lines} onChange={(e) => setLines(e.target.value)} rows={4} placeholder={"Weekend update: v2 is live\nCommunity call this Friday"}
-              className="w-full resize-none rounded-md bg-white/[0.05] px-2 py-1.5 font-mono text-[11px] ring-1 ring-white/10 outline-none focus:ring-orange-400/50" />
+              className="w-full resize-none rounded-md bg-white/[0.05] px-2 py-1.5 font-mono text-xs ring-1 ring-white/10 outline-none focus:ring-orange-400/50" />
             <div className="flex gap-1.5">
               <button type="button" onClick={() => { setDays(linesToWeek(lines, start, format).map((x, i) => ({ ...x, format: days[i]?.format ?? format }))); setLines(null); }}
-                className="h-7 flex-1 rounded-md bg-white/[0.06] text-[11px] ring-1 ring-white/10 hover:bg-white/[0.1]">Fill the days</button>
-              <button type="button" onClick={() => setLines(null)} className="h-7 rounded-md px-2 text-[11px] text-muted-foreground hover:text-foreground">Cancel</button>
+                className="h-7 max-md:h-11 flex-1 rounded-md bg-white/[0.06] text-xs ring-1 ring-white/10 hover:bg-white/[0.1]">Fill the days</button>
+              <button type="button" onClick={() => setLines(null)} className="h-7 max-md:h-11 rounded-md px-2 text-xs text-muted-foreground hover:text-foreground">Cancel</button>
             </div>
           </div>
         )}
         <button type="button" onClick={layOut} disabled={!filled}
-          className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md bg-orange-500/90 text-xs font-medium text-black transition hover:bg-orange-400 disabled:opacity-40">
+          className="flex h-8 max-md:h-11 w-full items-center justify-center gap-1.5 rounded-md bg-primary text-xs font-semibold text-primary-foreground transition hover:bg-white disabled:opacity-40">
           <LuCalendarDays className="size-3.5" />Lay out the week{filled ? ` (${filled})` : ""}
         </button>
-        {notes.map((n) => <p key={n} className="text-[11px] text-amber-300">{n}</p>)}
-        <p className="text-[11px] text-muted-foreground">Each day becomes a frame tagged with its date, laid out and checked. Frames you make from it in other formats keep the day. Export the week from the Export tab: one folder per day.</p>
+        {notes.map((n) => <p key={n} className="text-xs text-amber-300">{n}</p>)}
+        <p className="text-xs text-muted-foreground">Each day becomes a frame tagged with its date, laid out and checked. Frames you make from it in other formats keep the day. Export the week from the Export tab: one folder per day.</p>
       </Section>
     </div>
   );
