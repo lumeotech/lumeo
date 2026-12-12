@@ -108,7 +108,7 @@ const Lockup: React.FC<SceneProps> = ({ f, g }) => {
   );
 };
 
-/* ---------- 01 same team: title left, two dark cards stacked right ---------- */
+/* ---------- 01 two teams: title left, two dark cards stacked right ---------- */
 
 const ProductCard: React.FC<{ f: number; at: number; dot: React.ReactNode; name: string; line: string; tilt: number }> = ({ f, at, dot, name, line, tilt }) => {
   const t = pop(f, at, 15);
@@ -127,14 +127,14 @@ const SameTeam: React.FC<SceneProps> = ({ f, g }) => (
   <AbsoluteFill>
     <Glow at={[72, 50]} global={g} />
     <div style={{ position: "absolute", left: 128, top: 330, display: "flex", flexDirection: "column", gap: 44 }}>
-      <div style={up(f, 0)}><Eyebrow n="01" label="SAME TEAM" /></div>
-      <Head f={f} a="One team." b="Two products." g={BOTH} at={4} />
+      <div style={up(f, 0)}><Eyebrow n="01" label="TWO TEAMS" /></div>
+      <Head f={f} a="Two teams." b="One collab." g={BOTH} at={4} />
     </div>
     <div style={{ position: "absolute", left: 1040, top: 250, display: "flex", flexDirection: "column", gap: 30, transform: drift(f) }}>
       <ProductCard f={f} at={BEAT} dot={<LumeoDot size={110} />} name="Lumeo" line="Brand studio · teams that post daily" tilt={-6} />
       <div style={{ display: "flex", alignItems: "center", gap: 16, marginLeft: 88, ...up(f, BEAT * 2 + 8, 14) }}>
         <span style={{ width: 2, height: 46, background: `linear-gradient(${C.ember}, ${P.lime})` }} />
-        <Label color={SOFT}>Built by the same team</Label>
+        <Label color={SOFT}>Working together</Label>
       </div>
       <ProductCard f={f} at={BEAT * 3} dot={<IdlexDot size={110} />} name="Idlex" line="GPU network · Robinhood Chain" tilt={-6} />
     </div>
@@ -149,7 +149,7 @@ const URL_TEXT = "idlex.network";
 
 const KitScene: React.FC<SceneProps> = ({ f, g }) => {
   const layout = useMemo(() => {
-    const ls = planLayouts(KIT, formatById("square")!, parseAnnouncement("Idlex × Lumeo: Same team, now rendering on Idlex"), 3, {});
+    const ls = planLayouts(KIT, formatById("square")!, parseAnnouncement("Idlex × Lumeo: Lumeo now renders on Idlex"), 3, {});
     return ls.find((x) => x.pass)!;
   }, []);
   const typed = URL_TEXT.slice(0, Math.max(0, Math.floor((f - 24) * 0.7)));

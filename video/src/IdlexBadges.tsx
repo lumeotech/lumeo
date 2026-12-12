@@ -10,7 +10,7 @@ import { InkSubtitle, PaperGrid, Wipe } from "./Update46Motion";
  * Lumeo × Idlex as badges, in Lumeo's own look: warm paper with the faint pixel grid, Bricolage Grotesque headlines,
  * mono eyebrows and tags, white cards with soft shadows, and the sunset pixel wipe between scenes (Update46Motion).
  * The co-brand rule: what is Lumeo's wears the sunset, what is Idlex's wears the same gradient in Idlex lime.
- * Each scene is one badge that builds itself: the lockup capsule, the "same team" ring, the kit as paint chips, the
+ * Each scene is one badge that builds itself: the lockup capsule, the "collab" ring, the kit as paint chips, the
  * "rendered on Idlex" stamp, the stats card, and the end card. The stats card draws the spec in stats.json, so every
  * figure and its source line stay exactly as read (src/lib/idlex-stats.ts).
  */
@@ -98,8 +98,8 @@ const Eyebrow: React.FC<{ children: React.ReactNode; style?: React.CSSProperties
   <div style={{ fontFamily: MONO, fontSize: 22, letterSpacing: "0.22em", color: P.muted, textTransform: "uppercase", ...style }}>{children}</div>
 );
 
-/** The "same team" ring: an ink band with the words going round, a sunset rim, white in the middle. */
-const RING = "SAME TEAM · LUMEO × IDLEX · SAME TEAM · LUMEO × IDLEX · ";
+/** The "collab" ring: an ink band with the words going round, a sunset rim, white in the middle. */
+const RING = "LUMEO × IDLEX · COLLAB · LUMEO × IDLEX · COLLAB · ";
 const RingBadge: React.FC<{ size: number; spin: number; children: React.ReactNode }> = ({ size, spin, children }) => {
   const id = React.useId().replace(/:/g, "");
   return (
@@ -149,9 +149,9 @@ const LockupBeat: React.FC = () => {
   );
 };
 
-/* ---------- 2. "same team" ring badge ---------- */
+/* ---------- 2. "collab" ring badge ---------- */
 
-const SameTeamBeat: React.FC = () => {
+const CollabBeat: React.FC = () => {
   const f = useCurrentFrame();
   const { fps } = useVideoConfig();
   const s = pop(f, fps, 6, 11);
@@ -167,7 +167,7 @@ const SameTeamBeat: React.FC = () => {
           </RingBadge>
         </div>
       </AbsoluteFill>
-      <InkSubtitle text="Lumeo and Idlex are built by the same team" from={14} to={110} />
+      <InkSubtitle text="Two teams, working together" from={14} to={110} />
     </AbsoluteFill>
   );
 };
@@ -359,7 +359,7 @@ const EndBeat: React.FC = () => {
     <AbsoluteFill style={{ background: GLOW }}>
       <div style={{ position: "absolute", left: 120, top: 110, display: "flex", gap: 16, ...up(2) }}>
         <Tag lead="lumeo">LUMEO × IDLEX</Tag>
-        <Tag>SAME TEAM</Tag>
+        <Tag>COLLAB</Tag>
       </div>
       <div style={{ position: "absolute", left: 112, top: 270, display: "flex", flexDirection: "column" }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 34 }}><Rise text="Designed in" size={132} at={8} /><Sweep text="Lumeo." size={132} at={24} grad={SUNSET} /></div>
@@ -405,7 +405,7 @@ export const BADGE_STILLS = { team: starts[1] + 60, stats: starts[4] + 110, end:
 export type BadgeProps = { colors: string[]; spec: CardSpec };
 
 export const LumeoXIdlexBadges: React.FC<BadgeProps> = ({ colors, spec }) => {
-  const beats = [<LockupBeat key="l" />, <SameTeamBeat key="s" />, <KitBeat key="k" colors={colors} />, <StampBeat key="r" />, <StatsBeat key="c" spec={spec} />, <EndBeat key="e" />];
+  const beats = [<LockupBeat key="l" />, <CollabBeat key="s" />, <KitBeat key="k" colors={colors} />, <StampBeat key="r" />, <StatsBeat key="c" spec={spec} />, <EndBeat key="e" />];
   return (
     <AbsoluteFill>
       <PaperGrid />

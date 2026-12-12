@@ -13,7 +13,7 @@ Attach to the main tweet: `brand/video/lumeo-x-idlex.mp4` (16:9). Attach to the 
 ## Main tweet (option A)
 
 ```
-Lumeo, from the same team, now renders on Idlex.
+Lumeo now renders on Idlex.
 
 Lumeo's sd15 backgrounds run as Idlex jobs at Idlex's market price, and each one can be looked up on the Idlex Explorer.
 
@@ -23,7 +23,7 @@ In return, Lumeo designed Idlex's brand kit and a stats card where every figure 
 ## Main tweet (option B, shorter)
 
 ```
-Lumeo and Idlex are built by the same team. Starting today, Lumeo renders its sd15 backgrounds on Idlex and pays Idlex's market price for every job.
+Lumeo and Idlex are teaming up. Starting today, Lumeo renders its sd15 backgrounds on Idlex and pays Idlex's market price for every job.
 
 Lumeo did the design side: Idlex's brand kit and a stats card with a source behind every number.
 ```
@@ -55,7 +55,7 @@ Nodes online (1) and verified jobs (4,675) come from the Idlex API and are marke
 ## Third reply (who does what today)
 
 ```
-To be clear about today: Lumeo's jobs run on the team's own RTX 4060, and what Lumeo pays goes to the Idlex Holder Vault. On Idlex, Lumeo uses sd15 only for now.
+To be clear about today: Lumeo's jobs run on the RTX 4060 node that is online on Idlex today, and what Lumeo pays goes to the Idlex Holder Vault. On Idlex, Lumeo uses sd15 only for now.
 ```
 
 ## Checklist before posting

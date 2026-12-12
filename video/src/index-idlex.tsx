@@ -18,7 +18,7 @@ import { COLLAB_FPS, COLLAB_FRAMES, LumeoXIdlexCollab } from "./IdlexCollab";
 import kitFile from "../../brand/x/idlex-collab/kit/idlex.lumeo-kit.json";
 import stats from "../../brand/x/idlex-collab/stats.json";
 
-const POST = "Idlex × Lumeo: Same team, now rendering on Idlex";
+const POST = "Idlex × Lumeo: Lumeo now renders on Idlex";
 
 const SIZE: Record<string, [number, number]> = { "post-16x9": [1920, 1080], square: [1080, 1080], story: [1080, 1920] };
 type StillProps = { kind: "card" | "post"; format: FormatId };

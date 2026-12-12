@@ -1,7 +1,7 @@
 # Lumeo × Idlex
 
 Lumeo's side of the collab: Lumeo does design work for Idlex, and Idlex runs Lumeo's GPU jobs at its market price.
-Lumeo and Idlex are run by the same team.
+Lumeo and Idlex are two separate teams working together.
 
 ## Brand kit (`kit/`)
 
@@ -38,7 +38,7 @@ sunset gradient, what is Idlex's wears the same gradient in Idlex lime. Code: `v
 
 ## Video and posts
 
-- `brand/video/lumeo-x-idlex.mp4`: about 25 s in the badge style: the lockup badge builds itself, the "same team"
+- `brand/video/lumeo-x-idlex.mp4`: about 25 s in the badge style: the lockup badge builds itself, the "collab"
   badge, the kit as a paint-chip badge, the "rendered on Idlex" stamp, the stats card, and the end card with the
   tagline, links and CA. Entry: `video/src/index-idlex.tsx`. `stills/` has the three frames sent for the owner's OK.
 - `brand/video/lumeo-x-idlex-v2.mp4`: the second cut, 34 s with music, in the quieter style of

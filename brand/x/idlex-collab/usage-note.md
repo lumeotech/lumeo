@@ -16,7 +16,7 @@ Week: [start date] to [end date] (UTC). First verified job: [EXPLORER_LINK].
 
 ## Where the jobs ran
 
-- Node(s): the team's own RTX 4060 [unless the Explorer shows other nodes for these jobs]
+- Node(s): [the node(s) the Explorer shows for these jobs; today that is one RTX 4060]
 - Nodes online during the week, from /api/network/state: [range]
 
 ## What we'd change
@@ -25,5 +25,5 @@ Week: [start date] to [end date] (UTC). First verified job: [EXPLORER_LINK].
 
 ## Not claimed
 
-Idlex's contracts are unaudited. Lumeo and Idlex are run by the same team, so this is a note from inside the team,
+Idlex's contracts are unaudited. Lumeo and Idlex are separate teams, but this is a partner's note from inside the collab,
 not a customer review.
