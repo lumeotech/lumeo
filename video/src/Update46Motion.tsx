@@ -37,7 +37,7 @@ const GROUPS = groupsOf(LAYOUT).map((g) => ({ ...g, name: g.name === "Figure and
 
 /* ---------- background: a faint pixel grid on paper, a few cells glowing ---------- */
 const COLS = W / CELL, ROWS = Math.ceil(H / CELL);
-const PaperGrid: React.FC = () => {
+export const PaperGrid: React.FC = () => {
   const f = useCurrentFrame();
   const cells: React.ReactNode[] = [];
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
@@ -56,9 +56,9 @@ const PaperGrid: React.FC = () => {
 /* ---------- the pixel wipe between scenes ---------- */
 const CUTS = [330, 510, 730, 880];
 /** Sunset squares grow from the top left until the frame is covered, then shrink away in the same direction. */
-const Wipe: React.FC = () => {
+export const Wipe: React.FC<{ cuts?: number[] }> = ({ cuts = CUTS }) => {
   const f = useCurrentFrame();
-  const T = CUTS.find((t) => f >= t - 18 && f <= t + 20);
+  const T = cuts.find((t) => f >= t - 18 && f <= t + 20);
   if (T === undefined) return null;
   const cover = io(f, T - 18, T - 2), reveal = io(f, T + 2, T + 20);
   const cells: React.ReactNode[] = [];
@@ -82,7 +82,7 @@ const Wipe: React.FC = () => {
 };
 
 /* ---------- three.js ---------- */
-const LightStage: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+export const LightStage: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <ThreeCanvas width={W} height={H} camera={{ fov: 30, position: [0, 0, 16], near: 0.1, far: 100 }} gl={{ antialias: true, alpha: true }} style={{ position: "absolute", inset: 0 }}>
     <Env />
     <ambientLight intensity={0.5} />
@@ -94,7 +94,7 @@ const LightStage: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   </ThreeCanvas>
 );
 
-const PORCELAIN = { color: "#EFEAE3", metalness: 0.05, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08 } as const;
+export const PORCELAIN = { color: "#EFEAE3", metalness: 0.05, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08 } as const;
 
 /** The assistant: a porcelain speech bubble with three typing lights. */
 const Bubble: React.FC<{ f: number; pos: V3; s: number; turn: number }> = ({ f, pos, s, turn }) => {
@@ -133,7 +133,7 @@ const Lumeo: React.FC<{ f: number; pos: V3; s: number; orbit?: number; spin?: nu
 };
 
 /** Lights travelling along an arc: the sentence on its way, or images coming back. */
-const LightStream: React.FC<{ f: number; a: V3; c: V3; b: V3; p: number; color: string; flat?: boolean }> = ({ f, a, c, b, p, color, flat }) => {
+export const LightStream: React.FC<{ f: number; a: V3; c: V3; b: V3; p: number; color: string; flat?: boolean }> = ({ f, a, c, b, p, color, flat }) => {
   const chip = useBox(0.5, 0.5, 0.08, 0.06);
   const N = flat ? 4 : 9;
   return (
@@ -188,11 +188,11 @@ const Ring: React.FC<{ f: number; pos: V3; n: number; p: number }> = ({ f, pos, 
 };
 
 /* ---------- HTML ---------- */
-const InkLabel: React.FC<{ x: number; y: number; text: string; o: number; color?: string }> = ({ x, y, text, o, color = MUTED }) => (
+export const InkLabel: React.FC<{ x: number; y: number; text: string; o: number; color?: string }> = ({ x, y, text, o, color = MUTED }) => (
   <div style={{ position: "absolute", left: x - 300, top: y, width: 600, textAlign: "center", fontFamily: MONO, fontSize: 17, letterSpacing: "0.2em", color, opacity: o }}>{text}</div>
 );
 /** One subtitle line that resolves out of noise, left to right, then fades. */
-const InkSubtitle: React.FC<{ text: string; from: number; to: number }> = ({ text, from, to }) => {
+export const InkSubtitle: React.FC<{ text: string; from: number; to: number }> = ({ text, from, to }) => {
   const f = useCurrentFrame();
   if (f < from || f > to) return null;
   const shown = [...text].map((ch, i) => {
@@ -206,7 +206,7 @@ const InkSubtitle: React.FC<{ text: string; from: number; to: number }> = ({ tex
   );
 };
 /** A white card turned slightly in perspective, swaying. */
-const WhiteCard: React.FC<{ x: number; y: number; w: number; h: number; o: number; tilt: number; head: [string, string]; children: React.ReactNode }> = ({ x, y, w, h, o, tilt, head, children }) => {
+export const WhiteCard: React.FC<{ x: number; y: number; w: number; h: number; o: number; tilt: number; head: [string, string]; children: React.ReactNode }> = ({ x, y, w, h, o, tilt, head, children }) => {
   const f = useCurrentFrame();
   return (
     <div style={{ position: "absolute", left: x, top: y, width: w, height: h, opacity: o, transform: `perspective(2200px) rotateY(${tilt + Math.sin(f / 55) * 1.5}deg) rotateX(${2 + (1 - o) * 14}deg) translateY(${(1 - o) * 40}px)`, borderRadius: 18, background: "rgba(255,255,255,.94)", boxShadow: `0 0 0 1px ${HAIR}, 0 50px 110px -30px rgba(70,45,25,.3)`, padding: "26px 30px" }}>
@@ -215,7 +215,7 @@ const WhiteCard: React.FC<{ x: number; y: number; w: number; h: number; o: numbe
     </div>
   );
 };
-const LightTick: React.FC<{ ok: boolean }> = ({ ok }) => (
+export const LightTick: React.FC<{ ok: boolean }> = ({ ok }) => (
   <span style={{ width: 26, height: 26, flexShrink: 0, borderRadius: 99, background: ok ? C.green : "rgba(20,18,17,.08)", display: "inline-flex", alignItems: "center", justifyContent: "center", boxShadow: ok ? "0 0 14px rgba(61,220,151,.45)" : "none" }}>
     {ok ? <svg width={15} height={15} viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#FFFFFF" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" /></svg> : null}
   </span>
