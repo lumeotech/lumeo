@@ -21,7 +21,7 @@ every visual." Drafts only; a person posts.
 | 4 | One brand, every visual | Wrapped 2026 | `brand/x/wrapped/wrapped-post.png` |
 | 5 | Pixels on shared GPUs | First week on Idlex, in numbers | an Idlex Explorer screenshot of Lumeo's jobs |
 | 6 | Brand in the browser | Series mode for brand video | `brand/video/lumeo-brand-video-series.mp4` |
-| 7 | All three | The bio, as one film (pin it) | `brand/video/lumeo-bio.mp4` |
+| 7 | All three | The bio, as one film (pin it) | `brand/video/lumeo-bio-no-gpu.mp4` now, `lumeo-bio.mp4` once a job is live |
 
 ---
 
@@ -164,8 +164,9 @@ CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 
 ## Day 7: The bio, as one film (all three lines)
 
-Wait for `brand/video/lumeo-bio.mp4`, which the brand video session is making. If the Idlex job still isn't live,
-use the cut without the GPU chapter and drop the middle line below. Pin this post afterwards.
+Use the texts in `brand/x/bio/post.md`. `brand/video/lumeo-bio-no-gpu.mp4` (32 s) is ready now and goes with the
+two-line post there. Once a Lumeo job is live on the Idlex Explorer, render `lumeo-bio.mp4` with the GPU chapter and use
+the three-line post below. Pin this post afterwards.
 
 ```
 Brand in the browser.
