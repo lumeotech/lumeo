@@ -64,7 +64,7 @@ import { CARD_LABEL, CARD_TYPES, type CardType } from "@/lib/cards";
  */
 
 type Status = { mode: "live" | "mock"; renderer?: string; models: { id: string; nodesOnline: number }[] | null };
-type JobState = { status: string; imageUrl: string | null; provider?: "gpu-nodes" | "workers-ai"; model?: string; receipt?: string | null };
+type JobState = { status: string; imageUrl: string | null; provider?: "gpu-nodes" | "workers-ai"; model?: string; receipt?: string | null; explorer?: string | null; upscaling?: boolean; reason?: string };
 type View = "one" | "all" | "batch";
 
 const ROLES: ColorRole[] = ["ground", "accent", "text", "extra"];
@@ -80,6 +80,8 @@ const CONSENT = "lumeo.consent.v1";
 const WELCOME = "lumeo.studio.welcome.v1"; // the first-run guide (update 36), "done" once closed
 const POLL_MS = 3000;
 const POLL_MAX_MS = 4 * 60_000;
+/** A GPU job with no picture after this long (a network outage, no node online) is rendered on the fallback instead. */
+const FALLBACK_AFTER_MS = 45_000;
 
 const SAMPLE: StoredKit = {
   id: "kit_sample", name: "Lumeo sample", colors: [...SAMPLE_KIT.colors.map((c) => c.value), "#7B3FE4"], useExtra: false,
@@ -519,7 +521,8 @@ export default function Studio() {
         if (s.error) throw new Error(s.error);
         const next = s.retry ?? id;
         jobIdRef.current = next;
-        setJobState({ status: s.status, imageUrl: s.imageUrl ?? null, provider: "gpu-nodes", model: s.model, receipt: s.receipt ?? null });
+        if (!s.imageUrl && !s.done && Date.now() - started > FALLBACK_AFTER_MS) return void fallbackRender();
+        setJobState({ status: s.status, imageUrl: s.imageUrl ?? null, provider: "gpu-nodes", model: s.model, receipt: s.receipt ?? null, explorer: s.explorer ?? null, upscaling: !!s.upscaling });
         // The image shows while "verifying"; it can only be downloaded with its receipt once verified.
         if (s.imageUrl) setBusy(false);
         if (!s.done && Date.now() - started < POLL_MAX_MS) pollRef.current = window.setTimeout(() => poll(next, started), POLL_MS);
@@ -535,6 +538,25 @@ export default function Studio() {
    * A new background variation: a new drawn seed, or a real GPU job when compute is live and a team access code is
    * entered. GPU renders are team-only for now, so everyone else keeps drawn backgrounds instead of an error.
    */
+  /** The labelled fallback renderer, asked for by the studio when GPU nodes did not answer in time. */
+  async function fallbackRender() {
+    jobIdRef.current = null;
+    try {
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-lumeo-access": access },
+        body: JSON.stringify({ format: format.id, text, palette: paletteOf(kit), seed, fallback: true }),
+      });
+      const j = await res.json();
+      if (!res.ok || !j.imageUrl) throw new Error(j.error ?? `generate answered ${res.status}`);
+      setJobState({ status: "done", imageUrl: j.imageUrl, provider: "workers-ai", model: j.job?.model, reason: j.fallbackReason });
+    } catch (e) {
+      toast("GPU nodes did not answer in time", { description: `Kept the drawn background. ${(e as Error).message}` });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function variation() {
     if (pollRef.current) clearTimeout(pollRef.current);
     if (!live || !access.trim()) { setJobState(null); jobIdRef.current = null; setSeed((s) => s + 1); return; }
@@ -556,7 +578,7 @@ export default function Studio() {
       // The Workers AI fallback answers with the image itself (a data: URL): no job to poll, labelled as the fallback.
       if (j.provider === "workers-ai" && j.imageUrl) {
         jobIdRef.current = null;
-        setJobState({ status: "done", imageUrl: j.imageUrl, provider: "workers-ai", model: j.job?.model });
+        setJobState({ status: "done", imageUrl: j.imageUrl, provider: "workers-ai", model: j.job?.model, reason: j.fallbackReason });
         setBusy(false);
         return;
       }
@@ -587,7 +609,7 @@ export default function Studio() {
       try { h = await sha256Hex(await (await fetch(b.imageUrl)).blob()); } catch { /* the hash stays empty */ }
       background = jobState?.provider === "workers-ai"
         ? { source: "workers-ai", model: jobState.model ?? "flux-1-schnell", sha256: h }
-        : { source: "gpu", job: jobIdRef.current, sha256: h, ...(jobState?.model ? { model: jobState.model } : {}), ...(jobState?.receipt ? { receipt: `${location.origin}${jobState.receipt}` } : {}) };
+        : { source: "gpu", job: jobIdRef.current, sha256: h, ...(jobState?.model ? { model: jobState.model } : {}), ...(jobState?.receipt ? { receipt: `${location.origin}${jobState.receipt}` } : {}), ...(jobState?.explorer ? { explorer: jobState.explorer } : {}) };
     }
     return makeReceipt({ file, blob, layout: l, kit: { name: k.name, colors: paletteOf(kit), logoSrc: kit.logo.src || null }, background, source: fromChain });
   }
@@ -958,7 +980,7 @@ export default function Studio() {
             </div>
           )}
           <p className="border-t border-white/10 px-5 py-3 text-[11px] text-muted-foreground">
-            {jobState?.imageUrl ? (jobState.provider === "workers-ai" ? "Background rendered on Workers AI (fallback: GPU nodes could not take the job)." : jobState.status === "verified" ? "Background rendered on GPU nodes, verified." : "Background rendered on GPU nodes, verification running.") : "Preview: backgrounds are drawn from your palette. Logo and text are placed by the layout engine, exactly as in export."}
+            {jobState?.imageUrl ? (jobState.provider === "workers-ai" ? `Background rendered on Workers AI, the fallback${jobState.reason ? `: ${jobState.reason}` : ""}.` : jobState.status === "verified" ? "Background rendered on GPU nodes, verified." : "Background rendered on GPU nodes, verification running.") : "Preview: backgrounds are drawn from your palette. Logo and text are placed by the layout engine, exactly as in export."}
           </p>
         </div>
 

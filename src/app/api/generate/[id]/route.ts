@@ -1,12 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { GpuNodeError, gpunodeConfig, isJobId } from "@/lib/gpunode";
-import { ENDED, readJob } from "@/server/compute/jobs";
+import { GpuNodeError, explorerUrl, gpunodeConfig, isJobId } from "@/lib/gpunode";
+import { readBackground } from "@/server/compute/jobs";
 import { jobDeps, outputPath } from "@/server/compute/store";
 
 /**
- * GET /api/generate/{id}: one short read of a Studio job, no waiting. The stored row answers when the job has ended
- * (the webhook usually got there first); otherwise one small read of the network, recorded. A failed job that was
- * filed again answers `retry` with the new id, which the studio polls next.
+ * GET /api/generate/{id}: one short read of a Studio background, no waiting. The stored rows answer once they have
+ * ended (the webhook usually got there first); otherwise one small read of the network each, recorded. The picture is
+ * the upscale once it is verified, else the job's own output. A failed job that was filed again answers `retry` with
+ * the new id, which the studio polls next.
  */
 export const maxDuration = 15;
 
@@ -18,22 +19,25 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
   if (!isJobId(id)) return json({ error: "unknown job id" }, 404);
   if (gpunodeConfig().mode !== "live") return json({ error: "mock mode: there are no compute jobs to read" }, 404);
   try {
-    const j = await readJob(jobDeps(), id);
-    if (!j) return json({ error: "not a Lumeo job" }, 404);
+    const b = await readBackground(jobDeps(), id);
+    if (!b) return json({ error: "not a Lumeo job" }, 404);
+    const { row: j, up, done } = b;
     const retry = j.retriedAs && j.retriedAs !== "pending" && j.retriedAs !== "none" ? j.retriedAs : null;
+    const upOk = up?.status === "verified" && up.outputSha256 ? up : null;
     return json({
       mode: "live",
       provider: "gpu-nodes",
       id,
       status: j.status,
-      // Verified counts as done once Lumeo holds the output's hash; a failure is done unless a retry is on its way.
-      done: j.status === "verified" ? !!j.outputSha256 : ENDED.includes(j.status) && j.retriedAs !== "pending" && !retry,
+      done,
       retry,
       // "verifying": a node answered and a spot-check is running; the image can already be shown.
-      imageUrl: j.status === "verified" || j.status === "verifying" ? outputPath(j.outputUrl) : null,
-      model: j.params.model,
-      outputSha256: j.outputSha256,
+      imageUrl: upOk ? outputPath(upOk.outputUrl) : j.status === "verified" || j.status === "verifying" ? outputPath(j.outputUrl) : null,
+      model: upOk ? `${j.params.model} + ${upOk.params.model}` : j.params.model,
+      upscaling: !done && j.status === "verified" && !upOk,
+      outputSha256: upOk?.outputSha256 ?? j.outputSha256,
       receipt: j.status === "verified" ? `/compute/r/${id}` : null,
+      explorer: explorerUrl(id),
       note: j.note,
     });
   } catch (e) {

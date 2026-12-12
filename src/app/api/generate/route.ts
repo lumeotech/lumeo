@@ -10,12 +10,14 @@ import { fileBackground, teamOf } from "@/server/compute/jobs";
 import { jobDeps } from "@/server/compute/store";
 
 /**
- * POST /api/generate {format, text, palette, model?, seed?}
+ * POST /api/generate {format, text, palette, model?, seed?, fallback?}
  *
  * GPU nodes first: a verified job with the same params is served again (no new job), otherwise one job is filed within
  * the team's daily quota and the answer comes at once; the studio then polls /api/generate/{id}. Only when GPU nodes
  * are not configured or cannot take the job (an empty Compute Pass, the network down) does Workers AI render it, and
- * that answer says so (provider "workers-ai", fallback true). Only the palette, format size and seed leave the server:
+ * that answer says so (provider "workers-ai", fallback true). The studio also asks for the fallback itself
+ * (fallback: true) when a GPU job has not answered in time, as in a network outage. SD 1.5 unless SDXL is asked for:
+ * it is what the network's online nodes run today. Only the palette, format size and seed leave the server:
  * the logo and the headline stay with the layout engine. With neither, this runs in mock mode and renders nothing.
  */
 export const maxDuration = 15;
@@ -44,7 +46,7 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     return json({ error: (e as Error).message }, 400);
   }
-  const model: ImageModel = body.model === "sd15" ? "sd15" : "sdxl";
+  const model: ImageModel = body.model === "sdxl" ? "sdxl" : "sd15";
   const seed = Number.isInteger(body.seed) && (body.seed as number) >= 0 ? (body.seed as number) >>> 0 : Math.floor(Math.random() * 0xffff_ffff);
   const cfg = gpunodeConfig();
   const ai = workersAi();
@@ -68,9 +70,10 @@ export async function POST(req: NextRequest) {
   const code = req.headers.get("x-lumeo-access") ?? "";
   if (!sameCode(code, cfg.accessCode)) return json({ error: "access code required for live generation" }, 401);
 
-  let gpuError = cfg.mode === "live" ? "" : "GPU nodes are not configured";
+  const askedFallback = body.fallback === true;
+  let gpuError = askedFallback ? "GPU nodes did not answer in time" : cfg.mode === "live" ? "" : "GPU nodes are not configured";
   let gpuStatus = 502;
-  if (cfg.mode === "live") {
+  if (cfg.mode === "live" && !askedFallback) {
     try {
       const r = await fileBackground(jobDeps(), params, await teamOf(code));
       if (r.kind === "quota") return json({ error: `Daily GPU limit reached (${r.limit} backgrounds ${r.scope === "team" ? "for this team" : "for Lumeo"}). It resets at 00:00 UTC.` }, 429);

@@ -63,13 +63,25 @@ async function call<T>(path: string, init: RequestInit & { auth?: boolean } = {}
 
 export type SubmittedJob = { jobId: string; credits?: string; status: string; prefer?: string; matchedNode?: string | null };
 
-/** Files one image job. `nonce` makes the job id unique per request (GpuNode derives the id from builder, nonce, spec). */
-export function submitImageJob(params: ImageJobParams, nonce: string) {
+/** An upscale job: the picture as raw base64 (no data: prefix), its size, and 2x or 4x (at most 2048 × 2048 out). */
+export type UpscaleSpecParams = { model: "realesrgan-x4plus"; image: string; scale: 2 | 4; width: number; height: number };
+export type JobSpec = { kind: "image"; params: ImageJobParams } | { kind: "upscale"; params: UpscaleSpecParams };
+
+/** Files one job. `nonce` makes the job id unique per request (GpuNode derives the id from builder, nonce, spec). */
+export function submitJob(spec: JobSpec, nonce: string) {
   return call<SubmittedJob>("/api/network/jobs", {
     method: "POST",
     auth: true,
-    body: JSON.stringify({ spec: { kind: "image", params }, nonce, prefer: "cheapest" }),
+    body: JSON.stringify({ spec, nonce, prefer: "cheapest" }),
   });
+}
+
+export const submitImageJob = (params: ImageJobParams, nonce: string) => submitJob({ kind: "image", params }, nonce);
+
+/** The job on the network's public Explorer, or null while the base URL is the placeholder. */
+export function explorerUrl(id: string) {
+  const base = gpunodeConfig().baseUrl;
+  return isJobId(id) && !base.endsWith(".invalid") ? `${base}/explorer/job?id=${id}` : null;
 }
 
 export type GpuNodeJob = {
