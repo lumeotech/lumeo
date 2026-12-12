@@ -97,21 +97,21 @@ Brisk pace: 90/120/80/70 frames, 12 s. Transitions: the pixel wipe from the bran
 
 Nothing paid. The renderer and the license are the same as for the brand video above.
 
-## Intro video for the series (after the Studio mode)
+## Intro video for the series
 
-The owner wants the video that introduces this feature at the level of a launch film they sent as a reference: 58 s, calm and editorial. Its structure and finish carry over. Its look and assets don't: no mascot, no serif, none of its colors or words.
+`brand/video/lumeo-brand-video-series.mp4`: 48 s, 1920 x 1080, with original music (`video/scripts/series-music.mjs`, 120 BPM, so every cut lands on a downbeat). Code: `video/src/SeriesIntro.tsx`, entry `video/src/index-series-intro.tsx`. Stills of each scene: `brand/video/series-intro/`.
 
-What makes it work, and the Lumeo version:
+The owner asked for a launch film at the level of a reference they sent. It follows that film's structure and Lumeo's quiet style (`brand/x/STYLE-premium-study.md`): paper with the faint grid, a numbered mono eyebrow, Bricolage at 500 with line 2 in the sunset, one glow per scene, and dark product cards. The reference's look, assets and name aren't used.
 
-- **A quiet open.** The mark appears alone on a light ground, then settles into the wordmark. Ours: the sunset burst on warm paper resolves into the Lumeo wordmark.
-- **One hero moment.** A rendered 3D object, lit softly, with the first line next to it. Ours: the chrome burst (`Burst3D`) turning above a stack of three video frames from one series, which slide into perfect alignment.
-- **Chapters, all on one grid.** Each one has a small numbered mono kicker ("01 · SERIES"), a two-line headline at the left (at most 4 words a line, ending in a full stop), and the real product at the right, animating in. Ours, in five chapters:
-  1. "Set it once. / Post it daily." The series setup card: template, kit, pace and transition, each locking with a tick.
-  2. "Fill the slots. / Nothing moves." Slot fields being typed while the Player beside them keeps every box still; a long line steps down one size.
-  3. "Numbers stay / exactly yours." A proof row whose value comes from a source, with a link, next to an AI draft whose invented row gets struck out.
-  4. "Every frame, / checked." The check list ticking down the four key frames.
-  5. "Two updates. / One look." The two Lumeo updates from the stills above, playing in sync, side by side.
-- **Plenty of white space, one soft glow, and cuts that dissolve through the ground.** We keep Lumeo's sunset pixel wipe, but only between chapters, and keep the rest soft.
-- **A short end.** The mark and wordmark, a dark pill with the one offer line, the URL, and the CA chip.
+| Bars | Scene | What's on screen |
+|---|---|---|
+| 0-2 | Open | The burst alone, then the wordmark opens beside it |
+| 2-6 | 00 Introducing series | "Your updates, / one format." Updates 46, 48 and 49 fall into one stack, and the slot boxes line up on top |
+| 6-9 | 01 Set up once | "Set it once. / Post it daily." The series card is filled in and locks: Data update · Standard, 16 s · Pixel wipe |
+| 9-12 | 02 Slots | "Fill the slots. / Nothing moves." Line 2 grows from "every feed." to "every feed you post to." and steps down from 156 to 136 px in the same box |
+| 12-15 | 03 Figures | "Numbers stay / exactly yours." An AI draft for update 48: the 13, 5 and 7 rows are kept, and a made-up "2x" row is dropped by `acceptDraft` |
+| 15-18 | 04 Checks | "Every frame, / checked." The four key frames of update 49 and the plan's seven checks |
+| 18-21 | 05 One look | Updates 48 and 46 play frame for frame together through the pixel wipe, with the same lock |
+| 21-24 | End | The Lumeo logo, "Brand video, in series.", lumeo.technology/studio and the CA |
 
-Silent, 16:9 at 1920 x 1080, about 45 to 60 s. It's built from the real Studio screens once the Series mode exists, so the product it shows is the one people get.
+Everything shown is the product itself. Each video frame is `SeriesVideo` drawn from `planSeries`, the panels use the Studio's own labels, and the checks, sizes and lock come from the plan.

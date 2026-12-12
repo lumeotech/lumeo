@@ -304,7 +304,7 @@ function checksFor(kit: Kit, scenes: Record<SceneId, SeriesScene>, tl: Timeline,
   const figs = [...`${c.slots.line1} ${c.slots.line2} ${c.slots.takeaway}`.matchAll(FIGURE)].map((m) => m[0].trim()).filter((f) => /\d|\$/.test(f));
   const shown = `${drawn("line1")} ${drawn("line2")} ${drawn("takeaway")}`;
   const lost = figs.filter((f) => !shown.includes(f));
-  out.push(bad >= 0 || lost.length ? fail("Figures", bad >= 0 ? `row ${bad + 1}'s value is not drawn as entered` : `${lost.join(", ")} is not shown as written`, "discard") : { name: "Figures", pass: true, onFail: "discard", detail: `${rows.length} values and ${figs.length} figures drawn exactly as entered` });
+  out.push(bad >= 0 || lost.length ? fail("Figures", bad >= 0 ? `row ${bad + 1}'s value is not drawn as entered` : `${lost.join(", ")} is not shown as written`, "discard") : { name: "Figures", pass: true, onFail: "discard", detail: `${rows.length} values${figs.length ? ` and ${figs.length} figures` : ""} drawn exactly as entered` });
 
   if (kit.rules.own && (kit.rules.own.banned.length || kit.rules.own.disclaimer || kit.rules.own.handle || kit.rules.own.minLogo)) {
     const all = SCENES.flatMap((id) => scenes[id].texts.map((t) => t.lines.map((l) => l.text)));

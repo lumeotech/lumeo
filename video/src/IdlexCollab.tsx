@@ -35,24 +35,24 @@ const CUTS: Cut[] = ["blur", "sunset", "push", "lime", "zoom"];
 const INK = P.ink, SOFT = "#6F6A63", MUTED = "#9A948B", DARK = "#141211";
 const SUNSET = `linear-gradient(100deg, ${C.amber}, ${C.ember} 34%, ${C.rose} 68%, ${C.violet})`;
 const BOTH = `linear-gradient(100deg, ${C.ember}, ${C.rose} 40%, #A6E23A 70%, #5E9410)`;
-const grad = (g: string): React.CSSProperties => ({ backgroundImage: g, WebkitBackgroundClip: "text", backgroundClip: "text", WebkitTextFillColor: "transparent", color: "transparent" });
-const SHADOW = "0 60px 120px -50px rgba(40,25,15,.40), 0 0 0 1px rgba(20,18,17,.06)";
-const DARK_CARD: React.CSSProperties = { background: DARK, borderRadius: 24, boxShadow: "0 50px 100px -40px rgba(20,12,8,.55)" };
-const WHITE_CARD: React.CSSProperties = { background: "#FFFFFF", borderRadius: 24, boxShadow: SHADOW };
+export const grad = (g: string): React.CSSProperties => ({ backgroundImage: g, WebkitBackgroundClip: "text", backgroundClip: "text", WebkitTextFillColor: "transparent", color: "transparent" });
+export const SHADOW = "0 60px 120px -50px rgba(40,25,15,.40), 0 0 0 1px rgba(20,18,17,.06)";
+export const DARK_CARD: React.CSSProperties = { background: DARK, borderRadius: 24, boxShadow: "0 50px 100px -40px rgba(20,12,8,.55)" };
+export const WHITE_CARD: React.CSSProperties = { background: "#FFFFFF", borderRadius: 24, boxShadow: SHADOW };
 
-const pop = (f: number, at: number, damping = 16) => spring({ frame: f - at, fps: COLLAB_FPS, config: { damping, stiffness: 120 } });
+export const pop = (f: number, at: number, damping = 16) => spring({ frame: f - at, fps: COLLAB_FPS, config: { damping, stiffness: 120 } });
 /** Rises in from below with a little blur, on a beat. */
-const up = (f: number, at: number, dist = 36): React.CSSProperties => {
+export const up = (f: number, at: number, dist = 36): React.CSSProperties => {
   const t = pop(f, at);
   return { opacity: Math.min(1, t * 1.4), transform: `translateY(${(1 - t) * dist}px)`, filter: `blur(${(1 - Math.min(1, t)) * 8}px)` };
 };
 /** A slow drift so a held frame never sits dead still. */
-const drift = (f: number, k = 1) => `translate(${Math.sin(f / 90) * 6 * k}px, ${Math.cos(f / 110) * 5 * k}px)`;
+export const drift = (f: number, k = 1) => `translate(${Math.sin(f / 90) * 6 * k}px, ${Math.cos(f / 110) * 5 * k}px)`;
 
 /* ---------- type ---------- */
 
 /** First line word by word in ink; second line sweeps in, in its gradient. */
-const Head: React.FC<{ f: number; a: string; b: string; g: string; at: number; size?: number; align?: "left" | "center" }> = ({ f, a, b, g, at, size = 124, align = "left" }) => {
+export const Head: React.FC<{ f: number; a: string; b: string; g: string; at: number; size?: number; align?: "left" | "center" }> = ({ f, a, b, g, at, size = 124, align = "left" }) => {
   const sweep = io(f, at + 10, at + 34);
   return (
     <div style={{ fontFamily: LIGHT, fontWeight: 500, fontSize: size, lineHeight: 1.02, letterSpacing: "-0.045em", color: INK, whiteSpace: "nowrap", textAlign: align }}>
@@ -62,7 +62,7 @@ const Head: React.FC<{ f: number; a: string; b: string; g: string; at: number; s
   );
 };
 
-const Label: React.FC<{ children: React.ReactNode; color?: string; style?: React.CSSProperties }> = ({ children, color = MUTED, style }) => (
+export const Label: React.FC<{ children: React.ReactNode; color?: string; style?: React.CSSProperties }> = ({ children, color = MUTED, style }) => (
   <span style={{ fontFamily: MONO, fontWeight: 500, fontSize: 18, letterSpacing: "0.16em", color, textTransform: "uppercase", ...style }}>{children}</span>
 );
 
@@ -324,7 +324,7 @@ const End: React.FC<SceneProps> = ({ f, g }) => {
 /* ---------- cuts ---------- */
 
 /** Squares in a brand gradient cover the frame toward the cut and clear after it; `from` is the corner they start in. */
-const PixelWipe: React.FC<{ f: number; at: number; stops: string[]; from: "tl" | "br" }> = ({ f, at, stops, from }) => {
+export const PixelWipe: React.FC<{ f: number; at: number; stops: string[]; from: "tl" | "br" }> = ({ f, at, stops, from }) => {
   if (f < at - 16 || f > at + 20) return null;
   const cover = io(f, at - 16, at - 1), reveal = io(f, at + 1, at + 20);
   const cols = 1920 / CELL, rows = Math.ceil(1080 / CELL), cells: React.ReactNode[] = [];
@@ -346,7 +346,7 @@ const PixelWipe: React.FC<{ f: number; at: number; stops: string[]; from: "tl" |
 };
 
 /** Ease in and out (cubic), for the slide: both scenes visibly travel instead of snapping. */
-const slide = (f: number, a: number, b: number) => { const t = Math.min(1, Math.max(0, (f - a) / (b - a))); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+export const slide = (f: number, a: number, b: number) => { const t = Math.min(1, Math.max(0, (f - a) / (b - a))); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
 
 /** How scene `i` looks at global frame `f`, given the cut into it and the cut out of it. */
 const sceneStyle = (i: number, f: number): React.CSSProperties | null => {
