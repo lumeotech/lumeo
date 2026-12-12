@@ -22,11 +22,16 @@ export default function PnlProof({ hashes }: { hashes: string[] }) {
   const [read, setRead] = useState<PnlRead | null>(null);
   const [step, setStep] = useState<string | null>("Starting…");
   const [error, setError] = useState<string | null>(null);
+  const [holding, setHolding] = useState<bigint | null>(null);
   useEffect(() => {
     const ac = new AbortController();
     import("@/lib/pnl-read")
       .then(({ readPnl }) => readPnl(hashes, { signal: ac.signal, onStep: setStep }))
-      .then((r) => { setRead(r); setStep(null); })
+      .then(async (r) => {
+        setRead(r); setStep(null);
+        const { holdingOf } = await import("@/lib/pnl-read");
+        setHolding(await holdingOf(r.pnl.token, r.pnl.wallet, ac.signal).catch(() => null));
+      })
       .catch((e) => { if (!ac.signal.aborted) { setError((e as Error).message); setStep(null); } });
     return () => ac.abort();
   }, [hashes]);
@@ -51,7 +56,8 @@ export default function PnlProof({ hashes }: { hashes: string[] }) {
           <Row k="Wallet">{shortAddr(p.wallet)} <span className="text-muted-foreground">(the sender of every trade)</span></Row>
           <Row k="Bought">{signedUnits(p.bought, t.decimals, 4, false)} {t.symbol} for {signedUnits(p.cost, q.decimals, 6, false)} {q.symbol}</Row>
           <Row k="Sold">{signedUnits(p.sold, t.decimals, 4, false)} {t.symbol} for {signedUnits(p.proceeds, q.decimals, 6, false)} {q.symbol}</Row>
-          {p.held > 0n && <Row k="Still held">{signedUnits(p.held, t.decimals, 4, false)} {t.symbol} (not counted)</Row>}
+          {p.held > 0n && <Row k="Left after these trades">{signedUnits(p.held, t.decimals, 4, false)} {t.symbol} (not counted)</Row>}
+          <Row k="Holds now">{holding === null ? "Reading…" : holding === 0n ? `None: the wallet holds no ${t.symbol} now` : `${signedUnits(holding, t.decimals, 4, false)} ${t.symbol}, read just now`}</Row>
           <Row k="Entry → exit">{w.entry} → {w.exit} {q.symbol} per {t.symbol}</Row>
           {q.symbol === "ETH" && <Row k="Gas">{signedUnits(p.gasWei, 18, 6, false)} ETH, subtracted</Row>}
           {w.usd && <Row k="In USD">{w.usd} {read.usdNote}</Row>}

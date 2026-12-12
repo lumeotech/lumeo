@@ -2,15 +2,16 @@
 
 import jsQR from "jsqr";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LuCircleCheck, LuCircleX, LuExternalLink, LuImageUp, LuInfo, LuLoaderCircle, LuScanLine, LuScanText, LuShieldCheck, LuShieldQuestion, LuTriangleAlert } from "react-icons/lu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AGENT_CHAIN, isTxHash } from "@/lib/agent";
-import { proofTxFromQr, qrHost, regionsFor } from "@/lib/check";
+import { pnlTradesFromQr, proofTxFromQr, qrHost, regionsFor } from "@/lib/check";
 import { judge, readingsOf, showValue, type Reading, type Verdict } from "@/lib/figure-read";
 import { isExampleTx, proofPath, type Proof, type ProofEvent } from "@/lib/proof";
 import { cn } from "@/lib/utils";
+import PnlCheck, { type Bmp, type Mark } from "./PnlCheck";
 
 /**
  * /check: drop, paste or pick a screenshot of a Lumeo visual (from X, a chat, anywhere). The browser finds the proof
@@ -28,6 +29,8 @@ type State =
   | { step: "reading" }
   | { step: "none" }
   | { step: "other"; host: string | null }
+  /** A Lumeo PnL card's code: the trades it names (update 42). */
+  | { step: "pnl"; trades: string[]; box: { x: number; y: number }[] }
   | { step: "proof"; found: Found; proof: Proof | null; error: string | null };
 
 const verb = (e: ProofEvent) => (e.kind === "burn" ? "burned" : "minted");
@@ -74,6 +77,10 @@ export default function CheckImage() {
   const [manual, setManual] = useState("");
   const [ocr, setOcr] = useState<Ocr>({ status: "off", readings: [] });
   const [example, setExample] = useState<{ kind: "real" | "doctored"; busy: boolean; error: string | null } | null>(null);
+  /** The image as pixels, for the PnL check's OCR, and the figures it outlined. */
+  const [bmp, setBmp] = useState<Bmp | null>(null);
+  const [marks, setMarks] = useState<Mark[]>([]);
+  const onMarks = useCallback((m: Mark[]) => setMarks(m), []);
   const urlRef = useRef<string | null>(null);
   const runRef = useRef(0);
   /** Bumped by every image the visitor brings: an example still being drawn then gives way. */
@@ -92,12 +99,17 @@ export default function CheckImage() {
     setImage({ url, width: 0, height: 0 });
     setState({ step: "reading" });
     setOcr({ status: "off", readings: [] });
+    setBmp(null);
+    setMarks([]);
     try {
       const bmp = await loadBitmap(file);
       const qr = await findQr(bmp);
       if (!live()) return;
+      setImage({ url, width: bmp.width, height: bmp.height });
+      setBmp(bmp);
       if (!qr) return setState({ step: "none" });
-      setImage({ url, width: qr.width, height: qr.height });
+      const trades = pnlTradesFromQr(qr.data);
+      if (trades) return setState({ step: "pnl", trades, box: qr.box });
       const tx = proofTxFromQr(qr.data);
       if (!tx) return setState({ step: "other", host: qrHost(qr.data) });
       const found = { tx, box: qr.box };
@@ -147,7 +159,7 @@ export default function CheckImage() {
   }
 
   const proof = state.step === "proof" ? state.proof : null;
-  const box = state.step === "proof" ? state.found.box : null;
+  const box = state.step === "proof" ? state.found.box : state.step === "pnl" ? state.box : null;
   const verdictFor = (figure: string): Verdict | null => (ocr.status === "done" ? judge(ocr.readings, figure) : ocr.status === "failed" ? { kind: "none" } : null);
   const shown = proof?.events[0] ? verdictFor(proof.events[0].figure) : null;
   const readBox = shown && (shown.kind === "match" || shown.kind === "mismatch" || (shown.kind === "unsure" && shown.read)) ? shown.read!.box : null;
@@ -165,9 +177,13 @@ export default function CheckImage() {
             <span className="relative block w-full">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={image.url} alt="The image being checked" className="block h-auto w-full rounded-2xl" />
-              {box && image.width > 0 && (
+              {(box || marks.length > 0) && image.width > 0 && (
                 <svg viewBox={`0 0 ${image.width} ${image.height}`} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
-                  <polygon points={box.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke="#34d399" strokeWidth={Math.max(3, image.width / 300)} strokeLinejoin="round" />
+                  {box && <polygon points={box.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke="#34d399" strokeWidth={Math.max(3, image.width / 300)} strokeLinejoin="round" />}
+                  {marks.map((m, i) => {
+                    const pad = Math.max(6, image.width / 160);
+                    return <rect key={i} x={m.box.x0 - pad} y={m.box.y0 - pad} width={m.box.x1 - m.box.x0 + 2 * pad} height={m.box.y1 - m.box.y0 + 2 * pad} rx={pad} fill="none" stroke={m.color} strokeWidth={Math.max(3, image.width / 300)} />;
+                  })}
                   {readBox && shown && (() => {
                     const pad = Math.max(6, image.width / 160);
                     return <rect x={readBox.x0 - pad} y={readBox.y0 - pad} width={readBox.x1 - readBox.x0 + 2 * pad} height={readBox.y1 - readBox.y0 + 2 * pad} rx={pad} fill="none" stroke={VERDICT_COLOR[shown.kind]} strokeWidth={Math.max(3, image.width / 300)} />;
@@ -204,6 +220,7 @@ export default function CheckImage() {
             <p className="flex items-center gap-2 font-mono text-xs tracking-wider text-muted-foreground uppercase"><LuScanLine className="size-3.5" />How it works</p>
             <p>Visuals Lumeo makes from a transaction carry a small QR code. It holds the address of the proof page for that transaction.</p>
             <p>This page finds the code, reads that transaction from {AGENT_CHAIN.name} and shows the figure the image must read. Then it reads the figure printed on the image and tells you whether the two match: a doctored screenshot with the real code is caught.</p>
+            <p>PnL screenshots work too. A Lumeo PnL card is checked against the trades in its code. For a screenshot from another app, give the wallet and the token: Lumeo reads that wallet&apos;s buys, sells and holding from the chain and compares. When the chain can&apos;t settle it, the page says so instead of guessing.</p>
             <p className="text-muted-foreground">A phone camera can open the same proof page straight from the screen. On a computer, open the image full size before you take the screenshot.</p>
             <p className="text-muted-foreground">This page checks images, it does not make them. To make visuals with your own logo and colors, <Link href="/studio" className="text-foreground underline underline-offset-4">open Studio</Link>.</p>
           </section>
@@ -216,9 +233,10 @@ export default function CheckImage() {
             <p className="flex items-center gap-2 font-semibold"><LuShieldQuestion className="size-4 text-amber-300" />No proof code found</p>
             <p className="text-muted-foreground">Try a sharper or larger screenshot (open the image full size first), or crop closer to the code. Visuals made before the code was added carry the proof line instead (&ldquo;Checked on {AGENT_CHAIN.name}: lumeo.technology/p/…&rdquo;): paste its transaction below.</p>
             <p className="text-muted-foreground">No code and no proof line means the figure on the image was not checked by Lumeo.</p>
-            <p className="text-muted-foreground">Wanted to make a visual from your own image? This page only checks Lumeo visuals. <Link href="/studio" className="text-foreground underline underline-offset-4">Studio</Link> makes them, with your logo and colors.</p>
           </section>
         )}
+        {(state.step === "none" || state.step === "other") && bmp && <PnlCheck key={image?.url} bmp={bmp} trades={null} onMarks={onMarks} />}
+        {state.step === "pnl" && bmp && <PnlCheck key={image?.url} bmp={bmp} trades={state.trades} onMarks={onMarks} />}
         {state.step === "other" && (
           <section className="space-y-2 rounded-3xl bg-amber-400/[0.06] p-5 text-sm ring-1 ring-amber-400/25">
             <p className="flex items-center gap-2 font-semibold"><LuTriangleAlert className="size-4 text-amber-300" />Not a Lumeo proof code</p>

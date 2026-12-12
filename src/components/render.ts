@@ -193,6 +193,8 @@ export function drawLayout(ctx: CanvasRenderingContext2D, l: Layout, a: Assets, 
       if (!img) return;
       const [cx, cy] = centre(layer.rect);
       posed(p, cx, cy, null, () => {
+        // Saved like a fill, so the picture's opacity (the grain's 0.14) does not carry over to the layers above it.
+        ctx.save();
         // object-fit: cover inside the rect, clipped to its rounded corners.
         const r = layer.rect, s = Math.max(r.w / img.naturalWidth, r.h / img.naturalHeight);
         const w = img.naturalWidth * s, h = img.naturalHeight * s;
@@ -209,6 +211,7 @@ export function drawLayout(ctx: CanvasRenderingContext2D, l: Layout, a: Assets, 
           ctx.drawImage(img, r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h);
           ctx.restore();
         }, outline);
+        ctx.restore();
       });
     } else if (layer.type === "path") {
       const [cx, cy] = centre(layer.rect);

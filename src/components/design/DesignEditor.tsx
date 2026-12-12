@@ -446,7 +446,7 @@ export default function DesignEditor() {
     try {
       const blob = await new Promise<Blob>((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error("png"))), "image/png"));
       await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-      flash(`Copied ${n.name} as a PNG${reports[id] && !reports[id].pass ? ` (it does not pass all six checks yet: ${reports[id].passed}/6)` : ""}.`);
+      flash(`Copied ${n.name} as a PNG${reports[id] && !reports[id].pass ? ` (it does not pass all its checks yet: ${reports[id].passed}/${reports[id].checks.length})` : ""}.`);
     } catch { flash("This browser would not copy a picture. Use the Export tab."); }
   }
 
@@ -628,7 +628,7 @@ export default function DesignEditor() {
       item("object.group"), item("object.ungroup"), item("object.autoLayout", sel1?.type === "frame" && sel1.layout ? "Remove auto layout" : "Add auto layout"), "sep",
       item("object.hide", ids.every((id) => doc.nodes[id]?.hidden) ? "Show" : "Hide"), item("object.lock", ids.every((id) => doc.nodes[id]?.locked) ? "Unlock" : "Lock"), item("edit.rename"), "sep",
       item("view.selection"), item("object.copyPng", "Copy frame as PNG"),
-      ...(report && !report.pass ? (["sep", item("lumeo.autofix", `Auto-fix ${doc.nodes[focusFrame!]?.name ?? "frame"} (${report.passed}/6)`)] as MenuItem[]) : []),
+      ...(report && !report.pass ? (["sep", item("lumeo.autofix", `Auto-fix ${doc.nodes[focusFrame!]?.name ?? "frame"} (${report.passed}/${report.checks.length})`)] as MenuItem[]) : []),
     ] : [
       { label: "Paste here", keys: keysOf("edit.paste"), run: () => paste(at.world), disabled: !clip.current }, item("edit.selectAll"), "sep",
       item("view.fit"), item("view.zoom100"), "sep",
@@ -755,7 +755,7 @@ export default function DesignEditor() {
       )}
       {mobile && report && (
         <button type="button" onClick={() => { setTab("design"); setMobileLayers(false); setMobileSheet(true); }} className={cn("absolute top-3 left-3 z-20 flex h-9 items-center gap-2 rounded-lg border px-3 text-[13px]", report.pass ? "border-emerald-400/25 bg-emerald-500/10" : "border-rose-400/30 bg-rose-500/10")}>
-          <b className={cn("font-mono", report.pass ? "text-emerald-400" : "text-rose-300")}>{report.passed}/6</b>{report.pass ? "All six checks pass" : "Tap to fix"}
+          <b className={cn("font-mono", report.pass ? "text-emerald-400" : "text-rose-300")}>{report.passed}/{report.checks.length}</b>{report.pass ? `All ${report.checks.length === 7 ? "seven" : "six"} checks pass` : "Tap to fix"}
         </button>
       )}
       {!empty && dock}

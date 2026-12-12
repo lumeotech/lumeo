@@ -12,8 +12,15 @@ export type Kit = {
   logo: { src: string; aspect: number };
   colors: { role: ColorRole; value: string }[];
   type: { display: FontKey; text: FontKey };
-  rules: { logoClearSpace: number; minTextContrast: number };
+  rules: { logoClearSpace: number; minTextContrast: number; own?: OwnRules };
 };
+
+/**
+ * A team's own rules, kept with the kit (update 40) and run as a seventh check on every post: words it never uses, a
+ * line every post carries (a disclaimer), a handle every post mentions, and the logo's smallest width (% of the post's
+ * width, 0 = no minimum). Empty fields are off.
+ */
+export type OwnRules = { banned: string[]; disclaimer: string; handle: string; minLogo: number };
 
 export const SAMPLE_KIT: Kit = {
   version: 1,

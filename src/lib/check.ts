@@ -1,3 +1,5 @@
+import { decodeTrades } from "./pnl.ts";
+
 /**
  * /check: reading the proof QR out of an image. Pure helpers (the decoding itself runs in the browser with jsQR):
  * which link a code may point to, and the regions of an image worth trying when the whole frame does not decode.
@@ -13,6 +15,15 @@ export function proofTxFromQr(data: string): string | null {
   if (u.protocol !== "https:" || !/^(www\.)?lumeo\.technology$/i.test(u.hostname) || u.port || u.username || u.password || u.search || u.hash) return null;
   const m = /^\/p\/(0x[0-9a-fA-F]{64})\/?$/.exec(u.pathname);
   return m ? m[1].toLowerCase() : null;
+}
+
+/** The trades a PnL card's QR points to (https://lumeo.technology/p/pnl/<code>), or null for any other code. */
+export function pnlTradesFromQr(data: string): string[] | null {
+  let u: URL;
+  try { u = new URL(data.trim()); } catch { return null; }
+  if (u.protocol !== "https:" || !/^(www\.)?lumeo\.technology$/i.test(u.hostname) || u.port || u.username || u.password || u.search || u.hash) return null;
+  const m = /^\/p\/pnl\/([A-Za-z0-9_-]+)\/?$/.exec(u.pathname);
+  return m ? decodeTrades(m[1]) : null;
 }
 
 /** For a QR that is not a proof link: only its host, for a message like "this code points to example.com". */

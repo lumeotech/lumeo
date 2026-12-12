@@ -7,7 +7,7 @@ import { Reveal } from "@/components/motion/Reveal";
 type Item = { href: string; icon: IconType; name: string; body: string };
 const GROUPS: { title: string; lede: string; items: Item[] }[] = [
   { title: "Make", lede: "Something happened: turn it into visuals in your brand.", items: [
-    { href: "/studio", icon: LuWandSparkles, name: "Studio", body: "One sentence in, checked layouts out, in eight formats." },
+    { href: "/studio", icon: LuWandSparkles, name: "Studio", body: "One sentence in, checked layouts out, in thirteen formats." },
     { href: "/design", icon: LuFrame, name: "Design", body: "A canvas editor where every frame is checked against your kit, a week at a time." },
   ] },
   { title: "Check", lede: "Before and after you post: is it really yours?", items: [

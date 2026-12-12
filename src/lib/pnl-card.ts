@@ -13,6 +13,8 @@ export type PnlWords = {
   wallet: string | null; date: string; series: number[]; gain: boolean;
   /** A typed trade's side and leverage ("Long 10x"), as exchanges show it; null for a spot trade. */
   side?: string | null;
+  /** What the wallet still holds of the token when the card was made ("None", "4.9M"); only when its maker asks. */
+  holds?: string | null;
   /** Set when every figure came from the chain: the trades' proof link. */
   proof: { url: string; line: string } | null;
 };
@@ -21,14 +23,26 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 export const dayText = (unix: number) => { const d = new Date(unix * 1000); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
 export const usdText = (e6: bigint) => { const s = signedUnits(e6, 6, 2); return s.replace(/^([+-]?)/, "$1$"); };
 
-/** Words for a verified card from the chain's numbers. `showWallet` false leaves the wallet off (it is shortened otherwise). */
-export function verifiedWords(r: { pnl: Pnl; token: Asset; quote: Asset; usdE6: bigint | null; series: number[]; hashes: string[] }, showWallet = true): PnlWords {
+/** A token amount short enough for a tile: "None", "812.5", "4.94M". Cut toward zero, like every figure. */
+export function holdsText(raw: bigint, decimals: number): string {
+  if (raw === 0n) return "None";
+  const v = Number(signedUnits(raw, decimals, 2, false).replace(/,/g, ""));
+  const [d, s] = v >= 1e9 ? [1e9, "B"] : v >= 1e6 ? [1e6, "M"] : v >= 1e4 ? [1e3, "K"] : [1, ""];
+  return s ? `${Math.trunc((v / d) * 100) / 100}${s}` : signedUnits(raw, decimals, 2, false);
+}
+
+/**
+ * Words for a verified card from the chain's numbers. `showWallet` false leaves the wallet off (it is shortened
+ * otherwise). `holding`, when given, is what the wallet holds of the token now (update 42): the card then says so.
+ */
+export function verifiedWords(r: { pnl: Pnl; token: Asset; quote: Asset; usdE6: bigint | null; series: number[]; hashes: string[]; holding?: bigint | null }, showWallet = true): PnlWords {
   const p = r.pnl, q = r.quote, t = r.token;
   return {
     token: t.symbol, quote: q.symbol,
     pct: pctText(p.bps100), pnl: signedUnits(p.net, q.decimals, q.decimals >= 18 ? 4 : 2), usd: r.usdE6 !== null ? usdText(r.usdE6) : null,
     entry: priceText(p.cost, q.decimals, p.bought, t.decimals), exit: priceText(p.proceeds, q.decimals, p.sold, t.decimals), held: heldText(p.closed - p.opened),
     wallet: showWallet ? shortAddr(p.wallet) : null, date: dayText(p.closed), series: r.series, gain: p.net >= 0n,
+    holds: r.holding == null ? null : holdsText(r.holding, t.decimals),
     proof: { url: pnlUrl(r.hashes), line: pnlProofLine(r.hashes) },
   };
 }
@@ -75,7 +89,7 @@ export function pnlSpec(w: PnlWords): CardSpec {
     hero: w.pct, heroSignal: signal,
     sub: `${w.pnl} ${w.quote}${w.usd ? ` · ≈ ${w.usd}` : ""}`, subSignal: signal,
     chart: w.series.length >= 2 ? { kind: "line", series: w.series, signal } : null,
-    tiles: [{ label: "Entry", value: w.entry }, { label: "Exit", value: w.exit }, ...(w.held ? [{ label: "Held", value: w.held }] : [])],
+    tiles: [{ label: "Entry", value: w.entry }, { label: "Exit", value: w.exit }, ...(w.held ? [{ label: "Held", value: w.held }] : []), ...(w.holds ? [{ label: "Still holds", value: w.holds }] : [])],
     footer: [w.wallet, w.date].filter(Boolean).join(" · ") || null,
     proof: w.proof ? { line: w.proof.line, qr: w.proof.url } : { line: NOT_CHECKED, qr: null },
     disclaimer: NOT_ADVICE,
@@ -85,6 +99,7 @@ export function pnlSpec(w: PnlWords): CardSpec {
       rows: [
         { label: "PnL", value: `${w.pnl} ${w.quote}`, signal }, ...(w.usd ? [{ label: "In USD", value: `≈ ${w.usd}`, signal }] : []),
         { label: "Entry", value: w.entry }, { label: "Exit", value: w.exit }, ...(w.held ? [{ label: "Held", value: w.held }] : []),
+        ...(w.holds ? [{ label: "Still holds", value: `${w.holds}${w.holds === "None" ? "" : ` ${w.token}`}` }] : []),
       ],
     },
   };

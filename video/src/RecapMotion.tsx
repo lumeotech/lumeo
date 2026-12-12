@@ -40,7 +40,7 @@ const kitOf = (name: string, logo: string, colors: string[], display: Kit["type"
   version: 1, name, ticker: "", logo: { src: staticFile(logo), aspect: 1 },
   colors: colors.map((value, i) => ({ role: ROLES[i], value })), type: { display, text }, rules: { logoClearSpace: 0.5, minTextContrast: 4.5 },
 });
-const starter = (id: string) => {
+export const starter = (id: string) => {
   const s = STARTER_KITS.find((k) => k.id === id)!;
   return kitOf(s.name, `kits/${id}.svg`, s.colors, s.display, s.body);
 };
@@ -62,7 +62,7 @@ const bgOf = (kit: Kit) => ({ imageUrl: null, palette: kit.colors.map((c) => c.v
  * One engine post. `css(cls)` adds rules for this instance only: the background is `svg > g:not([data-li])`, each plan
  * layer is `svg > g[data-li="i"]`, so a scene can reveal layers one by one or show a single one.
  */
-const Post: React.FC<{ kit: Kit; layout: Layout; width: number; css?: (cls: string) => string; radius?: number; shadow?: string }> = ({ kit, layout, width, css, radius = 20, shadow }) => {
+export const Post: React.FC<{ kit: Kit; layout: Layout; width: number; css?: (cls: string) => string; radius?: number; shadow?: string }> = ({ kit, layout, width, css, radius = 20, shadow }) => {
   const cls = "p" + useId().replace(/:/g, "");
   return (
     <div className={cls} style={{ width, borderRadius: radius, overflow: "hidden", boxShadow: shadow, ...FONT_VARS }}>
@@ -176,7 +176,7 @@ const CHECKS = ["Logo", "Clear space", "Color", "Contrast", "Safe area", "Text l
 const HERO_KIT = starter("midnight");
 
 /** The engine's layers in five groups, bottom to top; -1 is the generated background. */
-const groupsOf = (l: Layout) => {
+export const groupsOf = (l: Layout) => {
   const idx = (pred: (x: Layout["layers"][number], i: number) => boolean) => l.layers.map((x, i) => (pred(x, i) ? i : -2)).filter((i) => i > -2);
   const big = (x: Layout["layers"][number]) => x.type === "fill" && x.rect.w * x.rect.h > l.width * l.height * 0.2;
   const texts = idx((x) => x.type === "text");
@@ -190,7 +190,7 @@ const groupsOf = (l: Layout) => {
 };
 
 /** CSS that shows only the given layers of one engine post (-1 = its background). */
-const only = (li: number[]) => (c: string) =>
+export const only = (li: number[]) => (c: string) =>
   `.${c} svg > g{display:none}` + li.map((i) => (i < 0 ? `.${c} svg > g:not([data-li]){display:inline}` : `.${c} svg > g[data-li="${i}"]{display:inline}`)).join("");
 
 const Hero: React.FC = () => {

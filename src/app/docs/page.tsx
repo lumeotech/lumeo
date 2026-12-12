@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 const GROUPS: DocNavGroup[] = [
   { title: "Introduction", items: [{ id: "overview", label: "Overview" }, { id: "architecture", label: "Architecture" }] },
   { title: "Product", items: [{ id: "brand-kit", label: "Brand kit" }, { id: "pipeline", label: "Generation pipeline" }, { id: "brand-lock", label: "Brand lock checks" }, { id: "formats", label: "Formats" }, { id: "studio", label: "Studio" }] },
-  { title: "Platform", items: [{ id: "api", label: "API" }, { id: "data", label: "Data and privacy" }] },
+  { title: "Platform", items: [{ id: "api", label: "API" }, { id: "mcp", label: "AI assistants (MCP)" }, { id: "data", label: "Data and privacy" }] },
   { title: "Project", items: [{ id: "status", label: "Status" }] },
 ];
 
@@ -90,6 +90,11 @@ const POWERSHELL_EXAMPLE = `Invoke-WebRequest https://lumeo.technology/api/v1/la
   -Headers @{ accept = "image/svg+xml" } \`
   -Body '${TRY_BODY}' \`
   -OutFile post.svg`;
+
+/** The AI assistants section: the connector URL and one config for MCP clients that take a JSON file. */
+const MCP_URL = "https://lumeo.technology/api/mcp";
+const MCP_CONFIG = json({ mcpServers: { lumeo: { type: "http", url: MCP_URL } } });
+const MCP_CLAUDE_CODE = `claude mcp add --transport http lumeo ${MCP_URL}`;
 
 const KIT_EXAMPLE = {
   version: 3,
@@ -194,6 +199,11 @@ export default function Docs() {
                 ["Story", "9:16 (1080 × 1920)", "Full-screen vertical stories; top and bottom kept clear"],
                 ["Link preview", "1200 × 630", "The image shown when a link is shared"],
                 ["LinkedIn banner", "1584 × 396", "Company page header; lower left kept clear"],
+                ["LinkedIn post", "1200 × 627", "A single-image post in the LinkedIn feed"],
+                ["Instagram portrait", "4:5 (1080 × 1350)", "The tallest feed post; text kept inside the 3:4 grid view"],
+                ["Farcaster embed", "3:2 (1200 × 800)", "Mini app and frame embeds"],
+                ["Discord banner", "960 × 540", "Server banner; top kept clear of the server name"],
+                ["Telegram post", "1280 × 720", "A photo post in a channel, at the size Telegram keeps"],
                 ["Page header", "3:1", "Profiles, listing pages and newsletters"],
                 ["Logo mark", "1:1", "Avatars and app icons"],
               ]} />
@@ -217,6 +227,7 @@ export default function Docs() {
                 ["Telegram bot", "Send the Lumeo bot a sentence, or a Robinhood Chain transaction. It checks the words with the six checks in your kit and answers with the caption and a link that draws the visual in your browser, ready to download as a PNG. A transaction brings its exact figure from the chain, the proof QR on the visual and the proof link in the caption. /kit <name> uses the kit of a Hub (lumeo.technology/b/<name>); /kit sample goes back to the sample kit. In groups, use /make <sentence>."],
                 ["Card types", "Above the layouts in Studio, and in Design's Lumeo tab: Announcement (one sentence, as before) or a card built around a figure. Cards are planned by the same engine in your kit (a 16:9 or square card, a 9:16 story, and a big-number poster), on a panel of the kit's background, and pass the same six checks; gain and loss figures use a green or red tuned to pass the kit's contrast. Export as PNG with a receipt, or open in Design where every figure, chart and the QR is a layer."],
                 ["PnL card", "Paste your buy and sell transactions on Robinhood Chain (2 to 4; the wallet is the one that sent them). Your browser reads them from the chain and works out the realized PnL: net after fees, gas subtracted when you paid in ETH, the average cost of what was bought for partial sells; a sell with no buy before it is refused. USD comes from USDG, or from the ETH price of the WETH/USDG pool at the sell's block. The card shows the signed return in green or red, the PnL, entry and exit, the price between the trades from the pool itself, the date, the wallet only if you choose (shortened), \"Not financial advice\" and a QR to /p/pnl/…, which reads the same trades again in the visitor's browser. Typed numbers work too: that card says \"Not checked onchain\" and has no QR. Nothing is sent to Lumeo's server or stored. Searching a wallet's whole history needs an indexer, so the card starts from the transactions."],
+                ["Check a PnL", "Drop a PnL screenshot on /check. A Lumeo PnL card is checked against the trades its QR names; for a screenshot from another app, give the wallet and the token contract and pick how far back to read (1, 6 or 24 hours), and your browser reads that wallet's buys and sells of the token from Robinhood Chain. The figures on the image (the return, the PnL, the dollars) are read with OCR in your browser and compared: it matches the chain, it doesn't (which figure, and by how much), or it can't be verified, with the reason: older buys outside the window, tokens sent in or out, nothing sold yet, or figures too unclear. Lumeo says it doesn't match only when the chain clearly says otherwise. Trades on an exchange are not on a chain and can't be checked. A PnL card can also show whether the wallet still holds the token, and its proof page reads that again."],
                 ["Data cards", "Stats: a token's volume, transfers or active addresses over the last 15 minutes or hour, counted exactly from its Transfer logs in your browser, with one bar per block range, the change of the second half against the first, and a QR to /chart, which reads the same blocks again. Leaderboard: the five wallets that received the most of a token in that window, shortened; burn addresses, the token itself and any address with contract code (pools, routers) are left out, and the QR opens /p/top, which ranks the same blocks again. Milestone (a big number and its change against last week) and Recap (two to four tiles) take your own numbers and say \"Not checked onchain\", with no QR; holder counts need an indexer, so they are not read from the chain. Countdown shows the days left to a date and time in UTC, counted from the day you make it, with up to three speakers (name, role, and a photo or initials)."],
                 ["Card styles", "Partnership puts the partner's logo after yours with a ×, and your logo keeps its clear space. Every card has a Style section: a glass or solid panel (glass lets the background show through, and text contrast is checked against the worst spot under it), grain (a fine noise in your text color), a ticker tape of the card's own words, a badge (Live, New, AMA…), and a 3D logo made in your browser from your own logo file, extruded in your accent color, for cards without a chart. Three more backgrounds join the five: aurora, a perspective grid and halftone. All of them use only your kit's colors, and every card still passes the six checks before you can download it."],
                 ["Use cases", "/use-cases shows the posts crypto projects make most often and the card types, each one real output of the layout engine with the sample kit. Make this opens Studio with the example's words and format (/studio?text=…&format=…, or /studio?card=… for a card); switch to your own kit and export."],
@@ -228,7 +239,7 @@ export default function Docs() {
                 ["Kit library", "One kit per client, switched in one click in the Studio and in Design: every kit is a card with its logo, colors and a badge for how many of the five X formats a typical post passes all six checks in, with the reason when one fails. Export the whole library as one file and import it on another device or hand it to a teammate (kit, library and .lumeo design files all import; identical kits are skipped). No account and no server: the library stays in the browser."],
                 ["Contrast check", "The kit shows the contrast between its text and background colors and warns below the minimum."],
                 ["Background styles", "Glow, Mesh, Horizon, Orbit and Calm. All use only kit colors."],
-                ["All formats", "One sentence planned in every format at once, downloaded as a single ZIP."],
+                ["All formats", "One sentence planned in every format at once (X, LinkedIn, Instagram, Farcaster, Discord and Telegram), each laid out again for its own size and safe area, and downloaded as a single ZIP of every format that passes the six checks."],
                 ["Batch", "One visual per line, up to 12 lines, in the chosen format, downloaded as a single ZIP."],
                 ["Editor", "Layers, move, resize, align, retype, text alignment, shapes in kit colors, guides, zoom, undo, keyboard shortcuts and a command palette."],
                 ["Auto-fix", "Repairs a failing layout without AI: pulls layers into the safe area, clears the logo's space, restores readable colors."],
@@ -273,6 +284,24 @@ export default function Docs() {
               <p><strong>Errors.</strong> A bad request answers <code>400</code> with <code>{"{ \"error\": \"…\" }"}</code> naming the field to fix. With <code>accept: image/svg+xml</code>, a request where no layout passes every check answers <code>422</code>; ask for JSON to see which check failed.</p>
             </Section>
 
+            <Section id="mcp" title="AI assistants (MCP)" state="Preview">
+              <p>Lumeo is also a remote MCP server, so you can ask Claude, ChatGPT or any other MCP client for a post in your kit while you write. The assistant sends one sentence, a kit and a size; Lumeo answers with a link to the image and the six brand checks it passed. It runs on the same engine as API v1 and stores nothing.</p>
+              <CodeBlock label="Connector URL" code={MCP_URL} />
+              <p><strong>In Claude</strong> (claude.ai or the desktop app): open Settings, then Connectors, choose Add custom connector, and paste the URL. Leave the OAuth fields empty. Then ask, for example: &quot;Make a square post in the midnight kit: Orbit 2.0 is live, sync is 40% faster.&quot;</p>
+              <p><strong>In ChatGPT:</strong> add it as a custom connector in developer mode, with the same URL and no authentication.</p>
+              <p><strong>In Claude Code:</strong></p>
+              <CodeBlock label="Terminal" code={MCP_CLAUDE_CODE} />
+              <p><strong>In other MCP clients</strong> that read a JSON config, such as Cursor, add this (VS Code names the top key <code>servers</code>). With an API key, add <code>&quot;headers&quot;: {"{ \"Authorization\": \"Bearer lk_…\" }"}</code> next to <code>url</code>.</p>
+              <CodeBlock label="mcp.json" code={MCP_CONFIG} />
+              <DataTable head={["Tool", "What it does"]} rows={[
+                ["list_kits", "The ready-made kits, the post templates (a starting sentence for each kind of post) and every format with its size."],
+                ["make_post", "text, plus kit, hub or colors, and format (default post-16x9); template is optional. Returns a link to the best layout that passes all six checks, as an SVG, with the checks. If no layout passes, it says which check failed and makes no image."],
+                ["check_post", "The same fields as make_post. Runs the six checks on every layout without making an image: how many pass, and why the others fail."],
+              ]} />
+              <p><strong>Your own kit.</strong> Send <code>hub</code> with the name of your published Lumeo Hub (lumeo.technology/b/&lt;name&gt;) and the assistant uses that kit: its colors, typefaces and logo. Or send <code>colors</code> as 2 to 4 hex values. The image link carries the sentence and the kit name, so it opens the same image later; numbers are kept exactly as written.</p>
+              <p><strong>Limits.</strong> The connector speaks Streamable HTTP and answers every request directly, with no session to keep. Only tool calls count: 300 an hour per address without a key (assistants call from shared addresses, so this is higher than the API&apos;s 60), 1,200 an hour with an API key from the <a href="#api" className="underline underline-offset-4">API</a> section.</p>
+            </Section>
+
             <Section id="data" title="Data and privacy" state="In development">
               <ul>
                 <li>The logo file never leaves the browser. The kit is saved in the browser&apos;s local storage and can be cleared there.</li>
@@ -294,6 +323,7 @@ export default function Docs() {
                 ["Static image generation", "In development"],
                 ["Brand check", "In development"],
                 ["API v1 (layouts over HTTP)", "Preview"],
+                ["Lumeo in AI assistants: a remote MCP server for Claude, ChatGPT and other MCP clients", "Preview"],
                 ["Rendered backgrounds", "In development"],
                 ["Background jobs on a GPU network", "In development"],
                 ["Ready-made kits (five, in the studio and the API)", "Preview"],

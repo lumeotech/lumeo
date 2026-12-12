@@ -161,9 +161,10 @@ export type Pnl = {
  * so a partial sell realizes only its part. A sell before any buy (or selling more than was bought) is refused:
  * Lumeo cannot know what those tokens cost.
  */
-export function computePnl(trades: Trade[]): Pnl {
+export function computePnl(trades: Trade[], max = MAX_TRADES): Pnl {
   if (trades.length < 2) throw new PnlError("Paste at least one buy and one sell.");
-  if (trades.length > MAX_TRADES) throw new PnlError(`At most ${MAX_TRADES} trades fit on one card.`);
+  // /check reads every trade in a window and passes Infinity; a card stays at MAX_TRADES (they must fit its QR).
+  if (trades.length > max) throw new PnlError(`At most ${max} trades fit on one card.`);
   if (new Set(trades.map((t) => t.tx)).size !== trades.length) throw new PnlError("The same transaction is in the list twice.");
   const [first] = trades;
   if (trades.some((t) => t.wallet !== first.wallet)) throw new PnlError("These trades come from different wallets. A PnL card is one wallet's own trades.");
