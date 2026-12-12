@@ -27,11 +27,11 @@ const ux = (px: number) => (px - 960) / (sx(1) - sx(0)), uy = (py: number) => (5
 
 /** Where the edited card differs from the real one, in the card's own 1200 x 675 pixels. */
 const EDITS = [
-  { x: 96, y: 272, w: 340, h: 98 },
-  { x: 96, y: 370, w: 320, h: 34 },
-  { x: 110, y: 82, w: 790, h: 28 },
+  { x: 84, y: 188, w: 310, h: 90 },
+  { x: 470, y: 300, w: 134, h: 34 },
+  { x: 486, y: 338, w: 118, h: 34 },
 ];
-const QR = { x: 951, y: 444, w: 147, h: 147 };
+const QR = { x: 980, y: 474, w: 147, h: 147 };
 const CELLPX = 14;
 
 /** A card in perspective; `edit` dissolves the edited figures in, cell by cell, from that frame. */
