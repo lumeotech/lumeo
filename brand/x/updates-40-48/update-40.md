@@ -5,6 +5,12 @@ Still: `brand/x/updates-40-48/update-40.png` (1920x1080, captured from the live 
 financial advice"). On the right, the Stack layout at 6/7 checks: Own rules fails on "moon" and on the missing line, with
 the reason. Below, the post as it shows on X.
 
+Video: `brand/video/lumeo-update-40-your-rules.mp4` (1920x1080, 30 fps, 45 s, no sound), in the light ad look, can go with
+the same post in place of the still. Recorded on the live studio (Worker 311af275, header CA chip hidden): the team types
+its banned words and the line "Not financial advice"; the post shows 6/7 with the reason; the banned word is changed by
+hand; Auto-fix in the editor adds the line and all seven pass. The end card has the CA chip. Source: `video/src/Update40.tsx`,
+clips from `video/scripts/record-update40.mjs`.
+
 What shipped: a team writes its own rules next to the kit (banned words, a line every post carries such as "Not financial
 advice", a handle to mention, a minimum logo width). Every post in Studio and every frame in Design runs them as a
 seventh check beside the six, with pass or fail and the reason. Auto-fix adds a missing line and grows a logo that is too
