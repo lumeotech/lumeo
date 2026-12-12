@@ -11,10 +11,10 @@ import { clearSpaceCheck, fit, measure, qrPlanFor, safeAreaCheck, type Check, ty
  * checks. Pure and deterministic, so it is tested directly.
  */
 
-export const CARD_TYPES = ["announcement", "pnl", "milestone", "stats", "recap", "leaderboard", "countdown", "partnership"] as const;
+export const CARD_TYPES = ["announcement", "pnl", "milestone", "stats", "recap", "leaderboard", "countdown", "partnership", "wrapped"] as const;
 export type CardType = (typeof CARD_TYPES)[number];
 export const CARD_LABEL: Record<CardType, string> = {
-  announcement: "Announcement", pnl: "PnL", milestone: "Milestone", stats: "Stats", recap: "Recap", leaderboard: "Leaderboard", countdown: "Countdown", partnership: "Partnership",
+  announcement: "Announcement", pnl: "PnL", milestone: "Milestone", stats: "Stats", recap: "Recap", leaderboard: "Leaderboard", countdown: "Countdown", partnership: "Partnership", wrapped: "Wrapped",
 };
 
 export type Signal = "gain" | "loss";

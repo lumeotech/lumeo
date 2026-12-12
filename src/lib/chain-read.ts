@@ -17,17 +17,22 @@ export async function call<T>(method: string, params: unknown[], signal?: AbortS
   let last: unknown = null;
   for (let i = 0; i < RPCS.length; i++) {
     const url = RPCS[(prefer + i) % RPCS.length];
-    try {
-      const res = await fetch(url, {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
-        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10_000)]) : AbortSignal.timeout(10_000),
-      });
-      const j = (await res.json()) as { result?: T; error?: { message?: string } };
-      if (j.error || j.result === undefined) throw new Error(j.error?.message ?? `no result from ${new URL(url).host}`);
-      return j.result;
-    } catch (e) {
-      if (signal?.aborted) throw e;
-      last = e;
+    // The free mirror answers "rate limit" to a burst: wait and ask it again before moving on.
+    for (let tries = 0; ; tries++) {
+      try {
+        const res = await fetch(url, {
+          method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
+          signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10_000)]) : AbortSignal.timeout(10_000),
+        });
+        const j = (await res.json().catch(() => ({ error: { message: `HTTP ${res.status}` } }))) as { result?: T; error?: { message?: string } };
+        if (j.error || j.result === undefined) throw new Error(j.error?.message ?? `no result from ${new URL(url).host}`);
+        return j.result;
+      } catch (e) {
+        if (signal?.aborted) throw e;
+        last = e;
+        if (tries < 5 && /rate limit|HTTP 429|too many/i.test(String((e as Error)?.message))) { await new Promise((r) => setTimeout(r, 500 * 2 ** tries)); continue; }
+        break;
+      }
     }
   }
   throw last instanceof Error ? last : new Error("The chain could not be reached.");

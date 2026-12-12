@@ -81,14 +81,23 @@ export async function priceSeries(pool: PoolRef, token: string, from: number, to
 
 /** USD (6 decimals) per 1 ETH at a block, from the WETH/USDG pool holding the most USDG then; null when none answers. */
 export async function ethUsdE6(block: number, signal?: AbortSignal): Promise<{ perEthE6: bigint; pool: string } | null> {
+  const pool = await deepestEthUsdPool(block, signal);
+  if (!pool) return null;
+  try { return { perEthE6: await ethUsdInPool(pool, block, signal), pool }; } catch { return null; }
+}
+
+/** The WETH/USDG pool holding the most USDG at a block; null when none answers. */
+export async function deepestEthUsdPool(block: number, signal?: AbortSignal): Promise<string | null> {
   const balances = await Promise.all(ETH_USD_POOLS.map((p) => ethCall(USDG, `0x70a08231${p.slice(2).padStart(64, "0")}`, block, signal).then((h) => word(h)).catch(() => 0n)));
   const best = balances.reduce((bi, b, i) => (b > balances[bi] ? i : bi), 0);
-  if (balances[best] === 0n) return null;
-  try {
-    const sqrt = word(await ethCall(ETH_USD_POOLS[best], "0x3850c7bd", block, signal));
-    // WETH (token0) sorts before USDG (token1): price = sqrt² / 2^192 USDG-units per wei; per ETH in 6-decimal dollars:
-    return { perEthE6: (sqrt * sqrt * 10n ** 18n) >> 192n, pool: ETH_USD_POOLS[best] };
-  } catch { return null; }
+  return balances[best] === 0n ? null : ETH_USD_POOLS[best];
+}
+
+/** USD (6 decimals) per 1 ETH in one WETH/USDG pool at a block. */
+export async function ethUsdInPool(pool: string, block: number, signal?: AbortSignal): Promise<bigint> {
+  const sqrt = word(await ethCall(pool, "0x3850c7bd", block, signal));
+  // WETH (token0) sorts before USDG (token1): price = sqrt² / 2^192 USDG-units per wei; per ETH in 6-decimal dollars:
+  return (sqrt * sqrt * 10n ** 18n) >> 192n;
 }
 
 export type PnlRead = { pnl: Pnl; token: Asset; quote: Asset; usdE6: bigint | null; usdNote: string | null; series: number[]; hashes: string[] };

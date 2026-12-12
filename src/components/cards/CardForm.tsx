@@ -1,11 +1,11 @@
 "use client";
 
 import type { CardSpec, CardType } from "@/lib/cards";
-import { CountdownForm, LeaderboardForm, MilestoneForm, PartnershipForm, RecapForm, StatsForm } from "./DataForms";
+import { CountdownForm, LeaderboardForm, MilestoneForm, PartnershipForm, RecapForm, StatsForm, WrappedForm } from "./DataForms";
 import PnlForm from "./PnlForm";
 
 /** The card types Studio and Design offer today, in picker order (Announcement is Studio's own sentence flow). */
-export const READY_CARDS: CardType[] = ["announcement", "pnl", "milestone", "stats", "recap", "leaderboard", "countdown", "partnership"];
+export const READY_CARDS: CardType[] = ["announcement", "pnl", "wrapped", "milestone", "stats", "recap", "leaderboard", "countdown", "partnership"];
 
 /** The inputs for one card type; reports the card it describes (or null while it is incomplete). */
 /** markColor: the kit's text color, for the example partner mark shown until a real logo is added. */
@@ -18,6 +18,7 @@ export default function CardForm({ type, onSpec, compact, startTyped, markColor 
     case "leaderboard": return <LeaderboardForm onSpec={onSpec} />;
     case "countdown": return <CountdownForm onSpec={onSpec} />;
     case "partnership": return <PartnershipForm onSpec={onSpec} markColor={markColor} />;
+    case "wrapped": return <WrappedForm onSpec={onSpec} />;
     default: return null;
   }
 }

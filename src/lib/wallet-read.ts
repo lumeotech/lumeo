@@ -11,13 +11,14 @@ import { ETH, signedUnits, TOPIC, USDG, type Asset } from "./pnl.ts";
  */
 
 const LOGS_RPC = "https://robinhood.daybreak-rpc.network";
-const STEP = 2000, PER_BATCH = 20, BEHIND = 30;
+const STEP = 2000, BEHIND = 30;
+export const PER_BATCH = 20;
 // Daybreak answers about four queries a second over time: an hour reads at once, 24 hours takes a few minutes.
 export const WINDOWS = [{ hours: 1, label: "hour" }, { hours: 6, label: "6 hours" }, { hours: 24, label: "24 hours" }] as const;
 /** More transactions than this in a window is a bot or a market maker, not a PnL screenshot. */
 export const MAX_TXS = 40;
 
-type Rpc = { method: string; params: unknown[] };
+export type Rpc = { method: string; params: unknown[] };
 const hex = (n: number) => `0x${n.toString(16)}`;
 const pad = (a: string) => `0x${a.slice(2).toLowerCase().padStart(64, "0")}`;
 const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((ok, no) => {
@@ -26,7 +27,7 @@ const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((ok, no) =
 });
 
 /** One JSON-RPC batch to Daybreak, waiting and trying again (up to six times) when it says "rate limited". */
-async function batch<T>(calls: Rpc[], signal?: AbortSignal): Promise<T[]> {
+export async function batch<T>(calls: Rpc[], signal?: AbortSignal): Promise<T[]> {
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(LOGS_RPC, {
       method: "POST", headers: { "content-type": "application/json" },

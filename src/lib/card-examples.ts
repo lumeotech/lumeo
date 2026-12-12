@@ -23,6 +23,12 @@ export function cardExample(card: CardType, now = new Date(), markColor = "#F4ED
       rows: [["0x3f2a…91c4", "12,480"], ["0x8b10…07de", "9,215.5"], ["0xc4e7…5a20", "7,002"], ["0x19d3…e8b1", "4,860.25"], ["0x7a55…2f09", "3,111"]].map(([who, value], i) => ({ rank: String(i + 1), who, value })),
       footer: "17:00–18:00 UTC", proof: { line: EXAMPLE_LINE, qr: null },
     };
+    case "wrapped": return {
+      kicker: "2026 on Robinhood Chain · Wrapped", hero: "412", sub: "swaps · most traded: ORBIT, 88x",
+      chart: { kind: "bars", series: [0, 4, 21, 38, 52, 61, 77, 94, 65] },
+      tiles: [{ label: "Tokens traded", value: "37" }, { label: "Volume", value: "$48,210" }, { label: "Days trading", value: "63" }, { label: "Best: ORBIT", value: "+$1,204", signal: "gain" }],
+      footer: "0x3f2a…91c4 · first swap May 14, 2026", proof: { line: EXAMPLE_LINE, qr: null },
+    };
     default: return null;
   }
 }

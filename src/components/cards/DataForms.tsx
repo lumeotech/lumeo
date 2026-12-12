@@ -119,6 +119,38 @@ export function LeaderboardForm({ onSpec }: { onSpec: (s: CardSpec | null) => vo
   );
 }
 
+/** Wrapped: one wallet's 2026 on Robinhood Chain, read from the chain in this browser. */
+export function WrappedForm({ onSpec }: { onSpec: (s: CardSpec | null) => void }) {
+  const [wallet, setWallet] = useState("");
+  const read = useChainRead<{ spec: CardSpec; path: string; left: string[] }>();
+  useEffect(() => { onSpec(read.result?.spec ?? null); }, [read.result, onSpec]);
+  const go = () => read.run(async (signal, step) => {
+    const [{ readWrapped }, { wrappedSpec, wrappedPath }] = await Promise.all([import("@/lib/wrapped-read"), import("@/lib/wrapped")]);
+    const { figures: f } = await readWrapped(wallet, { signal, onStep: step });
+    const left = [
+      ...(f.volumeE6 === null ? [`Volume: the dollar size of ${f.unpriced} swap${f.unpriced === 1 ? "" : "s"} could not be read, so the card leaves volume out.`] : []),
+      ...(f.best === null ? ["Best token: no token closed in profit with a price the chain could give, so the card leaves it out."] : []),
+    ];
+    return { spec: wrappedSpec(f), path: wrappedPath(f.wallet, f.to), left };
+  });
+  return (
+    <div className="space-y-3">
+      <div className="space-y-1">
+        <label className="block text-[11px] text-muted-foreground" htmlFor="wrapped-wallet">Wallet on Robinhood Chain</label>
+        <input id="wrapped-wallet" value={wallet} onChange={(e) => setWallet(e.target.value.trim())} placeholder="0x…" spellCheck={false} autoComplete="off" className={cn(field, "font-mono text-[11px]")} />
+      </div>
+      <button type="button" className={btn} disabled={!isAddress(wallet) || !!read.busy} onClick={() => void go()}>
+        {read.busy ? <LuLoaderCircle className="size-3.5 animate-spin" /> : <LuLink2 className="size-3.5" />}{read.busy ? "Reading the year…" : "Read my 2026"}
+      </button>
+      {read.busy && <p aria-live="polite" className="text-[11px] text-muted-foreground">{read.busy}</p>}
+      {read.error && <p role="alert" className="text-[11px] text-red-300">{read.error}</p>}
+      {read.result?.left.map((l) => <p key={l} className="text-[11px] text-amber-200">{l}</p>)}
+      {read.result && <Link href={read.result.path} target="_blank" className="block text-[11px] text-emerald-200 underline underline-offset-2">Open the proof page</Link>}
+      <p className={note}>Every transaction the wallet sent this year is found through its nonce and read in your browser: swaps, tokens, days and the first swap are counted exactly. Volume uses ETH&apos;s price in a WETH/USDG pool at each swap&apos;s block; the best token is its realized PnL at average cost. A busy wallet takes a few minutes the first time; this browser remembers what it found.</p>
+    </div>
+  );
+}
+
 function useTyped<I>(initial: I, make: (i: I) => CardSpec | { error: string }, onSpec: (s: CardSpec | null) => void) {
   const [input, setInput] = useState<I>(initial);
   const made = useMemo(() => make(input), [input, make]);
