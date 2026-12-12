@@ -6,6 +6,7 @@
 import { formatById, type FormatId } from "./formats.ts";
 import type { CardType } from "./cards.ts";
 import { MAX_TEXT } from "./parse.ts";
+import { STARTER_KITS, type StarterKit } from "./starter-kits.ts";
 
 /** `card`: a card type (update 31) instead of a sentence; "Make this" opens that card in Studio with its example. */
 export type UseCase = { slug: string; title: string; when: string; format: FormatId; line: string; seed: number; card?: CardType };
@@ -28,17 +29,17 @@ export const USE_CASES: UseCase[] = [
   { slug: "monthly-recap", title: "Monthly recap", when: "The month in one visual: what shipped, what grew, what is next.", format: "link-preview", line: "November recap: 12 releases, 3 partners, 1 new chain", seed: 9 },
 ];
 
-/** The Studio link that opens one example: its words and format, nothing else. */
-export function studioLink(c: Pick<UseCase, "line" | "format" | "card">): string {
+/** The Studio link that opens one example: its words and format, and a ready-made kit when one was picked. */
+export function studioLink(c: Pick<UseCase, "line" | "format" | "card"> & { kit?: string }): string {
   if (c.card) return `/studio?${new URLSearchParams({ card: c.card })}`;
-  return `/studio?${new URLSearchParams({ text: c.line, format: c.format })}`;
+  return `/studio?${new URLSearchParams({ text: c.line, format: c.format, ...(c.kit ? { kit: c.kit } : {}) })}`;
 }
 
-/** What Studio takes from its address: words (trimmed, at most MAX_TEXT) and a known format, or null. */
-export function readStudioPrefill(search: string): { text: string; formatId: FormatId | null } | null {
+/** What Studio takes from its address: words (trimmed, at most MAX_TEXT), a known format and a ready-made kit, or null. */
+export function readStudioPrefill(search: string): { text: string; formatId: FormatId | null; starter: StarterKit | null } | null {
   const q = new URLSearchParams(search);
   const text = (q.get("text") ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_TEXT);
   if (!text) return null;
   const f = q.get("format");
-  return { text, formatId: f && formatById(f as FormatId) ? (f as FormatId) : null };
+  return { text, formatId: f && formatById(f as FormatId) ? (f as FormatId) : null, starter: STARTER_KITS.find((k) => k.id === q.get("kit")) ?? null };
 }

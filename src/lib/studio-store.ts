@@ -73,6 +73,15 @@ export function readStore(raw: string | null, legacy: string | null, defaults: {
   return { kits: [defaults.kit], activeId: defaults.kit.id, doc: defaults.doc };
 }
 
+/** The library with this ready-made kit active: the copy already there when it is unchanged, else a new one. Full library: unchanged. */
+export function openStarter(s: Store, k: Pick<StoredKit, "name" | "colors" | "logo" | "display" | "body">): Store {
+  const have = s.kits.find((x) => x.name === k.name && x.logo.src === k.logo.src && x.display === k.display && x.body === k.body && !x.rules && x.useExtra && x.colors.join() === k.colors.join());
+  if (have) return { ...s, activeId: have.id };
+  if (s.kits.length >= MAX_KITS) return s;
+  const kit: StoredKit = { id: newId(), name: k.name, colors: [...k.colors], useExtra: true, logo: { ...k.logo }, display: k.display, body: k.body };
+  return { ...s, kits: [...s.kits, kit], activeId: kit.id };
+}
+
 /** A kit as a file the person can keep or hand to a teammate. */
 export const kitFile = (k: StoredKit) => JSON.stringify({ lumeoKit: 1, name: k.name, colors: k.colors, useExtra: k.useExtra, logo: k.logo, display: k.display, body: k.body, ...(k.rules ? { rules: k.rules } : {}) }, null, 2);
 

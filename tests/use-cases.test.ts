@@ -41,10 +41,12 @@ test("Make this: the Studio link carries the words and format, and Studio reads 
   for (const c of SENTENCES) {
     const link = studioLink(c);
     assert.ok(link.startsWith("/studio?"));
-    assert.deepEqual(readStudioPrefill(link.slice("/studio".length)), { text: c.line, formatId: c.format });
+    assert.deepEqual(readStudioPrefill(link.slice("/studio".length)), { text: c.line, formatId: c.format, starter: null });
   }
+  assert.equal(readStudioPrefill(studioLink({ line: "Hello", format: "square", kit: "neon" }).slice("/studio".length))!.starter!.name, "Neon");
+  assert.equal(readStudioPrefill("?text=Hello&kit=nope")!.starter, null);
   assert.equal(readStudioPrefill("?text=%20%20"), null);
   assert.equal(readStudioPrefill(""), null);
-  assert.deepEqual(readStudioPrefill("?text=Hello&format=not-a-format"), { text: "Hello", formatId: null });
+  assert.deepEqual(readStudioPrefill("?text=Hello&format=not-a-format"), { text: "Hello", formatId: null, starter: null });
   assert.equal(readStudioPrefill(`?text=${"a".repeat(400)}`)!.text.length, 160);
 });

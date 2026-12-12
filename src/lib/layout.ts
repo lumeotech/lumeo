@@ -599,7 +599,8 @@ function planVariant(variant: TextVariant, kit: Kit, f: Format, p: Parsed, seed:
         const veil = Math.min(s.alpha, 0.7);
         out.push({
           type: "gradient", rect: { x: 0, y: 0, w: W, h: H }, color: ground, dir: "y",
-          stops: [[0, veil], [logoEnd, veil * 0.6], [Math.max(logoEnd + 0.01, textStart - 0.18), 0], [textStart, s.alpha], [1, s.alpha]],
+          // The clear middle needs room to fade on both sides: without it the veil's end shows as a hard line.
+          stops: [[0, veil], [logoEnd, veil * 0.6], ...(textStart - logoEnd > 0.28 ? [[textStart - 0.18, 0] as [number, number]] : []), [textStart, s.alpha], [1, s.alpha]],
         });
       }
       contrastInfo = { ratio: s.ratio, how: s.how };

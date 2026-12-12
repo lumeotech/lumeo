@@ -29,7 +29,7 @@ import { features, rank } from "@/lib/ranker";
 import { proofLine, proofPath, proofUrl, shortTx, type ChainSource } from "@/lib/proof";
 import { makeReceipt, receiptJson, sha256Hex, type Receipt } from "@/lib/receipt";
 import { STARTER_KITS, type StarterKit } from "@/lib/starter-kits";
-import { decodeShare, encodeShare, kitFile, MAX_KITS, newId, readStore, type Doc, type Store, type StoredKit } from "@/lib/studio-store";
+import { decodeShare, encodeShare, kitFile, MAX_KITS, newId, openStarter, readStore, type Doc, type Store, type StoredKit } from "@/lib/studio-store";
 import { kitFromStored } from "@/lib/design/kits";
 import { kitHealth, libraryFile, mergeKits, parseKitImport, STORE_BUDGET, storeSize } from "@/lib/kit-library";
 import { KitSwitcher, type KitItem } from "./KitSwitcher";
@@ -291,12 +291,14 @@ export default function Studio() {
       history.replaceState(null, "", window.location.pathname);
       toast("Opened a shared design", { description: "Links carry colors, type and words. Add your own logo in the brand kit." });
     }
-    // "Make this" on /use-cases: /studio?text=…&format=… opens with those words and that format (update 26).
+    // "Make this" on /use-cases: /studio?text=…&format=… opens with those words and that format (update 26), and the
+    // home page's window adds &kit=… for the ready-made kit picked there.
     // Read once: the effect can run twice (React dev mode) and the address is cleaned after the first run.
     if (prefill.current === undefined) prefill.current = frag ? null : readStudioPrefill(window.location.search);
     const pre = prefill.current;
     if (pre) {
       s = { ...s, doc: { ...s.doc, text: pre.text, formatId: pre.formatId ?? s.doc.formatId } };
+      if (pre.starter) s = openStarter(s, pre.starter);
       setMode("write");
       if (window.location.search) {
         history.replaceState(null, "", window.location.pathname);
