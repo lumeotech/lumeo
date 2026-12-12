@@ -46,5 +46,6 @@ sunset gradient, what is Idlex's wears the same gradient in Idlex lime. Code: `v
   studio-to-node-to-Explorer flow, the stats card beside its sources, a left-aligned end card) and a different cut each
   time (blur push, sunset pixel wipe, slide, lime pixel wipe, zoom through). The track is original, synthesized by
   `video/scripts/collab-music.mjs` at 120 BPM so every cut lands on a downbeat. Entry: `video/src/IdlexCollab.tsx`.
+  This is the cut that goes with the post (owner, 12 Dec).
 - `post.md`: the drafts. They stay unposted until a live sd15 job from Lumeo is verified on the Idlex Explorer.
 - `usage-note.md`: the "how Lumeo uses Idlex" note, to fill in after a week of real use.

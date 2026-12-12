@@ -7,7 +7,7 @@ Explorer link where `[EXPLORER_LINK]` is in the first reply. Until then nothing 
 
 When: 20:00 to 23:00 WIB (8 to 11 AM ET, 5 to 8 AM PT).
 
-Attach to the main tweet: `brand/video/lumeo-x-idlex.mp4` (16:9). Attach to the second reply:
+Attach to the main tweet: `brand/video/lumeo-x-idlex-v2.mp4` (16:9, 34 s, with music; the owner picked it on 12 Dec). Attach to the second reply:
 `brand/x/idlex-collab/exports/card-16x9.png`.
 
 ## Main tweet (option A)
