@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { aiConfigured, ask } from "@/lib/ai";
 import { briefAnswer } from "@/lib/ai-tasks";
-import { allow, clientIp } from "@/lib/rate";
+import { allowAi } from "@/server/holders/access";
 
 /**
  * POST /api/ai/brief {idea, format, brand?} → three creative directions (headline, support line, layout, mood, why).
@@ -24,7 +24,7 @@ const json = (body: unknown, status = 200) => NextResponse.json(body, { status, 
 
 export async function POST(req: NextRequest) {
   if (!aiConfigured()) return json({ error: "AI is not set up on this deployment yet." }, 503);
-  if (!allow(`brief:${clientIp(req.headers)}`, 12, 10 * 60_000)) return json({ error: "Too many requests. Try again in a few minutes." }, 429);
+  if (!(await allowAi(req, "brief", 12))) return json({ error: "Too many requests. Try again in a few minutes." }, 429);
   let body: Parameters<typeof briefAnswer>[1];
   try {
     body = await req.json();

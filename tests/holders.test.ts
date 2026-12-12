@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { earlyOpen, HOLDER_MIN, isHolder, type Poll } from "../src/lib/holders.ts";
-import { testWallets, view, vote, type Deps, type Vote, type VoteStore } from "../src/server/holders/service.ts";
+import { extraUse, testWallets, view, vote, type Deps, type Vote, type VoteStore } from "../src/server/holders/service.ts";
 
 const E18 = 10n ** 18n, MIN = BigInt(HOLDER_MIN) * E18;
 const A = `0x${"a".repeat(40)}`, B = `0x${"b".repeat(40)}`, C = `0x${"c".repeat(40)}`;
@@ -24,12 +24,12 @@ test("the minimum is exactly 1,000,000 $LUMEO", () => {
   assert.ok(!isHolder(MIN - 1n));
 });
 
-test("early access opens for holders at release and for everyone 14 days later", () => {
+test("early access opens for holders at release and for everyone 7 days later", () => {
   const at = "2026-12-15T00:00:00Z", t = Date.parse(at), day = 86_400_000;
   assert.equal(earlyOpen(at, true, t - 1), false);
   assert.equal(earlyOpen(at, true, t), true);
-  assert.equal(earlyOpen(at, false, t + 14 * day - 1), false);
-  assert.equal(earlyOpen(at, false, t + 14 * day), true);
+  assert.equal(earlyOpen(at, false, t + 7 * day - 1), false);
+  assert.equal(earlyOpen(at, false, t + 7 * day), true);
 });
 
 test("only holders vote, once each, and a second vote replaces the first", async () => {
@@ -84,4 +84,17 @@ test("a test wallet gets access and can vote without the tokens, and its vote is
   assert.equal((await view(A, d)).testing, false);
   s.now = CLOSE;
   assert.deepEqual((await view(null, d)).poll.counts, { x: 1, y: 0 });
+});
+
+test("only a holder gets the extra AI use, and never when the chain can't be read", async () => {
+  const { s, d } = setup({ [A]: MIN, [B]: MIN - 1n });
+  let left = 1;
+  const take = () => left-- > 0;
+  assert.equal(await extraUse(null, d.balances, take), false);
+  assert.equal(await extraUse(B, d.balances, take), false);
+  assert.equal(left, 1, "nobody else uses it up");
+  assert.equal(await extraUse(A, d.balances, take), true);
+  assert.equal(await extraUse(A, d.balances, take), false, "the extra runs out too");
+  s.down = true; left = 1;
+  assert.equal(await extraUse(A, d.balances, take), false);
 });

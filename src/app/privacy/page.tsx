@@ -55,7 +55,7 @@ export default function PrivacyPage() {
         </Block>
 
         <Block title="Holder access and votes">
-          <p>When a signed-in wallet opens the holder page, Lumeo reads its $LUMEO balance from Robinhood Chain. The balance is not stored. If you vote, Lumeo stores your wallet address, your choice and the time. Only the totals are shown, never who voted for what.</p>
+          <p>When a signed-in wallet opens the holder page or the brand board, or goes over the usual AI limit, Lumeo reads its $LUMEO balance from Robinhood Chain. The server may keep it in memory for ten minutes; it is never saved. If you vote, Lumeo stores your wallet address, your choice and the time. Only the totals are shown, never who voted for what.</p>
         </Block>
 
         <Block title="When you publish a Hub or claim a page">

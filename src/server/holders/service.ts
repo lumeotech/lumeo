@@ -47,6 +47,12 @@ export async function view(wallet: string | null, d: Deps): Promise<HolderView> 
   };
 }
 
+/** More use for a holder: false without a wallet, when the chain can't be read, or when `take` says the extra is used up. */
+export async function extraUse(wallet: string | null, balances: Deps["balances"], take: () => boolean): Promise<boolean> {
+  if (!wallet) return false;
+  try { return isHolder((await balances([wallet]))[0]) && take(); } catch { return false; }
+}
+
 export async function vote(wallet: string, choice: unknown, d: Deps): Promise<{ ok: true } | Fail> {
   const fail = (status: number, error: string): Fail => ({ ok: false, status, error });
   if (closed(d)) return fail(409, "This vote has closed.");

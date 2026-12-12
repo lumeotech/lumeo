@@ -8,9 +8,9 @@ Best slot: 8 to 11 AM ET (20:00 to 23:00 WIB). Post it before the vote closes on
 ```
 Why hold $LUMEO?
 
-Hold 1M and you get Lumeo's new tools 14 days before everyone else. The brand board is open to holders now: your kit goes in, a full set of brand visuals comes out.
+Hold 1M and you get Lumeo's new tools 7 days before everyone else. The brand board is open to holders now: your kit goes in, a full set of brand visuals comes out.
 
-You also vote on what we build next.
+You also get three times the AI use in Studio, and a vote on what we build next.
 
 Everything free today stays free.
 ```
@@ -27,6 +27,6 @@ CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 
 ## Where the facts come from
 
-- `src/lib/holders.ts`: the 1,000,000 threshold, 14 days, the three options and the closing date.
+- `src/lib/holders.ts`: the 1,000,000 threshold, 7 days, three times the AI use, the three options and the closing date.
 - `/board`: the board and its six tiles as PNG, and a 12-second loop as video.
 - The film shows no vote counts; the cursor's pick is only an example.

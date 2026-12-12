@@ -5,8 +5,8 @@ import { agentWrite } from "@/lib/ai-tasks";
 import { formatById } from "@/lib/formats";
 import { AiError } from "@/lib/openrouter";
 import { proofUrl } from "@/lib/proof";
-import { allow, clientIp } from "@/lib/rate";
 import { proofFor } from "@/server/agent/proof";
+import { allowAi } from "@/server/holders/access";
 
 /**
  * POST /api/agent/write {tx, id, format} → up to three AI-written options for one queued draft (Agent v1).
@@ -22,7 +22,7 @@ const json = (body: unknown, status = 200) => NextResponse.json(body, { status, 
 
 export async function POST(req: NextRequest) {
   if (!aiConfigured()) return json({ error: "AI is not set up on this deployment yet." }, 503);
-  if (!allow(`agent-write:${clientIp(req.headers)}`, 12, 10 * 60_000)) return json({ error: "Too many requests. Try again in a few minutes." }, 429);
+  if (!(await allowAi(req, "agent-write", 12))) return json({ error: "Too many requests. Try again in a few minutes." }, 429);
   let b: { tx?: unknown; id?: unknown; format?: unknown };
   try { b = await req.json(); } catch { return json({ error: "body must be JSON" }, 400); }
   if (!isTxHash(b.tx)) return json({ error: "tx: a transaction hash, 0x and 64 hex characters" }, 400);
