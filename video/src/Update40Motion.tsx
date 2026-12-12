@@ -9,7 +9,7 @@ import { parseAnnouncement } from "../../src/lib/parse.ts";
 import { C, DISPLAY, MONO, TEXT, Wordmark, io } from "./Ad";
 import { Burst3D, CA } from "./Demo";
 import { Post, groupsOf, only } from "./RecapMotion";
-import { Card, GLASS, Grid, Label, Pill, Stage, Stream, Subtitle, Tick, ease, sx, sy, typed, useBox, type V3 } from "./Update46Motion";
+import { Card, GLASS, Grid, Label, Pill, Stage, Stream, Subtitle, Tick, ease, sx, sy, typed, useBox, type V3 } from "./Motion3D";
 
 /**
  * Update 40, your own rules as a seventh check, as a dark 3D motion explainer in the look of Update46Motion (the
