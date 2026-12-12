@@ -55,9 +55,17 @@ function readLayout(l: Layout): { text: string; logoW: number | null } {
 
 /** Every rule this layout breaks, in the order the check reports them. */
 export function ruleMisses(rules: OwnRules, l: Layout): RuleMiss[] {
+  const { text, logoW } = readLayout(l);
+  return missesIn(rules, text, logoW, l.width);
+}
+
+/** The same rules over visible text that is not a layout (a brand video's key frames, each line joined back). */
+export const textRuleMisses = (rules: OwnRules, texts: string[][], logoW: number | null, width: number) =>
+  missesIn(rules, norm(texts.map(joinLines).join(" ")), logoW, width);
+
+function missesIn(rules: OwnRules, text: string, logoW: number | null, width: number): RuleMiss[] {
   const own = cleanOwnRules(rules);
   if (!own) return [];
-  const { text, logoW } = readLayout(l);
   const out: RuleMiss[] = [];
   const hits = own.banned.filter((w) => hasPhrase(text, w));
   if (hits.length) out.push({ rule: "banned", detail: `uses ${hits.map((w) => `"${w}"`).join(", ")}, which this kit bans` });
@@ -65,8 +73,8 @@ export function ruleMisses(rules: OwnRules, l: Layout): RuleMiss[] {
   const line = own.disclaimer.replace(/[.!]+$/, "");
   if (text && line && !text.includes(norm(line))) out.push({ rule: "disclaimer", detail: `the line "${own.disclaimer}" is missing` });
   if (text && own.handle && !new RegExp(`@${esc(own.handle.toLowerCase())}(?![\\w])`).test(text)) out.push({ rule: "handle", detail: `@${own.handle} is not mentioned` });
-  if (own.minLogo && logoW !== null && logoW < (own.minLogo / 100) * l.width - 0.5) {
-    out.push({ rule: "logo", detail: `the logo is ${Math.round((logoW / l.width) * 100)}% of the width, the kit's minimum is ${own.minLogo}%` });
+  if (own.minLogo && logoW !== null && logoW < (own.minLogo / 100) * width - 0.5) {
+    out.push({ rule: "logo", detail: `the logo is ${Math.round((logoW / width) * 100)}% of the width, the kit's minimum is ${own.minLogo}%` });
   }
   return out;
 }

@@ -1,10 +1,11 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import {
   LuArrowLeft, LuBot, LuCheck, LuClipboardCopy, LuCopy, LuDownload, LuEye, LuEyeOff, LuFileDown, LuFileUp, LuGrid2X2, LuImage, LuLayers, LuLink, LuLoaderCircle, LuPenTool, LuPlus,
-  LuCalendarDays, LuRotateCcw, LuRows3, LuShieldCheck, LuShuffle, LuSparkles, LuSquare, LuTrash2, LuTriangleAlert, LuUpload, LuX,
+  LuCalendarDays, LuRotateCcw, LuRows3, LuShieldCheck, LuShuffle, LuSparkles, LuSquare, LuTrash2, LuTriangleAlert, LuUpload, LuVideo, LuX,
 } from "react-icons/lu";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -56,6 +57,8 @@ import Workspace from "./Workspace";
 import CardStudio from "./cards/CardStudio";
 import { READY_CARDS } from "./cards/CardForm";
 import { CARD_LABEL, CARD_TYPES, type CardType } from "@/lib/cards";
+// The brand video mode (update 49) loads Remotion's player only when it is opened.
+const BrandVideoStudio = dynamic(() => import("./brand-video/BrandVideoStudio"), { ssr: false });
 
 /**
  * Lumeo Studio (preview). Everything runs in the browser: brand kits, layout plans, brand checks and export.
@@ -236,12 +239,13 @@ export default function Studio() {
   const [directions, setDirections] = useState<Direction[]>([]);
   const [aiError, setAiError] = useState<string | null>(null);
   const [wantVariant, setWantVariant] = useState<string | null>(null);
-  /** Card type (update 31): Announcement is the sentence flow below; the others open the card studio. */
-  const [cardType, setCardType] = useState<CardType>("announcement");
+  /** Card type (update 31): Announcement is the sentence flow below; the others open the card studio, "video" the brand video. */
+  const [cardType, setCardType] = useState<CardType | "video">("announcement");
   const [cardTyped, setCardTyped] = useState(false);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get("card");
-    if (q && (CARD_TYPES as readonly string[]).includes(q) && READY_CARDS.includes(q as CardType)) { setCardType(q as CardType); setCardTyped(true); }
+    if (q === "video") setCardType("video");
+    else if (q && (CARD_TYPES as readonly string[]).includes(q) && READY_CARDS.includes(q as CardType)) { setCardType(q as CardType); setCardTyped(true); }
   }, []);
   // My templates (update 37): a team's own layouts, read from its posts or saved in Design; one can lead the plans.
   const [mine, setMine] = useState<MyTemplate[]>([]);
@@ -770,6 +774,10 @@ export default function Studio() {
             {CARD_LABEL[t]}
           </button>
         ))}
+        <button type="button" role="radio" aria-checked={cardType === "video"} onClick={() => setCardType("video")}
+          className={cn("flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs ring-1 transition", cardType === "video" ? "bg-white text-black ring-white" : "text-muted-foreground ring-white/10 hover:bg-white/[0.06] hover:text-foreground")}>
+          <LuVideo className="size-3" aria-hidden />Brand video
+        </button>
       </div>
       <div className="grid lg:grid-cols-[300px_minmax(0,1fr)_320px]">
         {/* 1. brand kit */}
@@ -891,7 +899,7 @@ export default function Studio() {
           <Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" onClick={resetKit}><LuRotateCcw className="size-3.5" />Reset this kit to the sample</Button>
         </aside>
 
-        {cardType !== "announcement" && <CardStudio key={cardType} type={cardType} kit={kit} stored={k} bg={bg} startTyped={cardTyped} className="lg:col-span-2" />}
+        {cardType === "video" ? <BrandVideoStudio kit={kit} stored={k} className="lg:col-span-2" /> : cardType !== "announcement" && <CardStudio key={cardType} type={cardType} kit={kit} stored={k} bg={bg} startTyped={cardTyped} className="lg:col-span-2" />}
         {/* canvas */}
         <div id="studio-canvas" hidden={cardType !== "announcement"} className="flex min-h-[600px] min-w-0 scroll-mt-20 flex-col bg-dots">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-white/10 px-4 py-3 sm:px-5">

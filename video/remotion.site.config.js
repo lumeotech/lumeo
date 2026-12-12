@@ -15,6 +15,8 @@ Config.overrideWebpackConfig((c) => ({
       "@": path.resolve(process.cwd(), "../src"),
       react: path.resolve(process.cwd(), "node_modules/react"),
       "react-dom": path.resolve(process.cwd(), "node_modules/react-dom"),
+      // one Remotion too: the brand video templates in src/components/brand-video import it from the site
+      remotion: path.resolve(process.cwd(), "node_modules/remotion"),
     },
   },
 }));

@@ -1,0 +1,63 @@
+# Brand video (update 49)
+
+In Studio, pick Brand video in the card type row (or open `/studio?card=video`), choose a template, write one sentence, and the video plays in the active kit. The preview is Remotion's Player, so editing costs no render. Export makes an MP4 in the browser.
+
+Stills of the four templates at their message key frame (frame 178): `brand/video/brand-video/`.
+
+## Templates
+
+All four run 9 s at 30 fps: an intro, a pixel wipe, the message, a second wipe, and an end card with the logo, the kit name, and the kit's handle and disclaimer when it has them.
+
+| Template | Message scene |
+| --- | --- |
+| Announcement | The headline huge on two lines, the last line in the accent (from PremiumAd), the support line under it |
+| Number reveal | The first clear number in the sentence (the layout engine's `statFigure`), rising character by character, then the whole sentence |
+| Update | The part before the colon as a title, each item after it with a tick |
+| Collab | Your mark × the partner's logo (uploaded, on a white tile) or the partner's name, then the news |
+
+The look comes from the team's own videos: the faint pixel grid with a few lit cells and the soft glows from Update 46, and the pixel wipe that grows from the top left and shrinks away the same way. The wipe uses the kit's accent and extra colors instead of Lumeo's sunset.
+
+Formats: 16:9 at 1920 × 1080 (default), square 1080 × 1080, story 1080 × 1920, each with the safe area of the matching post format.
+
+## Rules carried over from the cards
+
+`src/lib/brand-video.ts` places every word and logo of each scene at rest, then runs the checks on the key frames where each scene has settled: 46 (intro), 178 (message), 262 (end). Both wipes stay clear of those frames, which a test asserts. The composition (`src/components/brand-video/BrandVideo.tsx`) only moves things into the planned places, so the checked frames are the frames that play and export.
+
+- Logo: the kit's own file at its own proportions, moved and scaled only. The partner's logo is drawn as uploaded.
+- Figures: drawn exactly as typed. The number reveal never counts up through other values.
+- Checks: logo, clear space, colors (kit colors only, plus the partner's white tile), contrast (against the ground and against the glows at their strongest), safe area, text fit, figures, and the kit's own rules when it has them. Export stays off until all pass.
+
+## Renderer
+
+A Cloudflare Worker can't run Chromium or ffmpeg, so the render happens somewhere else. The three options:
+
+| | Web renderer (in the browser) | Remotion Lambda | Own render service (Cloud Run, Fly) |
+| --- | --- | --- | --- |
+| Infra cost per 9 s 1080p video | $0 | about $0.003 to $0.005 of Lambda, plus S3 (estimated from Remotion's 1-minute 1080p example at $0.017 to $0.021) | about $0.002 to $0.01 per video on per-second billing, plus any warm instance (estimate) |
+| Speed | 14.6 s for the 9 s 16:9 announcement on the dev machine, from click to file; slower on phones | about 10 to 20 s plus a cold start | 20 to 40 s on 2 to 4 vCPU (estimate) |
+| Setup | none: one npm package, `@remotion/web-renderer` | AWS account, IAM role and user, access keys as Worker secrets, deploy the function and the site bundle to S3, check the concurrency quota (new accounts can start at 10) | a container with headless Chrome and `@remotion/renderer`, a queue, storage (R2), and auth from the Worker. Remotion's own Cloud Run package is alpha and "not actively being developed" |
+| Privacy | the logo never leaves the browser, like the rest of Studio | the logo and kit go to AWS | the logo and kit go to the service |
+
+Chosen: the web renderer. It has been stable since Remotion 4.0.491 (the repo is on 4.0.542), it encodes with WebCodecs through Mediabunny (the same encoder Studio already uses for card videos), it costs nothing to run, and it keeps Studio's promise that the logo stays in the browser. Its limits: it needs WebCodecs (Chrome 94+, Firefox 130+, Safari 26+), CSS filters don't render in Safari (the templates use none), and only some CSS is supported, so the templates stick to transforms, opacity, gradients, SVG and `<Img>`. If teams later want renders from the API or the agent (no browser), Lambda is the next step: the composition and the plan don't change, only the call that renders them.
+
+Tested in the browser: the 16:9 announcement exported as a 3.8 MB H.264 MP4, 1920 × 1080, 9.0 s, with the site fonts, the logo and the pixel wipe intact.
+
+## Remotion license
+
+From remotion.dev/license and its pricing and FAQ pages (read 2026-12-12):
+
+- Free license for individuals and companies of up to 3 people, contractors included. All features, commercial use allowed.
+- Above 3 people, a Company License. For a SaaS where users render from our templates it's Remotion for Automators: $0.01 per render, billed in blocks of 1000, with a $100 a month minimum. Enterprise starts at $500 a month.
+- Automators covers `renderMediaOnWeb`, Lambda, Cloud Run and embedding `<Player>`. Lumeo already embeds the Player on the landing page (`ScenePlayer`), so that use falls under the same license question. Previews in the Player don't count as renders.
+- Users rendering our templates is allowed. Users uploading their own Remotion code is not (Studio doesn't allow it).
+- The web renderer sends usage telemetry with the license key, and that can't be turned off.
+
+What Lumeo needs: the owner decides whether the free license applies (3 people or fewer) or buys Automators. Either way the owner sets `NEXT_PUBLIC_REMOTION_LICENSE_KEY` in the build environment: `free-license` for the free tier, or the key from the Remotion dashboard. It's a public key that ships to the browser, and since `NEXT_PUBLIC_` values are inlined at build time it has to be set where `next build` runs, not only as a Worker secret. Until it's set, export works in development (Remotion logs a warning) and is switched off in production with a "coming soon" note; the preview works either way.
+
+## Files
+
+- `src/lib/brand-video.ts`: templates, formats, timeline, the planner and the key-frame checks
+- `src/components/brand-video/BrandVideo.tsx`: the Remotion composition
+- `src/components/brand-video/BrandVideoStudio.tsx`: the Studio mode (Player preview, checks, MP4 export)
+- `video/src/index-brand.tsx`: stills of the templates in four starter kits, rendered with the site config
+- `tests/brand-video.test.ts`
