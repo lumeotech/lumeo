@@ -126,7 +126,7 @@ function memStore() {
     saveProjects: async (ps) => { for (const p of ps) projects.set(p.token, c(p)); },
     saveFigures: async (ps) => { for (const { token, status, market, links, launch, belowSince, updatedAt } of ps) { const cur = projects.get(token); if (cur && cur.status !== "removed") projects.set(token, c({ ...cur, status, market, links, launch, belowSince, updatedAt })); } },
     logo: async () => null,
-    stale: async (before, limit) => [...projects.values()].filter((p) => p.status !== "removed" && (!p.market || Date.parse(p.market.checkedAt) < before.getTime())).slice(0, limit).map(c),
+    stale: async (before, limit) => [...projects.values()].filter((p) => p.status !== "removed" && Date.parse(p.updatedAt) < before.getTime()).slice(0, limit).map(c),
     needsDraft: async () => c([...projects.values()].find((p) => p.status === "listed" && !p.claim && (!p.draft || (p.draft.ok && (p.draft.reader ?? 1) < 3))) ?? null),
     listed: async () => [] as ListItem[],
     addTakedown: async (t) => { takedowns.push(t); },
@@ -177,6 +177,22 @@ test("discover: a new Pons pool waits a day, then clears the bar and becomes a p
   assert.equal(m.projects.get(TOKEN)!.status, "below");
   assert.ok(m.projects.get(TOKEN)!.belowSince);
   assert.equal(m.projects.get(TOKEN)!.draft?.ok, false, "a refresh writes the figures only");
+});
+
+test("discover: a token DEX Screener leaves out of an answer stays listed on its last reading, until that is six hours old", async () => {
+  const m = memStore();
+  const { rpc } = chain([initLog(POOL_ID, ZERO, TOKEN)]);
+  const at = (h: number) => new Date(NOW.getTime() + h * 3_600_000), go = (h: number, pairs: unknown[]) => discover({ store: m.store, rpc, fetch: dsFetch(pairs), now: () => at(h) });
+  await go(0, [pair()]); await go(25, [pair()]);
+  const read = m.projects.get(TOKEN)!.market!.checkedAt;
+  assert.equal((await go(27, [])).refreshed, 1);
+  assert.equal((await go(27.1, [])).refreshed, 0, "asked again an hour later, not on the next tick");
+  assert.equal(m.projects.get(TOKEN)!.status, "listed");
+  await go(32, []);
+  assert.equal(m.projects.get(TOKEN)!.status, "below");
+  assert.equal(m.projects.get(TOKEN)!.market!.checkedAt, read, "old figures keep the date they were read");
+  await go(34, [pair()]);
+  assert.deepEqual([m.projects.get(TOKEN)!.status, m.projects.get(TOKEN)!.belowSince], ["listed", null]);
 });
 
 test("discover: a side pool never replaces the figures of the token's main pool", async () => {

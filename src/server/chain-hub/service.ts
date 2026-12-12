@@ -29,7 +29,7 @@ export type ChainStore = {
   saveProjects(ps: StoredProject[]): Promise<void>;
   /** Writes only what a refresh reads (status, figures, links, launch), so a kit or a claim saved meanwhile stays. */
   saveFigures(ps: SlimProject[]): Promise<void>;
-  /** Listed or below-bar projects whose figures are older than `before`, oldest first. */
+  /** Listed or below-bar projects last looked up before `before`, oldest first. */
   stale(before: Date, limit: number): Promise<SlimProject[]>;
   /** An unclaimed listed project with no draft kit yet; else one whose last read failed before `retryBefore`, or was made by an older reader. */
   needsDraft(retryBefore: Date): Promise<StoredProject | null>;
@@ -59,6 +59,8 @@ const FIRST_BACK = 40_000;
 const DS_BATCH = 30;
 const MAX_DUE = 90;
 const REFRESH_MS = 3_600_000;
+/** DEX Screener leaves a live token out of an answer now and then: a page stays listed this long on its last reading. */
+const MISSING_MS = 6 * 3_600_000;
 const DRAFT_RETRY_MS = 3 * DAY;
 const MAX_RECEIPTS = 40;
 
@@ -165,8 +167,11 @@ export async function discover(d: Deps): Promise<TickResult> {
       status: problem ? "below" : "listed", belowSince: problem ? cur.belowSince ?? now.toISOString() : null, updatedAt: now.toISOString(),
     });
   }
-  // A stale page DEX Screener had nothing for keeps its figures, dated, and drops below the bar.
-  if (fresh) for (const s of stale) if (!best.has(s.token)) fresher.push({ ...s, market: s.market && { ...s.market, checkedAt: now.toISOString() }, status: "below", belowSince: s.belowSince ?? now.toISOString(), updatedAt: now.toISOString() });
+  // A stale page DEX Screener had nothing for keeps its figures and their own date, and drops below the bar once they are old.
+  if (fresh) for (const s of stale) if (!best.has(s.token)) {
+    const gone = !s.market || now.getTime() - Date.parse(s.market.checkedAt) >= MISSING_MS;
+    fresher.push({ ...s, ...(gone ? { status: "below" as const, belowSince: s.belowSince ?? now.toISOString() } : {}), updatedAt: now.toISOString() });
+  }
   if (save.length) await d.store.saveProjects(save);
   if (fresher.length) await d.store.saveFigures(fresher);
   return { scanned: ok ? [ranges[0][0], ranges[ok - 1][1]] : null, pools: found.length, checked: checked.length, added, refreshed: fresh ? stale.length : 0 };

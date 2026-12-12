@@ -62,8 +62,8 @@ function devStore(): ChainStore {
       for (const { token, status, market, links, launch, belowSince, updatedAt } of ps) { const cur = m.get(token); if (cur && cur.status !== "removed") m.set(token, clone({ ...cur, status, market, links, launch, belowSince, updatedAt })); }
     },
     stale: async (before, limit) => [...(await devMem()).projects.values()]
-      .filter((p) => p.status !== "removed" && (!p.market || Date.parse(p.market.checkedAt) < before.getTime()))
-      .sort((a, b) => (a.market?.checkedAt ?? "").localeCompare(b.market?.checkedAt ?? "")).slice(0, limit).map(clone),
+      .filter((p) => p.status !== "removed" && Date.parse(p.updatedAt) < before.getTime())
+      .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt)).slice(0, limit).map(clone),
     needsDraft: async (retry) => clone([...(await devMem()).projects.values()]
       .filter((p) => p.status === "listed" && !p.claim && (!p.draft || (p.draft.ok ? (p.draft.reader ?? 1) < DRAFT_READER : Date.parse(p.draft.readAt) < retry.getTime())))
       .sort((a, b) => Number(!!a.draft) - Number(!!b.draft) || (b.market?.liquidityUsd ?? 0) - (a.market?.liquidityUsd ?? 0))[0] ?? null),
@@ -118,7 +118,7 @@ export function chainStore(): ChainStore | null {
     async saveProjects(ps) { await ready; if (ps.length) await sql.transaction(ps.map(upsert)); },
     async saveFigures(ps) {
       await ready;
-      if (ps.length) await sql.transaction(ps.map(({ token, status, market, links, launch, belowSince, updatedAt }) => sql`update lumeo_chain_projects set status = ${status}, liquidity = ${market?.liquidityUsd ?? 0}, checked_at = ${market?.checkedAt ?? null},
+      if (ps.length) await sql.transaction(ps.map(({ token, status, market, links, launch, belowSince, updatedAt }) => sql`update lumeo_chain_projects set status = ${status}, liquidity = ${market?.liquidityUsd ?? 0}, checked_at = ${updatedAt},
         updated_at = ${updatedAt}, data = data || ${JSON.stringify({ market, links, launch, belowSince, updatedAt })}::jsonb where token = ${token} and status <> 'removed'`));
     },
     async stale(before, limit) {

@@ -44,7 +44,8 @@ A token gets a page when its best pair on DEX Screener meets all of these at the
   at read time and drop below the bar on their next refresh.
 
 Figures are read again every hour, 30 projects per tick, oldest first. A refresh writes the figures only, so a kit
-read or a claim made meanwhile is kept. A page that drops below the bar leaves the directory, but its link keeps
+read or a claim made meanwhile is kept. DEX Screener leaves a live token out of an answer now and then; such a page
+stays listed on its last reading, with that reading's own date, until it is six hours old. A page that drops below the bar leaves the directory, but its link keeps
 working and shows the date it fell below. Pools below the bar are checked again at most once a day, and only when
 they trade.
 
