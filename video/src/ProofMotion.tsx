@@ -27,11 +27,11 @@ const ux = (px: number) => (px - 960) / (sx(1) - sx(0)), uy = (py: number) => (5
 
 /** Where the edited card differs from the real one, in the card's own 1200 x 675 pixels. */
 const EDITS = [
-  { x: 70, y: 182, w: 346, h: 108 },
-  { x: 444, y: 300, w: 172, h: 60 },
-  { x: 470, y: 344, w: 132, h: 56 },
+  { x: 96, y: 272, w: 340, h: 98 },
+  { x: 96, y: 370, w: 320, h: 34 },
+  { x: 110, y: 82, w: 790, h: 28 },
 ];
-const QR = { x: 985, y: 478, w: 135, h: 134 };
+const QR = { x: 951, y: 444, w: 147, h: 147 };
 const CELLPX = 14;
 
 /** A card in perspective; `edit` dissolves the edited figures in, cell by cell, from that frame. */
@@ -48,11 +48,24 @@ const PnlCard: React.FC<{ x: number; y: number; w: number; src: "real" | "edited
       }
     }
   }
+  const R = 22 * k + 4, depth = Math.round(16 * k) + 4, ry = tilt + Math.sin(f / 55) * 1.5;
+  // A light band that sweeps the face now and then, and a steady highlight that follows the tilt.
+  const s = ((f * 1.1) % 300) - 60;
   return (
-    <div style={{ position: "absolute", left: x, top: y, width: w, height: h, opacity: o, transform: `perspective(2200px) rotateY(${tilt + Math.sin(f / 55) * 1.5}deg) rotateX(${3 + (1 - o) * 14}deg) translateY(${(1 - o) * 40}px)`, borderRadius: 22 * k + 4, overflow: "hidden", boxShadow: `0 0 0 1px ${HAIR}, 0 50px 110px -30px rgba(40,30,60,.45)` }}>
-      <Img src={staticFile(src === "real" ? "u42/card-real.png" : "u42/card-edited.png")} style={{ position: "absolute", inset: 0, width: w, height: h }} />
-      {clip ? <Img src={staticFile("u42/card-edited.png")} style={{ position: "absolute", inset: 0, width: w, height: h, clipPath: `path('${clip}')` }} /> : null}
-      <svg width={w} height={h} viewBox="0 0 1200 675" style={{ position: "absolute", inset: 0 }}>{children}</svg>
+    <div style={{ position: "absolute", left: x, top: y, width: w, height: h, opacity: o, perspective: 2200 }}>
+      <div style={{ position: "absolute", left: "6%", right: "6%", top: "18%", bottom: "-8%", borderRadius: R, background: "linear-gradient(90deg,#FF3FA4,#5B8CFF 55%,#22D3EE)", filter: "blur(70px)", opacity: 0.38 }} />
+      <div style={{ position: "absolute", inset: 0, transformStyle: "preserve-3d", transform: `rotateY(${ry}deg) rotateX(${3 + (1 - o) * 14}deg) translateY(${(1 - o) * 40}px)` }}>
+        {/* The card's thickness: stacked slices behind the face, so its edge shows as it turns. */}
+        {Array.from({ length: depth }, (_, i) => (
+          <div key={i} style={{ position: "absolute", inset: 0, borderRadius: R, background: i === depth - 1 ? "#0B0618" : `linear-gradient(90deg,#3A1F63,#1B0E33 50%,#123A55)`, transform: `translateZ(${-(i + 1)}px)` }} />
+        ))}
+        <div style={{ position: "absolute", inset: 0, borderRadius: R, overflow: "hidden", boxShadow: "inset 0 0 0 1px rgba(255,255,255,.18)" }}>
+          <Img src={staticFile(src === "real" ? "u42/proof-real.png" : "u42/proof-edited.png")} style={{ position: "absolute", inset: 0, width: w, height: h }} />
+          {clip ? <Img src={staticFile("u42/proof-edited.png")} style={{ position: "absolute", inset: 0, width: w, height: h, clipPath: `path('${clip}')` }} /> : null}
+          <div style={{ position: "absolute", inset: 0, mixBlendMode: "screen", background: `linear-gradient(115deg, transparent ${s - 14}%, rgba(255,255,255,.18) ${s}%, transparent ${s + 14}%), radial-gradient(120% 90% at ${30 - ry * 2}% 0%, rgba(255,255,255,.12), transparent 55%)` }} />
+          <svg width={w} height={h} viewBox="0 0 1200 675" style={{ position: "absolute", inset: 0 }}>{children}</svg>
+        </div>
+      </div>
     </div>
   );
 };
@@ -147,7 +160,7 @@ const CheckScene: React.FC = () => {
       <WhiteCard x={150} y={130} w={900} h={660} o={io(f, 244, 266)} tilt={9} head={["LUMEO", "CHECK A PNL"]}>
         <div style={{ display: "flex", gap: 26, marginTop: 20, alignItems: "flex-start" }}>
           <div style={{ position: "relative", width: CW, height: 675 * k, borderRadius: 12, overflow: "hidden", flexShrink: 0, boxShadow: `0 0 0 1px ${HAIR}` }}>
-            <Img src={staticFile("u42/card-edited.png")} style={{ width: CW, height: 675 * k, display: "block" }} />
+            <Img src={staticFile("u42/proof-edited.png")} style={{ width: CW, height: 675 * k, display: "block" }} />
             <svg width={CW} height={675 * k} viewBox="0 0 1200 675" style={{ position: "absolute", inset: 0 }}>
               {EDITS.slice(0, 2).map((r, i) => <rect key={i} x={r.x - 6} y={r.y - 6} width={r.w + 12} height={r.h + 12} rx={10} fill="none" stroke={bad > 0 ? C.ember : INK} strokeWidth={8} opacity={io(f, 296 + i * 10, 306 + i * 10)} />)}
               {scan > 0 && scan < 1 ? <rect x={0} y={scan * 675 - 4} width={1200} height={8} fill={C.ember} /> : null}
