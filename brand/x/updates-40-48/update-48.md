@@ -3,7 +3,15 @@
 Still: `brand/x/updates-40-48/update-48-formats.png` (1920x1080). It shows one post in every channel size, taken from real
 Studio exports ("All formats", then "Download all as ZIP"), and nothing in it is mocked up.
 
-Video: `brand/video/lumeo-update-48-every-channel.mp4` (16:9, 1920x1080, 33 s, no sound). It uses the pixel look on warm
+Video (use this one): `brand/video/lumeo-every-channel-v2.mp4` (16:9, 1920x1080, 40 s, original music). It is the same
+story in the house style of the Hub and bio films, maps to the bio line "One brand, every visual", and uses Lumeo's own
+kit with the sentence "Update 48: one post, every channel". The engine lays out every post live. Figures from the code on
+12 Dec 2026: 13 formats, all passing (6/6, the logo mark 4/4), and the ZIP holds 13 PNGs plus receipts.json (14 files).
+Stills: `brand/video/every-channel/`. Source: `video/src/EveryChannelFilm.tsx`, entry `video/src/index-every-channel.tsx`,
+music `video/scripts/every-channel-music.mjs`. Render: `cd video && npx remotion render src/index-every-channel.tsx
+EveryChannelFilm ../brand/video/lumeo-every-channel-v2.mp4 --codec h264 --crf 18 --config=remotion.site.config.js`
+
+Earlier cut (replaced by v2): `brand/video/lumeo-update-48-every-channel.mp4` (33 s, no sound). It uses the pixel look on warm
 paper, like the update 42 video. The site's layout engine draws every post in it live (Orbit sample post, Midnight kit),
 so each size shows the real layout and check count. Chapters: a plain 4:5 crop next to Lumeo's own 4:5, one frame re-laid
 for each channel with its safe area, every size with its checks going into one ZIP, then the mark with the URL and the CA.
