@@ -1,0 +1,87 @@
+{
+  "source": "GET https://lumeo.technology/api/chain-hub, read 12 Dec 2026; figures as DEX Screener reported them at checkedAt",
+  "checkedAt": "2026-12-12T08:00:13.067Z",
+  "claimed": 0,
+  "projects": [
+    {
+      "token": "0x8db244f6bf052571f4e0c6065b700e714092d4b6",
+      "name": "Hooked Bitcoin",
+      "symbol": "HBTC",
+      "liquidityUsd": 1157580.42,
+      "trades24h": 204,
+      "pair": "https://dexscreener.com/robinhood/0xd720a8c7fea098e99a86b78e4a85d8ecc709c702e6663c508586808afacb3929"
+    },
+    {
+      "token": "0x0e0d2c89a5a019fe1cf762e5e33187631dacc21b",
+      "name": "Chump Coin",
+      "symbol": "CHUMP",
+      "liquidityUsd": 166969.93,
+      "trades24h": 2374,
+      "pair": "https://dexscreener.com/robinhood/0x714442e9a611f8561a7df108d6d925132937cfb8"
+    },
+    {
+      "token": "0xb63d07cef74be747231d601bb2faa6b252c68106",
+      "name": "Fables",
+      "symbol": "FABLES",
+      "liquidityUsd": 148759.41,
+      "trades24h": 619,
+      "pair": "https://dexscreener.com/robinhood/0xcce8dcf7c4dcfee6b6588db724240d9d6a22ee456f9387bb831c8fcea970869e"
+    },
+    {
+      "token": "0xd086f891229cd123aadfcae7c4b40150a80fd9d7",
+      "name": "Pizza",
+      "symbol": "PIZZA",
+      "liquidityUsd": 109268.72,
+      "trades24h": 711,
+      "pair": "https://dexscreener.com/robinhood/0xdf3fbf9be296615d5ee32ccb4c2884599a93dd5dc91ad2b779dda99c7ce53bdd"
+    },
+    {
+      "token": "0x020bfc650a365f8bb26819deaabf3e21291018b4",
+      "name": "Cash Cat",
+      "symbol": "CASHCAT",
+      "liquidityUsd": 67077.3,
+      "trades24h": 2054,
+      "pair": "https://dexscreener.com/robinhood/0xa92a3df27a00a276183ff7265fd8affa11df1fe8bb23ddfaf13f6c879a3f818b"
+    },
+    {
+      "token": "0xb33eb16782776b4d738c0fd643577cb0284db610",
+      "name": "Hey Research Lab",
+      "symbol": "HEY",
+      "liquidityUsd": 49148.74,
+      "trades24h": 60,
+      "pair": "https://dexscreener.com/robinhood/0x1f0da4872bea85b2f95064d1c89671a5e578d114c375597d23962a0579771d16"
+    },
+    {
+      "token": "0xd79eb5d4edf7bd843eef5109f1a1ff5c96b17948",
+      "name": "Knight",
+      "symbol": "Knight",
+      "liquidityUsd": 29216.16,
+      "trades24h": 32,
+      "pair": "https://dexscreener.com/robinhood/0x9efceb4cd0a184a26c73cf117c01f94f815840ab2881cda53457ae62ac843328"
+    },
+    {
+      "token": "0x9aa68a205954083361669187e79809b459658c14",
+      "name": "TensorGrid",
+      "symbol": "TGRD",
+      "liquidityUsd": 20657.25,
+      "trades24h": 459,
+      "pair": "https://dexscreener.com/robinhood/0xbabf62b214f3702be0b9da756b79fdcd15f9307accb0c0d53d31edc8bc1682d9"
+    },
+    {
+      "token": "0xbcc08d83defafd003ec20dbab1de2bf9e9e5e880",
+      "name": "Minerva",
+      "symbol": "MRV",
+      "liquidityUsd": 13556.63,
+      "trades24h": 295,
+      "pair": "https://dexscreener.com/robinhood/0xf967a79f47a9a82d31f137d201319e997e8237ac39539d977b1657e8c1ce7b7c"
+    },
+    {
+      "token": "0x255979302fd6a5e2ff6dce0d8b018f51e06e243a",
+      "name": "Uniwall",
+      "symbol": "UNIWALL",
+      "liquidityUsd": 7005.11,
+      "trades24h": 10645,
+      "pair": "https://dexscreener.com/robinhood/0xa8f330994e5832b499e1c82921846f423a20ba7601fe9b42340715d2f81c8bd0"
+    }
+  ]
+}
