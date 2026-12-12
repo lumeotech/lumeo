@@ -16,13 +16,14 @@ Lumeo and Idlex are run by the same team.
   hardware strip. `idlex-mark.svg` is Idlex's mark as a vector instead: the site's own four-petal path with the
   gradient it uses on light backgrounds. `idlex-mark-ink.svg` is the one-color version.
 - `exports/`: `post-*.png` is an announcement post in the kit, drawn by Lumeo's engine. `card-*.png` is the stats
-  card in the collab's badge style (below). Each comes as a 16:9 post, a square and a story.
+  card in the collab's badge style (below), on a white Lumeo card. Each comes as a 16:9 post, a square and a story.
 
 ## Badge style
 
-The video and the stats card use a badge style the owner picked on 12 Dec: retro lettering (Bowlby One, Shrikhand),
-thick ink outlines, hard extruded shadows, and four colors: Idlex lime #86CC23 (and #C8F25A), ink #0C0E0D, cream
-#F6F7F4 on paper #EFEADF, and Lumeo ember #FF6B35. Code: `video/src/IdlexBadges.tsx`.
+The video and the stats card are badges drawn in Lumeo's own look, after the owner asked on 12 Dec for the badge idea
+to stay but match Lumeo: warm paper with the faint pixel grid, Bricolage Grotesque headlines, mono eyebrows and tags,
+white cards with soft shadows, and the sunset pixel wipe between scenes. Co-brand rule: what is Lumeo's wears the
+sunset gradient, what is Idlex's wears the same gradient in Idlex lime. Code: `video/src/IdlexBadges.tsx`.
 
 ## Stats card
 
@@ -37,7 +38,7 @@ thick ink outlines, hard extruded shadows, and four colors: Idlex lime #86CC23 (
 
 ## Video and posts
 
-- `brand/video/lumeo-x-idlex.mp4`: about 23 s in the badge style: the lockup badge builds itself, the "same team"
+- `brand/video/lumeo-x-idlex.mp4`: about 25 s in the badge style: the lockup badge builds itself, the "same team"
   badge, the kit as a paint-chip badge, the "rendered on Idlex" stamp, the stats card, and the end card with the
   tagline, links and CA. Entry: `video/src/index-idlex.tsx`. `stills/` has the three frames sent for the owner's OK.
 - `post.md`: the drafts. They stay unposted until a live sd15 job from Lumeo is verified on the Idlex Explorer.
