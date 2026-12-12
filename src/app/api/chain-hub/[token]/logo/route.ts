@@ -16,7 +16,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ token: string 
   if (!m) return new Response("no logo", { status: 404, headers: { "cache-control": "public, max-age=300" } });
   return new Response(Buffer.from(m[2], "base64"), {
     headers: {
-      "content-type": m[1], "cache-control": "public, max-age=3600, s-maxage=3600", "x-content-type-options": "nosniff",
+      "content-type": m[1], "cache-control": "public, max-age=3600, s-maxage=600", "x-content-type-options": "nosniff",
       "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
     },
   });

@@ -85,7 +85,9 @@ export default function Directory() {
   const search = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    fetch("/api/chain-hub").then(async (r) => {
+    const read = () => fetch("/api/chain-hub");
+    // The server can be too busy for one request and fine a second later.
+    read().then((r) => (r.status < 500 ? r : new Promise((go) => setTimeout(go, 1200)).then(read))).then(async (r) => {
       const j = await r.json().catch(() => ({}));
       if (r.ok) setList(j.projects as ListItem[]); else setError(j.error ?? "The directory could not be read.");
     }).catch(() => setError("The directory could not be read. Check your connection and reload."));

@@ -117,6 +117,9 @@ by volume, liquidity or trades and filters by kit, age and claim. Each row shows
 site; a stand-in color is never shown there. The project page keeps the unclaimed notice first, then the figures, the
 kit, the examples and the stats card, with links, facts and the claim box beside them.
 
+The directory and the logos are kept in Cloudflare's cache at each location (`cloudflare/edge-cache.ts`): 60 seconds for
+the list, 10 minutes for a logo. Without it every visitor costs a full Worker run per logo.
+
 Figures come from each token's main pool, the one DEX Screener returns for the token. Many tokens trade in several
 pools, so volume and liquidity across all of them are higher than the page shows, and the pages say "main pool".
 
