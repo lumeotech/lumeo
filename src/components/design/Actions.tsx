@@ -10,6 +10,7 @@ import { formatById } from "@/lib/formats";
 import type { Kit } from "@/lib/kit";
 import type { Layout } from "@/lib/layout";
 import { makeReceipt, shortHash, type Receipt } from "@/lib/receipt";
+import { spokenTexts } from "@/lib/design/languages";
 import { layoutToSvg } from "@/lib/svg";
 import { cn } from "@/lib/utils";
 import { saveBlob, slug, zipBlobs } from "../export";
@@ -132,7 +133,7 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEvery
 
   const failing = doc.roots.filter((id) => reports[id] && !reports[id].pass).length;
   // The frame's words for its post text: the largest text is the headline, the next one the supporting line.
-  const words = frame ? Object.values(doc.nodes).filter((n): n is TextNode => n.type === "text" && !n.hidden && rootFrameOf(doc, n.id) === frame.id && !!n.text.trim()).sort((a, b) => b.size - a.size) : [];
+  const words = frame ? spokenTexts(Object.values(doc.nodes).filter((n): n is TextNode => n.type === "text" && !n.hidden && rootFrameOf(doc, n.id) === frame.id && !!n.text.trim())).sort((a, b) => b.size - a.size) : [];
   const fmt = frame?.format ? formatById(frame.format) : null;
   // The frame as X will show it (update 20): flattened like the export, checks or not.
   const preview = useMemo(() => (frame ? flattenFrame(doc, kit, frame.id).layout : null), [doc, kit, frame]);

@@ -69,6 +69,9 @@ export function layoutToFrame(d: Doc, kit: Kit, l: Layout, at: { x: number; y: n
         name: b.role === "headline" ? (source ? "Chain figure" : "Headline") : b.role === "proof" ? "Proof line" : b.role === "label" ? "Label" : "Supporting line",
         ...(b.signal ? { signal: b.signal } : {}),
       };
+      // A badge's word starts inside its pill, not at the pill's edge.
+      const inset = b.role === "label" && b.anchor === "start" ? b.lines[0].x - b.box.x : 0;
+      if (inset > 0) { t.x += inset; t.w -= inset; }
       if (b.anchor === "middle") t.x = b.lines[0].x - t.w / 2;
       n = t;
     }

@@ -4,7 +4,7 @@ import { planFrame } from "../src/lib/design/adapt.ts";
 import { checkFrame } from "../src/lib/design/checks.ts";
 import { frameCopy, frameWordsOf, makeLanguages } from "../src/lib/design/languages.ts";
 import { kitFromStored } from "../src/lib/design/kits.ts";
-import { emptyDoc, safeOf, type FrameNode, type TextNode } from "../src/lib/design/model.ts";
+import { descendants, emptyDoc, safeOf, type Doc, type FrameNode, type TextNode } from "../src/lib/design/model.ts";
 import { SAMPLE_KIT } from "../src/lib/kit.ts";
 import { STARTER_KITS } from "../src/lib/starter-kits.ts";
 import { acceptTranslations, translationProblem } from "../src/lib/translate.ts";
@@ -88,4 +88,42 @@ test("over every starter kit and X format, real translations fit: they pass, or 
   }
   assert.ok(frames >= 100, `${frames} language frames checked`);
   assert.ok(fixed <= frames / 10, `${fixed} of ${frames} needed Auto-fix: the fit step should keep the arrangement`);
+});
+
+const SAY = "Season 2 is open: 40 new quests";
+const laidOut = (variant: string, sentence = SAY) => planFrame(emptyDoc(), kit, sentence, "post-16x9", { variant, strict: true, seed: 7, name: "Post image" })!;
+const label = (d: Doc, id: string) => descendants(d, id).map((x) => d.nodes[x]).find((n): n is TextNode => n.type === "text" && n.name === "Label")!;
+const pill = (d: Doc, id: string) => descendants(d, id).map((x) => d.nodes[x]).find((n) => n.type === "rect" && n.h < 100 && n.h > 20)!;
+
+test("the quote mark and the big number are not the frame's words", () => {
+  for (const v of ["quote", "stat", "stack", "center", "panel"]) {
+    const r = laidOut(v);
+    assert.deepEqual(frameWordsOf(r.doc, r.id), { headline: "Season 2 is open", support: "40 new quests" }, v);
+  }
+  for (const [v, mark] of [["quote", "“"], ["stat", "2"]]) {
+    const r = laidOut(v), m = makeLanguages(r.doc, kit, r.id, [{ lang: "id", words: { headline: "Musim 2 sudah dibuka", support: "40 misi baru" } }]), id = m.results[0].id;
+    assert.equal(label(m.doc, id).text, mark);
+    assert.deepEqual(frameWordsOf(m.doc, id), { headline: "Musim 2 sudah dibuka", support: "40 misi baru" });
+    assert.ok(m.results[0].pass);
+  }
+  // A number the person made the headline is still the headline.
+  const own = laidOut("stack", "40: that is 40 new quests");
+  assert.equal(frameWordsOf(own.doc, own.id)!.headline, "40");
+});
+
+test("a badge's word sits inside its pill, and a translated one gets a pill of its own width", () => {
+  const r = laidOut("badge"), t = label(r.doc, r.id), p = pill(r.doc, r.id);
+  assert.ok(t.x - p.x > t.size * 0.8, `${t.x} in ${p.x}`);
+  assert.ok(t.x + t.w <= p.x + p.w + 0.5);
+  const m = makeLanguages(r.doc, kit, r.id, [
+    { lang: "de", words: { headline: "40 neue Aufgaben", support: "Saison 2 ist jetzt eröffnet" } }, { lang: "es", words: { headline: "40 misiones nuevas", support: "Temporada 2" } }, { lang: "ar", words: { headline: "40 مهمة جديدة", support: "الموسم 2 مفتوح" } },
+  ]);
+  const [de, es, ar] = m.results.map((x) => ({ t: label(m.doc, x.id), p: pill(m.doc, x.id), pass: x.pass, id: x.id }));
+  assert.equal(de.t.text, "SAISON 2 IST JETZT ERÖFFNET");
+  assert.ok(de.p.w > p.w && es.p.w < p.w);
+  for (const c of [de, es]) { assert.ok(Math.abs(c.t.x - c.p.x - (t.x - p.x)) < 0.5); assert.ok(Math.abs(c.t.h - t.h) < 0.5, "one line"); assert.ok(c.pass); }
+  // Right to left: the badge moves as a whole to the right end of the words.
+  const head = descendants(m.doc, ar.id).map((x) => m.doc.nodes[x]).find((n) => n.name === "Headline")!;
+  assert.ok(Math.abs(ar.p.x + ar.p.w - Math.max(head.x + head.w, ar.p.x + ar.p.w)) < 0.5);
+  assert.ok(ar.t.align === "middle" && Math.abs(ar.t.x - ar.p.x) < 0.5 && ar.pass);
 });

@@ -1,8 +1,9 @@
 import type { Kit } from "../kit.ts";
+import { measure } from "../layout.ts";
 import { isLang, LANGS, langRtl, type LangId, type Words } from "../translate.ts";
 import { autoFixFrame, checkFrame, minTextSize } from "./checks.ts";
-import { descendants, type Doc, type FrameNode, type TextNode } from "./model.ts";
-import { duplicateNodes, updateNode } from "./ops.ts";
+import { descendants, fontOf, safeOf, type Doc, type FrameNode, type TextNode } from "./model.ts";
+import { duplicateNodes, updateNode, updateNodes } from "./ops.ts";
 
 /**
  * One visual in several languages (update 24), in /design: the selected frame is copied once per language, its words
@@ -11,9 +12,20 @@ import { duplicateNodes, updateNode } from "./ops.ts";
  * Text read from the chain (a figure or the proof line) is never translated or touched.
  */
 
+/**
+ * The texts that say something of their own: not the big quote mark, and not a big number repeated from the sentence
+ * next to it. Both are larger than the headline, so going by size alone took them for the words.
+ */
+export const spokenTexts = (texts: TextNode[]) => texts.filter((t) => /[\p{L}\p{N}]/u.test(t.text)
+  && (t.role === "headline" || !texts.some((o) => o !== t && o.size < t.size && o.text.length > t.text.length && o.text.includes(t.text.trim()))));
+
+/** The pill a badge's word sits in (two rectangles when it is outlined), or nothing for any other text. */
+const pillOf = (d: Doc, t: TextNode) => Object.values(d.nodes).filter((n) => n.type === "rect" && n.parent === t.parent && !n.hidden && n.h < t.size * 3 && n.radius >= n.h * 0.4
+  && n.x < t.x + 1 && n.x + n.w > t.x + t.w - 1 && n.y < t.y + 1 && n.y + n.h > t.y + t.h - 1).map((n) => n.id);
+
 /** The frame's words as one headline and one supporting line: its two largest free texts (chain text excluded). */
 export function frameCopy(d: Doc, frameId: string): { headline: TextNode | null; support: TextNode | null } {
-  const texts = descendants(d, frameId).map((id) => d.nodes[id]).filter((n): n is TextNode => n.type === "text" && !n.hidden && !n.source && !!n.text.trim())
+  const texts = spokenTexts(descendants(d, frameId).map((id) => d.nodes[id]).filter((n): n is TextNode => n.type === "text" && !n.hidden && !n.source))
     .sort((a, b) => b.size - a.size);
   const headline = texts.find((t) => t.role === "headline") ?? texts[0] ?? null;
   const support = texts.find((t) => t !== headline) ?? null;
@@ -34,6 +46,7 @@ export type LangResult = { lang: LangId; id: string; pass: boolean; fixed: strin
 export function makeLanguages(d: Doc, kit: Kit, frameId: string, items: { lang: LangId; words: Words }[]): { doc: Doc; results: LangResult[] } {
   const src = d.nodes[frameId] as FrameNode;
   const copy = frameCopy(d, frameId);
+  const pill = copy.support ? pillOf(d, copy.support) : [];
   let out = d;
   const results: LangResult[] = [];
   // Below whatever already sits under the source (earlier language copies included), one copy after another.
@@ -47,13 +60,31 @@ export function makeLanguages(d: Doc, kit: Kit, frameId: string, items: { lang: 
     const kids = descendants(out, id);
     const map = new Map(descendants(d, frameId).map((x, k) => [x, kids[k]]));
     if (copy.headline) out = updateNode(out, kit, map.get(copy.headline.id)!, { text: it.words.headline } as Partial<TextNode>);
-    if (copy.support) out = updateNode(out, kit, map.get(copy.support.id)!, { text: it.words.support ?? "" } as Partial<TextNode>);
-    if (copy.support && !it.words.support) out = updateNode(out, kit, map.get(copy.support.id)!, { hidden: true });
+    if (copy.support) {
+      const cid = map.get(copy.support.id)!, pills = pill.map((x) => map.get(x)!);
+      // A badge is written in capitals, and its pill is as wide as its word (up to the safe area).
+      const caps = pill.length > 0 && copy.support.text === copy.support.text.toUpperCase(), said = it.words.support ?? "", text = caps ? said.toLocaleUpperCase(it.lang) : said;
+      out = updateNode(out, kit, cid, { text, ...(text ? {} : { hidden: true }) } as Partial<TextNode>);
+      if (pills.length && !text) out = updateNodes(out, kit, pills, { hidden: true });
+      else if (pills.length) {
+        const s = copy.support, wide = (x: string) => measure(x, s.size, fontOf(kit, s.font), s.letterSpacing), safe = safeOf(src);
+        const room = safe.x + safe.w - Math.max(...pills.map((x) => out.nodes[x].x + out.nodes[x].w));
+        const dw = Math.min(wide(text) - wide(s.text), Math.max(0, room));
+        for (const x of [...pills, cid]) out = updateNode(out, kit, x, { w: out.nodes[x].w + dw });
+      }
+    }
     // Right to left (update 34): left-aligned words of the source read flush right, so the headline and the
     // supporting line are given one right edge (the further of the two) and each sits against it.
     if (langRtl(it.lang)) {
-      const ids = [copy.headline, copy.support].filter((t): t is TextNode => !!t && t.align === "start").map((t) => map.get(t.id)!).filter((cid) => !(out.nodes[cid] as TextNode).hidden);
-      const right = Math.max(...ids.map((cid) => out.nodes[cid].x + out.nodes[cid].w));
+      const badge = pill.map((x) => map.get(x)!);
+      const ids = [copy.headline, badge.length ? null : copy.support].filter((t): t is TextNode => !!t && t.align === "start").map((t) => map.get(t.id)!).filter((cid) => !(out.nodes[cid] as TextNode).hidden);
+      const right = Math.max(...[...ids, ...badge].map((cid) => out.nodes[cid].x + out.nodes[cid].w));
+      // A badge moves to the right end as a whole, its word centred in it.
+      if (badge.length && copy.support?.align === "start") {
+        const outer = out.nodes[badge[0]], dx = right - outer.x - outer.w;
+        for (const x of badge) out = updateNode(out, kit, x, { x: out.nodes[x].x + dx });
+        out = updateNode(out, kit, map.get(copy.support.id)!, { x: outer.x + dx, w: outer.w, align: "middle", autoWidth: false } as Partial<TextNode>);
+      }
       for (const cid of ids) out = updateNode(out, kit, cid, { autoWidth: false, w: right - out.nodes[cid].x } as Partial<TextNode>);
     }
     // Fit first: a translation that wraps onto more lines than the original steps down in size until it takes no

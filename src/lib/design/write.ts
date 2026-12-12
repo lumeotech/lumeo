@@ -31,8 +31,7 @@ export function frameSentence(d: Doc, frameId: string): string | null {
     } catch { /* read the words instead */ }
   }
   const w = texts.length && texts.length <= 3 ? frameWordsOf(d, frameId) : null;
-  // The big quote mark is a text layer of its own, not words.
-  return w ? [w.headline, w.support && /[\p{L}\p{N}]/u.test(w.support) ? w.support : null].filter(Boolean).join(/[.!?]$/.test(w.headline) ? " " : ": ").slice(0, MAX_TEXT) : null;
+  return w ? [w.headline, w.support].filter(Boolean).join(/[.!?]$/.test(w.headline) ? " " : ": ").slice(0, MAX_TEXT) : null;
 }
 
 /** May Write replace this frame's layers? Not when that would throw away a picture, a chain figure or a proof QR. */
