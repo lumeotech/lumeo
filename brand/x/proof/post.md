@@ -8,8 +8,8 @@ look: warm paper with a pixel grid, three.js depth, and a sunset pixel wipe at e
 3. A real Lumeo card. Its proof QR is scanned and resolves to the on-chain record.
 4. The end card shows the CA.
 
-The cards are the update 42 test cards (Midnight starter kit, a real PUNCH/ETH trade). No wallet and no other app are
-shown, and the figures are the ones the live check gave. Source: `video/src/ProofMotion.tsx`, entry
+The cards are Lumeo's live share card (Neon starter kit, the trade's price as 3D towers) for a real PUNCH/ETH trade.
+No wallet and no other app are shown, and the figures are the ones the live check gave. Source: `video/src/ProofMotion.tsx`, entry
 `video/src/index-proof.tsx`.
 
 Owner's rule: no URL and no CA in the main post. Both go in the first reply. English, no emoji. A person posts.
