@@ -15,13 +15,20 @@ Lumeo and Idlex are run by the same team.
 - Logo: the reader found a 128 px PNG tile, an app icon, and an SVG that is a GPU vendor's mark from the site's
   hardware strip. `idlex-mark.svg` is Idlex's mark as a vector instead: the site's own four-petal path with the
   gradient it uses on light backgrounds. `idlex-mark-ink.svg` is the one-color version.
-- `exports/`: example exports in the kit, drawn by Lumeo's engine: the stats card and an announcement post, each as
-  a 16:9 post, a square and a story.
+- `exports/`: `post-*.png` is an announcement post in the kit, drawn by Lumeo's engine. `card-*.png` is the stats
+  card in the collab's badge style (below). Each comes as a 16:9 post, a square and a story.
+
+## Badge style
+
+The video and the stats card use a badge style the owner picked on 12 Dec: retro lettering (Bowlby One, Shrikhand),
+thick ink outlines, hard extruded shadows, and four colors: Idlex lime #86CC23 (and #C8F25A), ink #0C0E0D, cream
+#F6F7F4 on paper #EFEADF, and Lumeo ember #FF6B35. Code: `video/src/IdlexBadges.tsx`.
 
 ## Stats card
 
-- Code: `src/lib/idlex-stats.ts` (tests: `tests/idlex-stats.test.ts`). It reuses the Stats card (`planCard`) and
-  chain-read's RPC call.
+- Code: `src/lib/idlex-stats.ts` (tests: `tests/idlex-stats.test.ts`). It builds a Stats card spec (and checks it
+  passes `planCard` in every format) with chain-read's RPC call. The badge card in `IdlexBadges.tsx` draws that
+  same spec, so the figures, the source line and the QR are the same.
 - Read it again: `node --experimental-strip-types scripts/idlex-stats.ts`. This writes `stats.json` and
   `stats-sources.md`, which lists every figure with its source and is where the card's QR leads. Then re-render the
   exports (see `video/src/index-idlex.tsx`).
@@ -30,7 +37,8 @@ Lumeo and Idlex are run by the same team.
 
 ## Video and posts
 
-- `brand/video/lumeo-x-idlex.mp4`: the collab template (`video/src/Collab.tsx`) with Idlex's kit and stats card.
-  Entry: `video/src/index-idlex.tsx`. `stills/` has the three frames sent for the owner's OK.
+- `brand/video/lumeo-x-idlex.mp4`: about 23 s in the badge style: the lockup badge builds itself, the "same team"
+  badge, the kit as a paint-chip badge, the "rendered on Idlex" stamp, the stats card, and the end card with the
+  tagline, links and CA. Entry: `video/src/index-idlex.tsx`. `stills/` has the three frames sent for the owner's OK.
 - `post.md`: the drafts. They stay unposted until a live sd15 job from Lumeo is verified on the Idlex Explorer.
 - `usage-note.md`: the "how Lumeo uses Idlex" note, to fill in after a week of real use.

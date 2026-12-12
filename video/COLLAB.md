@@ -52,7 +52,6 @@ The left side defaults to Lumeo (its mark, lumeo.technology, the tagline and the
 
 - `host`: `{ name, logo, ground, text, url, ca, tagline }`, all optional apart from `name`.
 - `palette`: four hex stops for the gradient. It replaces the sunset in the headline, the sparks, the sweep and the CA chip.
-- `card`: a Lumeo card spec (`src/lib/cards.ts`). The formats beat then shows that card in the partner's kit instead of the post. `src/index-idlex.tsx` passes the Idlex stats card this way.
 - `hero: "merge"`: swaps scenes 3 and 4 for a beat where the two brands' color fields slide in, meet at a seam and settle into one co-branded card. The video is then about 18 s long.
 
 If the assets live outside this repo, pass `--public-dir=<folder>` and give the logo paths relative to that folder.
