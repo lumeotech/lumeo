@@ -62,7 +62,7 @@ What Lumeo needs: the owner decides whether the free license applies (3 people o
 - `video/src/index-brand.tsx`: stills of the templates in four starter kits, rendered with the site config
 - `tests/brand-video.test.ts`
 
-## Series (update 49b, plan)
+## Series (update 49b)
 
 A brand video should look like the last one from the same team. So a team sets up a series once, and after that each new video only fills slots.
 
@@ -91,10 +91,9 @@ Brisk pace: 90/120/80/70 frames, 12 s. Transitions: the pixel wipe from the bran
 
 **Dogfood.** `video/src/index-series.tsx` holds updates 48 and 46 as "Lumeo updates" in the Lumeo kit (ember accent, rose extra), with figures taken from the shipped notes. Line 2 is solid ember: rose drops below 4.5:1 on the rose glow, so the check leaves it off the type and the sunset goes on the takeaway card. Stills of both side by side, on the same key frame: `brand/video/brand-series/pair-{title,proof,takeaway,end}.png`.
 
-**Still to build after a yes.**
-- The Studio Series mode: create or pick a series, slot fields with a live reason under each, the Player, and export through the same in-browser renderer. Series are kept in the browser first, like kits.
-- The AI draft: `POST /api/ai/brief {kind: "slots"}` through `acceptDraft`.
-- A "read" source for a row (a chain read or a PnL check): the value comes back from the source and the link is kept.
+**In Studio.** Brand video opens on Series. Set a series up once for the active kit (name, pace, transition; the template is Data update), and it shows as locked from then on. Fill the slots by hand, or from one sentence: with AI when the deployment has it, through `POST /api/ai/brief {kind: "slots"}` and `acceptDraft`, otherwise with the plain split. A slot that doesn't fit shows its reason right under the field. The Player previews the exact video, and Export MP4 renders it in the browser the same way the quick video does (checked: Midnight kit, 1920 x 1080, 16 s, 5.1 MB in 24 s). Series and their last slots are kept in this browser, per kit. Quick video keeps the four one-off templates.
+
+**Later.** A "read" source for a row (a chain read or a PnL check) that fills the value and keeps the link. Series saved to the account rather than only to the browser.
 
 Nothing paid. The renderer and the license are the same as for the brand video above.
 

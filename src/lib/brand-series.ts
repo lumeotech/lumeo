@@ -79,6 +79,8 @@ export type SeriesPlan = {
   /** Same for every video of the series in this format: boxes, timings and the transition, hashed. */
   lockId: string;
   checks: Check[];
+  /** Why a slot was refused, one line per slot, each starting with the slot's name. */
+  reasons: string[];
   pass: boolean;
 };
 
@@ -261,7 +263,7 @@ export function planSeries(kit: Kit, series: Series, slots: Slots, format: BvFor
   const tl = timeline(series.pace);
   const lockId = hash(JSON.stringify({ t: series.template, tr: series.transition, f: format, tl, b: SCENES.map((id) => scenes[id].boxes) }));
   const checks = checksFor(kit, scenes, tl, S, { W, ground, ink, cardInk: cardInk.c, card, worst, min, reasons: [...new Set(reasons)], slots: sl });
-  return { series, width: W, height: H, fps: 30, frames: tl.frames, ground, text: ink, accent, extra, sunset, timeline: tl, scenes, lockId, checks, pass: checks.every((c) => c.pass) };
+  return { series, width: W, height: H, fps: 30, frames: tl.frames, ground, text: ink, accent, extra, sunset, timeline: tl, scenes, lockId, checks, reasons: [...new Set(reasons)], pass: checks.every((c) => c.pass) };
 }
 
 function checksFor(kit: Kit, scenes: Record<SceneId, SeriesScene>, tl: Timeline, safe: Rect, c: { W: number; ground: string; ink: string; cardInk: string; card: string[]; worst: (fg: string) => number; min: number; reasons: string[]; slots: Slots }): Check[] {

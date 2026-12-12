@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Player } from "@remotion/player";
 import { LuCheck, LuImagePlus, LuVideo, LuX } from "react-icons/lu";
 import { toast } from "sonner";
@@ -9,15 +9,10 @@ import type { Kit } from "@/lib/kit";
 import { MAX_TEXT } from "@/lib/parse";
 import type { StoredKit } from "@/lib/studio-store";
 import { cn } from "@/lib/utils";
-import { saveBlob, slug } from "../export";
+import { slug } from "../export";
 import { BrandVideo } from "./BrandVideo";
-
-/**
- * The public license key for Remotion's web renderer, set by the owner. Unset, MP4 export still runs in development
- * (Remotion only logs a warning) but stays off in production, so no render ships before the license question is settled.
- */
-const LICENSE = process.env.NEXT_PUBLIC_REMOTION_LICENSE_KEY || null;
-const EXPORT_ON = !!LICENSE || process.env.NODE_ENV !== "production";
+import { EXPORT_ON, exportVideo } from "./export-video";
+import SeriesStudio from "./SeriesStudio";
 
 const NOTE: Record<BvTemplate, string> = {
   announcement: "Your mark, then the headline huge on two lines, the second in your accent.",
@@ -47,7 +42,21 @@ function readLogo(file: File): Promise<{ src: string; aspect: number }> {
  * with Remotion's Player, so every edit is free. The checks ran on the key frames before it plays. Export renders the
  * same composition to MP4 in this browser (Remotion's web renderer, WebCodecs): nothing is uploaded.
  */
-export default function BrandVideoStudio({ kit, stored, className }: { kit: Kit; stored: StoredKit; className?: string }) {
+/** Series first (update 49b): set a format up once, then each video only fills slots. Quick video is the one-off. */
+export default function BrandVideoStudio(props: { kit: Kit; stored: StoredKit; className?: string }) {
+  const [mode, setMode] = useState<"series" | "quick">("series");
+  const modes = (
+    <div className="grid grid-cols-2 gap-1 rounded-full bg-white/[0.04] p-1 ring-1 ring-white/10" role="radiogroup" aria-label="Brand video mode">
+      {([["series", "Series"], ["quick", "Quick video"]] as const).map(([id, label]) => (
+        <button key={id} type="button" role="radio" aria-checked={mode === id} onClick={() => setMode(id)}
+          className={cn("min-h-8 rounded-full text-xs transition", mode === id ? "bg-white text-black" : "text-muted-foreground hover:text-foreground")}>{label}</button>
+      ))}
+    </div>
+  );
+  return mode === "series" ? <SeriesStudio {...props} modes={modes} /> : <QuickVideo {...props} modes={modes} />;
+}
+
+function QuickVideo({ kit, stored, className, modes }: { kit: Kit; stored: StoredKit; className?: string; modes: ReactNode }) {
   const [template, setTemplate] = useState<BvTemplate>("announcement");
   const [sentence, setSentence] = useState(() => sampleFor("announcement", kit.name));
   const [touched, setTouched] = useState(false);
@@ -72,17 +81,7 @@ export default function BrandVideoStudio({ kit, stored, className }: { kit: Kit;
   async function exportMp4() {
     setRec(0);
     try {
-      const { renderMediaOnWeb } = await import("@remotion/web-renderer");
-      const { getBlob } = await renderMediaOnWeb({
-        composition: { id: "brand-video", component: BrandVideo, durationInFrames: plan.frames, fps: plan.fps, width: plan.width, height: plan.height, defaultProps: { plan } },
-        inputProps: { plan },
-        container: "mp4",
-        videoCodec: "h264",
-        licenseKey: LICENSE,
-        onProgress: (p) => setRec(p.progress),
-      });
-      const blob = await getBlob();
-      saveBlob(blob, `${slug(stored.name)}-${template}-${format}.mp4`);
+      await exportVideo("brand-video", BrandVideo, { plan }, plan, `${slug(stored.name)}-${template}-${format}.mp4`, setRec);
       toast.success("Downloaded", { description: `${plan.width} × ${plan.height} MP4, ${plan.frames / plan.fps} s, made in this browser` });
     } catch (e) {
       toast.error("The video could not be made in this browser", { description: (e as Error).message });
@@ -125,7 +124,7 @@ export default function BrandVideoStudio({ kit, stored, className }: { kit: Kit;
       </div>
 
       <aside className="space-y-4 border-t border-white/10 bg-white/[0.02] p-5 lg:border-t-0 lg:border-l">
-        <h3 className="font-heading text-sm font-bold">Brand video</h3>
+        {modes}
         <div className="space-y-2">
           <p className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase" id="bv-template">Template</p>
           <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-labelledby="bv-template">

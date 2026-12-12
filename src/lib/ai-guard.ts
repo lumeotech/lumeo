@@ -108,3 +108,15 @@ export const AgentWriteSchema = z.object({
     post: z.string().describe("The post text for X, at most 240 characters, containing the figure exactly as given"),
   })),
 });
+
+/** Brand video series (update 49b): the slots of one video, drafted from one sentence. Checked by acceptDraft. */
+export const SlotDraftSchema = z.object({
+  kicker: z.string().describe("A short label for the top of the video, at most 40 characters, e.g. 'Orbit · Update 7'"),
+  line1: z.string().describe("Headline line 1, at most 4 words"),
+  line2: z.string().describe("Headline line 2, at most 4 words, the payoff; drawn in the brand's accent"),
+  rows: z.array(z.object({
+    label: z.string().describe("What the figure counts, at most 5 words"),
+    value: z.string().describe("The figure copied character for character from the sentence"),
+  })).describe("3 or 4 rows, one per figure in the sentence; fewer if the sentence has fewer figures"),
+  takeaway: z.string().describe("One sentence on why it matters, at most 90 characters, with no figure the sentence does not have"),
+});

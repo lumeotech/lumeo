@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { AiError, aiConfigured, brief, captions, translate } from "@/lib/ai";
+import { AiError, aiConfigured, brief, captions, draftSlotsAi, translate } from "@/lib/ai";
 import { acceptDirections } from "@/lib/ai-guard";
+import { acceptDraft } from "@/lib/brand-series";
 import { acceptAlt, acceptCaptions, plainAlt, visualText } from "@/lib/caption";
 import { formatById } from "@/lib/formats";
 import { allow, clientIp } from "@/lib/rate";
@@ -17,6 +18,9 @@ import { acceptTranslations, isLang, langName, MAX_LANGS, type LangId } from "@/
  * POST /api/ai/brief {kind: "translate", headline, support?, langs, format, brand?} → the visual's words in each
  * language asked for (update 24). One AI call; a translation that changes, drops or adds a figure, or does not fit the
  * format's headline limit, is dropped and its language listed in `missing`.
+ *
+ * POST /api/ai/brief {kind: "slots", idea, brand?} → the slots of one brand video series video (update 49b). A row is
+ * kept only when its value is in the sentence character for character; a slot that brings in a new figure is emptied.
  */
 export const maxDuration = 30;
 
@@ -33,6 +37,7 @@ export async function POST(req: NextRequest) {
   }
   if (body.kind === "caption") return caption(body);
   if (body.kind === "translate") return translation(body);
+  if (body.kind === "slots") return slots(body);
   const idea = String(body.idea ?? "").replace(/\s+/g, " ").trim();
   const format = formatById(String(body.format ?? ""));
   const brand = typeof body.brand === "string" ? body.brand.trim().slice(0, 40) : undefined;
@@ -86,6 +91,21 @@ async function translation(body: { format?: unknown; brand?: unknown; headline?:
     const missing = langs.filter((l) => !kept.some((k) => k.lang === l));
     if (!kept.length) return json({ error: "No translation kept the figures exactly and fit the format. Try again, or type them.", missing }, 422);
     return json({ translations: kept, missing });
+  } catch (e) {
+    if (e instanceof AiError) return json({ error: e.message }, e.status);
+    return json({ error: "The AI service is unavailable right now." }, 502);
+  }
+}
+
+async function slots(body: { idea?: unknown; brand?: unknown }) {
+  const idea = String(body.idea ?? "").replace(/\s+/g, " ").trim();
+  const brand = typeof body.brand === "string" ? body.brand.trim().slice(0, 40) || null : null;
+  if (idea.length < 4 || idea.length > 600) return json({ error: "Describe the update in 4 to 600 characters." }, 400);
+  try {
+    const out = await draftSlotsAi(idea, brand);
+    const { slots, dropped } = acceptDraft(idea, out);
+    if (!slots.line1 && !slots.rows.length) return json({ error: "The draft did not keep your numbers. Try again, or fill the slots yourself.", dropped }, 422);
+    return json({ slots, dropped });
   } catch (e) {
     if (e instanceof AiError) return json({ error: e.message }, e.status);
     return json({ error: "The AI service is unavailable right now." }, 502);

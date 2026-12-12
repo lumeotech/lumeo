@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { aiDailyLimit, memoryCounter, neonCounter, takeAiCall } from "./ai-budget";
-import { AgentWriteSchema, AssistSchema, BriefSchema, EditSchema, type Assist, type Brief, type EditPlan } from "./ai-guard";
+import { AgentWriteSchema, AssistSchema, BriefSchema, EditSchema, SlotDraftSchema, type Assist, type Brief, type EditPlan } from "./ai-guard";
 import { CaptionSchema, type CaptionAnswer } from "./caption";
 import { TranslateSchema, type TranslateAnswer } from "./translate";
 
@@ -196,6 +196,21 @@ export async function agentWrite(e: AgentEventInput, format: { name: string; max
     `Format: ${format.name}. Headline limit: ${format.maxChars} characters.`,
   ].join("\n");
   return ask<z.infer<typeof AgentWriteSchema>>(AGENT_SYSTEM, user, AgentWriteSchema);
+}
+
+const SLOTS_SYSTEM = [
+  "You fill the slots of one video in a brand's locked video series, inside Lumeo. The layout is fixed; you only write the words.",
+  "Slots: a short kicker, a two-line headline (line 2 is the payoff), 3 or 4 proof rows (a label and a figure), and one takeaway sentence.",
+  "Rules:",
+  "- Every row value must be copied character for character from the sentence: never round, convert, shorten or invent one. One row per figure; if the sentence has fewer than 3 figures, give only those.",
+  "- The kicker, headline and takeaway may only use figures the sentence has.",
+  "- Plain, confident American English. No emoji, no hashtags, no exclamation marks.",
+  "- Keep to the limits given in each field: the layout cannot grow.",
+].join("\n");
+
+export async function draftSlotsAi(sentence: string, brand?: string | null) {
+  const user = [`Sentence: ${JSON.stringify(sentence)}`, brand ? `Brand name: ${brand}` : null].filter(Boolean).join("\n");
+  return ask<z.infer<typeof SlotDraftSchema>>(SLOTS_SYSTEM, user, SlotDraftSchema);
 }
 
 const CAPTION_SYSTEM = [
