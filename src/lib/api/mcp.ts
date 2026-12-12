@@ -22,6 +22,7 @@ const kitProps = {
   hub: { type: "string", description: "The slug of a published Lumeo Hub (lumeo.technology/b/<slug>): uses that team's own kit." },
   colors: { type: "array", items: { type: "string" }, description: "Or your own colors: 2 to 4 hex values in role order (ground, accent, text, extra)." },
   format: { type: "string", enum: FORMATS.map((f) => f.id), description: `The size. Default ${DEFAULT_FORMAT}; list_kits shows every format with its pixels.` },
+  look: { type: "string", enum: ["poster"], description: "Optional. \"poster\": bold and graphic, the kit's logo on a large coin over a field of its accent color. Left out: Lumeo picks one of its standard layouts." },
 };
 const postProps = {
   text: { type: "string", description: "The post in one sentence, up to 160 characters, like \"Orbit 2.0 is live: sync is 40% faster\". Numbers are kept exactly." },
@@ -69,7 +70,7 @@ export function hubKitBody(k: HubKit) {
 export async function toV1Body(args: Record<string, unknown>, deps: Pick<McpDeps, "hubKit">) {
   const { hub, template } = args;
   // Only the fields the image link carries, so the link always redraws the same layout.
-  const rest = Object.fromEntries(["text", "format", "kit", "colors", "style", "seed"].filter((k) => args[k] !== undefined).map((k) => [k, args[k]]));
+  const rest = Object.fromEntries(["text", "format", "kit", "colors", "style", "look", "seed"].filter((k) => args[k] !== undefined).map((k) => [k, args[k]]));
   const t = template === undefined ? null : POST_TEMPLATES.find((x) => x.id === template);
   if (t === undefined) throw new ApiError(`template: one of ${POST_TEMPLATES.map((x) => x.id).join(", ")}`);
   let body: Record<string, unknown> = { format: DEFAULT_FORMAT, ...(t ? { text: t.sentence, style: t.style } : {}), ...rest };
@@ -86,7 +87,7 @@ export async function toV1Body(args: Record<string, unknown>, deps: Pick<McpDeps
 /** The image link for one layout: GET /api/v1/image re-plans it from the same fields (planning is deterministic). */
 export function imageUrl(origin: string, body: Record<string, unknown>, hub: string | null, layout: string) {
   const q = new URLSearchParams();
-  for (const k of ["text", "format", "kit", "style", "seed"] as const) if (body[k] !== undefined) q.set(k, String(body[k]));
+  for (const k of ["text", "format", "kit", "style", "look", "seed"] as const) if (body[k] !== undefined) q.set(k, String(body[k]));
   if (hub) q.set("hub", hub);
   else if (Array.isArray(body.colors)) q.set("colors", body.colors.join(",").replaceAll("#", ""));
   q.set("layout", layout);
@@ -96,7 +97,7 @@ export function imageUrl(origin: string, body: Record<string, unknown>, hub: str
 /** The query of an image link back into tool arguments (the reverse of imageUrl). */
 export function queryToArgs(q: URLSearchParams): Record<string, unknown> {
   const a: Record<string, unknown> = {};
-  for (const k of ["text", "format", "kit", "style", "hub"]) { const v = q.get(k); if (v !== null) a[k] = v; }
+  for (const k of ["text", "format", "kit", "style", "look", "hub"]) { const v = q.get(k); if (v !== null) a[k] = v; }
   const seed = q.get("seed");
   if (seed !== null) a.seed = Number(seed);
   const colors = q.get("colors");

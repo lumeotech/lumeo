@@ -62,12 +62,13 @@ const Bento: React.FC<{ p: Project; set: Piece[]; w: number; g: number; at: (i: 
 
 /* ---------- the fixed frame: title and facts on top, hairline, object below and off the edge ---------- */
 
-const TOP = 372;
-const Frame: React.FC<{ f: number; g: number; n: string; label: string; a: string; b: string; facts: React.ReactNode; note?: string; glow: number; children: React.ReactNode }> = ({ f, g, n, label, a, b, facts, note, glow, children }) => {
+export const TOP = 372;
+/** `glow` left out: no glow (McpFilm2.tsx). */
+export const Frame: React.FC<{ f: number; g: number; n: string; label: string; a: string; b: string; facts: React.ReactNode; note?: string; glow?: number; children: React.ReactNode }> = ({ f, g, n, label, a, b, facts, note, glow, children }) => {
   const kick = g >= 2 * BAR && g < 16 * BAR ? Math.exp(-((g % BEAT) / BEAT) * 5) : 0, o = 0.17 + kick * 0.04;
   return (
     <AbsoluteFill>
-      <AbsoluteFill style={{ background: `radial-gradient(42% 52% at ${glow}% 74%, rgba(255,107,53,${o}), rgba(224,52,140,${o * 0.45}) 55%, transparent 75%)` }} />
+      {glow !== undefined && <AbsoluteFill style={{ background: `radial-gradient(42% 52% at ${glow}% 74%, rgba(255,107,53,${o}), rgba(224,52,140,${o * 0.45}) 55%, transparent 75%)` }} />}
       <div style={{ position: "absolute", left: 0, right: 0, top: TOP, bottom: 0, overflow: "hidden" }}>{children}</div>
       <div style={{ position: "absolute", left: 128, top: TOP - 1, width: 1664, height: 1.5, background: "rgba(20,18,17,.18)", transformOrigin: "0 0", transform: `scaleX(${io(f, 0, 18)})` }} />
       <div style={{ position: "absolute", left: 128, top: 72, display: "flex", flexDirection: "column", gap: 24 }}>

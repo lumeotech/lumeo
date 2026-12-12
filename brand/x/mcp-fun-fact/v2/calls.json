@@ -1,0 +1,876 @@
+{
+  "endpoint": "http://localhost:3107/api/mcp",
+  "refused": {
+    "at": "2026-12-12T17:21:55.212Z",
+    "status": 200,
+    "request": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "tools/call",
+      "params": {
+        "name": "make_post",
+        "arguments": {
+          "text": "The new mobile app is open to every workspace on the free plan",
+          "kit": "midnight",
+          "look": "poster",
+          "format": "x-banner"
+        }
+      }
+    },
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "No layout passes all six checks for this sentence in this kit and format, so no image was made. Try a shorter sentence or another format.\n- Text limits: FAIL (headline 62/48 characters)"
+          }
+        ],
+        "isError": true
+      }
+    }
+  },
+  "passed": [
+    {
+      "at": "2026-12-12T17:21:55.482Z",
+      "status": 200,
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "tools/call",
+        "params": {
+          "name": "make_post",
+          "arguments": {
+            "text": "The new mobile app is open to every workspace on the free plan",
+            "kit": "midnight",
+            "look": "poster",
+            "format": "post-16x9"
+          }
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Image: http://localhost:3107/api/v1/image?text=The+new+mobile+app+is+open+to+every+workspace+on+the+free+plan&format=post-16x9&kit=midnight&look=poster&layout=post-16x9-poster-3\nPost image, 1600x900, layout post-16x9-poster-3. All six brand checks pass:\n- Logo integrity: pass (kit file placed at its own ratio 1.00, not generated)\n- Clear space: pass (0.5 × logo height kept clear)\n- Color accuracy: pass (ground, color field and words use exact kit values; shading is mixed from them)\n- Text contrast: pass (15.92:1 on the flat kit ground (kit minimum 4.5:1))\n- Safe area: pass (headline and logo inside the safe area)\n- Text limits: pass (headline 62/64 characters)"
+            }
+          ],
+          "structuredContent": {
+            "version": "2026-12-01",
+            "image": "http://localhost:3107/api/v1/image?text=The+new+mobile+app+is+open+to+every+workspace+on+the+free+plan&format=post-16x9&kit=midnight&look=poster&layout=post-16x9-poster-3",
+            "layout": "post-16x9-poster-3",
+            "variant": "poster",
+            "format": {
+              "id": "post-16x9",
+              "name": "Post image",
+              "width": 1600,
+              "height": 900
+            },
+            "parsed": {
+              "headline": "The new mobile app is open to every workspace on the free plan",
+              "support": null,
+              "figures": []
+            },
+            "checks": [
+              {
+                "name": "Logo integrity",
+                "pass": true,
+                "detail": "kit file placed at its own ratio 1.00, not generated"
+              },
+              {
+                "name": "Clear space",
+                "pass": true,
+                "detail": "0.5 × logo height kept clear"
+              },
+              {
+                "name": "Color accuracy",
+                "pass": true,
+                "detail": "ground, color field and words use exact kit values; shading is mixed from them"
+              },
+              {
+                "name": "Text contrast",
+                "pass": true,
+                "detail": "15.92:1 on the flat kit ground (kit minimum 4.5:1)"
+              },
+              {
+                "name": "Safe area",
+                "pass": true,
+                "detail": "headline and logo inside the safe area"
+              },
+              {
+                "name": "Text limits",
+                "pass": true,
+                "detail": "headline 62/64 characters"
+              }
+            ]
+          }
+        }
+      },
+      "image": {
+        "status": 200,
+        "type": "image/svg+xml; charset=utf-8",
+        "layout": "post-16x9-poster-3"
+      }
+    },
+    {
+      "at": "2026-12-12T17:21:55.504Z",
+      "status": 200,
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "tools/call",
+        "params": {
+          "name": "make_post",
+          "arguments": {
+            "text": "The new mobile app is open to every workspace on the free plan",
+            "kit": "paper",
+            "look": "poster",
+            "format": "post-16x9"
+          }
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Image: http://localhost:3107/api/v1/image?text=The+new+mobile+app+is+open+to+every+workspace+on+the+free+plan&format=post-16x9&kit=paper&look=poster&layout=post-16x9-poster-3\nPost image, 1600x900, layout post-16x9-poster-3. All six brand checks pass:\n- Logo integrity: pass (kit file placed at its own ratio 1.00, not generated)\n- Clear space: pass (0.5 × logo height kept clear)\n- Color accuracy: pass (ground, color field and words use exact kit values; shading is mixed from them)\n- Text contrast: pass (15.54:1 on the flat kit ground (kit minimum 4.5:1))\n- Safe area: pass (headline and logo inside the safe area)\n- Text limits: pass (headline 62/64 characters)"
+            }
+          ],
+          "structuredContent": {
+            "version": "2026-12-01",
+            "image": "http://localhost:3107/api/v1/image?text=The+new+mobile+app+is+open+to+every+workspace+on+the+free+plan&format=post-16x9&kit=paper&look=poster&layout=post-16x9-poster-3",
+            "layout": "post-16x9-poster-3",
+            "variant": "poster",
+            "format": {
+              "id": "post-16x9",
+              "name": "Post image",
+              "width": 1600,
+              "height": 900
+            },
+            "parsed": {
+              "headline": "The new mobile app is open to every workspace on the free plan",
+              "support": null,
+              "figures": []
+            },
+            "checks": [
+              {
+                "name": "Logo integrity",
+                "pass": true,
+                "detail": "kit file placed at its own ratio 1.00, not generated"
+              },
+              {
+                "name": "Clear space",
+                "pass": true,
+                "detail": "0.5 × logo height kept clear"
+              },
+              {
+                "name": "Color accuracy",
+                "pass": true,
+                "detail": "ground, color field and words use exact kit values; shading is mixed from them"
+              },
+              {
+                "name": "Text contrast",
+                "pass": true,
+                "detail": "15.54:1 on the flat kit ground (kit minimum 4.5:1)"
+              },
+              {
+                "name": "Safe area",
+                "pass": true,
+                "detail": "headline and logo inside the safe area"
+              },
+              {
+                "name": "Text limits",
+                "pass": true,
+                "detail": "headline 62/64 characters"
+              }
+            ]
+          }
+        }
+      },
+      "image": {
+        "status": 200,
+        "type": "image/svg+xml; charset=utf-8",
+        "layout": "post-16x9-poster-3"
+      }
+    },
+    {
+      "at": "2026-12-12T17:21:55.521Z",
+      "status": 200,
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 4,
+        "method": "tools/call",
+        "params": {
+          "name": "make_post",
+          "arguments": {
+            "text": "The new mobile app is open to every workspace on the free plan",
+            "kit": "neon",
+            "look": "poster",
+            "format": "post-16x9"
+          }
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 4,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Image: http://localhost:3107/api/v1/image?text=The+new+mobile+app+is+open+to+every+workspace+on+the+free+plan&format=post-16x9&kit=neon&look=poster&layout=post-16x9-poster-3\nPost image, 1600x900, layout post-16x9-poster-3. All six brand checks pass:\n- Logo integrity: pass (kit file placed at its own ratio 1.00, not generated)\n- Clear space: pass (0.5 × logo height kept clear)\n- Color accuracy: pass (ground, color field and words use exact kit values; shading is mixed from them)\n- Text contrast: pass (17.20:1 on the flat kit ground (kit minimum 4.5:1))\n- Safe area: pass (headline and logo inside the safe area)\n- Text limits: pass (headline 62/64 characters)"
+            }
+          ],
+          "structuredContent": {
+            "version": "2026-12-01",
+            "image": "http://localhost:3107/api/v1/image?text=The+new+mobile+app+is+open+to+every+workspace+on+the+free+plan&format=post-16x9&kit=neon&look=poster&layout=post-16x9-poster-3",
+            "layout": "post-16x9-poster-3",
+            "variant": "poster",
+            "format": {
+              "id": "post-16x9",
+              "name": "Post image",
+              "width": 1600,
+              "height": 900
+            },
+            "parsed": {
+              "headline": "The new mobile app is open to every workspace on the free plan",
+              "support": null,
+              "figures": []
+            },
+            "checks": [
+              {
+                "name": "Logo integrity",
+                "pass": true,
+                "detail": "kit file placed at its own ratio 1.00, not generated"
+              },
+              {
+                "name": "Clear space",
+                "pass": true,
+                "detail": "0.5 × logo height kept clear"
+              },
+              {
+                "name": "Color accuracy",
+                "pass": true,
+                "detail": "ground, color field and words use exact kit values; shading is mixed from them"
+              },
+              {
+                "name": "Text contrast",
+                "pass": true,
+                "detail": "17.20:1 on the flat kit ground (kit minimum 4.5:1)"
+              },
+              {
+                "name": "Safe area",
+                "pass": true,
+                "detail": "headline and logo inside the safe area"
+              },
+              {
+                "name": "Text limits",
+                "pass": true,
+                "detail": "headline 62/64 characters"
+              }
+            ]
+          }
+        }
+      },
+      "image": {
+        "status": 200,
+        "type": "image/svg+xml; charset=utf-8",
+        "layout": "post-16x9-poster-3"
+      }
+    },
+    {
+      "at": "2026-12-12T17:21:55.536Z",
+      "status": 200,
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 5,
+        "method": "tools/call",
+        "params": {
+          "name": "make_post",
+          "arguments": {
+            "text": "The new mobile app is open to every workspace on the free plan",
+            "kit": "forest",
+            "look": "poster",
+            "format": "post-16x9"
+          }
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 5,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Image: http://localhost:3107/api/v1/image?text=The+new+mobile+app+is+open+to+every+workspace+on+the+free+plan&format=post-16x9&kit=forest&look=poster&layout=post-16x9-poster-3\nPost image, 1600x900, layout post-16x9-poster-3. All six brand checks pass:\n- Logo integrity: pass (kit file placed at its own ratio 1.00, not generated)\n- Clear space: pass (0.5 × logo height kept clear)\n- Color accuracy: pass (ground, color field and words use exact kit values; shading is mixed from them)\n- Text contrast: pass (12.94:1 on the flat kit ground (kit minimum 4.5:1))\n- Safe area: pass (headline and logo inside the safe area)\n- Text limits: pass (headline 62/64 characters)"
+            }
+          ],
+          "structuredContent": {
+            "version": "2026-12-01",
+            "image": "http://localhost:3107/api/v1/image?text=The+new+mobile+app+is+open+to+every+workspace+on+the+free+plan&format=post-16x9&kit=forest&look=poster&layout=post-16x9-poster-3",
+            "layout": "post-16x9-poster-3",
+            "variant": "poster",
+            "format": {
+              "id": "post-16x9",
+              "name": "Post image",
+              "width": 1600,
+              "height": 900
+            },
+            "parsed": {
+              "headline": "The new mobile app is open to every workspace on the free plan",
+              "support": null,
+              "figures": []
+            },
+            "checks": [
+              {
+                "name": "Logo integrity",
+                "pass": true,
+                "detail": "kit file placed at its own ratio 1.00, not generated"
+              },
+              {
+                "name": "Clear space",
+                "pass": true,
+                "detail": "0.5 × logo height kept clear"
+              },
+              {
+                "name": "Color accuracy",
+                "pass": true,
+                "detail": "ground, color field and words use exact kit values; shading is mixed from them"
+              },
+              {
+                "name": "Text contrast",
+                "pass": true,
+                "detail": "12.94:1 on the flat kit ground (kit minimum 4.5:1)"
+              },
+              {
+                "name": "Safe area",
+                "pass": true,
+                "detail": "headline and logo inside the safe area"
+              },
+              {
+                "name": "Text limits",
+                "pass": true,
+                "detail": "headline 62/64 characters"
+              }
+            ]
+          }
+        }
+      },
+      "image": {
+        "status": 200,
+        "type": "image/svg+xml; charset=utf-8",
+        "layout": "post-16x9-poster-3"
+      }
+    },
+    {
+      "at": "2026-12-12T17:21:55.550Z",
+      "status": 200,
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 6,
+        "method": "tools/call",
+        "params": {
+          "name": "make_post",
+          "arguments": {
+            "text": "The new mobile app is open to every workspace on the free plan",
+            "kit": "signal",
+            "look": "poster",
+            "format": "post-16x9"
+          }
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 6,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Image: http://localhost:3107/api/v1/image?text=The+new+mobile+app+is+open+to+every+workspace+on+the+free+plan&format=post-16x9&kit=signal&look=poster&layout=post-16x9-poster-3\nPost image, 1600x900, layout post-16x9-poster-3. All six brand checks pass:\n- Logo integrity: pass (kit file placed at its own ratio 1.00, not generated)\n- Clear space: pass (0.5 × logo height kept clear)\n- Color accuracy: pass (ground, color field and words use exact kit values; shading is mixed from them)\n- Text contrast: pass (19.80:1 on the flat kit ground (kit minimum 4.5:1))\n- Safe area: pass (headline and logo inside the safe area)\n- Text limits: pass (headline 62/64 characters)"
+            }
+          ],
+          "structuredContent": {
+            "version": "2026-12-01",
+            "image": "http://localhost:3107/api/v1/image?text=The+new+mobile+app+is+open+to+every+workspace+on+the+free+plan&format=post-16x9&kit=signal&look=poster&layout=post-16x9-poster-3",
+            "layout": "post-16x9-poster-3",
+            "variant": "poster",
+            "format": {
+              "id": "post-16x9",
+              "name": "Post image",
+              "width": 1600,
+              "height": 900
+            },
+            "parsed": {
+              "headline": "The new mobile app is open to every workspace on the free plan",
+              "support": null,
+              "figures": []
+            },
+            "checks": [
+              {
+                "name": "Logo integrity",
+                "pass": true,
+                "detail": "kit file placed at its own ratio 1.00, not generated"
+              },
+              {
+                "name": "Clear space",
+                "pass": true,
+                "detail": "0.5 × logo height kept clear"
+              },
+              {
+                "name": "Color accuracy",
+                "pass": true,
+                "detail": "ground, color field and words use exact kit values; shading is mixed from them"
+              },
+              {
+                "name": "Text contrast",
+                "pass": true,
+                "detail": "19.80:1 on the flat kit ground (kit minimum 4.5:1)"
+              },
+              {
+                "name": "Safe area",
+                "pass": true,
+                "detail": "headline and logo inside the safe area"
+              },
+              {
+                "name": "Text limits",
+                "pass": true,
+                "detail": "headline 62/64 characters"
+              }
+            ]
+          }
+        }
+      },
+      "image": {
+        "status": 200,
+        "type": "image/svg+xml; charset=utf-8",
+        "layout": "post-16x9-poster-3"
+      }
+    },
+    {
+      "at": "2026-12-12T17:21:55.561Z",
+      "status": 200,
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 7,
+        "method": "tools/call",
+        "params": {
+          "name": "make_post",
+          "arguments": {
+            "text": "The new mobile app is open to every workspace on the free plan",
+            "kit": "sunset",
+            "look": "poster",
+            "format": "post-16x9"
+          }
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 7,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Image: http://localhost:3107/api/v1/image?text=The+new+mobile+app+is+open+to+every+workspace+on+the+free+plan&format=post-16x9&kit=sunset&look=poster&layout=post-16x9-poster-3\nPost image, 1600x900, layout post-16x9-poster-3. All six brand checks pass:\n- Logo integrity: pass (kit file placed at its own ratio 1.00, not generated)\n- Clear space: pass (0.5 × logo height kept clear)\n- Color accuracy: pass (ground, color field and words use exact kit values; shading is mixed from them)\n- Text contrast: pass (15.70:1 on the flat kit ground (kit minimum 4.5:1))\n- Safe area: pass (headline and logo inside the safe area)\n- Text limits: pass (headline 62/64 characters)"
+            }
+          ],
+          "structuredContent": {
+            "version": "2026-12-01",
+            "image": "http://localhost:3107/api/v1/image?text=The+new+mobile+app+is+open+to+every+workspace+on+the+free+plan&format=post-16x9&kit=sunset&look=poster&layout=post-16x9-poster-3",
+            "layout": "post-16x9-poster-3",
+            "variant": "poster",
+            "format": {
+              "id": "post-16x9",
+              "name": "Post image",
+              "width": 1600,
+              "height": 900
+            },
+            "parsed": {
+              "headline": "The new mobile app is open to every workspace on the free plan",
+              "support": null,
+              "figures": []
+            },
+            "checks": [
+              {
+                "name": "Logo integrity",
+                "pass": true,
+                "detail": "kit file placed at its own ratio 1.00, not generated"
+              },
+              {
+                "name": "Clear space",
+                "pass": true,
+                "detail": "0.5 × logo height kept clear"
+              },
+              {
+                "name": "Color accuracy",
+                "pass": true,
+                "detail": "ground, color field and words use exact kit values; shading is mixed from them"
+              },
+              {
+                "name": "Text contrast",
+                "pass": true,
+                "detail": "15.70:1 on the flat kit ground (kit minimum 4.5:1)"
+              },
+              {
+                "name": "Safe area",
+                "pass": true,
+                "detail": "headline and logo inside the safe area"
+              },
+              {
+                "name": "Text limits",
+                "pass": true,
+                "detail": "headline 62/64 characters"
+              }
+            ]
+          }
+        }
+      },
+      "image": {
+        "status": 200,
+        "type": "image/svg+xml; charset=utf-8",
+        "layout": "post-16x9-poster-3"
+      }
+    },
+    {
+      "at": "2026-12-12T17:21:55.573Z",
+      "status": 200,
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 8,
+        "method": "tools/call",
+        "params": {
+          "name": "make_post",
+          "arguments": {
+            "text": "The new mobile app is open to every workspace on the free plan",
+            "kit": "ocean",
+            "look": "poster",
+            "format": "post-16x9"
+          }
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 8,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Image: http://localhost:3107/api/v1/image?text=The+new+mobile+app+is+open+to+every+workspace+on+the+free+plan&format=post-16x9&kit=ocean&look=poster&layout=post-16x9-poster-3\nPost image, 1600x900, layout post-16x9-poster-3. All six brand checks pass:\n- Logo integrity: pass (kit file placed at its own ratio 1.00, not generated)\n- Clear space: pass (0.5 × logo height kept clear)\n- Color accuracy: pass (ground, color field and words use exact kit values; shading is mixed from them)\n- Text contrast: pass (13.80:1 on the flat kit ground (kit minimum 4.5:1))\n- Safe area: pass (headline and logo inside the safe area)\n- Text limits: pass (headline 62/64 characters)"
+            }
+          ],
+          "structuredContent": {
+            "version": "2026-12-01",
+            "image": "http://localhost:3107/api/v1/image?text=The+new+mobile+app+is+open+to+every+workspace+on+the+free+plan&format=post-16x9&kit=ocean&look=poster&layout=post-16x9-poster-3",
+            "layout": "post-16x9-poster-3",
+            "variant": "poster",
+            "format": {
+              "id": "post-16x9",
+              "name": "Post image",
+              "width": 1600,
+              "height": 900
+            },
+            "parsed": {
+              "headline": "The new mobile app is open to every workspace on the free plan",
+              "support": null,
+              "figures": []
+            },
+            "checks": [
+              {
+                "name": "Logo integrity",
+                "pass": true,
+                "detail": "kit file placed at its own ratio 1.00, not generated"
+              },
+              {
+                "name": "Clear space",
+                "pass": true,
+                "detail": "0.5 × logo height kept clear"
+              },
+              {
+                "name": "Color accuracy",
+                "pass": true,
+                "detail": "ground, color field and words use exact kit values; shading is mixed from them"
+              },
+              {
+                "name": "Text contrast",
+                "pass": true,
+                "detail": "13.80:1 on the flat kit ground (kit minimum 4.5:1)"
+              },
+              {
+                "name": "Safe area",
+                "pass": true,
+                "detail": "headline and logo inside the safe area"
+              },
+              {
+                "name": "Text limits",
+                "pass": true,
+                "detail": "headline 62/64 characters"
+              }
+            ]
+          }
+        }
+      },
+      "image": {
+        "status": 200,
+        "type": "image/svg+xml; charset=utf-8",
+        "layout": "post-16x9-poster-3"
+      }
+    },
+    {
+      "at": "2026-12-12T17:21:55.583Z",
+      "status": 200,
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 9,
+        "method": "tools/call",
+        "params": {
+          "name": "make_post",
+          "arguments": {
+            "text": "The new mobile app is open to every workspace on the free plan",
+            "kit": "mono",
+            "look": "poster",
+            "format": "post-16x9"
+          }
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 9,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Image: http://localhost:3107/api/v1/image?text=The+new+mobile+app+is+open+to+every+workspace+on+the+free+plan&format=post-16x9&kit=mono&look=poster&layout=post-16x9-poster-3\nPost image, 1600x900, layout post-16x9-poster-3. All six brand checks pass:\n- Logo integrity: pass (kit file placed at its own ratio 1.00, not generated)\n- Clear space: pass (0.5 × logo height kept clear)\n- Color accuracy: pass (ground, color field and words use exact kit values; shading is mixed from them)\n- Text contrast: pass (18.09:1 on the flat kit ground (kit minimum 4.5:1))\n- Safe area: pass (headline and logo inside the safe area)\n- Text limits: pass (headline 62/64 characters)"
+            }
+          ],
+          "structuredContent": {
+            "version": "2026-12-01",
+            "image": "http://localhost:3107/api/v1/image?text=The+new+mobile+app+is+open+to+every+workspace+on+the+free+plan&format=post-16x9&kit=mono&look=poster&layout=post-16x9-poster-3",
+            "layout": "post-16x9-poster-3",
+            "variant": "poster",
+            "format": {
+              "id": "post-16x9",
+              "name": "Post image",
+              "width": 1600,
+              "height": 900
+            },
+            "parsed": {
+              "headline": "The new mobile app is open to every workspace on the free plan",
+              "support": null,
+              "figures": []
+            },
+            "checks": [
+              {
+                "name": "Logo integrity",
+                "pass": true,
+                "detail": "kit file placed at its own ratio 1.00, not generated"
+              },
+              {
+                "name": "Clear space",
+                "pass": true,
+                "detail": "0.5 × logo height kept clear"
+              },
+              {
+                "name": "Color accuracy",
+                "pass": true,
+                "detail": "ground, color field and words use exact kit values; shading is mixed from them"
+              },
+              {
+                "name": "Text contrast",
+                "pass": true,
+                "detail": "18.09:1 on the flat kit ground (kit minimum 4.5:1)"
+              },
+              {
+                "name": "Safe area",
+                "pass": true,
+                "detail": "headline and logo inside the safe area"
+              },
+              {
+                "name": "Text limits",
+                "pass": true,
+                "detail": "headline 62/64 characters"
+              }
+            ]
+          }
+        }
+      },
+      "image": {
+        "status": 200,
+        "type": "image/svg+xml; charset=utf-8",
+        "layout": "post-16x9-poster-3"
+      }
+    },
+    {
+      "at": "2026-12-12T17:21:55.594Z",
+      "status": 200,
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 10,
+        "method": "tools/call",
+        "params": {
+          "name": "make_post",
+          "arguments": {
+            "text": "The new mobile app is open to every workspace on the free plan",
+            "kit": "candy",
+            "look": "poster",
+            "format": "post-16x9"
+          }
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 10,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Image: http://localhost:3107/api/v1/image?text=The+new+mobile+app+is+open+to+every+workspace+on+the+free+plan&format=post-16x9&kit=candy&look=poster&layout=post-16x9-poster-3\nPost image, 1600x900, layout post-16x9-poster-3. All six brand checks pass:\n- Logo integrity: pass (kit file placed at its own ratio 1.00, not generated)\n- Clear space: pass (0.5 × logo height kept clear)\n- Color accuracy: pass (ground, color field and words use exact kit values; shading is mixed from them)\n- Text contrast: pass (16.48:1 on the flat kit ground (kit minimum 4.5:1))\n- Safe area: pass (headline and logo inside the safe area)\n- Text limits: pass (headline 62/64 characters)"
+            }
+          ],
+          "structuredContent": {
+            "version": "2026-12-01",
+            "image": "http://localhost:3107/api/v1/image?text=The+new+mobile+app+is+open+to+every+workspace+on+the+free+plan&format=post-16x9&kit=candy&look=poster&layout=post-16x9-poster-3",
+            "layout": "post-16x9-poster-3",
+            "variant": "poster",
+            "format": {
+              "id": "post-16x9",
+              "name": "Post image",
+              "width": 1600,
+              "height": 900
+            },
+            "parsed": {
+              "headline": "The new mobile app is open to every workspace on the free plan",
+              "support": null,
+              "figures": []
+            },
+            "checks": [
+              {
+                "name": "Logo integrity",
+                "pass": true,
+                "detail": "kit file placed at its own ratio 1.00, not generated"
+              },
+              {
+                "name": "Clear space",
+                "pass": true,
+                "detail": "0.5 × logo height kept clear"
+              },
+              {
+                "name": "Color accuracy",
+                "pass": true,
+                "detail": "ground, color field and words use exact kit values; shading is mixed from them"
+              },
+              {
+                "name": "Text contrast",
+                "pass": true,
+                "detail": "16.48:1 on the flat kit ground (kit minimum 4.5:1)"
+              },
+              {
+                "name": "Safe area",
+                "pass": true,
+                "detail": "headline and logo inside the safe area"
+              },
+              {
+                "name": "Text limits",
+                "pass": true,
+                "detail": "headline 62/64 characters"
+              }
+            ]
+          }
+        }
+      },
+      "image": {
+        "status": 200,
+        "type": "image/svg+xml; charset=utf-8",
+        "layout": "post-16x9-poster-3"
+      }
+    },
+    {
+      "at": "2026-12-12T17:21:55.606Z",
+      "status": 200,
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 11,
+        "method": "tools/call",
+        "params": {
+          "name": "make_post",
+          "arguments": {
+            "text": "The new mobile app is open to every workspace on the free plan",
+            "kit": "lime",
+            "look": "poster",
+            "format": "post-16x9"
+          }
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 11,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Image: http://localhost:3107/api/v1/image?text=The+new+mobile+app+is+open+to+every+workspace+on+the+free+plan&format=post-16x9&kit=lime&look=poster&layout=post-16x9-poster-3\nPost image, 1600x900, layout post-16x9-poster-3. All six brand checks pass:\n- Logo integrity: pass (kit file placed at its own ratio 1.00, not generated)\n- Clear space: pass (0.5 × logo height kept clear)\n- Color accuracy: pass (ground, color field and words use exact kit values; shading is mixed from them)\n- Text contrast: pass (17.13:1 on the flat kit ground (kit minimum 4.5:1))\n- Safe area: pass (headline and logo inside the safe area)\n- Text limits: pass (headline 62/64 characters)"
+            }
+          ],
+          "structuredContent": {
+            "version": "2026-12-01",
+            "image": "http://localhost:3107/api/v1/image?text=The+new+mobile+app+is+open+to+every+workspace+on+the+free+plan&format=post-16x9&kit=lime&look=poster&layout=post-16x9-poster-3",
+            "layout": "post-16x9-poster-3",
+            "variant": "poster",
+            "format": {
+              "id": "post-16x9",
+              "name": "Post image",
+              "width": 1600,
+              "height": 900
+            },
+            "parsed": {
+              "headline": "The new mobile app is open to every workspace on the free plan",
+              "support": null,
+              "figures": []
+            },
+            "checks": [
+              {
+                "name": "Logo integrity",
+                "pass": true,
+                "detail": "kit file placed at its own ratio 1.00, not generated"
+              },
+              {
+                "name": "Clear space",
+                "pass": true,
+                "detail": "0.5 × logo height kept clear"
+              },
+              {
+                "name": "Color accuracy",
+                "pass": true,
+                "detail": "ground, color field and words use exact kit values; shading is mixed from them"
+              },
+              {
+                "name": "Text contrast",
+                "pass": true,
+                "detail": "17.13:1 on the flat kit ground (kit minimum 4.5:1)"
+              },
+              {
+                "name": "Safe area",
+                "pass": true,
+                "detail": "headline and logo inside the safe area"
+              },
+              {
+                "name": "Text limits",
+                "pass": true,
+                "detail": "headline 62/64 characters"
+              }
+            ]
+          }
+        }
+      },
+      "image": {
+        "status": 200,
+        "type": "image/svg+xml; charset=utf-8",
+        "layout": "post-16x9-poster-3"
+      }
+    }
+  ]
+}

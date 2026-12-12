@@ -273,6 +273,7 @@ export default function Docs() {
                 ["fonts", "Optional. headline and body: display, text or mono."],
                 ["logo", "Optional. An https link or a base64 SVG/PNG data URL, with its width ÷ height. Placed by reference, never fetched by Lumeo."],
                 ["style", "Optional. glow, mesh, horizon, orbit, calm, aurora, grid, halftone, spotlight, bands or split."],
+                ["look", "Optional. \"poster\" draws one bold layout instead of the standard ones: the logo on a large coin over a field of the accent, with the same six checks. Text only, so not with tx."],
                 ["include", "Optional. [\"svg\"] (default), [\"plan\"] for the raw layer plan, or both."],
               ]} />
               <p><strong>From a transaction.</strong> Send <code>tx</code> instead of <code>text</code> and the agent&apos;s rules write the sentence: a burn or mint on Robinhood Chain, its amount cut to two decimals and never rounded up. The JSON answer adds <code>event</code> (kind, figure, exact amount, token, block, explorer link and proof link); an SVG answer carries it in <code>x-lumeo-event</code> and the proof link in <code>x-lumeo-proof</code>. The visual prints a proof line and a QR code, both pointing to <code>/p/&lt;tx&gt;</code>; send <code>&quot;proofLine&quot;: false</code> or <code>&quot;proofQr&quot;: false</code> to leave either off. A transaction with no burn or mint answers <code>422</code>.</p>
@@ -293,7 +294,7 @@ export default function Docs() {
               <CodeBlock label="mcp.json" code={MCP_CONFIG} />
               <DataTable head={["Tool", "What it does"]} rows={[
                 ["list_kits", "The ready-made kits, the post templates (a starting sentence for each kind of post) and every format with its size."],
-                ["make_post", "text, plus kit, hub or colors, and format (default post-16x9); template is optional. Returns a link to the best layout that passes all six checks, as an SVG, with the checks. If no layout passes, it says which check failed and makes no image."],
+                ["make_post", "text, plus kit, hub or colors, and format (default post-16x9); template is optional, and so is look: \"poster\" puts the kit's logo on a large coin over a field of its accent color. Returns a link to the best layout that passes all six checks, as an SVG, with the checks. If no layout passes, it says which check failed and makes no image."],
                 ["check_post", "The same fields as make_post. Runs the six checks on every layout without making an image: how many pass, and why the others fail."],
               ]} />
               <p><strong>Your own kit.</strong> Send <code>hub</code> with the name of your published Lumeo Hub (lumeo.technology/b/&lt;name&gt;) and the assistant uses that kit: its colors, typefaces and logo. Or send <code>colors</code> as 2 to 4 hex values. The image link carries the sentence and the kit name, so it opens the same image later; numbers are kept exactly as written.</p>

@@ -1,12 +1,12 @@
-// An original 32 s track for the MCP fun fact film (McpFilm.tsx), synthesized here so it is ours to use. Built like
+// An original track for the MCP fun fact films (McpFilm.tsx, 16 bars, and McpFilm2.tsx, 18 bars), synthesized here so it is ours to use. Built like
 // hub-music.mjs (120 BPM, one chord per bar, so one bar is 60 frames and every cut lands on a downbeat) with its own
 // chords in E minor (Em9, Cmaj7, Am9, Bm7, ending on Cmaj9). Pad and arp for the open, drums from the call (bar 2), only
 // the pad, the arp and one kick per bar while the server refuses (bars 5-8), and the full beat with claps when the same
-// sentence passes (bars 9-12).
-// Run: node scripts/mcp-music.mjs  ->  public/audio/lumeo-mcp.wav (16-bit stereo, 44.1 kHz)
+// sentence passes (bar 9 until the end card, three bars before the end).
+// Run: node scripts/mcp-music.mjs [bars]  ->  public/audio/lumeo-mcp.wav, or lumeo-mcp-<bars>.wav (16-bit stereo, 44.1 kHz)
 import { mkdirSync, writeFileSync } from "node:fs";
 
-const SR = 44100, BPM = 120, BEAT = 60 / BPM, BAR = BEAT * 4, BARS = 16;
+const SR = 44100, BPM = 120, BEAT = 60 / BPM, BAR = BEAT * 4, BARS = Number(process.argv[2] ?? 16);
 const LEN = Math.round(BARS * BAR * SR); // the video's length
 const L = new Float32Array(LEN), R = new Float32Array(LEN);
 const sendL = new Float32Array(LEN), sendR = new Float32Array(LEN); // reverb send
@@ -133,7 +133,7 @@ const swell = (end, len, v) => {
 };
 swell(2 * BAR, BEAT, 0.12);
 swell(9 * BAR, BAR, 0.2);
-swell(13 * BAR, BEAT, 0.12);
+swell((BARS - 3) * BAR, BEAT, 0.12);
 
 /* ---------- reverb: four combs and two all-passes per side (Schroeder) on the send ---------- */
 const verb = (src, tune) => {
@@ -167,7 +167,8 @@ for (let i = 0; i < LEN; i++) {
   pcm.writeInt16LE(Math.round(Math.max(-1, Math.min(1, L[i] * gain)) * 32767), 44 + i * 4);
   pcm.writeInt16LE(Math.round(Math.max(-1, Math.min(1, R[i] * gain)) * 32767), 46 + i * 4);
 }
+const FILE = BARS === 16 ? "lumeo-mcp.wav" : `lumeo-mcp-${BARS}.wav`;
 const dir = new URL("../public/audio/", import.meta.url);
 mkdirSync(dir, { recursive: true });
-writeFileSync(new URL("lumeo-mcp.wav", dir), pcm);
-console.log(`lumeo-mcp.wav: ${(LEN / SR).toFixed(1)} s, peak gain ${gain.toFixed(2)}`);
+writeFileSync(new URL(FILE, dir), pcm);
+console.log(`${FILE}: ${(LEN / SR).toFixed(1)} s, peak gain ${gain.toFixed(2)}`);

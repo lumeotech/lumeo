@@ -24,7 +24,7 @@ type Ctx = { kit: Kit; W: number; H: number; ground: string; text: string; accen
 const inkOn = (c: Ctx, bg: string) =>
   [c.text, c.ground].filter((x) => contrast(x, bg) >= 4.5).sort((a, b) => contrast(b, bg) - contrast(a, bg))[0] ?? (contrast(WHITE, bg) >= contrast(BLACK, bg) ? WHITE : BLACK);
 
-function context(kit: Kit, f: VisualFacts, id: FormatId, n: number): Ctx {
+export function context(kit: Kit, f: Pick<VisualFacts, "token" | "plate">, id: FormatId, n: number): Ctx {
   const { width: W, height: H } = formatById(id)!, { text, ground } = textPair(kit);
   let s = (parseInt(f.token.slice(2, 10), 16) ^ Math.imul(n + 1, 0x9e3779b1)) >>> 0 || 1;
   const rnd = () => ((s = (Math.imul(s ^ (s >>> 15), 2246822507) + 0x9e3779b9) >>> 0) / 4294967296);
@@ -39,7 +39,7 @@ const done = (c: Ctx, id: FormatId): Layout => {
 
 // ---- shapes ----------------------------------------------------------------------------------------------------
 
-const rect = (c: Ctx, r: Rect, color: string, o: { opacity?: number; radius?: number; sweep?: string[] } = {}) =>
+export const rect = (c: Ctx, r: Rect, color: string, o: { opacity?: number; radius?: number; sweep?: string[] } = {}) =>
   c.out.push({ type: "fill", shape: "rect", rect: r, color, opacity: o.opacity ?? 1, radius: o.radius ?? 0, ...(o.sweep ? { sweep: o.sweep } : {}) });
 const disc = (c: Ctx, x: number, y: number, r: number, color: string, o: { opacity?: number; sweep?: string[]; ring?: string } = {}) =>
   c.out.push({ type: "fill", shape: "circle", rect: { x: x - r, y: y - r, w: 2 * r, h: 2 * r }, color, opacity: o.opacity ?? 1, radius: 0, ...(o.sweep ? { sweep: o.sweep } : {}), ...(o.ring ? { fx: { stroke: { color: o.ring, width: r * 0.012, opacity: 0.55 } } } : {}) });
@@ -52,8 +52,8 @@ function logo(c: Ctx, x: number, y: number, w: number, h: number) {
   c.out.push({ type: "logo", rect: { x: x - lw / 2, y: y - lh / 2, w: lw, h: lh } });
 }
 
-/** The token as a thick coin in kit colors: a milled edge pushed back toward `dx`,`dy`, and the logo on the face. */
-function coin(c: Ctx, x: number, y: number, r: number, dx: number, dy: number, face = c.accent) {
+/** The token as a thick coin in kit colors: a milled edge pushed back toward `dx`,`dy`, and the logo on the face, its diagonal `mark` radii. */
+export function coin(c: Ctx, x: number, y: number, r: number, dx: number, dy: number, face = c.accent, mark = 1.36) {
   const len = Math.hypot(dx, dy), nx = (-dy / len) * r, ny = (dx / len) * r, edge = mix(face, BLACK, 0.42);
   const shade = contrast(c.ground, BLACK) > 8 ? 0.24 : 0.4;
   c.out.push({ type: "gradient", rect: { x: x + dx * 1.6 - r * 1.5, y: y + dy * 1.6 - r * 1.5, w: r * 3, h: r * 3 }, color: BLACK, dir: "r", stops: [[0, shade], [0.6, shade * 0.8], [0.78, shade * 0.3], [1, 0]] });
@@ -67,12 +67,12 @@ function coin(c: Ctx, x: number, y: number, r: number, dx: number, dy: number, f
   disc(c, x, y, r * 0.86, mix(face, BLACK, 0.3));
   disc(c, x, y, r * 0.845, c.plate, { ring: mix(face, WHITE, 0.3) });
   // The logo's box sits inside the face: its diagonal is the face's diameter, less a margin.
-  const a = c.kit.logo.aspect, d = r * 1.36, w = (d * a) / Math.hypot(a, 1);
+  const a = c.kit.logo.aspect, d = r * mark, w = (d * a) / Math.hypot(a, 1);
   logo(c, x, y, w, w / a);
 }
 
 /** What fills a field of color, one of four by the token: arcs, stripes, rays or dots. */
-function motif(c: Ctx, r: Rect, on: string, kind: number) {
+export function motif(c: Ctx, r: Rect, on: string, kind: number) {
   const a = on === c.second ? c.accent : c.second, b = mix(on, contrast(WHITE, on) > contrast(BLACK, on) ? WHITE : BLACK, 0.16), big = Math.max(r.w, r.h);
   const clip = (x: number, y: number) => [Math.max(r.x, Math.min(r.x + r.w, x)), Math.max(r.y, Math.min(r.y + r.h, y))];
   if (kind === 0) {
@@ -132,7 +132,7 @@ function blocks(c: Ctx, x0: number, cols: number, n: number, s: number, logos: n
 type Say = { size: number; min: number; lines?: number; font?: FontKey; weight?: number; ls?: number; lh?: number; color: string; valign?: "top" | "bottom"; align?: "start" | "end" };
 
 /** Words in a box at the largest size that fits; nothing is drawn when even the smallest does not. Returns the box used. */
-function say(c: Ctx, text: string, r: Rect, o: Say): Rect {
+export function say(c: Ctx, text: string, r: Rect, o: Say): Rect {
   const font = o.font ?? c.kit.type.display, ls = o.ls ?? (o.font ? 0 : -0.035), lh = o.lh ?? (o.font ? 1.25 : 0.98);
   const got = fit(text, r, { start: o.size, min: o.min, maxLines: o.lines ?? 1, lh, font, ls });
   if (!got) return { ...r, h: 0 };

@@ -3,6 +3,7 @@ import { FORMATS, formatById, type Format } from "../formats.ts";
 import { MAX_COLORS, type ColorRole, type FontKey, type Kit } from "../kit.ts";
 import { BG_STYLES, planLayouts, type BgStyle, type Layout } from "../layout.ts";
 import { parseAnnouncement, type Parsed } from "../parse.ts";
+import { planPoster } from "../poster.ts";
 import { STARTER_KITS } from "../starter-kits.ts";
 import { layoutToSvg } from "../svg.ts";
 
@@ -39,6 +40,8 @@ export type LayoutsRequest = {
   fonts?: { headline?: FontKey; body?: FontKey };
   logo?: { url: string; aspect?: number };
   style?: BgStyle;
+  /** "poster": the kit's logo on a coin over a field of the accent, with the same six checks. Left out: the studio's layouts. */
+  look?: "poster";
   seed?: number;
   include?: ("svg" | "plan")[];
 };
@@ -97,6 +100,9 @@ export function parseRequest(body: unknown): LayoutsRequest & { formatObj: Forma
   for (const k of ["headline", "body"]) if (fonts[k] !== undefined && !FONTS.includes(fonts[k] as FontKey)) throw new ApiError(`fonts.${k}: one of ${FONTS.join(", ")}`);
   const style = (b.style ?? "glow") as BgStyle;
   if (!BG_STYLES.includes(style)) throw new ApiError(`style: one of ${BG_STYLES.join(", ")}`);
+  if (b.look !== undefined && b.look !== "poster") throw new ApiError('look: "poster", or leave it out');
+  if (b.look && !formatObj.text) throw new ApiError(`look: the poster needs a format with text, not ${formatObj.id}`);
+  if (b.look && b.tx !== undefined) throw new ApiError("look: the poster takes text, not tx (it has no place for the proof line and code)");
   const seed = b.seed === undefined ? 3 : Number(b.seed);
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffff_ffff) throw new ApiError("seed: a whole number from 0 to 4294967295");
   const include = (b.include ?? ["svg"]) as unknown;
@@ -110,7 +116,7 @@ export function parseRequest(body: unknown): LayoutsRequest & { formatObj: Forma
     colors: (b.colors as string[]).map((c) => c.toUpperCase()),
     fonts: { headline: fonts.headline as FontKey | undefined, body: fonts.body as FontKey | undefined },
     logo: undefined, logoObj: cleanLogo(b.logo),
-    style, seed, include: include as ("svg" | "plan")[],
+    style, look: b.look as "poster" | undefined, seed, include: include as ("svg" | "plan")[],
     proofLine: b.proofLine as boolean | undefined, proofText: null, proofQr: b.proofQr as boolean | undefined, proofQrUrl: null,
   };
 }
@@ -128,7 +134,8 @@ export function planRequest(r: ReturnType<typeof parseRequest>): LayoutsResponse
     type: { display: r.fonts?.headline ?? "display", text: r.fonts?.body ?? "text" },
     rules: { logoClearSpace: 0.5, minTextContrast: 4.5 },
   };
-  const layouts = planLayouts(kit, r.formatObj, parsed, r.seed ?? 3, { proof: r.proofText ?? null, qr: r.proofQrUrl ?? null }).sort((a, b) => Number(b.pass) - Number(a.pass));
+  const seed = r.seed ?? 3, poster = r.look && parsed ? planPoster(kit, r.formatObj, parsed, seed) : null;
+  const layouts = (r.look ? (poster ? [poster] : []) : planLayouts(kit, r.formatObj, parsed, seed, { proof: r.proofText ?? null, qr: r.proofQrUrl ?? null })).sort((a, b) => Number(b.pass) - Number(a.pass));
   return {
     version: API_VERSION,
     format: { id: r.formatObj.id, name: r.formatObj.name, width: r.formatObj.width, height: r.formatObj.height },

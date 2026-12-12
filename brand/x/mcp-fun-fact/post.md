@@ -11,12 +11,23 @@ dashed "No image returned" frame is drawn by us and is not part of the answer.
 
 "Says which check failed" is true for every refusal since the deploy of Dec 12, 2026, 12:45 UTC (Worker version 0e8b28f1,
 commit 7ec4713). Checked on the live server with three refusals: 62 and 136 characters as an X banner, and one 30
-character word as a square. The answers in the still and the video are the same before and after that deploy.
+character word as a square. The answers in the still are the same before and after that deploy.
 
-Video: `brand/video/lumeo-mcp-refuses.mp4` (1920x1080, 32 s, with music). The same two calls in motion: an AI asks, the
-request is typed out, the sentence is counted to 62 against a limit of 48, the server refuses word for word, the same
-sentence passes 6 of 6 as a 16:9 post, and the end card has the docs address and the CA. Source: `video/src/McpFilm.tsx`,
-music `video/scripts/mcp-music.mjs`. Attach the video or the still to the post, not both.
+Video: `brand/video/lumeo-mcp-refuses-v2.mp4` (1920x1080, 36 s, with music). **Wait for the deploy of the poster look
+before you post it** (see below). Planned for Monday, Dec 14, 20:00 WIB. Attach the video or the still to the post, not
+both. The first version, `brand/video/lumeo-mcp-refuses.mp4`, is replaced by this one.
+
+The composition is the Hub upgrade film's: headline and captions on top, large visuals below, the same wipes and end card.
+The scenes are this film's own: the request, the sentence counted to 62 against a limit of 48, the refusal word for word,
+the same sentence passing 6 of 6 as a 16:9 post, then that sentence in all ten ready-made kits.
+
+Where the pictures come from: every post in the film is an image `make_post` returned, drawn with its new opt-in look
+(`look: "poster"`). The raw requests and answers are in `v2/calls.json`, with one capture of each returned link next to it:
+one refusal and ten passes, 6 of 6 each. **These calls ran on a local build of the site on Dec 12, 2026, 17:21 UTC, because
+the poster look is not live yet.** The film therefore says "make_post · Lumeo's MCP server" and shows no live address on
+those scenes. After the deploy, check the live server with the same calls: `node scripts/mcp-calls.mjs` in `video/` (it
+rewrites `v2/`, so compare with git before you keep it). The opening marquee and the tiles that show the request are drawn
+for the film. Source: `video/src/McpFilm2.tsx`, music `video/scripts/mcp-music.mjs`.
 
 Owner's rule: no URL and no CA in the main post. Both go in the first reply. English, no emoji. A person posts.
 
