@@ -13,10 +13,12 @@ import { makeReceipt, type Receipt } from "@/lib/receipt";
 import type { StoredKit } from "@/lib/studio-store";
 import { cn } from "@/lib/utils";
 import { copyPng, saveBlob, slug } from "../export";
+import LayoutSvg from "../LayoutSvg";
 import ReceiptCard from "../ReceiptCard";
 import { layoutToBlob, type Background } from "../render";
 import AnimatedLayout from "./AnimatedLayout";
 import CardForm from "./CardForm";
+import { ActionBar, Preview, SIDE, SIDE_BODY, SIDE_FOOT, SPLIT, STAGE, STAGE_BAR, STAGE_CHECKS, Strip } from "../studio/Shell";
 import { kept } from "../account/local";
 
 export const CARD_HANDOFF = "lumeo.design.card";
@@ -31,10 +33,10 @@ export function openCardInDesign(h: CardHandoff) {
 const CARD_FORMATS: { id: FormatId; label: string }[] = [{ id: "post-16x9", label: "16:9 post" }, { id: "square", label: "Square" }, { id: "story", label: "9:16 story" }];
 
 /**
- * Studio for card types (update 31): the card's inputs on the right, its layouts (classic or story, and the
- * big-number poster) in the middle, each held to the six checks, exported as a PNG with a receipt, or opened in Design.
+ * Studio for card types (update 31): the card's inputs on the right, its chosen layout on the stage with the others
+ * (classic or story, and the big-number poster) as a strip under it, each held to the six checks, exported as a PNG with a receipt, or opened in Design.
  */
-export default function CardStudio({ type, kit, stored, bg, startTyped, className }: { type: CardType; kit: Kit; stored: StoredKit; bg: Background; startTyped?: boolean; className?: string }) {
+export default function CardStudio({ type, kit, stored, bg, startTyped }: { type: CardType; kit: Kit; stored: StoredKit; bg: Background; startTyped?: boolean }) {
   const [spec, setSpec] = useState<CardSpec | null>(null);
   const [formatId, setFormatId] = useState<FormatId>("post-16x9");
   const [selected, setSelected] = useState(0);
@@ -58,7 +60,7 @@ export default function CardStudio({ type, kit, stored, bg, startTyped, classNam
   const format = formatById(formatId)!;
   const layouts = useMemo(() => (spec ? planCard(kit, format, spec, bg.seed, style) : []), [kit, format, spec, bg.seed, style]);
   const sel = layouts[Math.min(selected, Math.max(0, layouts.length - 1))] ?? null;
-  const tall = format.height > format.width;
+  const label = (l: Layout) => (l.variant === "poster" ? "Big number" : l.variant === "share" ? "Share card" : l.variant[0].toUpperCase() + l.variant.slice(1));
   const name = (l: Layout) => `${slug(stored.name)}-${type}-${l.format}-${l.variant}.png`;
 
   async function download(l: Layout) {
@@ -85,9 +87,9 @@ export default function CardStudio({ type, kit, stored, bg, startTyped, classNam
   }
 
   return (
-    <div className={cn("grid min-w-0 lg:grid-cols-[minmax(0,1fr)_320px]", className)}>
-      <div className="flex min-h-[600px] min-w-0 flex-col bg-dots">
-        <div className="flex flex-wrap items-center gap-2 border-b border-white/10 px-4 py-3 sm:px-5">
+    <div className={SPLIT}>
+      <section aria-label="Layouts" className={STAGE}>
+        <div className={STAGE_BAR}>
           <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Card format">
           {CARD_FORMATS.map((f) => (
             <button key={f.id} type="button" role="radio" aria-checked={formatId === f.id} onClick={() => { setFormatId(f.id); setSelected(0); }}
@@ -102,28 +104,24 @@ export default function CardStudio({ type, kit, stored, bg, startTyped, classNam
             </button>
           )}
         </div>
-        <div className="flex flex-1 items-start justify-center p-4 sm:p-8">
-          {!spec ? (
-            <p className="max-w-sm py-16 text-center text-sm text-muted-foreground">Fill in the {CARD_LABEL[type]} card on the right: it appears here in your kit, in every layout, with the six checks.</p>
-          ) : layouts.length === 0 ? (
-            <p className="max-w-sm py-16 text-center text-sm text-muted-foreground">This card does not fit a {format.name.toLowerCase()} in this kit. Try a shorter token name or another format.</p>
-          ) : (
-            <div className={cn("grid w-full gap-6", tall ? "grid-cols-2" : "grid-cols-1 xl:grid-cols-2")}>
-              {layouts.map((l, i) => (
-                <button key={l.id} type="button" onClick={() => setSelected(i)} className={cn("group flex min-w-0 flex-col gap-2 text-left", tall && "mx-auto w-full max-w-[300px]")} aria-pressed={sel?.id === l.id}>
-                  <span className={cn("flex items-center gap-1.5 font-mono text-[10px] capitalize", sel?.id === l.id ? "text-orange-300" : "text-muted-foreground")}>
-                    {l.pass ? <LuCheck className="size-3 text-emerald-400" /> : <LuX className="size-3 text-red-400" />}{l.variant === "poster" ? "big number" : l.variant === "share" ? "share card" : l.variant}
-                  </span>
-                  <span className={cn("block overflow-hidden rounded-lg transition", sel?.id === l.id ? "ring-2 ring-orange-400 ring-offset-2 ring-offset-[#0f0d0c]" : "ring-1 ring-white/10 group-hover:ring-white/30")}>
-                    <AnimatedLayout play={play} layout={l} logoSrc={kit.logo.src} bg={bg} label={`${CARD_LABEL[type]} card, ${format.name}, ${l.variant}`} />
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        {!sel ? (
+          <Preview ratio={1} empty><span className="max-w-sm">{!spec ? `Fill in the ${CARD_LABEL[type]} card: it appears here in your kit, in every layout, with the six checks.` : `This card does not fit a ${format.name.toLowerCase()} in this kit. Try a shorter token name or another format.`}</span></Preview>
+        ) : (
+          <>
+            <Preview ratio={sel.width / sel.height}>
+              <div className="overflow-hidden rounded-lg shadow-[0_24px_80px_-30px_rgba(0,0,0,0.9)] ring-1 ring-white/15">
+                <AnimatedLayout key={sel.id} play={play} layout={sel} logoSrc={kit.logo.src} bg={bg} label={`${CARD_LABEL[type]} card, ${format.name}, ${label(sel)}`} />
+              </div>
+            </Preview>
+            <Strip label="Card layouts" items={layouts.map((l, i) => ({
+              id: l.id, name: label(l), on: sel.id === l.id, ratio: l.width / l.height, onPick: () => setSelected(i),
+              mark: l.pass ? <LuCheck className="size-3 text-emerald-400" aria-label="Passes every check" /> : <LuX className="size-3 text-red-400" aria-label="Fails a check" />,
+              picture: <LayoutSvg layout={l} logoSrc={kit.logo.src} bg={bg} label="" />,
+            }))} />
+          </>
+        )}
         {sel && (
-          <div className="space-y-1.5 border-t border-white/10 px-4 py-3 sm:px-5">
+          <div id="checks" className={STAGE_CHECKS}>
             {sel.checks.map((c) => (
               <p key={c.name} className="flex items-start gap-1.5 text-[11px]">
                 {c.pass ? <LuCheck className="mt-0.5 size-3 shrink-0 text-emerald-400" /> : <LuX className="mt-0.5 size-3 shrink-0 text-red-400" />}
@@ -132,9 +130,10 @@ export default function CardStudio({ type, kit, stored, bg, startTyped, classNam
             ))}
           </div>
         )}
-      </div>
-      <aside className="space-y-4 border-t border-white/10 bg-white/[0.02] p-5 lg:border-t-0 lg:border-l">
-        <h3 className="font-heading text-sm font-bold">{CARD_LABEL[type]} card</h3>
+      </section>
+      <aside aria-label={`${CARD_LABEL[type]} card`} className={SIDE}>
+        <div className={SIDE_BODY}>
+        <h2 className="text-sm font-semibold">{CARD_LABEL[type]} card</h2>
         <CardForm type={type} onSpec={setSpec} startTyped={startTyped} markColor={textPair(kit).text} />
         <div className="space-y-2 border-t border-white/10 pt-4">
           <p className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase">Style</p>
@@ -159,13 +158,18 @@ export default function CardStudio({ type, kit, stored, bg, startTyped, classNam
             ))}
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-1.5 border-t border-white/10 pt-4">
-          <button type="button" disabled={!sel?.pass} onClick={() => sel && void download(sel)} className="col-span-2 flex h-9 items-center justify-center gap-1.5 rounded-full bg-white text-xs font-semibold text-black transition hover:bg-white/90 disabled:opacity-40"><LuDownload className="size-3.5" />Download PNG</button>
-          <button type="button" disabled={!sel?.pass || rec !== null} onClick={() => sel && void video(sel)} aria-live="polite" className="col-span-2 flex h-8 items-center justify-center gap-1.5 rounded-full text-xs ring-1 ring-white/15 transition hover:bg-white/[0.06] disabled:opacity-40"><LuVideo className="size-3.5" aria-hidden />{rec === null ? "Download video" : `Drawing the video… ${Math.round(rec * 100)}%`}</button>
-          <button type="button" disabled={!sel?.pass} onClick={() => sel && void copy(sel)} className="flex h-8 items-center justify-center gap-1.5 rounded-full text-xs ring-1 ring-white/15 transition hover:bg-white/[0.06] disabled:opacity-40"><LuClipboardCopy className="size-3.5" />Copy</button>
-          <button type="button" disabled={!sel} onClick={() => sel && openCardInDesign({ kit: stored, layout: sel, name: `${CARD_LABEL[type]} · ${spec?.hero ?? ""}`.slice(0, 48) })} className="flex h-8 items-center justify-center gap-1.5 rounded-full text-xs ring-1 ring-white/15 transition hover:bg-white/[0.06] disabled:opacity-40"><LuPenTool className="size-3.5" />Open in Design</button>
         </div>
-        {receipts && <ReceiptCard items={receipts} zip={null} />}
+        <div className={SIDE_FOOT} role="group" aria-label="Export">
+          {receipts && <ReceiptCard items={receipts} zip={null} />}
+          <ActionBar {...(sel && { passed: sel.checks.filter((c) => c.pass).length, total: sel.checks.length })}>
+            <button type="button" disabled={!sel?.pass} onClick={() => sel && void download(sel)} className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-white text-sm font-medium text-black transition hover:bg-white/90 disabled:opacity-40 lg:h-10"><LuDownload className="size-4" />Download PNG</button>
+          </ActionBar>
+          <button type="button" disabled={!sel?.pass || rec !== null} onClick={() => sel && void video(sel)} aria-live="polite" className="flex h-8 w-full items-center justify-center gap-1.5 rounded-full text-xs ring-1 ring-white/15 transition hover:bg-white/[0.06] disabled:opacity-40"><LuVideo className="size-3.5" aria-hidden />{rec === null ? "Download video" : `Drawing the video… ${Math.round(rec * 100)}%`}</button>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button type="button" disabled={!sel?.pass} onClick={() => sel && void copy(sel)} className="flex h-8 items-center justify-center gap-1.5 rounded-full text-xs ring-1 ring-white/15 transition hover:bg-white/[0.06] disabled:opacity-40"><LuClipboardCopy className="size-3.5" />Copy</button>
+            <button type="button" disabled={!sel} onClick={() => sel && openCardInDesign({ kit: stored, layout: sel, name: `${CARD_LABEL[type]} · ${spec?.hero ?? ""}`.slice(0, 48) })} className="flex h-8 items-center justify-center gap-1.5 rounded-full text-xs ring-1 ring-white/15 transition hover:bg-white/[0.06] disabled:opacity-40"><LuPenTool className="size-3.5" />Open in Design</button>
+          </div>
+        </div>
       </aside>
     </div>
   );

@@ -10,6 +10,7 @@ import type { Kit } from "@/lib/kit";
 import type { StoredKit } from "@/lib/studio-store";
 import { cn } from "@/lib/utils";
 import { slug } from "../export";
+import { ActionBar, Preview, SIDE, SIDE_BODY, SIDE_FOOT, SPLIT, STAGE, STAGE_BAR, STAGE_CHECKS } from "../studio/Shell";
 import { EXPORT_ON, exportVideo } from "./export-video";
 import { SeriesVideo } from "./SeriesVideo";
 
@@ -44,7 +45,7 @@ const Why = ({ lines }: { lines: string[] }) => (lines.length ? <span className=
  * writer can't move anything off the format. Text that doesn't fit steps down a size or is refused with the reason next
  * to its field. Series and their last slots are kept in this browser.
  */
-export default function SeriesStudio({ kit, stored, className, modes }: { kit: Kit; stored: StoredKit; className?: string; modes: ReactNode }) {
+export default function SeriesStudio({ kit, stored, modes }: { kit: Kit; stored: StoredKit; modes: ReactNode }) {
   const [all, setAll] = useState<Series[]>(() => read<Series[]>(SERIES_KEY, []));
   const mine = all.filter((s) => s.kitId === stored.id);
   const [pick, setPick] = useState<string | null>(null);
@@ -122,7 +123,6 @@ export default function SeriesStudio({ kit, stored, className, modes }: { kit: K
   }
 
   const why = (re: RegExp) => plan?.reasons.filter((r) => re.test(r)) ?? [];
-  const tall = plan ? plan.height > plan.width : false;
 
   const setup = (
     <div className="space-y-3">
@@ -154,9 +154,9 @@ export default function SeriesStudio({ kit, stored, className, modes }: { kit: K
   );
 
   return (
-    <div className={cn("grid min-w-0 lg:grid-cols-[minmax(0,1fr)_340px]", className)}>
-      <div className="flex min-h-[600px] min-w-0 flex-col bg-dots">
-        <div className="flex flex-wrap items-center gap-2 border-b border-white/10 px-4 py-3 sm:px-5">
+    <div className={SPLIT}>
+      <section aria-label="Video" className={STAGE}>
+        <div className={STAGE_BAR}>
           <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Video format">
             {BV_FORMATS.map((f) => (
               <button key={f.id} type="button" role="radio" aria-checked={format === f.id} onClick={() => setFormat(f.id)}
@@ -167,18 +167,18 @@ export default function SeriesStudio({ kit, stored, className, modes }: { kit: K
           </div>
           {plan && <span className="ml-auto font-mono text-[10px] text-muted-foreground">{plan.width} × {plan.height} · {plan.frames / plan.fps} s · lock {plan.lockId}</span>}
         </div>
-        <div className="flex flex-1 items-start justify-center p-4 sm:p-8">
-          {plan ? (
-            <div className={cn("w-full overflow-hidden rounded-lg ring-1 ring-white/10", tall ? "max-w-[340px]" : format === "square" ? "max-w-[560px]" : "max-w-[900px]")}>
+        {plan ? (
+          <Preview ratio={plan.width / plan.height}>
+            <div className="overflow-hidden rounded-lg ring-1 ring-white/10">
               <Player component={SeriesVideo} inputProps={{ plan }} durationInFrames={plan.frames} fps={plan.fps} compositionWidth={plan.width} compositionHeight={plan.height}
                 controls loop clickToPlay style={{ width: "100%", aspectRatio: `${plan.width} / ${plan.height}` }} />
             </div>
-          ) : (
-            <p className="max-w-sm py-16 text-center text-sm text-muted-foreground">Set up a series for {kit.name} on the right. Every video in it will share one layout, one pace and one look.</p>
-          )}
-        </div>
+          </Preview>
+        ) : (
+          <Preview ratio={1} empty><span className="max-w-sm">Set up a series for {kit.name}. Every video in it will share one layout, one pace and one look.</span></Preview>
+        )}
         {plan && (
-          <div className="space-y-1.5 border-t border-white/10 px-4 py-3 sm:px-5">
+          <div id="checks" className={STAGE_CHECKS}>
             <p className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase">Checked on frames {plan.timeline.scenes.map((s) => s.key).join(", ")}, where each scene is at rest</p>
             {plan.checks.map((c) => (
               <p key={c.name} className="flex items-start gap-1.5 text-[11px]">
@@ -188,9 +188,10 @@ export default function SeriesStudio({ kit, stored, className, modes }: { kit: K
             ))}
           </div>
         )}
-      </div>
+      </section>
 
-      <aside className="space-y-4 border-t border-white/10 bg-white/[0.02] p-5 lg:border-t-0 lg:border-l">
+      <aside aria-label="Brand video series" className={SIDE}>
+        <div className={SIDE_BODY}>
         {modes}
         {!series || creating ? setup : (
           <>
@@ -280,17 +281,21 @@ export default function SeriesStudio({ kit, stored, className, modes }: { kit: K
                 </label>
               </div>
             )}
-
-            <div className="space-y-1.5 border-t border-white/10 pt-4">
-              <button type="button" disabled={!plan?.pass || rec !== null || !EXPORT_ON} onClick={() => void exportMp4()} aria-live="polite"
-                className="flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-white text-xs font-semibold text-black transition hover:bg-white/90 disabled:opacity-40">
-                <LuVideo className="size-3.5" aria-hidden />{rec === null ? "Export MP4" : `Making the video… ${Math.round(rec * 100)}%`}
-              </button>
-              <p className="text-[10px] leading-relaxed text-muted-foreground">
-                {!EXPORT_ON ? "MP4 export is coming soon. The preview above is the exact video." : !plan?.pass ? "Export opens once every check passes." : "Made in this browser, frame by frame. Nothing is uploaded."}
-              </p>
-            </div>
           </>
+        )}
+        </div>
+        {series && !creating && (
+          <div className={SIDE_FOOT} role="group" aria-label="Export">
+            <ActionBar {...(plan && { passed: plan.checks.filter((c) => c.pass).length, total: plan.checks.length })}>
+              <button type="button" disabled={!plan?.pass || rec !== null || !EXPORT_ON} onClick={() => void exportMp4()} aria-live="polite"
+                className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-white text-sm font-medium text-black transition hover:bg-white/90 disabled:opacity-40 lg:h-10">
+                <LuVideo className="size-4" aria-hidden />{rec === null ? "Export MP4" : `Making the video… ${Math.round(rec * 100)}%`}
+              </button>
+            </ActionBar>
+            <p className="text-[10px] leading-relaxed text-muted-foreground">
+              {!EXPORT_ON ? "MP4 export is coming soon. The preview above is the exact video." : !plan?.pass ? "Export opens once every check passes." : "Made in this browser, frame by frame. Nothing is uploaded."}
+            </p>
+          </div>
         )}
       </aside>
     </div>

@@ -105,7 +105,7 @@ export function KitSwitcher({ items, activeId, onPick, onImport, onExport, foote
         )}
       </PopoverContent>
       {/* outside the popover, so the picker still answers if the popover closes while the file dialog is open */}
-      {onImport && <input ref={fileRef} type="file" accept="application/json,.json,.lumeo" aria-label="Import kits from a file" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) { onImport(f); setOpen(false); } e.target.value = ""; }} />}
+      {onImport && <input ref={fileRef} type="file" accept="application/json,.json,.lumeo" aria-label="Import kits from a file" tabIndex={-1} className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) { onImport(f); setOpen(false); } e.target.value = ""; }} />}
     </Popover>
   );
 }

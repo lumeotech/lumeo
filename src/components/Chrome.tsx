@@ -47,6 +47,36 @@ function MenuLink({ l, className }: { l: NavLink; className?: string }) {
     : <Link href={l.href} className={cls}>{inner}</Link>;
 }
 
+/** Every link of the site in a side sheet: the navbar's on phones, and the Studio's at every width. */
+export function SiteMenu({ cta = null, className }: { cta?: NavLink | null; className?: string }) {
+  const CtaIcon = cta?.icon;
+  return (
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button variant="ghost" size="icon" className={cn("size-10 rounded-full", className)} aria-label="Open menu">
+          <LuMenu className="size-5" />
+        </Button>
+      </SheetTrigger>
+      <SheetContent side="right" className="w-72">
+        <SheetHeader>
+          <SheetTitle className="font-heading text-xl font-extrabold tracking-tight">lumeo</SheetTitle>
+        </SheetHeader>
+        <nav className="flex flex-1 flex-col gap-0.5 px-4 pb-6" aria-label="Site">
+          {PRIMARY.map((l) => <MenuLink key={l.href} l={l} className="text-base" />)}
+          {MORE.map((l) => <MenuLink key={l.href} l={l} className="text-base" />)}
+          <InstallApp full className="h-10 justify-start rounded-lg px-2.5" />
+          <ContractAddress variant="menu" className="mt-3" />
+          {cta && (
+            <Button className="mt-auto h-11 rounded-full" asChild>
+              <Link href={cta.href}>{CtaIcon && <CtaIcon aria-hidden="true" />}{cta.label}</Link>
+            </Button>
+          )}
+        </nav>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
 /** A thin full-width bar with a hairline under it; on phones the links move into a sheet. */
 export function SiteHeader({ here, cta = STUDIO }: { here?: string; cta?: NavLink | null }) {
   const CtaIcon = cta?.icon;
@@ -76,29 +106,7 @@ export function SiteHeader({ here, cta = STUDIO }: { here?: string; cta?: NavLin
               <Link href={cta.href}>{CtaIcon && <CtaIcon aria-hidden="true" />}{cta.label}</Link>
             </Button>
           )}
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="size-10 rounded-full md:hidden" aria-label="Open menu">
-                <LuMenu className="size-5" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="right" className="w-72">
-              <SheetHeader>
-                <SheetTitle className="font-heading text-xl font-extrabold tracking-tight">lumeo</SheetTitle>
-              </SheetHeader>
-              <nav className="flex flex-1 flex-col gap-0.5 px-4 pb-6" aria-label="Mobile">
-                {PRIMARY.map((l) => <MenuLink key={l.href} l={l} className="text-base" />)}
-                {MORE.map((l) => <MenuLink key={l.href} l={l} className="text-base" />)}
-                <InstallApp full className="h-10 justify-start rounded-lg px-2.5" />
-                <ContractAddress variant="menu" className="mt-3" />
-                {cta && (
-                  <Button className="mt-auto h-11 rounded-full" asChild>
-                    <Link href={cta.href}>{CtaIcon && <CtaIcon aria-hidden="true" />}{cta.label}</Link>
-                  </Button>
-                )}
-              </nav>
-            </SheetContent>
-          </Sheet>
+          <SiteMenu cta={cta} className="md:hidden" />
         </div>
       </div>
     </header>

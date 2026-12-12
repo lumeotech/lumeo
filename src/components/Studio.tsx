@@ -4,14 +4,16 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import {
-  LuArrowLeft, LuBot, LuCheck, LuClipboardCopy, LuCopy, LuDownload, LuEye, LuEyeOff, LuFileDown, LuFileUp, LuGrid2X2, LuImage, LuLayers, LuLink, LuLoaderCircle, LuPenTool, LuPlus,
-  LuCalendarDays, LuContrast, LuIdCard, LuRotateCcw, LuRows3, LuShieldCheck, LuShuffle, LuSparkles, LuSquare, LuTrash2, LuTriangleAlert, LuUpload, LuVideo, LuX,
+  LuArrowLeft, LuBot, LuCalendarDays, LuCheck, LuCircleHelp, LuClipboardCopy, LuContrast, LuCopy, LuDownload, LuEye, LuEyeOff, LuFileDown, LuFileUp, LuIdCard, LuImage, LuKeyRound, LuLanguages, LuLayers,
+  LuLayoutTemplate, LuLink, LuListChecks, LuLoaderCircle, LuMessageSquareText, LuMonitorSmartphone, LuPalette, LuPenTool, LuPlus, LuRotateCcw, LuRows3, LuShieldCheck, LuShuffle, LuSparkles, LuTrash2,
+  LuTriangleAlert, LuType, LuUpload, LuVideo, LuX,
 } from "react-icons/lu";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import { sentenceOf, type Direction } from "@/lib/ai-guard";
 import { contrast, isHex } from "@/lib/color";
@@ -58,6 +60,9 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { signalColors } from "@/lib/signal";
 import Workspace from "./Workspace";
 import CardStudio from "./cards/CardStudio";
+import { SiteMenu } from "./Chrome";
+import ContractAddress from "./ContractAddress";
+import { ActionBar, BarMenu, COLS, Preview, Section, SIDE, SIDE_FOOT, STAGE, STAGE_BAR, Strip } from "./studio/Shell";
 import { READY_CARDS } from "./cards/CardForm";
 import { CARD_LABEL, CARD_TYPES, type CardType } from "@/lib/cards";
 // The brand video mode (update 49) loads Remotion's player only when it is opened.
@@ -113,21 +118,6 @@ function sendEvent(payload: Record<string, unknown>) {
     const body = new Blob([JSON.stringify({ v: 1, ...payload })], { type: "application/json" });
     if (!navigator.sendBeacon?.("/api/events", body)) void fetch("/api/events", { method: "POST", body, keepalive: true });
   } catch { /* telemetry must never break the studio */ }
-}
-
-function Step({ n, title, children, aside }: { n: number; title: string; children: ReactNode; aside?: ReactNode }) {
-  return (
-    <section className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
-          <span className="grid size-5 place-items-center rounded-full bg-orange-400/15 font-mono text-[10px] text-orange-300">{n}</span>
-          {title}
-        </h2>
-        {aside}
-      </div>
-      {children}
-    </section>
-  );
 }
 
 /** One kit color: a round swatch that opens the system picker, and its exact hex value. */
@@ -207,6 +197,19 @@ function ToolButton({ label, onClick, disabled, children }: { label: string; onC
   );
 }
 
+const isNarrow = () => window.matchMedia("(max-width: 1023px)").matches;
+const focusSentence = () => window.setTimeout(() => { const el = document.getElementById("sentence"); el?.scrollIntoView({ block: "center" }); el?.focus({ preventScroll: true }); }, 50);
+
+const STAGE_TOOL = "flex h-11 items-center gap-1.5 rounded-full px-2.5 text-xs whitespace-nowrap transition hover:bg-white/[0.07] focus-visible:ring-2 focus-visible:ring-orange-400/60 focus-visible:outline-none disabled:opacity-40 lg:h-8";
+/** A tool over the stage. Its name drops to a tooltip where the stage is narrow. */
+function StageTool({ label, on, onClick, disabled, iconOnly, children }: { label: string; on?: boolean; onClick: () => void; disabled?: boolean; iconOnly?: boolean; children: ReactNode }) {
+  return (
+    <button type="button" title={label} aria-label={label} aria-pressed={on} onClick={onClick} disabled={disabled} className={cn(STAGE_TOOL, on ? "bg-orange-400/15 text-orange-200" : "text-muted-foreground hover:text-foreground", iconOnly && "justify-center px-2")}>
+      {children}{!iconOnly && <span className="@max-2xl:hidden">{label}</span>}
+    </button>
+  );
+}
+
 export default function Studio() {
   const [ready, setReady] = useState(false);
   const [store, setStore] = useState<Store>(DEFAULT_STORE);
@@ -225,6 +228,16 @@ export default function Studio() {
   const [consent, setConsent] = useState(false);
   const [exported, setExported] = useState(false);
   const [welcome, setWelcome] = useState(false);
+  /** The guide opened by itself on a first visit, not by a click. */
+  const firstRun = useRef(false);
+  const brought = useRef(false); // opened by a link, a design, a card or a sentence; a ref, as the address is cleaned on the first run
+  /** Preview on X, on the same stage as the post. */
+  const [onX, setOnX] = useState(false);
+  // One open section per side panel; one in all on phones, where both panels share the page.
+  const [left, setLeft] = useState<string | null>(null);
+  const [right, setRight] = useState<string | null>(null);
+  const openLeft = (id: string | null) => { setLeft(id); if (id && isNarrow()) setRight(null); };
+  const openRight = (id: string | null) => { setRight(id); if (id && isNarrow()) setLeft(null); };
   const [exportOpts, setExportOpts] = useState<{ type: "png" | "jpeg" | "mp4"; scale: 1 | 2 }>({ type: "png", scale: 1 });
   const [motion, setMotion] = useState<{ preset: MotionPreset; seconds: VideoSeconds; depth: VideoDepth }>({ preset: "rise", seconds: 5, depth: "flat" });
   const [videoOk, setVideoOk] = useState(true);
@@ -236,7 +249,6 @@ export default function Studio() {
   const [chain, setChain] = useState<{ text: string; source: ChainSource } | null>(null);
   const [proofOn, setProofOn] = useState(true);
   const [qrOn, setQrOn] = useState(true);
-  const [mode, setMode] = useState<"ai" | "write" | "agent">("ai");
   const [idea, setIdea] = useState("");
   const [thinking, setThinking] = useState(false);
   const [directions, setDirections] = useState<Direction[]>([]);
@@ -281,6 +293,7 @@ export default function Studio() {
   // Restore kits from this browser (or open a shared design), then keep saving.
   useEffect(() => {
     let s: Store = DEFAULT_STORE;
+    brought.current ||= !!(window.location.hash || window.location.search);
     try { s = readStore(localStorage.getItem(STORE_KEY), localStorage.getItem(LEGACY_KEY), { kit: SAMPLE, doc: DEFAULT_DOC }); } catch { /* storage blocked: start from the sample */ }
     linkFromHash();
     const frag = window.location.hash.startsWith("#s=") ? decodeShare(window.location.hash.slice(3)) : null;
@@ -299,17 +312,20 @@ export default function Studio() {
     if (pre) {
       s = { ...s, doc: { ...s.doc, text: pre.text, formatId: pre.formatId ?? s.doc.formatId } };
       if (pre.starter) s = openStarter(s, pre.starter);
-      setMode("write");
       if (window.location.search) {
         history.replaceState(null, "", window.location.pathname);
         toast("Example loaded", { description: "Change the words, the format or the kit, then export." });
       }
     }
     setStore(s);
-    try { setConsent(localStorage.getItem(CONSENT) === "yes"); setWelcome(localStorage.getItem(WELCOME) !== "done"); } catch { /* ignore */ }
+    try {
+      setConsent(localStorage.getItem(CONSENT) === "yes");
+      // First visit: the guide opens over the stage on a wide screen, unless the person came here with something to open.
+      if (localStorage.getItem(WELCOME) !== "done" && !brought.current && !isNarrow()) { firstRun.current = true; setWelcome(true); }
+    } catch { /* ignore */ }
     setReady(true);
     fetch("/api/compute/status").then((r) => r.json()).then((x) => setStatus({ mode: x.mode, renderer: x.renderer, models: Array.isArray(x.models) ? x.models : null })).catch(() => setStatus(null));
-    fetch("/api/ai/brief").then((r) => r.json()).then((x) => { setAiOn(!!x.configured); if (!x.configured) setMode("write"); }).catch(() => setMode("write"));
+    fetch("/api/ai/brief").then((r) => r.json()).then((x) => setAiOn(!!x.configured)).catch(() => { /* stays off: you write the sentence */ });
     return () => { if (pollRef.current) clearTimeout(pollRef.current); };
   }, []);
   useEffect(() => {
@@ -438,6 +454,7 @@ export default function Studio() {
         const aspect = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1;
         setNotice(file.type === "image/png" && Math.min(img.naturalWidth, img.naturalHeight) < 1024 ? "For sharp exports, use a PNG of at least 1024 px on its short side, or an SVG." : null);
         setKit({ logo: { src, aspect, name: file.name } });
+        openLeft("kit"); // the logo's own colors are offered there
         // Read the logo's colors on this device and offer them as a starting kit.
         try {
           const c = document.createElement("canvas");
@@ -475,7 +492,7 @@ export default function Studio() {
     setNotice(null);
     setCardType("announcement");
     toast.success(`Saved the ${kitToAdd.name} kit`, { description: "Every layout below is drawn in it. Write what happened, then download." });
-    window.setTimeout(() => { const el = document.getElementById("sentence"); el?.scrollIntoView({ behavior: "smooth", block: "center" }); el?.focus({ preventScroll: true }); }, 50);
+    focusSentence();
   }
   const newKit = () => addKit({ ...SAMPLE, id: newId(), name: `Brand ${store.kits.length + 1}` });
   function addStarter(s: StarterKit) {
@@ -699,28 +716,28 @@ export default function Studio() {
   const passing = layouts.filter((l) => l.pass).length;
   const headLen = parsed.value?.headline.length ?? 0;
   const tooLong = format.text && headLen > format.maxChars;
-  const tallPreview = format.width / format.height < 1;
 
-  const steps = [
-    { label: "Brand kit", done: true, note: k.name },
-    { label: "Format", done: true, note: format.name },
-    { label: "Words", done: !format.text || !!parsed.value, note: format.text ? (parsed.value ? `${text.length} chars` : "needed") : "none" },
-    { label: "Edit", done: !!edited, note: edited ? "edited" : "optional" },
-    { label: "Export", done: exported, note: exported ? "done" : ext.toUpperCase() },
-  ];
-  const reached = steps.filter((x) => x.done).length;
-  // First-run guide: start from the visitor's own brand. A sample or ready-made logo does not count as theirs.
+  // Start from the visitor's own brand. A sample or ready-made logo does not count as theirs.
   const ownLogo = k.logo.src !== SAMPLE.logo.src && !STARTER_KITS.some((s) => s.logo.src === k.logo.src);
   const closeWelcome = () => { setWelcome(false); try { localStorage.setItem(WELCOME, "done"); } catch { /* ignore */ } };
   const toSentence = () => {
+    closeWelcome();
     setCardType("announcement");
-    requestAnimationFrame(() => { const el = document.getElementById("sentence"); el?.scrollIntoView({ behavior: "smooth", block: "center" }); el?.focus({ preventScroll: true }); });
+    focusSentence();
   };
   const guide = [
     { label: "Start with your logo", note: "Upload an SVG or PNG, or paste your link: Lumeo reads your site's logo, colors and fonts.", done: ownLogo, action: "Upload logo", onClick: () => fileRef.current?.click(), link: true },
     { label: "Write what happened", note: "One sentence, like “v2 is live”. Lumeo lays it out in your brand.", done: text !== DEFAULT_DOC.text && !!parsed.value, action: "Write it", onClick: toSentence },
     { label: "Download a checked post", note: "Only layouts that pass the six brand checks can be downloaded.", done: exported },
   ];
+  const guideDone = guide.filter((g) => g.done).length;
+  const announcing = cardType === "announcement";
+  const kitPicker = {
+    items: kitItems, activeId: k.id, onImport: (f: File) => void importKits(f), onExport: exportLibrary,
+    onPick: (id: string) => { setStore((s) => ({ ...s, activeId: id })); setLogoColors(null); },
+  };
+  const kitSection = { open: left, onOpen: openLeft };
+  const toolSection = { open: right, onOpen: openRight };
 
   return (
     <>
@@ -729,72 +746,211 @@ export default function Studio() {
       <Workspace key={sel.id} planned={sel} initial={edited ?? undefined} kit={kit} format={format} parsed={format.text ? parsed.value : null} bg={bg} source={text} ai={aiOn}
         onClose={() => setEditing(false)} onChange={onEdit} onDownload={(l) => void downloadOne(l)} onCopy={(l) => void copyOne(l)} />
     )}
-    <div className="overflow-hidden rounded-3xl bg-card shadow-[0_40px_120px_-50px_rgba(255,107,53,0.35)] ring-1 ring-white/10">
-      {welcome && (
-        <section aria-label="Getting started" className="relative border-b border-white/10 bg-orange-400/[0.05] px-4 py-4 sm:px-5">
-          <button type="button" onClick={closeWelcome} aria-label="Close the getting started guide" className="absolute top-3 right-3 grid size-8 place-items-center rounded-full text-muted-foreground transition hover:bg-white/[0.06] hover:text-foreground"><LuX className="size-4" /></button>
-          <p className="pr-10 font-heading text-lg font-bold tracking-tight">New here? Make your first post in your own brand.</p>
-          <p className="mt-0.5 pr-10 text-sm text-muted-foreground">Set your logo once and every post after it matches. Everything stays in this browser.</p>
-          <ol className="mt-3 grid gap-2 md:grid-cols-3">
-            {guide.map((g, i) => (
-              <li key={g.label} className={cn("flex items-start gap-3 rounded-2xl p-3 ring-1", g.done ? "bg-emerald-400/[0.06] ring-emerald-400/25" : "bg-white/[0.03] ring-white/10")}>
-                <span className={cn("grid size-6 shrink-0 place-items-center rounded-full font-mono text-[11px]", g.done ? "bg-emerald-400 text-[#0b0a0a]" : "bg-orange-400/15 text-orange-300")}>{g.done ? <LuCheck className="size-3.5" aria-label="Done" /> : i + 1}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium">{g.label}</span>
-                  <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{g.note}</span>
-                  {g.onClick && !g.done && <Button size="sm" variant={i === 0 ? "default" : "secondary"} className="mt-2 h-8 rounded-full px-3 text-xs" onClick={g.onClick}>{g.action}</Button>}
-                  {"link" in g && !g.done && <><span className="mt-2 block text-[11px] text-muted-foreground">or paste your link</span><LinkKitForm size="sm" onRead={setLinkRead} className="mt-1" /></>}
-                </span>
-              </li>
-            ))}
-          </ol>
-          <button type="button" onClick={closeWelcome} className="mt-3 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-            {guide.every((g) => g.done) ? "Done, hide this guide" : "Skip for now and try the sample kit"}
-          </button>
-        </section>
-      )}
-      {/* progress: where the person is in the flow */}
-      <div className="relative border-b border-white/10 bg-white/[0.02] px-4 py-3 sm:px-5">
-        <ol className="relative z-10 grid grid-cols-5 gap-1 sm:gap-2">
-          {steps.map((st, i) => (
-            <li key={st.label} className="flex min-w-0 flex-col items-center gap-1 sm:flex-row sm:gap-2.5">
-              <span className={cn("grid size-6 shrink-0 place-items-center rounded-full font-mono text-[10px] transition", st.done ? "bg-[linear-gradient(135deg,#ffb627,#ff6b35_50%,#e0348c)] text-white shadow-[0_0_16px_-2px_rgba(255,107,53,0.7)]" : "bg-white/[0.06] text-muted-foreground ring-1 ring-white/10")}>
-                {st.done ? <LuCheck className="size-3" /> : i + 1}
-              </span>
-              <span className="min-w-0 text-center sm:text-left">
-                <span className={cn("block truncate text-[10px] font-medium sm:text-xs", st.done ? "text-foreground" : "text-muted-foreground")}>{st.label}</span>
-                <span className="hidden truncate font-mono text-[10px] text-muted-foreground sm:block">{st.note}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
-        <div className="absolute inset-x-0 bottom-0 h-0.5 bg-white/[0.04]"><div className="h-full bg-[linear-gradient(90deg,#ffb627,#ff6b35,#e0348c,#7b3fe4)] transition-all duration-700" style={{ width: `${(reached / steps.length) * 100}%` }} /></div>
-      </div>
+    <div className="st-app flex min-h-dvh flex-col bg-background lg:h-dvh lg:min-h-[560px] lg:overflow-hidden">
+      <input ref={fileRef} type="file" accept="image/svg+xml,image/png" aria-label="Upload a logo (SVG or PNG)" tabIndex={-1} className="sr-only" onChange={(e) => { onLogo(e.target.files?.[0]); e.target.value = ""; }} />
+      <input ref={importRef} type="file" accept="application/json,.json,.lumeo" aria-label="Import Lumeo kits from a file" tabIndex={-1} className="sr-only" onChange={(e) => { void importKits(e.target.files?.[0]); e.target.value = ""; }} />
 
-      <div className="flex items-center gap-2 overflow-x-auto border-b border-white/10 px-4 py-2.5 sm:px-5" role="radiogroup" aria-label="Card type">
-        <span className="shrink-0 font-mono text-[10px] tracking-wider text-muted-foreground uppercase">Card type</span>
-        {READY_CARDS.map((t) => (
-          <button key={t} type="button" role="radio" aria-checked={cardType === t} onClick={() => { setCardType(t); setCardTyped(false); }}
-            className={cn("shrink-0 rounded-full px-3 py-1 text-xs ring-1 transition", cardType === t ? "bg-white text-black ring-white" : "text-muted-foreground ring-white/10 hover:bg-white/[0.06] hover:text-foreground")}>
-            {CARD_LABEL[t]}
-          </button>
-        ))}
-        <button type="button" role="radio" aria-checked={cardType === "video"} onClick={() => setCardType("video")}
-          className={cn("flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs ring-1 transition", cardType === "video" ? "bg-white text-black ring-white" : "text-muted-foreground ring-white/10 hover:bg-white/[0.06] hover:text-foreground")}>
-          <LuVideo className="size-3" aria-hidden />Brand video
-        </button>
-      </div>
-      <div className="grid lg:grid-cols-[300px_minmax(0,1fr)_320px]">
-        {/* 1. brand kit */}
-        <aside className="space-y-6 border-b border-white/10 bg-white/[0.02] p-5 lg:border-r lg:border-b-0">
-          <Step n={1} title="Brand kit" aside={<span className="flex items-center gap-1 font-mono text-[10px] text-emerald-300"><LuCheck className="size-3" />Saved in this browser</span>}>
-            <div className="space-y-2 rounded-2xl bg-white/[0.03] p-2.5 ring-1 ring-white/10">
+      {/* top bar */}
+      <header className="flex h-14 shrink-0 items-center gap-1.5 border-b sm:gap-2 border-white/10 bg-card px-3 lg:h-12">
+        <Link href="/" aria-label="Lumeo home" className="grid size-8 shrink-0 place-items-center rounded-lg transition hover:bg-white/[0.06]"><img src="/lumeo-icon.svg" alt="" className="size-5" /></Link>
+        <h1 className="mr-1 font-heading text-[15px] font-bold tracking-tight max-sm:sr-only"><span className="sr-only">Lumeo </span>Studio</h1>
+        <BarMenu label="Card" value={cardType === "video" ? "Brand video" : CARD_LABEL[cardType]} className="max-sm:flex-1">
+          {(close) => (
+            <div className="grid grid-cols-2 gap-1" role="radiogroup" aria-label="Card type">
+              {([...READY_CARDS, "video"] as (CardType | "video")[]).map((t) => (
+                <button key={t} type="button" role="radio" aria-checked={cardType === t} onClick={() => { setCardType(t); setCardTyped(false); close(); }}
+                  className={cn("flex h-9 items-center gap-2 rounded-lg px-2.5 text-left text-[13px] transition", cardType === t ? "bg-white text-black" : "text-muted-foreground hover:bg-white/[0.06] hover:text-foreground")}>
+                  {t === "video" && <LuVideo className="size-3.5" aria-hidden />}{t === "video" ? "Brand video" : CARD_LABEL[t]}
+                </button>
+              ))}
+            </div>
+          )}
+        </BarMenu>
+        {announcing && (
+          <BarMenu label="Format" value={<><span className="max-sm:sr-only">{format.name}</span><span aria-hidden className="font-mono text-xs sm:hidden">{format.size}</span><span className="ml-1.5 font-mono text-[11px] font-normal text-muted-foreground max-md:hidden">{format.width} × {format.height}</span></>} wide>
+            {(close) => (
+              <div className="grid grid-cols-2 gap-1.5">
+                {FORMATS.map((f) => <FormatTile key={f.id} f={f} active={f.id === formatId} onClick={() => { setDoc({ formatId: f.id }); setSelected(0); if (view === "all") setView("one"); close(); }} />)}
+              </div>
+            )}
+          </BarMenu>
+        )}
+        <div className="flex-1 max-sm:hidden" />
+        <Popover open={welcome} onOpenChange={(o) => (o ? setWelcome(true) : closeWelcome())}>
+          <PopoverTrigger aria-label={`Getting started, ${guideDone} of 3 done`} className={cn("flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[13px] transition hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-orange-400/60 focus-visible:outline-none lg:h-8", ownLogo ? "text-muted-foreground" : "text-orange-200")}>
+            <LuCircleHelp className="size-4" aria-hidden /><span className="max-md:sr-only">{ownLogo ? "Guide" : "New here?"}</span>
+          </PopoverTrigger>
+          {/* On the first visit it opens by itself, so it leaves the focus where it was. */}
+          <PopoverContent align="end" sideOffset={10} onOpenAutoFocus={(e) => { if (firstRun.current) { firstRun.current = false; e.preventDefault(); } }} className="st-touch w-[min(24rem,calc(100vw-1.5rem))] gap-3 rounded-2xl p-4">
+            <div className="flex items-start gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="font-heading text-base font-bold tracking-tight">Make your first post in your own brand</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Set your logo once and every post after it matches. It all runs in this browser, and your logo never leaves this device.</p>
+              </div>
+              <button type="button" onClick={closeWelcome} aria-label="Close the getting started guide" className="-mt-1 -mr-1 grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-white/[0.06] hover:text-foreground"><LuX className="size-4" /></button>
+            </div>
+            <ol className="space-y-3">
+              {guide.map((g, i) => (
+                <li key={g.label} className="flex items-start gap-3">
+                  <span className={cn("grid size-6 shrink-0 place-items-center rounded-full font-mono text-[11px]", g.done ? "bg-emerald-400 text-[#0b0a0a]" : "bg-orange-400/15 text-orange-300")}>{g.done ? <LuCheck className="size-3.5" aria-label="Done" /> : i + 1}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium">{g.label}</span>
+                    {!g.done && <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{g.note}</span>}
+                    {g.onClick && !g.done && <Button size="sm" variant={i === 0 ? "default" : "secondary"} className="mt-2 h-8 rounded-full px-3 text-xs" onClick={g.onClick}>{g.action}</Button>}
+                    {"link" in g && !g.done && <LinkKitForm size="sm" onRead={(l) => { closeWelcome(); setLinkRead(l); }} className="mt-2" />}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </PopoverContent>
+        </Popover>
+        <KitSwitcher {...kitPicker} align="end" className="hidden w-40 lg:flex xl:w-48" />
+        <ContractAddress variant="nav" className="max-md:hidden" />
+        <SiteMenu className="size-11 lg:size-9" />
+      </header>
+
+      <main className={COLS}>
+        {/* the words, then the kit */}
+        <aside aria-label="Words and brand kit" className="contents border-white/10 bg-card lg:flex lg:min-h-0 lg:flex-col lg:border-r">
+          <div hidden={!announcing || view === "batch"} className="max-lg:order-2 space-y-2 border-b border-white/10 bg-card p-4 lg:shrink-0">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="sentence" className="text-sm font-semibold">What happened?</label>
+              {format.text && <span className={cn("font-mono text-[11px]", tooLong ? "text-amber-300" : "text-muted-foreground")} title="Headline length and its limit in this format">{headLen}/{format.maxChars}</span>}
+            </div>
+            <Textarea id="sentence" value={text} maxLength={MAX_TEXT} onChange={(e) => setDoc({ text: e.target.value })} placeholder="One sentence: what are you announcing?" className="max-h-40 min-h-20 border-0 bg-white/[0.05] shadow-none ring-1 ring-white/10 focus-visible:ring-orange-400/50" />
+            {tooLong && <p className="text-[11px] text-amber-300">The headline is {headLen - format.maxChars} characters over this format&apos;s limit.</p>}
+            {!format.text && <p className="text-[11px] text-muted-foreground">The logo mark has no text: it is your logo on a solid kit color.</p>}
+            {parsed.value && format.text && (parsed.value.support || parsed.value.figures.length
+              ? <p className="text-[11px] leading-relaxed text-muted-foreground">Headline “{parsed.value.headline}”{parsed.value.support ? ` · support “${parsed.value.support}”` : ""}{parsed.value.figures.length ? ` · numbers kept exactly: ${parsed.value.figures.join(", ")}` : ""}</p>
+              : <p className="text-[11px] leading-relaxed text-muted-foreground">Add “: more detail” for a supporting line.</p>)}
+            {fromChain && format.text && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-emerald-400/[0.05] px-3 py-2 text-[11px] ring-1 ring-emerald-400/20">
+                <span className="flex items-center gap-1 text-emerald-300"><LuShieldCheck className="size-3.5" />From tx {shortTx(fromChain.tx)}</span>
+                <label className="flex items-center gap-1.5 text-muted-foreground"><input type="checkbox" checked={proofOn} onChange={(e) => setProofOn(e.target.checked)} className="accent-orange-400" />Proof line on the image</label>
+                <label className="flex items-center gap-1.5 text-muted-foreground"><input type="checkbox" checked={qrOn} onChange={(e) => setQrOn(e.target.checked)} className="accent-orange-400" />QR code to the proof</label>
+                <a href={proofPath(fromChain.tx)} target="_blank" rel="noreferrer" className="text-muted-foreground underline underline-offset-2 hover:text-foreground">Proof page</a>
+              </div>
+            )}
+          </div>
+
+          <div className="max-lg:order-6 bg-card lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+            {announcing && view !== "batch" && (
+              <>
+                {aiOn && (
+                  <Section {...kitSection} id="ai" title="AI art director" icon={LuSparkles} note={directions.length ? `${directions.length} directions` : "writes 3 directions"}>
+                    <Textarea value={idea} maxLength={600} onChange={(e) => setIdea(e.target.value)} aria-label="Describe your announcement for the AI" placeholder="Tell the AI what you're announcing, in your own words. Numbers are kept exactly." className="min-h-24 border-0 bg-white/[0.05] shadow-none ring-1 ring-white/10 focus-visible:ring-orange-400/50" />
+                    <Button className="h-9 w-full rounded-full" onClick={getDirections} disabled={thinking || idea.trim().length < 4}>
+                      {thinking ? <LuLoaderCircle className="animate-spin" /> : <LuSparkles />}{thinking ? "Art directing…" : "Get 3 directions"}
+                    </Button>
+                    {aiError && <p role="alert" className="text-xs text-red-400">{aiError}</p>}
+                    {thinking && <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-20 animate-pulse rounded-2xl bg-white/[0.04] ring-1 ring-white/10" />)}</div>}
+                    {directions.map((d) => (
+                      <button key={d.name + d.headline} type="button" onClick={() => applyDirection(d)}
+                        className="group w-full space-y-1.5 rounded-2xl bg-white/[0.03] p-3 text-left ring-1 ring-white/10 transition hover:bg-white/[0.06] hover:ring-orange-400/40">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[10px] tracking-wider text-orange-300 uppercase">{d.name}</span>
+                          <span className="rounded-full bg-white/[0.06] px-2 py-0.5 font-mono text-[9px] text-muted-foreground capitalize">{d.variant} · {d.mood}</span>
+                        </div>
+                        <p className="font-heading text-[15px] leading-tight font-extrabold">{d.headline}</p>
+                        {d.support && <p className="text-xs text-foreground/80">{d.support}</p>}
+                        <p className="text-[11px] text-muted-foreground">{d.why}</p>
+                        <p className="text-[11px] font-medium text-orange-300">Use this direction →</p>
+                      </button>
+                    ))}
+                  </Section>
+                )}
+                <Section {...kitSection} id="agent" title="Agent" icon={LuBot} note="from a chain event">
+                  <AgentPanel onUse={(t, source) => { setChain({ text: t, source }); setDoc({ text: t }); }} format={format} ai={aiOn} />
+                </Section>
+                <Section {...kitSection} id="templates" title="Templates" icon={LuLayoutTemplate} note={[...mine, ...AD_TEMPLATES].find((t) => t.id === mineId)?.name ?? mine.length + AD_TEMPLATES.length + POST_TEMPLATES.length}>
+                  {[{ list: mine, label: "My templates · your own layout for this sentence" }, { list: AD_TEMPLATES, label: "Ad templates · ribbons, two-tone type and your product shot, in your kit" }].map((g) => g.list.length > 0 && (
+                    <div key={g.label} className="space-y-1.5">
+                      <p className="text-[11px] text-muted-foreground">{g.label}</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {g.list.map((t) => (
+                          <button key={t.id} type="button" aria-pressed={mineId === t.id} onClick={() => { const on = mineId !== t.id; setMineId(on ? t.id : null); setWantVariant(on ? "mine" : null); if (!on) setSelected(0); }}
+                            className={cn("rounded-full px-2.5 py-1 text-[11px] ring-1 transition", mineId === t.id ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "bg-white/[0.04] text-muted-foreground ring-white/10 hover:bg-white/[0.08] hover:text-foreground")}>
+                            {t.name}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] text-muted-foreground">A starting sentence with its layout and background</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {POST_TEMPLATES.map((t) => (
+                        <button key={t.id} type="button" onClick={() => { setDoc({ text: t.sentence, style: t.style }); setWantVariant(t.variant); }} title={`${t.note}: ${t.sentence}`}
+                          className={cn("rounded-full px-2.5 py-1 text-[11px] ring-1 transition", text === t.sentence ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "bg-white/[0.04] text-muted-foreground ring-white/10 hover:bg-white/[0.08] hover:text-foreground")}>
+                          {t.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">More layouts from other teams, in your kit: <Link href="/community" className="text-orange-300 hover:underline">Community designs</Link>{mine.length > 0 && <> · <Link href={mineId && mine.some((t) => t.id === mineId && t.source !== "community") ? `/community/share?template=${mineId}` : "/community/share"} className="text-orange-300 hover:underline">share yours</Link></>}</p>
+                </Section>
+              </>
+            )}
+
+            <Section {...kitSection} id="kit" title="Brand kit" icon={LuIdCard} note={<>
+              <span className="truncate">{k.name}</span>
+              <span className="flex shrink-0 -space-x-1">{kit.colors.map((c) => <span key={c.role} className="size-3.5 rounded-full ring-1 ring-black/40" style={{ background: c.value }} />)}</span>
+            </>}>
+              <KitSwitcher {...kitPicker} className="w-full lg:hidden" />
               <div className="flex items-center gap-1.5">
-                <KitSwitcher items={kitItems} activeId={k.id} onPick={(id) => { setStore((s) => ({ ...s, activeId: id })); setLogoColors(null); }}
-                  onImport={(f) => void importKits(f)} onExport={exportLibrary} className="flex-1" />
+                <Input value={k.name} maxLength={40} onChange={(e) => setKit({ name: e.target.value })} onBlur={() => { if (!k.name.trim()) setKit({ name: "Untitled kit" }); }} aria-label="Kit name" placeholder="Kit name" className="h-8 flex-1 border-0 bg-white/[0.05] px-2 text-xs shadow-none" />
                 <ToolButton label="New kit" onClick={newKit}><LuPlus className="size-3.5" /></ToolButton>
               </div>
-              <Input value={k.name} maxLength={40} onChange={(e) => setKit({ name: e.target.value })} onBlur={() => { if (!k.name.trim()) setKit({ name: "Untitled kit" }); }} aria-label="Kit name" placeholder="Kit name" className="h-8 border-0 bg-transparent px-2 text-xs shadow-none focus-visible:bg-white/[0.05]" />
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={onDrop}
+                className={cn("group flex w-full items-center gap-3 rounded-2xl border border-dashed p-3 text-left transition duration-200", dragging ? "border-orange-400 bg-orange-400/10" : "border-white/15 bg-white/[0.02] hover:border-white/30 hover:bg-white/[0.05]")}
+              >
+                <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#0f0d0c]"><img src={k.logo.src} alt="" className="size-9 object-contain" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{k.logo.name}</span>
+                  <span className="block text-xs text-muted-foreground">Drop or click · SVG or PNG</span>
+                </span>
+                <LuUpload className="size-4 text-muted-foreground transition group-hover:text-orange-300 motion-safe:group-hover:-translate-y-0.5" />
+              </button>
+              {notice && <p className="text-xs text-amber-300">{notice}</p>}
+              {logoColors && (
+                <div className="flex items-center gap-3 rounded-2xl bg-orange-400/[0.06] p-3 ring-1 ring-orange-400/25">
+                  <LuSparkles className="size-4 shrink-0 text-orange-300" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium">Colors from your logo</p>
+                    <div className="mt-1.5 flex gap-1">{logoColors.map((c) => <span key={c} className="size-5 rounded-full ring-1 ring-white/20" style={{ background: c }} />)}</div>
+                  </div>
+                  <Button size="sm" className="h-7 rounded-full px-3 text-xs" onClick={() => { setKit({ colors: [...logoColors, k.colors[3] ?? "#7B3FE4"] }); setLogoColors(null); }}>Apply</Button>
+                </div>
+              )}
+              {health.passed < health.total && (
+                <p className="text-[11px] leading-snug text-amber-300">
+                  This kit passes all six checks in {health.passed} of {health.total} X formats. {health.failures[0].format}: {health.failures[0].check}, {health.failures[0].detail.replace(/\.$/, "")}.
+                </p>
+              )}
+              <div className="space-y-1.5">
+                <p className="text-[11px] text-muted-foreground">Or build a kit from your website or X handle</p>
+                <LinkKitForm size="sm" onRead={setLinkRead} />
+              </div>
+              <div className="space-y-1.5">
+                <p className="text-[11px] text-muted-foreground">Ready-made kits · one click, then make it yours</p>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {STARTER_KITS.map((s) => (
+                    <button key={s.id} type="button" onClick={() => addStarter(s)} title={`${s.name}: ${s.note}`} aria-label={`Add the ${s.name} kit`}
+                      className="group flex min-w-0 flex-col items-center gap-1 rounded-xl bg-white/[0.03] px-1 py-2 ring-1 ring-white/10 transition duration-200 hover:bg-white/[0.07] hover:ring-white/25">
+                      <span className="relative grid size-8 place-items-center rounded-full ring-1 ring-white/15" style={{ background: s.colors[0] }}>
+                        <img src={s.logo.src} alt="" className="size-5 object-contain" />
+                        <span className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-[#141211]" style={{ background: s.colors[1] }} />
+                      </span>
+                      <span className="max-w-full truncate text-[10px] font-medium text-muted-foreground transition group-hover:text-foreground">{s.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="grid grid-cols-4 gap-1">
                 <KitAction label="Duplicate" onClick={duplicateKit}><LuCopy className="size-3.5" /></KitAction>
                 <KitAction label="Export" onClick={() => saveBlob(new Blob([kitFile(k)], { type: "application/json" }), `${slug(k.name)}.lumeo-kit.json`)}><LuFileDown className="size-3.5" /></KitAction>
@@ -815,329 +971,192 @@ export default function Studio() {
                   <div className="px-4 pb-6"><BrandSheet kit={kit} /></div>
                 </SheetContent>
               </Sheet>
-              {health.passed < health.total && (
-                <p className="px-1 text-[11px] leading-snug text-amber-300">
-                  This kit passes all six checks in {health.passed} of {health.total} X formats. {health.failures[0].format}: {health.failures[0].check}, {health.failures[0].detail.replace(/\.$/, "")}.
-                </p>
-              )}
-              <input ref={importRef} type="file" accept="application/json,.json,.lumeo" aria-label="Import Lumeo kits from a file" className="sr-only" onChange={(e) => { void importKits(e.target.files?.[0]); e.target.value = ""; }} />
-            </div>
-
-            <div className="space-y-1.5">
-              <p className="text-[11px] text-muted-foreground">Ready-made kits · one click, then make it yours</p>
-              <div className="grid grid-cols-5 gap-1.5">
-                {STARTER_KITS.map((s) => (
-                  <button key={s.id} type="button" onClick={() => addStarter(s)} title={`${s.name}: ${s.note}`} aria-label={`Add the ${s.name} kit`}
-                    className="group flex flex-col items-center gap-1 rounded-xl bg-white/[0.03] px-1 py-2 ring-1 ring-white/10 transition duration-200 hover:bg-white/[0.07] hover:ring-white/25">
-                    <span className="relative grid size-8 place-items-center rounded-full ring-1 ring-white/15" style={{ background: s.colors[0] }}>
-                      <img src={s.logo.src} alt="" className="size-5 object-contain" />
-                      <span className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-[#141211]" style={{ background: s.colors[1] }} />
-                    </span>
-                    <span className="text-[10px] font-medium text-muted-foreground transition group-hover:text-foreground">{s.name}</span>
-                  </button>
-                ))}
+              <div className="flex items-center justify-between gap-2">
+                <Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" onClick={resetKit}><LuRotateCcw className="size-3.5" />Reset to the sample</Button>
+                <span className="flex items-center gap-1 text-[11px] text-emerald-300"><LuCheck className="size-3" />Saved in this browser</span>
               </div>
-            </div>
+            </Section>
 
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={onDrop}
-              className={cn("group flex w-full items-center gap-3 rounded-2xl border border-dashed p-3 text-left transition duration-200", dragging ? "border-orange-400 bg-orange-400/10" : "border-white/15 bg-white/[0.02] hover:border-white/30 hover:bg-white/[0.05]")}
-            >
-              <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#0f0d0c]"><img src={k.logo.src} alt="" className="size-9 object-contain" /></span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{k.logo.name}</span>
-                <span className="block text-xs text-muted-foreground">Drop or click · SVG or PNG</span>
-              </span>
-              <LuUpload className="size-4 text-muted-foreground transition group-hover:text-orange-300 motion-safe:group-hover:-translate-y-0.5" />
-            </button>
-            <input ref={fileRef} type="file" accept="image/svg+xml,image/png" aria-label="Upload a logo (SVG or PNG)" className="sr-only" onChange={(e) => { onLogo(e.target.files?.[0]); e.target.value = ""; }} />
-            <div className="space-y-1.5">
-              <p className="text-[11px] text-muted-foreground">Or build a kit from your website or X handle</p>
-              <LinkKitForm size="sm" onRead={setLinkRead} />
-            </div>
-            {notice && <p className="text-xs text-amber-300">{notice}</p>}
-            {logoColors && (
-              <div className="flex items-center gap-3 rounded-2xl bg-orange-400/[0.06] p-3 ring-1 ring-orange-400/25">
-                <LuSparkles className="size-4 shrink-0 text-orange-300" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-medium">Colors from your logo</p>
-                  <div className="mt-1.5 flex gap-1">{logoColors.map((c) => <span key={c} className="size-5 rounded-full ring-1 ring-white/20" style={{ background: c }} />)}</div>
-                </div>
-                <Button size="sm" className="h-7 rounded-full px-3 text-xs" onClick={() => { setKit({ colors: [...logoColors, k.colors[3] ?? "#7B3FE4"] }); setLogoColors(null); }}>Apply</Button>
-              </div>
-            )}
-          </Step>
-
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium text-muted-foreground">Colors</p>
-              <span title="Contrast between your text and background colors" className={cn("flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px]", kitContrast >= kit.rules.minTextContrast ? "bg-emerald-400/10 text-emerald-300" : "bg-amber-400/10 text-amber-300")}>
+            <Section {...kitSection} id="colors" title="Colors" icon={LuPalette} note={
+              <span title="Contrast between your text and background colors" className={cn("flex items-center gap-1 font-mono", kitContrast >= kit.rules.minTextContrast ? "text-emerald-300" : "text-amber-300")}>
                 {kitContrast >= kit.rules.minTextContrast ? <LuCheck className="size-3" /> : <LuTriangleAlert className="size-3" />}{kitContrast.toFixed(1)}:1
-              </span>
-            </div>
-            {k.colors.slice(0, k.useExtra ? 4 : 3).map((c, i) => (
-              <ColorRow key={i} role={ROLES[i]} value={c} onChange={(v) => setKit({ colors: k.colors.map((x, j) => (j === i ? v : x)) })} onRemove={i === 3 ? () => setKit({ useExtra: false }) : undefined} />
-            ))}
-            {kitContrast < kit.rules.minTextContrast && (
-              <p className="text-[11px] leading-relaxed text-amber-300">Text on this background is hard to read (needs {kit.rules.minTextContrast}:1). Lumeo will pick the most readable pair from your kit instead.</p>
-            )}
-            {!k.useExtra && (
-              <Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" onClick={() => setKit({ useExtra: true })}>
-                <LuPlus className="size-3.5" />Add a fourth color
-              </Button>
-            )}
-            <Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" title="Black, white and grey, plus your primary color tuned to read on black. Saved as a new kit, this one stays as it is."
-              onClick={() => { if (addKit({ ...k, id: newId(), name: `${k.name} Signal`.slice(0, 40), colors: signalColors(k.colors[1], kit.rules.minTextContrast), useExtra: true })) toast.success("Signal palette saved as a new kit"); }}>
-              <LuContrast className="size-3.5" />Signal palette (as a new kit)
-            </Button>
-          </div>
-
-          <div className="space-y-2.5">
-            <p className="text-xs font-medium text-muted-foreground">Typefaces</p>
-            {([["Headline", "display"], ["Body", "body"]] as const).map(([label, key]) => (
-              <div key={key} className="space-y-1.5">
-                <p className="text-[11px] text-muted-foreground">{label}</p>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {FONTS.map((ft) => {
-                    const on = k[key] === ft.key;
-                    return (
-                      <button key={ft.key} type="button" onClick={() => setKit({ [key]: ft.key })} aria-pressed={on} title={ft.label} aria-label={`${label}: ${ft.label}`}
-                        className={cn("rounded-lg py-2 text-lg leading-none ring-1 transition duration-200", on ? "bg-orange-400/10 ring-orange-400/50" : "bg-white/[0.03] ring-white/10 hover:bg-white/[0.06]")}
-                        style={{ fontFamily: ft.cssVar, fontWeight: key === "display" ? 800 : 500 }}>
-                        Aa
-                      </button>
-                    );
-                  })}
-                </div>
+              </span>}>
+              {k.colors.slice(0, k.useExtra ? 4 : 3).map((c, i) => (
+                <ColorRow key={i} role={ROLES[i]} value={c} onChange={(v) => setKit({ colors: k.colors.map((x, j) => (j === i ? v : x)) })} onRemove={i === 3 ? () => setKit({ useExtra: false }) : undefined} />
+              ))}
+              {kitContrast < kit.rules.minTextContrast && (
+                <p className="text-[11px] leading-relaxed text-amber-300">Text on this background is hard to read (needs {kit.rules.minTextContrast}:1). Lumeo will pick the most readable pair from your kit instead.</p>
+              )}
+              <div className="flex flex-col items-start">
+                {!k.useExtra && (
+                  <Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" onClick={() => setKit({ useExtra: true })}>
+                    <LuPlus className="size-3.5" />Add a fourth color
+                  </Button>
+                )}
+                <Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" title="Black, white and grey, plus your primary color tuned to read on black. Saved as a new kit, this one stays as it is."
+                  onClick={() => { if (addKit({ ...k, id: newId(), name: `${k.name} Signal`.slice(0, 40), colors: signalColors(k.colors[1], kit.rules.minTextContrast), useExtra: true })) toast.success("Signal palette saved as a new kit"); }}>
+                  <LuContrast className="size-3.5" />Signal palette (as a new kit)
+                </Button>
               </div>
-            ))}
+            </Section>
+
+            <Section {...kitSection} id="type" title="Typefaces" icon={LuType} note={<span className="truncate">{FONTS.find((f) => f.key === k.display)?.label}</span>}>
+              {([["Headline", "display"], ["Body", "body"]] as const).map(([label, key]) => (
+                <div key={key} className="space-y-1.5">
+                  <p className="text-[11px] text-muted-foreground">{label}</p>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {FONTS.map((ft) => {
+                      const on = k[key] === ft.key;
+                      return (
+                        <button key={ft.key} type="button" onClick={() => setKit({ [key]: ft.key })} aria-pressed={on} title={ft.label} aria-label={`${label}: ${ft.label}`}
+                          className={cn("rounded-lg py-2 text-lg leading-none ring-1 transition duration-200", on ? "bg-orange-400/10 ring-orange-400/50" : "bg-white/[0.03] ring-white/10 hover:bg-white/[0.06]")}
+                          style={{ fontFamily: ft.cssVar, fontWeight: key === "display" ? 800 : 500 }}>
+                          Aa
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </Section>
+
+            <Section {...kitSection} id="rules" title="Your rules" icon={LuListChecks} note={k.rules ? "7th check on" : "off"}>
+              <OwnRulesForm key={k.id} rules={k.rules} onChange={(rules) => setKit({ rules })} />
+            </Section>
           </div>
-
-          <OwnRulesForm key={k.id} rules={k.rules} onChange={(rules) => setKit({ rules })} />
-
-          <Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" onClick={resetKit}><LuRotateCcw className="size-3.5" />Reset this kit to the sample</Button>
         </aside>
 
-        {cardType === "video" ? <BrandVideoStudio kit={kit} stored={k} className="lg:col-span-2" /> : cardType !== "announcement" && <CardStudio key={cardType} type={cardType} kit={kit} stored={k} bg={bg} startTyped={cardTyped} className="lg:col-span-2" />}
-        {/* canvas */}
-        <div id="studio-canvas" hidden={cardType !== "announcement"} className="flex min-h-[600px] min-w-0 scroll-mt-20 flex-col bg-dots">
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-white/10 px-4 py-3 sm:px-5">
-            <div className="flex rounded-full bg-black/30 p-1 ring-1 ring-white/10" role="tablist" aria-label="View">
-              {([["one", "This format", LuSquare], ["all", "All formats", LuGrid2X2], ["batch", "Batch", LuRows3]] as const).map(([v, label, Icon]) => (
+        {cardType === "video" ? <BrandVideoStudio kit={kit} stored={k} /> : !announcing && <CardStudio key={cardType} type={cardType} kit={kit} stored={k} bg={bg} startTyped={cardTyped} />}
+
+        {/* the stage */}
+        <section id="studio-canvas" aria-label="Layouts" hidden={!announcing} className={STAGE}>
+          <div className={cn(STAGE_BAR, view !== "one" && "max-lg:order-none")}>
+            <div className="flex rounded-full bg-black/30 p-0.5 ring-1 ring-white/10" role="tablist" aria-label="View">
+              {([["one", "This format"], ["all", "All formats"], ["batch", "Batch"]] as const).map(([v, label]) => (
                 <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)}
-                  className={cn("flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition", view === v ? "bg-white text-black" : "text-muted-foreground hover:text-foreground")}>
-                  <Icon className="size-3.5" />{label}
+                  className={cn("h-7 rounded-full px-3 text-xs transition", view === v ? "bg-white text-black" : "text-muted-foreground hover:text-foreground")}>
+                  {label}
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-1">
-              <Button variant="ghost" size="sm" className="h-8 rounded-full text-xs text-muted-foreground" onClick={() => setGuides((g) => !g)} aria-pressed={guides}>
-                {guides ? <LuEyeOff className="size-3.5" /> : <LuEye className="size-3.5" />}{guides ? "Hide guides" : "Show guides"}
-              </Button>
-              <Button variant="ghost" size="sm" className="h-8 rounded-full text-xs text-muted-foreground" onClick={variation} disabled={busy}>
-                {busy ? <LuLoaderCircle className="size-3.5 animate-spin" /> : <LuShuffle className="size-3.5" />}New variation
-              </Button>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 overflow-x-auto border-b border-white/10 px-4 py-2 sm:px-5" role="radiogroup" aria-label="Background style">
-            <span className="flex shrink-0 items-center gap-1.5 font-mono text-[10px] tracking-wider text-muted-foreground uppercase"><LuLayers className="size-3" />Background</span>
-            {BG_STYLES.map((st) => (
-              <button key={st} type="button" role="radio" aria-checked={style === st} onClick={() => setDoc({ style: st })} disabled={!!jobState?.imageUrl}
-                className={cn("shrink-0 rounded-full px-3 py-1 text-xs ring-1 transition disabled:opacity-40", style === st ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "text-muted-foreground ring-white/10 hover:bg-white/[0.06] hover:text-foreground")}>
-                {BG_LABEL[st]}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex flex-1 items-start justify-center p-4 sm:p-8">
-            {view === "one" ? (
-              format.text && parsed.error ? (
-                <p className="py-16 text-sm text-muted-foreground">{parsed.error}</p>
-              ) : layouts.length === 0 ? (
-                <p className="max-w-sm py-16 text-center text-sm text-muted-foreground">No layout fits this sentence in a {format.name.toLowerCase()}. Try a shorter one.</p>
-              ) : (
-                <div className={cn("grid w-full gap-6", format.width / format.height >= 2.5 ? "grid-cols-1" : format.width / format.height > 1.2 ? "grid-cols-1 xl:grid-cols-2" : "grid-cols-1 sm:grid-cols-3")}>
-                  {layouts.map((l, i) => (
-                    <button key={l.id} type="button" onClick={() => setSelected(i)} onDoubleClick={() => { setSelected(i); setEditing(true); }} className="group flex min-w-0 flex-col gap-2 text-left" aria-pressed={sel?.id === l.id} title="Click to select, double-click to edit">
-                      <span className={cn("flex items-center gap-1.5 font-mono text-[10px] capitalize", sel?.id === l.id ? "text-orange-300" : "text-muted-foreground")}>
-                        {l.pass ? <LuCheck className="size-3 text-emerald-400" /> : <LuX className="size-3 text-red-400" />}
-                        {VARIANT_LABEL[l.variant]}
-                        {i === 0 && l.pass && <span className="ml-1 flex items-center gap-1 rounded-full bg-orange-400/15 px-1.5 py-0.5 text-[9px] tracking-wider text-orange-300 uppercase"><LuSparkles className="size-2.5" />Recommended</span>}
-                      </span>
-                      <span className={cn("block overflow-hidden rounded-lg transition duration-300", tallPreview && "mx-auto w-full max-w-[260px] sm:max-w-none", sel?.id === l.id ? "ring-2 ring-orange-400 ring-offset-2 ring-offset-[#0f0d0c]" : "ring-1 ring-white/10 group-hover:ring-white/30 motion-safe:group-hover:-translate-y-0.5")}>
-                        <LayoutSvg layout={l} logoSrc={kit.logo.src} bg={bg} showGuides={guides} label={`${format.name} layout, ${VARIANT_LABEL[l.variant]}`} />
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )
-            ) : view === "all" ? (
-              <div className="grid w-full gap-6 sm:grid-cols-2">
-                {allFormats.map(({ f, layout }) => (
-                  <div key={f.id} className="group flex min-w-0 flex-col gap-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex min-w-0 items-center gap-1.5 font-mono text-[10px] text-muted-foreground">
-                        {layout?.pass ? <LuCheck className="size-3 shrink-0 text-emerald-400" /> : <LuX className="size-3 shrink-0 text-red-400" />}<span className="truncate">{f.name} · {f.size}</span>
-                      </span>
-                      {layout?.pass && (
-                        <button type="button" onClick={() => void downloadOne(layout, `${f.id}-${layout.variant}`)} className="flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-muted-foreground transition hover:bg-white/10 hover:text-foreground">
-                          <LuDownload className="size-3" />{ext.toUpperCase()}
-                        </button>
-                      )}
-                    </div>
-                    {layout ? (
-                      <span className={cn("block overflow-hidden rounded-lg ring-1 ring-white/10 transition duration-300 group-hover:ring-white/30", f.width / f.height < 1 && "w-full max-w-[220px]")}>
-                        <LayoutSvg layout={layout} logoSrc={kit.logo.src} bg={bg} showGuides={guides} label={`${f.name}, ${VARIANT_LABEL[layout.variant]}`} />
-                      </span>
-                    ) : (
-                      <span className="grid aspect-video place-items-center rounded-lg bg-white/[0.03] p-4 text-center text-xs text-muted-foreground ring-1 ring-white/10">{parsed.error ?? `The headline is too long for this format (${headLen}/${f.maxChars} characters)`}</span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : format.text ? (
-              <BatchView value={batch} onChange={setBatch} kit={kit} format={format} seed={seed} bg={bg} guides={guides} />
-            ) : (
-              <p className="max-w-sm py-16 text-center text-sm text-muted-foreground">Batch needs a format with text. Pick another format on the right.</p>
-            )}
-          </div>
-          {view === "one" && active && (
-            <div className="border-t border-white/10 p-4 sm:px-8">
-              <XPreview className="mx-auto max-w-[680px]" layout={active} kit={kit} bg={bg} text={parsed.value?.headline ?? ""} />
-            </div>
-          )}
-          <p className="border-t border-white/10 px-5 py-3 text-[11px] text-muted-foreground">
-            {jobState?.imageUrl ? (jobState.provider === "workers-ai" ? `Background rendered on Workers AI, the fallback${jobState.reason ? `: ${jobState.reason}` : ""}.` : jobState.status === "verified" ? "Background rendered on GPU nodes, verified." : "Background rendered on GPU nodes, verification running.") : "Preview: backgrounds are drawn from your palette. Logo and text are placed by the layout engine, exactly as in export."}
-          </p>
-        </div>
-
-        {/* 2. format, 3. sentence, export */}
-        <aside hidden={cardType !== "announcement"} className="space-y-6 border-t border-white/10 bg-white/[0.02] p-5 lg:border-t-0 lg:border-l">
-          <Step n={2} title="Format" aside={<span className="font-mono text-[10px] text-muted-foreground">{format.width} × {format.height}</span>}>
-            <div className="grid grid-cols-2 gap-1.5">
-              {FORMATS.map((f) => <FormatTile key={f.id} f={f} active={f.id === formatId} onClick={() => { setDoc({ formatId: f.id }); setSelected(0); if (view === "all") setView("one"); }} />)}
-            </div>
-            <p className="text-[11px] leading-relaxed text-muted-foreground">{format.use}</p>
-          </Step>
-
-          {view !== "batch" && (
-            <Step n={3} title="One sentence" aside={format.text ? <span className={cn("font-mono text-[10px]", tooLong ? "text-amber-300" : "text-muted-foreground")} title="Headline length and its limit in this format">headline {headLen}/{format.maxChars}</span> : null}>
-              <div className="flex rounded-full bg-black/30 p-1 ring-1 ring-white/10" role="tablist" aria-label="How to write">
-                {([...(aiOn ? [["ai", "AI art director"]] : []), ["write", "Write it myself"], ["agent", "Agent"]] as [typeof mode, string][]).map(([m, label]) => (
-                  <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
-                    className={cn("flex flex-1 items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-[11px] whitespace-nowrap transition", mode === m ? "bg-white text-black" : "text-muted-foreground hover:text-foreground")}>
-                    {m === "ai" && <LuSparkles className="size-3" />}{m === "agent" && <LuBot className="size-3" />}{label}
-                  </button>
-                ))}
-              </div>
-              {mode === "agent" && <AgentPanel onUse={(t, source) => { setChain({ text: t, source }); setDoc({ text: t }); }} format={format} ai={aiOn} />}
-              {aiOn && mode === "ai" && (
-                <div className="space-y-2.5">
-                  <Textarea value={idea} maxLength={600} onChange={(e) => setIdea(e.target.value)} aria-label="Describe your announcement for the AI" placeholder="Tell the AI what you're announcing, in your own words. Numbers are kept exactly." className="min-h-24 border-0 bg-white/[0.05] shadow-none ring-1 ring-white/10 focus-visible:ring-orange-400/50" />
-                  <Button className="h-9 w-full rounded-full" onClick={getDirections} disabled={thinking || idea.trim().length < 4}>
-                    {thinking ? <LuLoaderCircle className="animate-spin" /> : <LuSparkles />}{thinking ? "Art directing…" : "Get 3 directions"}
-                  </Button>
-                  {aiError && <p role="alert" className="text-xs text-red-400">{aiError}</p>}
-                  {thinking && <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-20 animate-pulse rounded-2xl bg-white/[0.04] ring-1 ring-white/10" />)}</div>}
-                  {directions.map((d) => (
-                    <button key={d.name + d.headline} type="button" onClick={() => applyDirection(d)}
-                      className="group w-full space-y-1.5 rounded-2xl bg-white/[0.03] p-3 text-left ring-1 ring-white/10 transition hover:bg-white/[0.06] hover:ring-orange-400/40">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[10px] tracking-wider text-orange-300 uppercase">{d.name}</span>
-                        <span className="rounded-full bg-white/[0.06] px-2 py-0.5 font-mono text-[9px] text-muted-foreground capitalize">{d.variant} · {d.mood}</span>
-                      </div>
-                      <p className="font-heading text-[15px] leading-tight font-extrabold">{d.headline}</p>
-                      {d.support && <p className="text-xs text-foreground/80">{d.support}</p>}
-                      <p className="text-[11px] text-muted-foreground">{d.why}</p>
-                      <p className="text-[11px] font-medium text-orange-300 opacity-0 transition group-hover:opacity-100">Use this direction →</p>
-                    </button>
-                  ))}
-                </div>
-              )}
-              <Textarea id="sentence" value={text} maxLength={MAX_TEXT} onChange={(e) => setDoc({ text: e.target.value })} aria-label="Your announcement" placeholder="What are you announcing?" className="min-h-24 border-0 bg-white/[0.05] shadow-none ring-1 ring-white/10 focus-visible:ring-orange-400/50" />
-              {[{ list: mine, label: "My templates · your own layout for this sentence" }, { list: AD_TEMPLATES, label: "Ad templates · ribbons, two-tone type and your product shot, in your kit" }].map((g) => g.list.length > 0 && (
-                <div key={g.label} className="space-y-1.5">
-                  <p className="text-[11px] text-muted-foreground">{g.label}</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {g.list.map((t) => (
-                      <button key={t.id} type="button" aria-pressed={mineId === t.id} onClick={() => { const on = mineId !== t.id; setMineId(on ? t.id : null); setWantVariant(on ? "mine" : null); if (!on) setSelected(0); }}
-                        className={cn("rounded-full px-2.5 py-1 text-[11px] ring-1 transition", mineId === t.id ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "bg-white/[0.04] text-muted-foreground ring-white/10 hover:bg-white/[0.08] hover:text-foreground")}>
-                        {t.name}
+            <div className="flex items-center lg:ml-auto lg:gap-1">
+              {view === "one" && <StageTool label="Preview on X" on={onX} onClick={() => setOnX((x) => !x)}><LuMonitorSmartphone className="size-3.5" /></StageTool>}
+              <StageTool label="Guides" on={guides} onClick={() => setGuides((g) => !g)} iconOnly>{guides ? <LuEyeOff className="size-3.5" /> : <LuEye className="size-3.5" />}</StageTool>
+              <Popover>
+                <PopoverTrigger aria-label={`Background: ${BG_LABEL[style]}`} title="Background" className={cn(STAGE_TOOL, "text-muted-foreground hover:text-foreground")}><LuLayers className="size-3.5" aria-hidden /><span className="@max-2xl:hidden">{BG_LABEL[style]}</span></PopoverTrigger>
+                <PopoverContent align="end" className="st-touch w-72">
+                  <p className="text-xs font-semibold">Background</p>
+                  <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Background style">
+                    {BG_STYLES.map((st) => (
+                      <button key={st} type="button" role="radio" aria-checked={style === st} onClick={() => setDoc({ style: st })} disabled={!!jobState?.imageUrl}
+                        className={cn("rounded-full px-3 py-1 text-xs ring-1 transition disabled:opacity-40", style === st ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "text-muted-foreground ring-white/10 hover:bg-white/[0.06] hover:text-foreground")}>
+                        {BG_LABEL[st]}
                       </button>
                     ))}
                   </div>
-                </div>
-              ))}
-              <div className="space-y-1.5">
-                <p className="text-[11px] text-muted-foreground">Templates · a starting sentence with its layout and background</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {POST_TEMPLATES.map((t) => (
-                    <button key={t.id} type="button" onClick={() => { setDoc({ text: t.sentence, style: t.style }); setWantVariant(t.variant); }} title={`${t.note}: ${t.sentence}`}
-                      className={cn("rounded-full px-2.5 py-1 text-[11px] ring-1 transition", text === t.sentence ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "bg-white/[0.04] text-muted-foreground ring-white/10 hover:bg-white/[0.08] hover:text-foreground")}>
-                      {t.name}
-                    </button>
+                  <p className="text-[11px] leading-relaxed text-muted-foreground">Backgrounds are drawn from your palette. Logo and text are placed by the layout engine, exactly as in export.</p>
+                </PopoverContent>
+              </Popover>
+              <div className="flex items-center">
+                <StageTool label="New variation" onClick={variation} disabled={busy}>{busy ? <LuLoaderCircle className="size-3.5 animate-spin" /> : <LuShuffle className="size-3.5" />}</StageTool>
+                {live && (
+                  <Popover>
+                    <PopoverTrigger aria-label={`Team access code${access.trim() ? ", entered" : ""}`} title="Team access code" className={cn(STAGE_TOOL, "justify-center px-2", access.trim() ? "text-emerald-300" : "text-muted-foreground hover:text-foreground")}><LuKeyRound className="size-3.5" aria-hidden /></PopoverTrigger>
+                    <PopoverContent align="end" className="w-72">
+                      <Label htmlFor="access" className="text-xs">Team access code <span className="font-normal text-muted-foreground">· GPU backgrounds</span></Label>
+                      <Input id="access" type="password" autoComplete="off" value={access} onChange={(e) => setAccess(e.target.value)} placeholder="Leave empty for drawn backgrounds" className="h-11 border-0 bg-white/[0.05] ring-1 ring-white/10 lg:h-9 lg:text-xs" />
+                      <p className="text-[11px] leading-relaxed text-muted-foreground">GPU-rendered backgrounds are open to the team for now. With the code, &quot;New variation&quot; renders one on GPU nodes.</p>
+                    </PopoverContent>
+                  </Popover>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {view === "one" ? (
+            !sel || !active ? (
+              <Preview ratio={1} empty>{format.text && parsed.error ? parsed.error : `No layout fits this sentence in a ${format.name.toLowerCase()}. Try a shorter one.`}</Preview>
+            ) : (
+              <>
+                {onX ? (
+                  <div className="max-lg:order-1 p-4 max-lg:bg-dots lg:min-h-0 lg:flex-1 lg:overflow-y-auto"><XPreview className="mx-auto max-w-[540px] bg-card" layout={active} kit={kit} bg={bg} text={parsed.value?.headline ?? ""} /></div>
+                ) : (
+                  <Preview ratio={format.width / format.height}>
+                    <div onDoubleClick={() => setEditing(true)} title="Double-click to edit" className="overflow-hidden rounded-lg shadow-[0_24px_80px_-30px_rgba(0,0,0,0.9)] ring-1 ring-white/15">
+                      <LayoutSvg layout={active} logoSrc={kit.logo.src} bg={bg} showGuides={guides} label={`${format.name} layout, ${VARIANT_LABEL[active.variant]}`} />
+                    </div>
+                  </Preview>
+                )}
+                {jobState?.imageUrl && (
+                  <p className="max-lg:order-3 shrink-0 px-4 pb-2 text-center text-[11px] text-muted-foreground max-lg:bg-background max-lg:py-2">
+                    {jobState.provider === "workers-ai" ? `Background rendered on Workers AI, the fallback${jobState.reason ? `: ${jobState.reason}` : ""}.` : jobState.status === "verified" ? "Background rendered on GPU nodes, verified." : "Background rendered on GPU nodes, verification running."}
+                  </p>
+                )}
+                <Strip label="Layouts for this sentence" items={layouts.map((l, i) => ({
+                  id: l.id, name: VARIANT_LABEL[l.variant], on: sel.id === l.id, ratio: l.width / l.height, onPick: () => setSelected(i),
+                  mark: !l.pass ? <LuX className="size-3 text-red-400" aria-label="Fails a check" /> : i === 0 ? <LuSparkles className="size-3 text-orange-300" aria-label="Recommended" /> : <LuCheck className="size-3 text-emerald-400" aria-label="Passes every check" />,
+                  picture: <LayoutSvg layout={l} logoSrc={kit.logo.src} bg={bg} label="" />,
+                }))} />
+              </>
+            )
+          ) : (
+            <div className="max-lg:order-1 p-4 max-lg:bg-dots lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:p-6">
+              {view === "all" ? (
+                <div className="grid w-full gap-6 sm:grid-cols-2">
+                  {allFormats.map(({ f, layout }) => (
+                    <div key={f.id} className="group flex min-w-0 flex-col gap-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex min-w-0 items-center gap-1.5 font-mono text-[10px] text-muted-foreground">
+                          {layout?.pass ? <LuCheck className="size-3 shrink-0 text-emerald-400" /> : <LuX className="size-3 shrink-0 text-red-400" />}<span className="truncate">{f.name} · {f.size}</span>
+                        </span>
+                        {layout?.pass && (
+                          <button type="button" aria-label={`Download ${f.name} as ${ext.toUpperCase()}`} onClick={() => void downloadOne(layout, `${f.id}-${layout.variant}`)} className="flex shrink-0 items-center justify-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-muted-foreground transition hover:bg-white/10 hover:text-foreground">
+                            <LuDownload className="size-3" />{ext.toUpperCase()}
+                          </button>
+                        )}
+                      </div>
+                      {layout ? (
+                        <span className={cn("block overflow-hidden rounded-lg ring-1 ring-white/10 transition duration-300 group-hover:ring-white/30", f.width / f.height < 1 && "w-full max-w-[220px]")}>
+                          <LayoutSvg layout={layout} logoSrc={kit.logo.src} bg={bg} showGuides={guides} label={`${f.name}, ${VARIANT_LABEL[layout.variant]}`} />
+                        </span>
+                      ) : (
+                        <span className="grid aspect-video place-items-center rounded-lg bg-white/[0.03] p-4 text-center text-xs text-muted-foreground ring-1 ring-white/10">{parsed.error ?? `The headline is too long for this format (${headLen}/${f.maxChars} characters)`}</span>
+                      )}
+                    </div>
                   ))}
                 </div>
-                <p className="text-[11px] text-muted-foreground">More layouts from other teams, in your kit: <Link href="/community" className="text-orange-300 hover:underline">Community designs</Link>{mine.length > 0 && <> · <Link href={mineId && mine.some((t) => t.id === mineId && t.source !== "community") ? `/community/share?template=${mineId}` : "/community/share"} className="text-orange-300 hover:underline">share yours</Link></>}</p>
-              </div>
-              {parsed.value && format.text && (
-                <p className="text-[11px] leading-relaxed text-muted-foreground">
-                  Headline “{parsed.value.headline}”{parsed.value.support ? ` · support “${parsed.value.support}”` : ""}{parsed.value.figures.length ? ` · numbers kept exactly: ${parsed.value.figures.join(", ")}` : ""}
-                  {!parsed.value.support && <span className="block text-white/35">Tip: add “: more detail” after the headline for a supporting line.</span>}
-                </p>
+              ) : format.text ? (
+                <BatchView value={batch} onChange={setBatch} kit={kit} format={format} seed={seed} bg={bg} guides={guides} />
+              ) : (
+                <p className="mx-auto max-w-sm py-16 text-center text-sm text-muted-foreground">Batch needs a format with text. Pick another format in the top bar.</p>
               )}
-              {fromChain && format.text && (
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-emerald-400/[0.05] px-3 py-2 text-[11px] ring-1 ring-emerald-400/20">
-                  <span className="flex items-center gap-1 text-emerald-300"><LuShieldCheck className="size-3.5" />From tx {shortTx(fromChain.tx)}</span>
-                  <label className="flex items-center gap-1.5 text-muted-foreground"><input type="checkbox" checked={proofOn} onChange={(e) => setProofOn(e.target.checked)} className="accent-orange-400" />Proof line on the image</label>
-                  <label className="flex items-center gap-1.5 text-muted-foreground"><input type="checkbox" checked={qrOn} onChange={(e) => setQrOn(e.target.checked)} className="accent-orange-400" />QR code to the proof</label>
-                  <a href={proofPath(fromChain.tx)} target="_blank" rel="noreferrer" className="text-muted-foreground underline underline-offset-2 hover:text-foreground">Proof page</a>
-                </div>
-              )}
-              {tooLong && <p className="text-[11px] text-amber-300">The headline is {headLen - format.maxChars} characters over this format&apos;s limit.</p>}
-              {!format.text && <p className="text-[11px] text-muted-foreground">The logo mark has no text: it is your logo on a solid kit color.</p>}
-            </Step>
-          )}
-
-          {live && (
-            <div className="space-y-1.5">
-              <Label htmlFor="access" className="text-xs">Team access code <span className="font-normal text-muted-foreground">· GPU backgrounds</span></Label>
-              <Input id="access" type="password" autoComplete="off" value={access} onChange={(e) => setAccess(e.target.value)} placeholder="Leave empty for drawn backgrounds" className="h-9 border-0 bg-white/[0.05] text-xs ring-1 ring-white/10" />
-              <p className="text-[11px] leading-relaxed text-muted-foreground">GPU-rendered backgrounds are open to the team for now. With the code, &quot;New variation&quot; renders one on GPU nodes.</p>
             </div>
           )}
+        </section>
 
-          <section className="space-y-3 rounded-2xl bg-white/[0.03] p-4 ring-1 ring-white/10" aria-label="Export">
+        {/* checks and export */}
+        <aside aria-label="Checks and export" hidden={!announcing} className={cn(SIDE, "max-lg:order-7")}>
+          <div id={announcing ? "checks" : undefined} className="shrink-0 space-y-2 border-b border-white/10 p-4 lg:max-h-[46%] lg:overflow-y-auto">
             {view === "one" && sel && active && (
               <>
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-semibold">{VARIANT_LABEL[sel.variant]} layout{edited ? " · edited" : ""}</p>
-                  <span className={cn("rounded-full px-2 py-0.5 font-mono text-[10px]", active.pass ? "bg-emerald-400/10 text-emerald-300" : "bg-red-400/10 text-red-300")}>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="min-w-0 truncate text-sm font-semibold">{VARIANT_LABEL[sel.variant]} layout{edited ? " · edited" : ""}</p>
+                  <span className={cn("shrink-0 rounded-full px-2 py-0.5 font-mono text-[11px]", active.pass ? "bg-emerald-400/10 text-emerald-300" : "bg-red-400/10 text-red-300")}>
                     {active.checks.filter((c) => c.pass).length}/{active.checks.length} checks
                   </span>
                 </div>
                 <ul className="space-y-1.5 text-xs">
                   {active.checks.map((c) => (
                     <li key={c.name} className="flex gap-1.5">
-                      {c.pass ? <LuCheck className="mt-0.5 size-3.5 shrink-0 text-emerald-400" /> : <LuX className="mt-0.5 size-3.5 shrink-0 text-red-400" />}
+                      {c.pass ? <LuCheck className="mt-0.5 size-3.5 shrink-0 text-emerald-400" aria-label="Passes" /> : <LuX className="mt-0.5 size-3.5 shrink-0 text-red-400" aria-label="Fails" />}
                       <span><span className="font-medium">{c.name}</span> <span className="text-muted-foreground">{c.detail}</span></span>
                     </li>
                   ))}
                 </ul>
+                {!active.pass && <p className="text-[11px] text-muted-foreground">Only layouts that pass every check can be downloaded. Open the editor and use Auto-fix.</p>}
               </>
             )}
-            {view === "one" && sel && active && format.text && parsed.value && (
-              <StudioLanguages kit={kit} format={format} parsed={parsed.value} original={active} seed={seed} proof={proofText} qr={proofQr} bg={bg} ai={aiOn}
-                brand={k.name} onDownload={(items, name) => void downloadZip(items, name)} />
-            )}
-            {view === "one" && active && format.text && parsed.value && (
-              <CaptionPanel headline={parsed.value.headline} support={parsed.value.support} formatId={format.id} formatName={format.name}
-                brand={k.id === SAMPLE.id ? null : k.name} proof={!!(proofText || proofQr)} pass={active.pass} />
-            )}
+            {view === "one" && !active && <p className="text-sm text-muted-foreground">The checks run as soon as a layout fits.</p>}
             {view === "all" && (
               <>
                 <p className="flex items-center gap-2 text-sm font-semibold"><LuImage className="size-4 text-orange-300" />Every format at once</p>
@@ -1150,15 +1169,17 @@ export default function Studio() {
                 <p className="text-xs text-muted-foreground">One visual per line, in the {format.name.toLowerCase()} format. {batchItems.filter((x) => x.layout).length} of {batchItems.length} pass every check.</p>
               </>
             )}
+          </div>
 
-            <div className="grid grid-cols-2 gap-1.5">
-              <Segmented label="File type" value={exportOpts.type} options={(videoOk ? [["png", "PNG"], ["jpeg", "JPG"], ["mp4", "Video"]] : [["png", "PNG"], ["jpeg", "JPG"]]) as readonly (readonly ["png" | "jpeg" | "mp4", string])[]} onChange={(type) => setExportOpts((o) => ({ ...o, type }))} />
-              {isVideo
-                ? <Segmented label="Length" value={motion.seconds} options={VIDEO_SECONDS.map((x) => [x, `${x} s`] as const)} onChange={(seconds) => setMotion((m) => ({ ...m, seconds }))} />
-                : <Segmented label="Size" value={exportOpts.scale} options={[[1, "1×"], [2, "2×"]] as const} onChange={(scale) => setExportOpts((o) => ({ ...o, scale }))} />}
-            </div>
+          <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+            {(jobState?.imageUrl || receipts) && (
+              <div className="space-y-2 border-b border-white/[0.07] p-4">
+                {jobState?.imageUrl && <RenderBadge state={jobState} />}
+                {receipts && <ReceiptCard items={receipts.items} zip={receipts.zip} />}
+              </div>
+            )}
             {isVideo && (
-              <div className="space-y-2">
+              <div className="space-y-2 border-b border-white/[0.07] p-4">
                 <div className={cn("grid gap-1.5", depthOk && "grid-cols-[1fr_auto]")}>
                   <Segmented label="Motion" value={motion.preset} options={MOTION_PRESETS.map((x) => [x, MOTION_LABEL[x]] as const)} onChange={(preset) => setMotion((m) => ({ ...m, preset }))} />
                   {depthOk && <Segmented label="Depth" value={motion.depth} options={[["flat", "Flat"], ["3d", "3D"]] as const} onChange={(depth) => setMotion((m) => ({ ...m, depth }))} />}
@@ -1171,55 +1192,77 @@ export default function Studio() {
                   : "Made in your browser, frame by frame. After the intro, every frame is the checked layout."}</p>
               </div>
             )}
+            {view === "one" && active && format.text && parsed.value && (
+              <>
+                <Section {...toolSection} id="caption" title="Captions and alt text" icon={LuMessageSquareText}>
+                  <CaptionPanel className="bg-transparent p-0 ring-0" headline={parsed.value.headline} support={parsed.value.support} formatId={format.id} formatName={format.name}
+                    brand={k.id === SAMPLE.id ? null : k.name} proof={!!(proofText || proofQr)} pass={active.pass} />
+                </Section>
+                <Section {...toolSection} id="languages" title="Languages" icon={LuLanguages} note="14">
+                  <StudioLanguages kit={kit} format={format} parsed={parsed.value} original={active} seed={seed} proof={proofText} qr={proofQr} bg={bg} ai={aiOn}
+                    brand={k.name} onDownload={(items, name) => void downloadZip(items, name)} />
+                </Section>
+              </>
+            )}
+            <div className="space-y-3 p-4">
+              <button type="button" onClick={() => void shareLink()} className="flex items-center gap-2 text-xs text-muted-foreground transition hover:text-foreground">
+                <LuLink className="size-3.5" />Copy a link to this design
+              </button>
+              <div className="flex items-start gap-2.5">
+                <Checkbox id="consent" checked={consent} onCheckedChange={(v) => toggleConsent(v === true)} className="mt-0.5" />
+                <label htmlFor="consent" className="text-[11px] leading-relaxed text-muted-foreground">
+                  <span className="font-medium text-foreground">Help improve Lumeo.</span> Share which layouts you keep and how you edit them. Never your logo, colors or text. <Link href="/privacy" className="underline underline-offset-2 hover:text-foreground">Privacy</Link>
+                </label>
+              </div>
+            </div>
+          </div>
 
+          <div className={SIDE_FOOT} role="group" aria-label="Export">
+            <div className="grid grid-cols-2 gap-1.5">
+              <Segmented label="File type" value={exportOpts.type} options={(videoOk ? [["png", "PNG"], ["jpeg", "JPG"], ["mp4", "Video"]] : [["png", "PNG"], ["jpeg", "JPG"]]) as readonly (readonly ["png" | "jpeg" | "mp4", string])[]} onChange={(type) => setExportOpts((o) => ({ ...o, type }))} />
+              {isVideo
+                ? <Segmented label="Length" value={motion.seconds} options={VIDEO_SECONDS.map((x) => [x, `${x} s`] as const)} onChange={(seconds) => setMotion((m) => ({ ...m, seconds }))} />
+                : <Segmented label="Size" value={exportOpts.scale} options={[[1, "1×"], [2, "2×"]] as const} onChange={(scale) => setExportOpts((o) => ({ ...o, scale }))} />}
+            </div>
             {view === "one" && sel && active && (
               <>
-                <div className="flex gap-1.5">
-                  <Button className="h-10 min-w-0 flex-1 rounded-full" disabled={!active.pass} onClick={() => void downloadOne(active)}>
+                <ActionBar passed={active.checks.filter((c) => c.pass).length} total={active.checks.length}>
+                  <Button className="h-11 min-w-0 flex-1 rounded-full lg:h-10" disabled={!active.pass} onClick={() => void downloadOne(active)}>
                     <LuDownload />Download {isVideo ? "video" : ext.toUpperCase()}
                   </Button>
-                  <Button variant="secondary" size="icon" className="size-10 shrink-0 rounded-full bg-white/[0.05] ring-1 ring-white/10" disabled={!active.pass} onClick={() => void copyOne(active)} aria-label="Copy image to the clipboard" title="Copy image">
+                  <Button variant="secondary" size="icon" className="size-11 shrink-0 rounded-full bg-white/[0.05] ring-1 ring-white/10 lg:size-10" disabled={!active.pass} onClick={() => void copyOne(active)} aria-label="Copy image to the clipboard" title="Copy image">
                     <LuClipboardCopy />
                   </Button>
-                </div>
+                </ActionBar>
                 <Button variant="secondary" className="h-9 w-full rounded-full bg-white/[0.05] ring-1 ring-white/10" onClick={() => setEditing(true)}>
                   <LuPenTool />{edited ? "Continue editing" : "Open in editor"}
                 </Button>
-                {!active.pass && <p className="text-[11px] text-muted-foreground">Only layouts that pass every check can be downloaded. Open the editor and use Auto-fix.</p>}
                 {edited && <button type="button" onClick={() => setEdited(null)} className="flex w-full items-center justify-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground"><LuArrowLeft className="size-3" />Discard edits</button>}
                 {active.pass && !edited && <p className="text-center text-[11px] text-muted-foreground">{isVideo ? `${depth3d ? "1920 × 1080 3D" : `${format.width} × ${format.height}`} · ${motion.seconds} s · 30 fps` : `${format.width * exportOpts.scale} × ${format.height * exportOpts.scale} px`} · {passing} of {layouts.length} layouts pass</p>}
               </>
             )}
             {view === "all" && (
-              <Button className="h-10 w-full rounded-full" onClick={downloadAll} disabled={!allFormats.some((x) => x.layout?.pass)}>
-                <LuDownload />Download all as ZIP ({allFormats.filter((x) => x.layout?.pass).length})
-              </Button>
+              <ActionBar>
+                <Button className="h-11 w-full rounded-full lg:h-10" onClick={downloadAll} disabled={!allFormats.some((x) => x.layout?.pass)}>
+                  <LuDownload />Download all as ZIP ({allFormats.filter((x) => x.layout?.pass).length})
+                </Button>
+              </ActionBar>
             )}
             {view === "batch" && (
-              <Button className="h-10 w-full rounded-full" onClick={() => void downloadBatch()} disabled={!batchItems.some((x) => x.layout)}>
-                <LuDownload />Download ZIP ({batchItems.filter((x) => x.layout).length})
-              </Button>
+              <>
+                <ActionBar>
+                  <Button className="h-11 w-full rounded-full lg:h-10" onClick={() => void downloadBatch()} disabled={!batchItems.some((x) => x.layout)}>
+                    <LuDownload />Download ZIP ({batchItems.filter((x) => x.layout).length})
+                  </Button>
+                </ActionBar>
+                <Button variant="secondary" className="h-9 w-full rounded-full bg-white/[0.05] ring-1 ring-white/10" onClick={planWeek} disabled={!batch.trim()}>
+                  <LuCalendarDays />Plan as a week in Design
+                </Button>
+              </>
             )}
-            {view === "batch" && (
-              <Button variant="secondary" className="h-9 w-full rounded-full bg-white/[0.05] ring-1 ring-white/10" onClick={planWeek} disabled={!batch.trim()}>
-                <LuCalendarDays />Plan as a week in Design
-              </Button>
-            )}
-            {jobState?.imageUrl && <RenderBadge state={jobState} />}
-            {receipts && <ReceiptCard items={receipts.items} zip={receipts.zip} />}
-            <button type="button" onClick={() => void shareLink()} className="flex w-full items-center justify-center gap-1.5 rounded-full py-1.5 text-[11px] text-muted-foreground transition hover:bg-white/[0.05] hover:text-foreground">
-              <LuLink className="size-3" />Copy a link to this design
-            </button>
-          </section>
-
-          <div className="flex items-start gap-2.5 rounded-2xl bg-white/[0.02] p-3 ring-1 ring-white/10">
-            <Checkbox id="consent" checked={consent} onCheckedChange={(v) => toggleConsent(v === true)} className="mt-0.5" />
-            <label htmlFor="consent" className="text-[11px] leading-relaxed text-muted-foreground">
-              <span className="font-medium text-foreground">Help improve Lumeo.</span> Share which layouts you keep and how you edit them. Never your logo, colors or text. <Link href="/privacy" className="underline underline-offset-2 hover:text-foreground">Privacy</Link>
-            </label>
           </div>
         </aside>
-      </div>
+      </main>
     </div>
     </>
   );

@@ -27,7 +27,7 @@ function Toggle<T extends string>({ value, options, onChange, label }: { value: 
     <div role="radiogroup" aria-label={label} className="flex rounded-md bg-white/[0.05] p-0.5">
       {options.map(([v, text]) => (
         <button key={v} type="button" role="radio" aria-checked={v === value} onClick={() => onChange(v)}
-          className={cn("h-6 flex-1 rounded px-2 text-[11px] whitespace-nowrap transition", v === value ? "bg-white/[0.12] text-foreground" : "text-muted-foreground hover:text-foreground")}>{text}</button>
+          className={cn("h-6 flex-auto rounded px-2 text-[11px] whitespace-nowrap transition", v === value ? "bg-white/[0.12] text-foreground" : "text-muted-foreground hover:text-foreground")}>{text}</button>
       ))}
     </div>
   );
@@ -172,7 +172,7 @@ export default function XPreview({ layout, kit, bg, text, className, expandable 
       onClick={large ? (e) => e.stopPropagation() : undefined}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs font-semibold">Preview on X</p>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Toggle label="Theme" value={theme} onChange={setTheme} options={[["dark", "Dark"], ["light", "Light"]]} />
           <Toggle label="View" value={mode} onChange={setMode} options={[["feed", "Feed"], ["whole", "Whole image"]]} />
           {(expandable || large) && (

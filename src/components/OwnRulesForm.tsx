@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { LuListChecks } from "react-icons/lu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { OwnRules } from "@/lib/kit";
@@ -22,10 +21,6 @@ export default function OwnRulesForm({ rules, onChange }: { rules: OwnRules | un
 
   return (
     <div className="space-y-2.5">
-      <div className="flex items-center justify-between">
-        <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><LuListChecks className="size-3.5" />Your rules</p>
-        <span className="font-mono text-[10px] text-muted-foreground">{rules ? "7th check on" : "off"}</span>
-      </div>
       <p className="text-[11px] leading-relaxed text-muted-foreground">Every post is checked against these. Leave a field empty to skip it.</p>
       <div className="space-y-1">
         <Label htmlFor="rule-banned" className="text-[11px] font-normal text-muted-foreground">Banned words</Label>

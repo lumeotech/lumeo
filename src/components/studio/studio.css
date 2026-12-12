@@ -1,0 +1,11 @@
+/* Studio on phones and tablets: fingers need 44 px, and iOS zooms the page when a field's text is under 16 px. */
+@media (max-width: 1023px) {
+  .st-app button:not([role="checkbox"]), .st-touch button { min-width: 44px; min-height: 44px; }
+  .st-app a.st-tap, .st-app label:has(> input[type="checkbox"]) { min-height: 44px; }
+  .st-app :is(input:not([type="checkbox"], [type="color"], [type="file"]), select) { min-height: 44px; font-size: 16px; }
+  .st-app textarea { font-size: 16px; }
+  /* What focus or a link scrolls to stays clear of the pinned preview and the download bar. */
+  .st-app :is(button, a, input, textarea, select, [id]) { scroll-margin-top: calc(36dvh + 12px); scroll-margin-bottom: 96px; }
+  /* Toasts sit above the download bar. */
+  body:has(.st-app) [data-sonner-toaster] { --offset-bottom: 92px !important; --mobile-offset-bottom: 92px !important; }
+}

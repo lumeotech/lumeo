@@ -6,7 +6,7 @@ Status: **v1 built** (2026-12-08): on-chain triggers, the approval queue and AI-
 
 ## v0, built
 
-- **Trigger:** the studio's Agent tab watches one ERC-20 token on Robinhood Chain while the page is open (POST /api/agent/events with a token and a block cursor), or reads one past transaction. Burns (transfers to the zero or dead address) and mints (from zero) count. Read-only RPC, no keys.
+- **Trigger:** the studio's Agent section watches one ERC-20 token on Robinhood Chain while the page is open (POST /api/agent/events with a token and a block cursor), or reads one past transaction. Burns (transfers to the zero or dead address) and mints (from zero) count. Read-only RPC, no keys.
 - **Brief:** a fixed sentence per event kind. The figure is the on-chain amount cut to two decimals (never rounded up); the exact amount is shown beside the draft. A figure guard refuses any draft with a number that is not the event's.
 - **Approval queue:** drafts wait in the studio (kept in the browser). "Approve and use" puts the sentence in the studio; a person checks and downloads it. Nothing is posted or exported by the agent.
 - **Not yet (v0):** a model in the brief, server-side watching (the watch runs only while the studio is open), other triggers, budgets.
@@ -103,7 +103,7 @@ Code: [src/lib/figure-read.ts](../src/lib/figure-read.ts) (tested), [src/compone
 - `XPreview` (src/components/XPreview.tsx): the layout rendered in the browser (`layoutToBlob`, debounced) inside an
   X post, link card (link preview) or profile header (X banner), drawn at X's web size (600 px column, 516 px image)
   and scaled to fit; dark or light theme; "Whole image" dims what the feed cuts and outlines what X draws over it.
-  Studio: under the result in the one view. Design: Export tab, selected frame, with a larger view (Esc closes).
+  Studio: a switch above the post, on the same stage. Design: Export tab, selected frame, with a larger view (Esc closes).
 - Rules (src/lib/x-preview.ts, tested): X publishes none, so the cautious common ones: a post image is shown whole
   between 2:1 and 3:4, else its middle at the limit; link card 1.91:1 with the domain label over the lower left; profile
   header 3:1 with the 134 px profile photo over the lower left; the ALT label (34 × 20 px, 12 px in) on a post with alt

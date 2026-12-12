@@ -13,6 +13,7 @@ import { slug } from "../export";
 import { BrandVideo } from "./BrandVideo";
 import { EXPORT_ON, exportVideo } from "./export-video";
 import SeriesStudio from "./SeriesStudio";
+import { ActionBar, Preview, SIDE, SIDE_BODY, SIDE_FOOT, SPLIT, STAGE, STAGE_BAR, STAGE_CHECKS } from "../studio/Shell";
 
 const NOTE: Record<BvTemplate, string> = {
   announcement: "Your mark, then the headline huge on two lines, the second in your accent.",
@@ -43,7 +44,7 @@ function readLogo(file: File): Promise<{ src: string; aspect: number }> {
  * same composition to MP4 in this browser (Remotion's web renderer, WebCodecs): nothing is uploaded.
  */
 /** Series first (update 49b): set a format up once, then each video only fills slots. Quick video is the one-off. */
-export default function BrandVideoStudio(props: { kit: Kit; stored: StoredKit; className?: string }) {
+export default function BrandVideoStudio(props: { kit: Kit; stored: StoredKit }) {
   const [mode, setMode] = useState<"series" | "quick">("series");
   const modes = (
     <div className="grid grid-cols-2 gap-1 rounded-full bg-white/[0.04] p-1 ring-1 ring-white/10" role="radiogroup" aria-label="Brand video mode">
@@ -56,7 +57,7 @@ export default function BrandVideoStudio(props: { kit: Kit; stored: StoredKit; c
   return mode === "series" ? <SeriesStudio {...props} modes={modes} /> : <QuickVideo {...props} modes={modes} />;
 }
 
-function QuickVideo({ kit, stored, className, modes }: { kit: Kit; stored: StoredKit; className?: string; modes: ReactNode }) {
+function QuickVideo({ kit, stored, modes }: { kit: Kit; stored: StoredKit; modes: ReactNode }) {
   const [template, setTemplate] = useState<BvTemplate>("announcement");
   const [sentence, setSentence] = useState(() => sampleFor("announcement", kit.name));
   const [touched, setTouched] = useState(false);
@@ -65,7 +66,6 @@ function QuickVideo({ kit, stored, className, modes }: { kit: Kit; stored: Store
   const [rec, setRec] = useState<number | null>(null);
 
   const plan = useMemo(() => planBrandVideo(kit, { template, sentence, format, partner: template === "collab" ? partner : null }), [kit, template, sentence, format, partner]);
-  const tall = plan.height > plan.width;
 
   function pick(t: BvTemplate) {
     setTemplate(t);
@@ -89,9 +89,9 @@ function QuickVideo({ kit, stored, className, modes }: { kit: Kit; stored: Store
   }
 
   return (
-    <div className={cn("grid min-w-0 lg:grid-cols-[minmax(0,1fr)_320px]", className)}>
-      <div className="flex min-h-[600px] min-w-0 flex-col bg-dots">
-        <div className="flex flex-wrap items-center gap-2 border-b border-white/10 px-4 py-3 sm:px-5">
+    <div className={SPLIT}>
+      <section aria-label="Video" className={STAGE}>
+        <div className={STAGE_BAR}>
           <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Video format">
             {BV_FORMATS.map((f) => (
               <button key={f.id} type="button" role="radio" aria-checked={format === f.id} onClick={() => setFormat(f.id)}
@@ -102,17 +102,17 @@ function QuickVideo({ kit, stored, className, modes }: { kit: Kit; stored: Store
           </div>
           <span className="ml-auto font-mono text-[10px] text-muted-foreground">{plan.width} × {plan.height} · {plan.frames / plan.fps} s</span>
         </div>
-        <div className="flex flex-1 items-start justify-center p-4 sm:p-8">
-          {plan.error ? (
-            <p className="max-w-sm py-16 text-center text-sm text-muted-foreground">{plan.error}</p>
-          ) : (
-            <div className={cn("w-full overflow-hidden rounded-lg ring-1 ring-white/10", tall ? "max-w-[340px]" : format === "square" ? "max-w-[560px]" : "max-w-[900px]")}>
+        {plan.error ? (
+          <Preview ratio={1} empty><span className="max-w-sm">{plan.error}</span></Preview>
+        ) : (
+          <Preview ratio={plan.width / plan.height}>
+            <div className="overflow-hidden rounded-lg ring-1 ring-white/10">
               <Player component={BrandVideo} inputProps={{ plan }} durationInFrames={plan.frames} fps={plan.fps} compositionWidth={plan.width} compositionHeight={plan.height}
                 controls loop clickToPlay style={{ width: "100%", aspectRatio: `${plan.width} / ${plan.height}` }} />
             </div>
-          )}
-        </div>
-        <div className="space-y-1.5 border-t border-white/10 px-4 py-3 sm:px-5">
+          </Preview>
+        )}
+        <div id="checks" className={STAGE_CHECKS}>
           <p className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase">Checked on frames {BV_KEY_FRAMES.map((k) => k.frame).join(", ")}, where each scene is at rest</p>
           {plan.checks.map((c) => (
             <p key={c.name} className="flex items-start gap-1.5 text-[11px]">
@@ -121,9 +121,10 @@ function QuickVideo({ kit, stored, className, modes }: { kit: Kit; stored: Store
             </p>
           ))}
         </div>
-      </div>
+      </section>
 
-      <aside className="space-y-4 border-t border-white/10 bg-white/[0.02] p-5 lg:border-t-0 lg:border-l">
+      <aside aria-label="Brand video" className={SIDE}>
+        <div className={SIDE_BODY}>
         {modes}
         <div className="space-y-2">
           <p className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase" id="bv-template">Template</p>
@@ -161,11 +162,14 @@ function QuickVideo({ kit, stored, className, modes }: { kit: Kit; stored: Store
           </div>
         )}
 
-        <div className="space-y-1.5 border-t border-white/10 pt-4">
-          <button type="button" disabled={!plan.pass || rec !== null || !EXPORT_ON} onClick={() => void exportMp4()} aria-live="polite"
-            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-white text-xs font-semibold text-black transition hover:bg-white/90 disabled:opacity-40">
-            <LuVideo className="size-3.5" aria-hidden />{rec === null ? "Export MP4" : `Making the video… ${Math.round(rec * 100)}%`}
-          </button>
+        </div>
+        <div className={SIDE_FOOT} role="group" aria-label="Export">
+          <ActionBar passed={plan.checks.filter((c) => c.pass).length} total={plan.checks.length}>
+            <button type="button" disabled={!plan.pass || rec !== null || !EXPORT_ON} onClick={() => void exportMp4()} aria-live="polite"
+              className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-white text-sm font-medium text-black transition hover:bg-white/90 disabled:opacity-40 lg:h-10">
+              <LuVideo className="size-4" aria-hidden />{rec === null ? "Export MP4" : `Making the video… ${Math.round(rec * 100)}%`}
+            </button>
+          </ActionBar>
           <p className="text-[10px] leading-relaxed text-muted-foreground">
             {!EXPORT_ON ? "MP4 export is coming soon. The preview above is the exact video." : !plan.pass ? "Export opens once every check passes." : "Made in this browser, frame by frame. Nothing is uploaded. Needs a recent Chrome, Edge, Firefox or Safari."}
           </p>
