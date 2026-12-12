@@ -1,14 +1,16 @@
 // Worker entry: the OpenNext build of the site, plus the Cron Trigger (wrangler.jsonc "triggers") that runs the
-// LumeoVault distributor and the Robinhood Chain Hub's discovery (docs/chain-hub-plan.md). Each tick is a request
+// LumeoVault distributor, the owner's X scheduler (docs/x-scheduler.md) and the Robinhood Chain Hub's discovery
+// (docs/chain-hub-plan.md). Each tick is a request
 // through the self service binding, so it gets its own allowance of outgoing calls (Workers Free: 50); while a vault
 // tick reports `more`, the next one carries on, up to TICKS_PER_CRON. While VAULT_ADDRESS or LUMEO_START_BLOCK is
 // missing the cron does not call the vault tick at all: each call costs CPU and memory in the same isolate that serves
-// visitors, and it could only answer "not set".
+// visitors, and it could only answer "not set". The X tick posts at most one item the owner queued, and is skipped
+// until X_CLIENT_ID is set.
 // @ts-expect-error: built by `opennextjs-cloudflare build` before wrangler bundles this file.
 import { default as handler } from "../.open-next/worker.js";
 
 type Ctx = { waitUntil(p: Promise<unknown>): void };
-type Env = { CRON_SECRET?: string; VAULT_ADDRESS?: string; LUMEO_START_BLOCK?: string; SITE_URL?: string; WORKER_SELF_REFERENCE?: { fetch(req: Request): Promise<Response> } };
+type Env = { CRON_SECRET?: string; VAULT_ADDRESS?: string; LUMEO_START_BLOCK?: string; X_CLIENT_ID?: string; SITE_URL?: string; WORKER_SELF_REFERENCE?: { fetch(req: Request): Promise<Response> } };
 
 const TICKS_PER_CRON = 4;
 
@@ -53,6 +55,7 @@ export default {
       return;
     }
     await vault(env, ctx, controller.cron);
+    if (env.X_CLIENT_ID) await call(env, ctx, "/api/x/tick", `x ${controller.cron}`);
     await call(env, ctx, "/api/chain-hub/discover", "chain-hub");
     await call(env, ctx, "/api/chain-hub/discover?step=kit", "chain-hub kit");
   },
