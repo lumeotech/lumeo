@@ -6,6 +6,7 @@ import { LuCheck, LuLock, LuPlus, LuSparkles, LuTrash2, LuVideo, LuX } from "rea
 import { toast } from "sonner";
 import { BV_FORMATS, type BvFormatId } from "@/lib/brand-video";
 import { draftSlots, MAX_ROWS, PACES, planSeries, SERIES_TEMPLATE_LABEL, SLOT_MAX, TRANSITIONS, type Pace, type ProofRow, type Series, type Slots, type Transition } from "@/lib/brand-series";
+import { aiPost, aiReady } from "@/lib/byok";
 import type { Kit } from "@/lib/kit";
 import type { StoredKit } from "@/lib/studio-store";
 import { cn } from "@/lib/utils";
@@ -30,8 +31,6 @@ const sampleSlots = (name: string): Slots => ({
   takeaway: "Your wallet opens before your coffee cools.", url: "", ca: "",
 });
 
-let aiCheck: Promise<boolean> | null = null;
-const aiConfigured = () => (aiCheck ??= fetch("/api/ai/brief").then((r) => r.json()).then((x) => !!x.configured).catch(() => false));
 
 const field = "w-full rounded-md bg-white/[0.05] px-2 text-xs text-foreground ring-1 ring-white/10 outline-none focus:ring-orange-400/50";
 const Label = ({ children, count }: { children: ReactNode; count?: string }) => (
@@ -60,7 +59,7 @@ export default function SeriesStudio({ kit, stored, modes }: { kit: Kit; stored:
   const [busy, setBusy] = useState(false);
   const [ai, setAi] = useState(false);
   const [rec, setRec] = useState<number | null>(null);
-  useEffect(() => { void aiConfigured().then(setAi); }, []);
+  useEffect(() => { void aiReady().then(setAi); }, []);
 
   const plan = useMemo(() => (series && slots ? planSeries(kit, series, slots, format) : null), [kit, series, slots, format]);
 
@@ -96,7 +95,7 @@ export default function SeriesStudio({ kit, stored, modes }: { kit: Kit; stored:
     setBusy(true);
     try {
       if (ai) {
-        const r = await fetch("/api/ai/brief", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "slots", idea: sentence, brand: kit.name }) });
+        const r = await aiPost("brief", { kind: "slots", idea: sentence, brand: kit.name });
         const x = (await r.json()) as { slots?: Slots; dropped?: string[]; error?: string };
         if (r.ok && x.slots) {
           setSlots({ ...x.slots, ...keep });

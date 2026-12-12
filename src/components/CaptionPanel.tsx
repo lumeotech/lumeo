@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LuCheck, LuClipboardCopy, LuLoaderCircle, LuMessageSquareText } from "react-icons/lu";
 import { plainAlt, type Caption } from "@/lib/caption";
+import { aiPost, aiReady } from "@/lib/byok";
 import { cn } from "@/lib/utils";
 
 /**
@@ -10,9 +11,6 @@ import { cn } from "@/lib/utils";
  * at once, built from the words on the visual; "Write 3 captions" makes one AI call through the art director route,
  * which keeps only captions whose figures are exactly the visual's. Shown for a visual that passes every check.
  */
-
-let configured: Promise<boolean> | null = null;
-const aiConfigured = () => (configured ??= fetch("/api/ai/brief").then((r) => r.json()).then((x) => !!x.configured).catch(() => false));
 
 function CopyButton({ text, label }: { text: string; label: string }) {
   const [done, setDone] = useState(false);
@@ -37,7 +35,7 @@ export default function CaptionPanel({ headline, support, formatId, formatName, 
   keyRef.current = key;
   const plain = useMemo(() => plainAlt(headline, support, { brand, format: formatName, proof }), [headline, support, brand, formatName, proof]);
 
-  useEffect(() => { void aiConfigured().then(setAi); }, []);
+  useEffect(() => { void aiReady().then(setAi); }, []);
   useEffect(() => { setOut(null); setError(null); }, [key]);
 
   async function write() {
@@ -45,7 +43,7 @@ export default function CaptionPanel({ headline, support, formatId, formatName, 
     setError(null);
     const asked = key;
     try {
-      const r = await fetch("/api/ai/brief", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "caption", headline, support, format: formatId, brand: brand || undefined, proof: !!proof }) });
+      const r = await aiPost("brief", { kind: "caption", headline, support, format: formatId, brand: brand || undefined, proof: !!proof });
       const x = await r.json();
       if (asked !== keyRef.current) return; // the visual changed meanwhile
       if (!r.ok) setError(x.error ?? "The captions could not be written.");

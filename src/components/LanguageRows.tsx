@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { LuLoaderCircle, LuSparkles } from "react-icons/lu";
+import { aiPost } from "@/lib/byok";
 import { LANGS, langName, langRtl, MAX_LANGS, translationProblem, type LangId, type Words } from "@/lib/translate";
 import { cn } from "@/lib/utils";
 
@@ -37,7 +38,7 @@ export default function LanguageRows({ source, maxChars, format, brand, ai, lang
   async function translateAll() {
     setBusy(true); setError(null);
     try {
-      const res = await fetch("/api/ai/brief", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "translate", headline: source.headline, support: source.support, langs, format, brand }) });
+      const res = await aiPost("brief", { kind: "translate", headline: source.headline, support: source.support, langs, format, brand });
       const j = (await res.json()) as { translations?: { lang: LangId; headline: string; support: string | null }[]; missing?: LangId[]; error?: string };
       if (!res.ok || !j.translations) throw new Error(j.error ?? "The AI did not answer.");
       onRows((r) => ({ ...r, ...Object.fromEntries(j.translations!.map((t) => [t.lang, { headline: t.headline, support: t.support }])) }));

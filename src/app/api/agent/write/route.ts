@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { AGENT_CHAIN, acceptAgentWrites, briefFor, cleanSymbol, isTxHash, txUrl } from "@/lib/agent";
-import { AiError, agentWrite, aiConfigured } from "@/lib/ai";
+import { aiConfigured, ask } from "@/lib/ai";
+import { agentWrite } from "@/lib/ai-tasks";
 import { formatById } from "@/lib/formats";
+import { AiError } from "@/lib/openrouter";
 import { proofUrl } from "@/lib/proof";
 import { allow, clientIp } from "@/lib/rate";
 import { proofFor } from "@/server/agent/proof";
@@ -34,7 +36,7 @@ export async function POST(req: NextRequest) {
 
   const { figure } = briefFor(e);
   try {
-    const out = await agentWrite({ kind: e.kind, figure, symbol: cleanSymbol(e.token.symbol), tokenName: e.token.name.slice(0, 40), chain: AGENT_CHAIN.name }, format);
+    const out = await agentWrite(ask, { kind: e.kind, figure, symbol: cleanSymbol(e.token.symbol), tokenName: e.token.name.slice(0, 40), chain: AGENT_CHAIN.name }, format);
     const options = acceptAgentWrites(e, format.maxChars, out.options);
     if (!options.length) return json({ error: "No AI option kept the exact figure and fit this format. Use the agent's own sentence." }, 422);
     return json({ figure, exact: e.exact, link: txUrl(e.tx), proof: proofUrl(e.tx), options });

@@ -7,6 +7,7 @@ import {
 import type { IconType } from "react-icons";
 import { cleanSymbol } from "@/lib/agent";
 import { sentenceOf, type Direction } from "@/lib/ai-guard";
+import { aiPost, aiReady } from "@/lib/byok";
 import { cardExample } from "@/lib/card-examples";
 import { CARD_LABEL, planCard, type CardSpec, type CardType } from "@/lib/cards";
 import { layoutToFrame, nextSpot, planFrame } from "@/lib/design/adapt";
@@ -24,6 +25,7 @@ import AgentPanel from "../AgentPanel";
 import CardForm, { READY_CARDS } from "../cards/CardForm";
 import ChartPanel from "./ChartPanel";
 import LanguagePanel from "./LanguagePanel";
+import OwnKey from "../OwnKey";
 import MyTemplatesPanel from "./MyTemplatesPanel";
 import { Seg } from "./Panels";
 import { Pick, Picks } from "./Pick";
@@ -110,7 +112,7 @@ export default function RailPanels({ panel, onClose, weekHandoff, onWeekHandoffU
   const shown = frame?.format && formatById(frame.format)?.text ? frame.format : null;
   useEffect(() => { if (shown) setFormat(shown); }, [shown]);
   const [ai, setAi] = useState<boolean | null>(null);
-  useEffect(() => { fetch("/api/ai/brief").then((r) => r.json()).then((j: { configured?: boolean }) => setAi(!!j.configured)).catch(() => setAi(false)); }, []);
+  useEffect(() => { void aiReady().then(setAi); }, []);
 
   // The sentence box says what the selected frame says, and keeps its words when nothing is selected.
   const own = useMemo(() => (frameId ? frameSentence(doc, frameId) : null), [doc, frameId]);
@@ -223,7 +225,7 @@ function ArtDirector({ kit, format, ai, add }: { kit: Kit; format: FormatId; ai:
   async function ask() {
     setBusy(true); setError(null); setDirs([]);
     try {
-      const res = await fetch("/api/ai/brief", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idea, format, brand: kit.name }) });
+      const res = await aiPost("brief", { idea, format, brand: kit.name });
       const j = (await res.json()) as { directions?: Direction[]; error?: string };
       if (!res.ok || !j.directions) throw new Error(j.error ?? "The AI did not answer.");
       setDirs(j.directions);
@@ -234,6 +236,7 @@ function ArtDirector({ kit, format, ai, add }: { kit: Kit; format: FormatId; ai:
       <p className={hint}>{ai === false ? "The AI is off here. Write the sentence above and pick a layout." : "Tell it the news in your own words. It writes three directions and keeps your numbers; the engine lays out the one you pick."}</p>
       <textarea value={idea} onChange={(e) => setIdea(e.target.value)} rows={3} maxLength={600} aria-label="Describe the news" placeholder="We opened season 2 with 40 new quests" className={cn(box, "resize-none")} />
       <button type="button" disabled={!ai || busy || idea.trim().length < 4} onClick={() => void ask()} className={main}>{busy ? <LuLoaderCircle aria-hidden="true" className="animate-spin" /> : <LuSparkles aria-hidden="true" />}Three directions</button>
+      <OwnKey />
       {dirs.map((d, i) => (
         <button key={i} type="button" onClick={() => setError(add(sentenceOf(d), d.variant) ? null : NO_ROOM)} className="block w-full rounded-lg bg-white/[0.06] px-3 py-2.5 text-left transition-colors hover:bg-white/[0.1] focus-visible:ring-2 focus-visible:ring-orange-400/70 focus-visible:outline-none">
           <span className="block text-xs text-orange-300">{d.name} · {d.variant}</span>

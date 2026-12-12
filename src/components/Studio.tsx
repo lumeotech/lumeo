@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import { sentenceOf, type Direction } from "@/lib/ai-guard";
+import { aiPost, aiReady } from "@/lib/byok";
 import { contrast, isHex } from "@/lib/color";
 import { editables } from "@/lib/edit";
 import { FORMATS, formatById, type Format } from "@/lib/formats";
@@ -62,6 +63,7 @@ import Workspace from "./Workspace";
 import CardStudio from "./cards/CardStudio";
 import { SiteMenu } from "./Chrome";
 import ContractAddress from "./ContractAddress";
+import OwnKey from "./OwnKey";
 import { ActionBar, BarMenu, COLS, Preview, Section, SIDE, SIDE_FOOT, STAGE, STAGE_BAR, Strip } from "./studio/Shell";
 import { READY_CARDS } from "./cards/CardForm";
 import { CARD_LABEL, CARD_TYPES, type CardType } from "@/lib/cards";
@@ -325,7 +327,7 @@ export default function Studio() {
     } catch { /* ignore */ }
     setReady(true);
     fetch("/api/compute/status").then((r) => r.json()).then((x) => setStatus({ mode: x.mode, renderer: x.renderer, models: Array.isArray(x.models) ? x.models : null })).catch(() => setStatus(null));
-    fetch("/api/ai/brief").then((r) => r.json()).then((x) => setAiOn(!!x.configured)).catch(() => { /* stays off: you write the sentence */ });
+    void aiReady().then(setAiOn);
     return () => { if (pollRef.current) clearTimeout(pollRef.current); };
   }, []);
   useEffect(() => {
@@ -418,7 +420,7 @@ export default function Studio() {
     setDirections([]);
     try {
       const fmt = format.text ? format.id : "post-16x9";
-      const res = await fetch("/api/ai/brief", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idea, format: fmt, brand: k.name }) });
+      const res = await aiPost("brief", { idea, format: fmt, brand: k.name });
       const j = (await res.json()) as { directions?: Direction[]; error?: string };
       if (!res.ok || !j.directions) throw new Error(j.error ?? "The AI could not write directions.");
       setDirections(j.directions);
@@ -843,6 +845,7 @@ export default function Studio() {
                       {thinking ? <LuLoaderCircle className="animate-spin" /> : <LuSparkles />}{thinking ? "Art directing…" : "Get 3 directions"}
                     </Button>
                     {aiError && <p role="alert" className="text-xs text-red-400">{aiError}</p>}
+                    <OwnKey />
                     {thinking && <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-20 animate-pulse rounded-2xl bg-white/[0.04] ring-1 ring-white/10" />)}</div>}
                     {directions.map((d) => (
                       <button key={d.name + d.headline} type="button" onClick={() => applyDirection(d)}

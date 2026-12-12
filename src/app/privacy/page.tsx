@@ -73,6 +73,7 @@ export default function PrivacyPage() {
 
         <Block title="AI features">
           <p>When you use the <strong>AI art director</strong>, the description you type is sent to our AI provider (Anthropic&apos;s Claude, reached directly or through OpenRouter) to write the directions. When you use the <strong>AI assistant</strong> in the editor (review, suggestions or a request), it receives your request, the layout&apos;s geometry (the frame, the safe area and where each layer sits), the results of the brand checks and the words on the canvas. Color roles are named (for example &quot;accent&quot;), never their values. Your logo file, your colors and your kit are never sent.</p>
+          <p><strong>With your own OpenRouter account</strong>, the same words go from your browser straight to OpenRouter, and Lumeo&apos;s server sees neither them nor your key. The key is kept in this browser until you disconnect or clear your browser data. Disconnecting removes it here; to end the key itself, delete it on OpenRouter.</p>
           <p>The answers are checked before you see them: a direction that changes or invents a number is dropped, and every AI edit runs through the brand checks again.</p>
           <p><strong>Colors from your logo</strong> are read on your device; nothing is uploaded for that.</p>
         </Block>

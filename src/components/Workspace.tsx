@@ -8,6 +8,7 @@ import {
 } from "react-icons/lu";
 import { Button } from "@/components/ui/button";
 import type { Suggestion } from "@/lib/ai-guard";
+import { aiPost } from "@/lib/byok";
 import {
   addShape, alignLayer, applyOps, autoFix, duplicateShape, editables, moveLayer, placeLayer, recheck, removeShape, resizeShape, retext, scaleLayer,
   setAnchor, setColor, setHidden, setShapeStyle, snap, textOf, textZone, type Editable, type EditableKind,
@@ -348,7 +349,7 @@ export default function Workspace({ planned, initial, kit, format, parsed, bg, s
         copy: { headline: textItem("headline") ?? "", support: textItem("support") },
         roles: kit.colors.map((c) => c.role),
       };
-      const res = await fetch("/api/ai/assist", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      const res = await aiPost("assist", body);
       const j = (await res.json()) as AssistAnswer & { error?: string };
       if (!res.ok) throw new Error(j.error ?? "The assistant could not answer.");
       setAnswer(j);

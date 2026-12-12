@@ -25,3 +25,5 @@ npm-debug.log*
 
 # In-browser OCR files for /check, copied from node_modules by scripts/ocr-assets.mjs
 /public/ocr/
+# scripts/ai-cost.mjs results
+ai-cost.json
