@@ -12,7 +12,7 @@ Week: [start date] to [end date] (UTC). First verified job: [EXPLORER_LINK].
 - Jobs verified: [n]; failed, disputed or refunded: [n]; retried: [n]
 - Served from Lumeo's cache instead of a new job: [n]
 - Time from submit to verified, median: [s]; slowest: [s]
-- Paid to Idlex: [USDG], at Idlex's market price. Payments go to the Idlex Holder Vault: [tx links]
+- Partner jobs, unpaid, so nothing goes to the Holder Vault. Busiest day: [n] of the 100-a-day partner limit
 
 ## Where the jobs ran
 

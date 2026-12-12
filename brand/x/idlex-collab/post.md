@@ -17,7 +17,7 @@ Ends on the v2 video's own end line, so the tweet and the video close the same w
 ```
 Lumeo now renders on Idlex.
 
-The sd15 backgrounds behind your daily posts run on Idlex's GPU network, at its market price.
+The sd15 backgrounds behind your daily posts run on Idlex's GPU network as partner jobs.
 
 → Every job is on the Idlex Explorer
 → We designed Idlex's brand kit and a stats card that sources every number
@@ -30,7 +30,7 @@ Designed in Lumeo. Rendered on Idlex.
 ```
 Lumeo now renders on Idlex.
 
-Lumeo's sd15 backgrounds run as Idlex jobs at Idlex's market price, and each one can be looked up on the Idlex Explorer.
+Lumeo's sd15 backgrounds run on Idlex GPUs as partner jobs, and each one can be looked up on the Idlex Explorer.
 
 In return, Lumeo designed Idlex's brand kit and a stats card where every figure has a source.
 ```
@@ -38,7 +38,7 @@ In return, Lumeo designed Idlex's brand kit and a stats card where every figure 
 ## Main tweet (option B, shorter)
 
 ```
-Lumeo and Idlex are teaming up. Starting today, Lumeo renders its sd15 backgrounds on Idlex and pays Idlex's market price for every job.
+Lumeo and Idlex are teaming up. Starting today, Lumeo renders its sd15 backgrounds on Idlex GPUs as a partner.
 
 Lumeo did the design side: Idlex's brand kit and a stats card with a source behind every number.
 ```
@@ -70,7 +70,7 @@ Nodes online (1) and verified jobs (4,675) come from the Idlex API and are marke
 ## Third reply (who does what today)
 
 ```
-To be clear about today: Lumeo's jobs run on the RTX 4060 node that is online on Idlex today, and what Lumeo pays goes to the Idlex Holder Vault. On Idlex, Lumeo uses sd15 only for now.
+To be clear about today: Lumeo's jobs run on the RTX 4060 node that is online on Idlex today. They are partner jobs: Lumeo doesn't pay for them, and the Explorer marks each one "Partner job · Lumeo (unpaid)". On Idlex, Lumeo uses sd15 only for now.
 ```
 
 ## Idlex's side
@@ -85,10 +85,10 @@ plays in the quoted tweet.
 ```
 Lumeo now renders on Idlex.
 
-Lumeo's sd15 backgrounds run as Idlex jobs, paid at our market price.
+Lumeo's sd15 backgrounds run on Idlex GPUs as partner jobs.
 
 → Every job can be looked up on the Idlex Explorer
-→ What Lumeo pays goes to the Idlex Holder Vault
+→ Each one is marked there as a partner job
 → Lumeo designed our brand kit and our stats card
 
 Welcome, @lumeotechnology.
@@ -99,7 +99,7 @@ Welcome, @lumeotechnology.
 ```
 Lumeo is rendering on Idlex, starting today.
 
-Its sd15 backgrounds run as Idlex jobs at our market price, and each one is on the Explorer. In return, Lumeo designed our brand kit and a stats card with a source behind every number.
+Its sd15 backgrounds run on our GPUs as partner jobs, and each one is on the Explorer. In return, Lumeo designed our brand kit and a stats card with a source behind every number.
 ```
 
 ### First reply (links and CA)
@@ -128,6 +128,7 @@ Where every figure comes from: https://github.com/lumeotech/lumeo/blob/main/bran
 - The Explorer link is filled in and opens a verified sd15 job from Lumeo.
 - The stats card and the second reply carry figures from the same read, done that day.
 - Capacity: nothing beyond what https://www.idlex.network/api/network/state shows that day. If more nodes are online, the card shows it; the words don't add to it.
-- The words never say: audited, secure, decentralized GPU rendering at scale, FLUX on Idlex, node operators earn from Lumeo, or Lumeo as an outside paying customer.
+- The words never say: audited, secure, decentralized GPU rendering at scale, FLUX on Idlex, node operators earn from Lumeo, or Lumeo as a paying customer. Lumeo's jobs are unpaid partner
+  jobs (up to 100 a day): never say Lumeo pays for them, pays a market price, or adds to the Holder Vault.
 - Upscale and background cutout also run on Idlex, but only mention them once Lumeo actually sends those jobs there.
 - No emoji, no hashtags, no URL or CA in the main tweet.

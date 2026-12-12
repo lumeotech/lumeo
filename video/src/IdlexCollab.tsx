@@ -241,7 +241,7 @@ const Render: React.FC<SceneProps> = ({ f, g }) => {
       <Flow f={f} from={BEAT * 7} x0={1240} x1={1352} />
       <Node f={f} at={BEAT * 8} x={1352} light>
         <Label>Idlex Explorer</Label>
-        {["Job · sd15", "Sealed onchain", "Paid at market price"].map((s, i) => (
+        {["Job · sd15", "Sealed onchain", "Partner job"].map((s, i) => (
           <div key={s} style={{ display: "flex", alignItems: "center", gap: 12, marginTop: i ? 10 : 18 }}>
             <Tick on={io(f, BEAT * 8 + 8 + i * 6, BEAT * 8 + 14 + i * 6)} />
             <span style={{ fontFamily: TEXT, fontWeight: 600, fontSize: 25, color: INK }}>{s}</span>
