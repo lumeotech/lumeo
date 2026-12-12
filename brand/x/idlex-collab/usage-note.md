@@ -1,0 +1,29 @@
+# How Lumeo uses Idlex: week one (stub)
+
+For Idlex, after one week of real use. Fill in only measured numbers, each with where it came from. Leave a line out
+rather than estimate it.
+
+Week: [start date] to [end date] (UTC). First verified job: [EXPLORER_LINK].
+
+## What Lumeo sends to Idlex
+
+- Models used: sd15 (backgrounds). [Add upscale or cutout only if Lumeo sent those jobs.]
+- Jobs sent: [n] (Lumeo job store, /api/compute/status)
+- Jobs verified: [n]; failed, disputed or refunded: [n]; retried: [n]
+- Served from Lumeo's cache instead of a new job: [n]
+- Time from submit to verified, median: [s]; slowest: [s]
+- Paid to Idlex: [USDG], at Idlex's market price. Payments go to the Idlex Holder Vault: [tx links]
+
+## Where the jobs ran
+
+- Node(s): the team's own RTX 4060 [unless the Explorer shows other nodes for these jobs]
+- Nodes online during the week, from /api/network/state: [range]
+
+## What we'd change
+
+- [plain notes from the week: errors, slow hours, anything in the API that was hard to use]
+
+## Not claimed
+
+Idlex's contracts are unaudited. Lumeo and Idlex are run by the same team, so this is a note from inside the team,
+not a customer review.

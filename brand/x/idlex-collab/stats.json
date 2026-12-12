@@ -1,0 +1,671 @@
+{
+  "readAt": "2026-12-12T05:19:06.000Z",
+  "blocks": {
+    "from": 116295000,
+    "to": 136093678
+  },
+  "logs": 490,
+  "totals": {
+    "seals": {
+      "epochs": 96,
+      "jobs": "4840",
+      "perEpoch": [
+        {
+          "epoch": 0,
+          "count": 61
+        },
+        {
+          "epoch": 1,
+          "count": 68
+        },
+        {
+          "epoch": 2,
+          "count": 0
+        },
+        {
+          "epoch": 3,
+          "count": 0
+        },
+        {
+          "epoch": 4,
+          "count": 34
+        },
+        {
+          "epoch": 5,
+          "count": 62
+        },
+        {
+          "epoch": 6,
+          "count": 12
+        },
+        {
+          "epoch": 7,
+          "count": 0
+        },
+        {
+          "epoch": 8,
+          "count": 29
+        },
+        {
+          "epoch": 9,
+          "count": 26
+        },
+        {
+          "epoch": 10,
+          "count": 0
+        },
+        {
+          "epoch": 11,
+          "count": 0
+        },
+        {
+          "epoch": 12,
+          "count": 0
+        },
+        {
+          "epoch": 13,
+          "count": 0
+        },
+        {
+          "epoch": 14,
+          "count": 0
+        },
+        {
+          "epoch": 15,
+          "count": 0
+        },
+        {
+          "epoch": 16,
+          "count": 57
+        },
+        {
+          "epoch": 17,
+          "count": 36
+        },
+        {
+          "epoch": 18,
+          "count": 16
+        },
+        {
+          "epoch": 19,
+          "count": 30
+        },
+        {
+          "epoch": 20,
+          "count": 10
+        },
+        {
+          "epoch": 21,
+          "count": 0
+        },
+        {
+          "epoch": 22,
+          "count": 0
+        },
+        {
+          "epoch": 23,
+          "count": 0
+        },
+        {
+          "epoch": 24,
+          "count": 0
+        },
+        {
+          "epoch": 25,
+          "count": 0
+        },
+        {
+          "epoch": 26,
+          "count": 0
+        },
+        {
+          "epoch": 27,
+          "count": 0
+        },
+        {
+          "epoch": 28,
+          "count": 0
+        },
+        {
+          "epoch": 29,
+          "count": 0
+        },
+        {
+          "epoch": 30,
+          "count": 0
+        },
+        {
+          "epoch": 31,
+          "count": 0
+        },
+        {
+          "epoch": 32,
+          "count": 0
+        },
+        {
+          "epoch": 33,
+          "count": 49
+        },
+        {
+          "epoch": 34,
+          "count": 70
+        },
+        {
+          "epoch": 35,
+          "count": 150
+        },
+        {
+          "epoch": 36,
+          "count": 305
+        },
+        {
+          "epoch": 37,
+          "count": 293
+        },
+        {
+          "epoch": 38,
+          "count": 300
+        },
+        {
+          "epoch": 39,
+          "count": 303
+        },
+        {
+          "epoch": 40,
+          "count": 233
+        },
+        {
+          "epoch": 41,
+          "count": 22
+        },
+        {
+          "epoch": 42,
+          "count": 213
+        },
+        {
+          "epoch": 43,
+          "count": 301
+        },
+        {
+          "epoch": 44,
+          "count": 14
+        },
+        {
+          "epoch": 45,
+          "count": 0
+        },
+        {
+          "epoch": 46,
+          "count": 0
+        },
+        {
+          "epoch": 47,
+          "count": 0
+        },
+        {
+          "epoch": 48,
+          "count": 13
+        },
+        {
+          "epoch": 49,
+          "count": 48
+        },
+        {
+          "epoch": 50,
+          "count": 81
+        },
+        {
+          "epoch": 51,
+          "count": 0
+        },
+        {
+          "epoch": 52,
+          "count": 0
+        },
+        {
+          "epoch": 53,
+          "count": 0
+        },
+        {
+          "epoch": 54,
+          "count": 0
+        },
+        {
+          "epoch": 55,
+          "count": 0
+        },
+        {
+          "epoch": 56,
+          "count": 0
+        },
+        {
+          "epoch": 57,
+          "count": 0
+        },
+        {
+          "epoch": 58,
+          "count": 0
+        },
+        {
+          "epoch": 59,
+          "count": 0
+        },
+        {
+          "epoch": 60,
+          "count": 0
+        },
+        {
+          "epoch": 61,
+          "count": 0
+        },
+        {
+          "epoch": 62,
+          "count": 0
+        },
+        {
+          "epoch": 63,
+          "count": 0
+        },
+        {
+          "epoch": 64,
+          "count": 0
+        },
+        {
+          "epoch": 65,
+          "count": 0
+        },
+        {
+          "epoch": 66,
+          "count": 0
+        },
+        {
+          "epoch": 67,
+          "count": 0
+        },
+        {
+          "epoch": 68,
+          "count": 16
+        },
+        {
+          "epoch": 69,
+          "count": 74
+        },
+        {
+          "epoch": 70,
+          "count": 73
+        },
+        {
+          "epoch": 71,
+          "count": 72
+        },
+        {
+          "epoch": 72,
+          "count": 49
+        },
+        {
+          "epoch": 73,
+          "count": 154
+        },
+        {
+          "epoch": 74,
+          "count": 156
+        },
+        {
+          "epoch": 75,
+          "count": 102
+        },
+        {
+          "epoch": 76,
+          "count": 130
+        },
+        {
+          "epoch": 77,
+          "count": 0
+        },
+        {
+          "epoch": 78,
+          "count": 0
+        },
+        {
+          "epoch": 79,
+          "count": 0
+        },
+        {
+          "epoch": 80,
+          "count": 0
+        },
+        {
+          "epoch": 81,
+          "count": 0
+        },
+        {
+          "epoch": 82,
+          "count": 0
+        },
+        {
+          "epoch": 83,
+          "count": 0
+        },
+        {
+          "epoch": 84,
+          "count": 0
+        },
+        {
+          "epoch": 85,
+          "count": 0
+        },
+        {
+          "epoch": 86,
+          "count": 0
+        },
+        {
+          "epoch": 87,
+          "count": 78
+        },
+        {
+          "epoch": 88,
+          "count": 44
+        },
+        {
+          "epoch": 89,
+          "count": 60
+        },
+        {
+          "epoch": 90,
+          "count": 87
+        },
+        {
+          "epoch": 91,
+          "count": 104
+        },
+        {
+          "epoch": 92,
+          "count": 144
+        },
+        {
+          "epoch": 93,
+          "count": 260
+        },
+        {
+          "epoch": 94,
+          "count": 220
+        },
+        {
+          "epoch": 95,
+          "count": 181
+        }
+      ],
+      "latest": {
+        "tx": "0x53e2e86bebbda5d1188572c36768501d301cf8c5f374a1ba731d41ce0a1b450e",
+        "block": 135921879
+      }
+    },
+    "deposits": {
+      "usdg": "5000000",
+      "idlex": "0",
+      "count": 1,
+      "latest": {
+        "tx": "0xd9ee21aa785a7054083d7204e815f768413c17111617454ed06c9ece7d5117be",
+        "block": 123446323
+      }
+    },
+    "charged": {
+      "jobs": 0,
+      "credits": "0",
+      "latest": null
+    },
+    "settled": {
+      "epochs": 0,
+      "jobs": "0",
+      "credits": "0",
+      "toVaultUsdg": "0",
+      "toVaultIdlex": "0",
+      "latest": null
+    },
+    "credited": {
+      "rounds": 161,
+      "jobs": "18465",
+      "amount": "7578999709293422345313766",
+      "latest": {
+        "tx": "0x01347ed30c3690786a661b862d3d47c5d597b7af4e49f185a20c260eafe76089",
+        "block": 136084717
+      }
+    },
+    "claimed": {
+      "count": 74,
+      "amount": "7494468053340459413779000",
+      "latest": {
+        "tx": "0xbe631061f2a38093f088cc974f80c336961c37ba2f8c436f054b6cf4c215ff75",
+        "block": 133937455
+      }
+    },
+    "distributed": {
+      "epochs": 96,
+      "nvda": "4473586798313065902",
+      "latest": {
+        "tx": "0xe911dbb85ea9891c53441f5cca0820f3306090356ecf087c7da259edb797fc2c",
+        "block": 135926259
+      }
+    },
+    "swapped": {
+      "count": 0,
+      "nvdaOut": "0",
+      "latest": null
+    },
+    "blocks": {
+      "from": 116295000,
+      "to": 136093678
+    }
+  },
+  "api": {
+    "state": {
+      "totals": {
+        "verified": "4675",
+        "nodes": "6"
+      },
+      "nodes": [
+        {
+          "online": true,
+          "caps": [
+            "image:sd15",
+            "text:qwen2.5-3b",
+            "embed:nomic-embed-v1.5",
+            "transcribe:whisper-large-v3-turbo",
+            "upscale:realesrgan-x4plus",
+            "cutout:birefnet-lite",
+            "verify:text"
+          ]
+        },
+        {
+          "online": false,
+          "caps": [
+            "image:sd15",
+            "text:qwen2.5-3b",
+            "embed:nomic-embed-v1.5",
+            "verify:text"
+          ]
+        },
+        {
+          "online": false,
+          "caps": [
+            "image:sd15",
+            "text:qwen2.5-3b",
+            "embed:nomic-embed-v1.5"
+          ]
+        },
+        {
+          "online": false,
+          "caps": [
+            "image:sd15",
+            "text:qwen2.5-3b"
+          ]
+        },
+        {
+          "online": false,
+          "caps": [
+            "image:sd15",
+            "text:qwen2.5-3b"
+          ]
+        },
+        {
+          "online": false,
+          "caps": [
+            "julia"
+          ]
+        }
+      ]
+    },
+    "checks": {
+      "models": [
+        {
+          "model": "qwen2.5-3b",
+          "verified": 2370
+        },
+        {
+          "model": "sd15",
+          "verified": 2119
+        },
+        {
+          "model": "qwen2.5-7b",
+          "verified": 184
+        },
+        {
+          "model": "nomic-embed-v1.5",
+          "verified": 1
+        },
+        {
+          "model": "triposg",
+          "verified": 1
+        }
+      ]
+    },
+    "at": 1797052760
+  },
+  "spec": {
+    "kicker": "Idlex · GPU network · Robinhood Chain",
+    "hero": "4,840",
+    "sub": "jobs sealed onchain in 96 epochs",
+    "chart": {
+      "kind": "bars",
+      "series": [
+        0,
+        0,
+        0,
+        78,
+        44,
+        60,
+        87,
+        104,
+        144,
+        260,
+        220,
+        181
+      ]
+    },
+    "tiles": [
+      {
+        "label": "$IDLEX to nodes",
+        "value": "7,578,999"
+      },
+      {
+        "label": "NVDA to holders",
+        "value": "4.47"
+      },
+      {
+        "label": "Nodes online",
+        "value": "1",
+        "typed": true
+      },
+      {
+        "label": "Verified jobs",
+        "value": "4,675",
+        "typed": true
+      }
+    ],
+    "footer": "ProofLedger, NodeRewardsV2, HolderVault · 12 Dec 2026",
+    "proof": {
+      "line": "Every figure's source: github.com/lumeotech/lumeo · blocks 116,295,000–136,093,678",
+      "qr": "https://github.com/lumeotech/lumeo/blob/main/brand/x/idlex-collab/stats-sources.md"
+    },
+    "disclaimer": "* from the Idlex API, not onchain"
+  },
+  "sources": [
+    {
+      "figure": "Jobs sealed in ProofLedger",
+      "value": "4,840",
+      "kind": "onchain",
+      "link": "https://robin.etherscan.io/tx/0x53e2e86bebbda5d1188572c36768501d301cf8c5f374a1ba731d41ce0a1b450e",
+      "note": "sum of Sealed(count) over 96 epochs; every event: https://robin.etherscan.io/address/0x0d03d80729837fbcfe720bd70879254fa4771cfb#events"
+    },
+    {
+      "figure": "Epochs sealed",
+      "value": "96",
+      "kind": "onchain",
+      "link": "https://robin.etherscan.io/tx/0x53e2e86bebbda5d1188572c36768501d301cf8c5f374a1ba731d41ce0a1b450e",
+      "note": "Sealed events; every event: https://robin.etherscan.io/address/0x0d03d80729837fbcfe720bd70879254fa4771cfb#events"
+    },
+    {
+      "figure": "$IDLEX credited to node owners",
+      "value": "7,578,999",
+      "kind": "onchain",
+      "link": "https://robin.etherscan.io/tx/0x01347ed30c3690786a661b862d3d47c5d597b7af4e49f185a20c260eafe76089",
+      "note": "sum of Credited(amount) over 161 hourly rounds; every event: https://robin.etherscan.io/address/0xf5304d4a2aa557d535ba671a81695a7f5d8a18e5#events"
+    },
+    {
+      "figure": "Jobs in those credits",
+      "value": "18,465",
+      "kind": "onchain",
+      "link": "https://robin.etherscan.io/tx/0x01347ed30c3690786a661b862d3d47c5d597b7af4e49f185a20c260eafe76089",
+      "note": "sum of Credited(jobs); every event: https://robin.etherscan.io/address/0xf5304d4a2aa557d535ba671a81695a7f5d8a18e5#events"
+    },
+    {
+      "figure": "$IDLEX claimed by node owners",
+      "value": "7,494,468",
+      "kind": "onchain",
+      "link": "https://robin.etherscan.io/tx/0xbe631061f2a38093f088cc974f80c336961c37ba2f8c436f054b6cf4c215ff75",
+      "note": "sum of Claimed(amount), 74 claims; every event: https://robin.etherscan.io/address/0xf5304d4a2aa557d535ba671a81695a7f5d8a18e5#events"
+    },
+    {
+      "figure": "NVDA paid to $IDLEX holders",
+      "value": "4.47",
+      "kind": "onchain",
+      "link": "https://robin.etherscan.io/tx/0xe911dbb85ea9891c53441f5cca0820f3306090356ecf087c7da259edb797fc2c",
+      "note": "sum of Distributed(nvda) over 96 epoch payouts (the NVDA token has 18 decimals); every event: https://robin.etherscan.io/address/0x7ef6c1c8e60e93dbb7332572fa912d32ef551c8c#events"
+    },
+    {
+      "figure": "Paid jobs settled to the Holder Vault",
+      "value": "0",
+      "kind": "onchain",
+      "link": "https://robin.etherscan.io/address/0xb1037657e9bd6a589ec5743f93e4af39da26a67e#events",
+      "note": "sum of Settled(jobs) over 0 settlements; every event: https://robin.etherscan.io/address/0xb1037657e9bd6a589ec5743f93e4af39da26a67e#events"
+    },
+    {
+      "figure": "USDG settled to the Holder Vault",
+      "value": "0",
+      "kind": "onchain",
+      "link": "https://robin.etherscan.io/address/0xb1037657e9bd6a589ec5743f93e4af39da26a67e#events",
+      "note": "sum of Settled(toVaultUsdg); every event: https://robin.etherscan.io/address/0xb1037657e9bd6a589ec5743f93e4af39da26a67e#events"
+    },
+    {
+      "figure": "Verified jobs, all time",
+      "value": "4,675",
+      "kind": "Idlex API",
+      "link": "https://www.idlex.network/api/network/state",
+      "note": "totals.verified, from the Idlex API"
+    },
+    {
+      "figure": "Nodes online",
+      "value": "1",
+      "kind": "Idlex API",
+      "link": "https://www.idlex.network/api/network/state",
+      "note": "nodes[].online, from the Idlex API"
+    },
+    {
+      "figure": "sd15 images verified",
+      "value": "2,119",
+      "kind": "Idlex API",
+      "link": "https://www.idlex.network/api/network/checks",
+      "note": "models[sd15].verified, from the Idlex API"
+    }
+  ]
+}

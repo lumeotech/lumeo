@@ -1,0 +1,167 @@
+{
+  "source": "idlex.network",
+  "name": "Idlex",
+  "description": "Idlex is a GPU supply network. Your idle GPU runs AI jobs and earns $IDLEX for verified work.",
+  "tone": "Short, direct lines, talks to the reader (“you”).",
+  "logosFound": [
+    "Header logo",
+    "Logo (SVG)",
+    "App icon",
+    "Site icon"
+  ],
+  "fonts": {
+    "families": [
+      "Geist",
+      "Geist Mono",
+      "Space Grotesk",
+      "Instrument Serif"
+    ],
+    "headline": "700",
+    "body": "Geist",
+    "display": "display",
+    "text": "text"
+  },
+  "notes": [],
+  "colorsFound": [
+    {
+      "hex": "#FFFFFF",
+      "from": "css",
+      "label": "--on-primary"
+    },
+    {
+      "hex": "#2A302B",
+      "from": "css",
+      "label": "--primary"
+    },
+    {
+      "hex": "#0C0E0D",
+      "from": "css",
+      "label": "body text"
+    },
+    {
+      "hex": "#3F4741",
+      "from": "css",
+      "label": "--primary-hover"
+    },
+    {
+      "hex": "#F6F7F4",
+      "from": "css",
+      "label": "body background"
+    },
+    {
+      "hex": "#080A09",
+      "from": "css",
+      "label": "--brand-color-panel"
+    },
+    {
+      "hex": "#86CC23",
+      "from": "css",
+      "label": "--brand-a"
+    },
+    {
+      "hex": "#4AA3EA",
+      "from": "css",
+      "label": "--brand-b"
+    },
+    {
+      "hex": "#E07FB2",
+      "from": "css",
+      "label": "--brand-c"
+    },
+    {
+      "hex": "#0A0A0A",
+      "from": "css",
+      "label": "--brand-color-on-foil"
+    },
+    {
+      "hex": "#4F7A00",
+      "from": "css",
+      "label": "--accent"
+    },
+    {
+      "hex": "#2B7FCC",
+      "from": "css",
+      "label": "--sky-text"
+    },
+    {
+      "hex": "#B8407E",
+      "from": "css",
+      "label": "--pink-text"
+    },
+    {
+      "hex": "#EEF9D2",
+      "from": "css",
+      "label": "--accent-soft"
+    },
+    {
+      "hex": "#EDEFEA",
+      "from": "css",
+      "label": "--color-gray-100"
+    },
+    {
+      "hex": "#DCDFD8",
+      "from": "css",
+      "label": "--color-gray-200"
+    },
+    {
+      "hex": "#9BA39D",
+      "from": "css",
+      "label": "--color-gray-400"
+    },
+    {
+      "hex": "#A9D8FF",
+      "from": "css",
+      "label": "--color-sky-300"
+    },
+    {
+      "hex": "#5C645E",
+      "from": "css",
+      "label": "--color-gray-600"
+    },
+    {
+      "hex": "#FFBCD9",
+      "from": "css",
+      "label": "--color-pink-300"
+    },
+    {
+      "hex": "#C8F25A",
+      "from": "css",
+      "label": "--color-lime"
+    },
+    {
+      "hex": "#C3C8C0",
+      "from": "css",
+      "label": "--color-gray-300"
+    },
+    {
+      "hex": "#CFE8FF",
+      "from": "css",
+      "label": "--color-sky-200"
+    },
+    {
+      "hex": "#FFF1F7",
+      "from": "css",
+      "label": "--color-pink-50"
+    }
+  ],
+  "proposal": {
+    "colors": [
+      "#F6F7F4",
+      "#86CC23",
+      "#0C0E0D",
+      "#4F7A00"
+    ],
+    "useExtra": true
+  },
+  "kept": [
+    "#F6F7F4",
+    "#86CC23",
+    "#0C0E0D",
+    "#4F7A00"
+  ],
+  "health": {
+    "passed": 5,
+    "total": 5,
+    "failures": []
+  }
+}

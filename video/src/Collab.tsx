@@ -1,5 +1,6 @@
 import React, { useId, useMemo } from "react";
 import { AbsoluteFill, Easing, Img, Sequence, interpolate, random, staticFile, useCurrentFrame } from "remotion";
+import { planCard, type CardSpec } from "../../src/lib/cards.ts";
 import { FORMATS } from "../../src/lib/formats.ts";
 import type { Kit } from "../../src/lib/kit.ts";
 import { planLayouts, type Layout } from "../../src/lib/layout.ts";
@@ -53,6 +54,8 @@ export type CollabProps = {
   post?: string;
   /** The end card's second line, in the gradient. */
   endLine?: string;
+  /** A Lumeo card (src/lib/cards.ts) drawn in the partner's kit; the formats beat then shows it instead of the post. */
+  card?: CardSpec;
 };
 
 export const COLLAB_FPS = 30;
@@ -83,6 +86,11 @@ const kitOf = (p: CollabProps): Kit => ({
 const postOf = (p: CollabProps) => p.post ?? `${p.partnerName} × Lumeo: Every post, on brand`;
 const plan = (kit: Kit, format: string, line: string): Layout => {
   const ls = planLayouts(kit, FORMATS.find((x) => x.id === format)!, parseAnnouncement(line), 3, {});
+  return ls.find((l) => l.pass) ?? ls[0];
+};
+const planOf = (kit: Kit, format: string, p: CollabProps): Layout => {
+  if (!p.card) return plan(kit, format, postOf(p));
+  const ls = planCard(kit, FORMATS.find((x) => x.id === format)!, p.card);
   return ls.find((l) => l.pass) ?? ls[0];
 };
 
@@ -288,7 +296,7 @@ const FORMAT_ROW = [
 const Formats: React.FC<{ p: CollabProps }> = ({ p }) => {
   const f = useCurrentFrame();
   const kit = useMemo(() => kitOf(p), [p]);
-  const ls = useMemo(() => FORMAT_ROW.map((x) => plan(kit, x.id, postOf(p))), [kit, p]);
+  const ls = useMemo(() => FORMAT_ROW.map((x) => planOf(kit, x.id, p)), [kit, p]);
   return (
     <div style={{ position: "absolute", left: 0, right: 0, top: 120, height: 720, display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 50 }}>
       {FORMAT_ROW.map((x, i) => (
