@@ -399,7 +399,7 @@ export const BADGE_FPS = 30;
 const BEATS = [110, 110, 120, 110, 150, 160];
 const starts = BEATS.reduce<number[]>((a, _, i) => [...a, i ? a[i - 1] + BEATS[i - 1] : 0], []);
 export const BADGE_FRAMES = starts[starts.length - 1] + BEATS[BEATS.length - 1];
-/** Frames for stills: the same-team badge, the stats card counted up, the end card settled. */
+/** Frames for stills: the collab badge, the stats card counted up, the end card settled. */
 export const BADGE_STILLS = { team: starts[1] + 60, stats: starts[4] + 110, end: BADGE_FRAMES - 10 };
 
 export type BadgeProps = { colors: string[]; spec: CardSpec };
