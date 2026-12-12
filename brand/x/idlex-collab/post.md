@@ -10,6 +10,21 @@ When: 20:00 to 23:00 WIB (8 to 11 AM ET, 5 to 8 AM PT).
 Attach to the main tweet: `brand/video/lumeo-x-idlex-v2.mp4` (16:9, 34 s, with music; the owner picked it on 12 Dec). Attach to the second reply:
 `brand/x/idlex-collab/exports/card-16x9.png`.
 
+## Main tweet (option C, in the style of brand/x/STYLE-premium-study.md; 274 characters)
+
+Ends on the v2 video's own end line, so the tweet and the video close the same way.
+
+```
+Lumeo now renders on Idlex.
+
+The sd15 backgrounds behind your daily posts run on Idlex's GPU network, at its market price.
+
+→ Every job is on the Idlex Explorer
+→ We designed Idlex's brand kit and a stats card that sources every number
+
+Designed in Lumeo. Rendered on Idlex.
+```
+
 ## Main tweet (option A)
 
 ```
