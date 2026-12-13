@@ -4,10 +4,13 @@
 // alone for the open (bars 0-1), drums and bass from the first cut (bar 2), claps over the claim (bars 11-13), a bar
 // of riser into the live directory (bar 14), then the drums thin out under the end card (bars 16-18).
 // Run: node scripts/hub-music.mjs  ->  public/audio/robinhood-chain-hub.wav (16-bit stereo, 44.1 kHz)
+// With "alarm-demo" it makes the track of AlarmDemo.tsx instead: the same build with other chords (A minor: Am9, Fmaj7,
+// Dm9, Em7, ending on Fmaj9), and the riser and the claps where the bot writes in the group (bars 12-15).
 import { mkdirSync, writeFileSync } from "node:fs";
 
 const SR = 44100, BPM = 120, BEAT = 60 / BPM, BAR = BEAT * 4, BARS = 19;
 const LEN = Math.round(1140 / 30 * SR); // 38 s, the video's length
+const DEMO = process.argv[2] === "alarm-demo", BIG = DEMO ? 12 : 14;
 const L = new Float32Array(LEN), R = new Float32Array(LEN);
 const sendL = new Float32Array(LEN), sendR = new Float32Array(LEN); // reverb send
 
@@ -18,13 +21,18 @@ const at = (t) => Math.round(t * SR);
 const add = (i, l, r, send = 0) => { if (i < 0 || i >= LEN) return; L[i] += l; R[i] += r; sendL[i] += l * send; sendR[i] += r * send; };
 
 // one chord per bar: root (for the bass) and voicing (MIDI)
-const CHORDS = [
+const CHORDS = DEMO ? [
+  { root: 45, notes: [55, 59, 60, 64, 67] }, // Am9
+  { root: 41, notes: [53, 57, 60, 64, 69] }, // Fmaj7
+  { root: 38, notes: [53, 57, 60, 64, 65] }, // Dm9
+  { root: 40, notes: [55, 59, 62, 64, 67] }, // Em7
+] : [
   { root: 38, notes: [53, 57, 60, 64, 69] }, // Dm9 (F A C E A over D)
   { root: 46, notes: [53, 57, 58, 62, 65] }, // Bbmaj7
   { root: 43, notes: [55, 58, 62, 65, 69] }, // Gm9
   { root: 45, notes: [55, 57, 62, 64, 69] }, // Asus
 ];
-const chordAt = (bar) => (bar >= 18 ? { root: 46, notes: [53, 57, 58, 60, 62, 65] } : CHORDS[bar % 4]); // ends on Bbmaj9
+const chordAt = (bar) => (bar >= 18 ? (DEMO ? { root: 41, notes: [53, 55, 57, 60, 64, 69] } : { root: 46, notes: [53, 57, 58, 60, 62, 65] }) : CHORDS[bar % 4]); // ends on Bbmaj9
 
 /* ---------- pad: detuned saws through a soft low-pass, slow swell per bar ---------- */
 for (let bar = 0; bar < BARS; bar++) {
@@ -111,10 +119,10 @@ const bass = (t, m, len) => {
 for (let bar = 2; bar < BARS - 1; bar++) {
   const t0 = bar * BAR, full = bar < 16;
   for (let b = 0; b < 4; b++) {
-    if (full || b === 0) kick(t0 + b * BEAT, bar >= 14 ? 0.8 : 1);
+    if (full || b === 0) kick(t0 + b * BEAT, bar >= BIG ? 0.8 : 1);
     if (full) hat(t0 + b * BEAT + BEAT / 2, 1);
     if (full && bar >= 5) hat(t0 + b * BEAT + BEAT * 0.75, 0.45);
-    if (bar >= 11 && bar < 14 && (b === 1 || b === 3)) clap(t0 + b * BEAT);
+    if (bar >= (DEMO ? 12 : 11) && bar < (DEMO ? 16 : 14) && (b === 1 || b === 3)) clap(t0 + b * BEAT);
   }
   if (full) {
     const r = chordAt(bar).root;
@@ -132,7 +140,7 @@ const swell = (end, len, v) => {
   }
 };
 swell(5 * BAR, BEAT, 0.12);
-swell(14 * BAR, BAR, 0.2);
+swell(BIG * BAR, BAR, 0.2);
 swell(16 * BAR, BEAT, 0.12);
 
 /* ---------- reverb: four combs and two all-passes per side (Schroeder) on the send ---------- */
@@ -169,5 +177,6 @@ for (let i = 0; i < LEN; i++) {
 }
 const dir = new URL("../public/audio/", import.meta.url);
 mkdirSync(dir, { recursive: true });
-writeFileSync(new URL("robinhood-chain-hub.wav", dir), pcm);
-console.log(`robinhood-chain-hub.wav: ${(LEN / SR).toFixed(1)} s, peak gain ${gain.toFixed(2)}`);
+const file = DEMO ? "lumeo-alarm-demo.wav" : "robinhood-chain-hub.wav";
+writeFileSync(new URL(file, dir), pcm);
+console.log(`${file}: ${(LEN / SR).toFixed(1)} s, peak gain ${gain.toFixed(2)}`);
