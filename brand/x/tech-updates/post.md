@@ -1,9 +1,9 @@
 # Five tech updates, two hours apart
 
-Pictures: 1920 x 1080, source `video/src/TechPictures.tsx`, command in `video/src/index-tech.tsx`. The examples in pictures 1 to 4 run through the product's own code while they are drawn; a claim that stops being true stops the picture.
+Each update has a 12 second video (`.mp4`, 1920 x 1080, 60 fps) and a picture (`.png`) from the same scene; post one of them, the video first. Source `video/src/TechPictures.tsx`, commands in `video/src/index-tech.tsx`. All five shipped on 12 or 13 December 2026 and were not posted before.
 Times are for the night of 13 to 14 December 2026. The link and the CA go in the first reply.
 
-## 1. 00:30 WIB (12:30 PM ET), `1-colors.png`
+## 1. 00:30 WIB (12:30 PM ET), `1-colors.mp4`
 
 ```
 Tech update: Lumeo stopped mistaking price colors for your brand.
@@ -21,7 +21,7 @@ CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 
 Alt: Four colored bars. "Your buttons" is in the kit; price up, price down and wallet popup are left out.
 
-## 2. 02:30 WIB (2:30 PM ET), `2-names.png`
+## 2. 02:30 WIB (2:30 PM ET), `2-names.mp4`
 
 ```
 Tech update: a copycat can't hide behind a typo.
@@ -39,7 +39,7 @@ CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 
 Alt: Four look-alike spellings of Lumeo, each marked "reads as lumeo".
 
-## 3. 04:30 WIB (4:30 PM ET), `3-shapes.png`
+## 3. 04:30 WIB (4:30 PM ET), `3-shapes.mp4`
 
 ```
 Tech update: your contract address now picks the art.
@@ -57,25 +57,25 @@ CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 
 Alt: Five token stories in the same colors, each with a pattern chosen by its address.
 
-## 4. 06:30 WIB (6:30 PM ET), `4-figures.png`
+## 4. 06:30 WIB (6:30 PM ET), `4-link.mp4`
 
 ```
-Tech update: the AI can't change your numbers.
+Tech update: a leaked link can't move your Brand alarm.
 
-You write 40%. If a translation comes back with 45%, or with no number at all, Lumeo drops it before you see it. Captions go through the same check.
+The link that connects Telegram is signed. It works for one page and for one hour. Once your alarm is on, the same link is refused, so the alerts keep coming to your group.
 ```
 
 First reply:
 
 ```
-Try it on your own announcement: lumeo.technology/studio
+Find your project and turn it on: lumeo.technology/hub/robinhood
 
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
 
-Alt: "Sync is 40% faster" and three French versions. The one with 40% is kept; the ones with 45% and no number are dropped.
+Alt: A link for your page connects your group within the hour. Changed to another page, opened an hour later, or used with the alarm already on, it is refused.
 
-## 5. 08:30 WIB (8:30 PM ET), `5-speed.png`
+## 5. 08:30 WIB (8:30 PM ET), `5-speed.mp4`
 
 ```
 Tech update: a first visit to a Lumeo page went from 107 ms of server work to 11.
@@ -100,5 +100,5 @@ Alt: Three bars: 107 ms, 32 ms, 11 ms.
 - 1: `readColors` and `proposeKit` in `src/lib/link-kit.ts`, live since 12 December. "The color you picked" holds when the site names or uses one; a site with no color gets a plain kit.
 - 2: `look` in `src/lib/brand-alarm.ts`, live since 13 December. "Lumio" or "Lumen" do not count as the same name.
 - 3: `src/lib/chain-visuals.ts`, live since 12 December. The pattern has four kinds, so two addresses can share one kind.
-- 4: `translationProblem` in `src/lib/translate.ts` and `acceptCaptions` in `src/lib/caption.ts`. It checks figures only, not whether the sentence is right.
+- 4: `alarmCode` and `connect` in `src/server/telegram/alarm.ts`, live since 13 December; each refusal is a case in `tests/chain-hub.test.ts`. Until the alarm is on, whoever opens a fresh link first connects their own group, so a team should open its link right away.
 - 5: processor time on local workerd, 12 December (commit 87b84f8): 107 ms before, 32 ms with the page cache uploaded, 11 ms as a file. It is server work, not the time a visitor waits. 20 pages in the build of 13 December.
