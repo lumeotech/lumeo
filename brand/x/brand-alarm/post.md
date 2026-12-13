@@ -7,9 +7,19 @@ Alt text: Lumeo's coin in color, with five gray coins of the same shape in a lin
 ## Main tweet
 
 ```
-We checked 185 projects on Robinhood Chain. 27 share their name with another token.
+We checked 188 projects on Robinhood Chain. 38 share their name with another token.
 
 Anyone can list your X on their token. Only you can put a CA in its bio.
+
+Brand alarm checks that, marks likely copycats on your brand page, and tells your Telegram group about new ones.
+```
+
+### Without a number
+
+```
+Your token's name isn't yours alone. Anyone on Robinhood Chain can launch another one with it.
+
+They can list your X too. Only you can put a CA in its bio.
 
 Brand alarm checks that, marks likely copycats on your brand page, and tells your Telegram group about new ones.
 ```
@@ -30,7 +40,8 @@ CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 
 ## Where the claims come from
 
-- The count: read from the live Hub on 13 December 2026 at 11:10 UTC, after every listed name had been searched: 185 listed projects, 27 with at least one other token of the same name, 42 such tokens. Two more projects have a token one letter away or with only the ticker and X in common; they are left out.
+- The count: read from the live Hub on 13 December 2026 at 12:36 UTC, once a timed run had no name left to search: 188 listed projects, 38 with at least one other token of the same name, 64 such tokens. Two more projects have a token one letter away or with only the ticker and X in common; they are left out. (The first count, 27 of 185, was too low: DEX Screener had refused many of the searches.)
+- At that time 61 of the 67 tokens had a call: 39 likely copycats, 2 with their own live contract, 20 not settled.
 - "Share their name": the names read the same. One letter apart, or only a shared ticker, is not counted here.
 - "Within minutes": discovery runs every 5 minutes and reads the name of each new token from the chain.
 - "Likely copycat": the token uses the brand's name, the brand's contract is live on its own site or in its X bio, and the token's contract is live on neither of the places it lists. On real data of 13 December (40 tokens for 30 brands): 29 likely copycats, 1 other project with its own live contract, 10 not settled.
