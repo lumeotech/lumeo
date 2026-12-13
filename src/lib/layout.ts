@@ -187,15 +187,17 @@ const isOrphan = (lines: string[]) => lines.length > 1 && [...lines[lines.length
 
 /**
  * Largest size from `start` down to `min` at which the text wraps into `maxLines` lines inside the box. A wrap that
- * leaves one short word alone on the last line ("Dev burn / 03") is skipped while a smaller size still avoids it.
+ * leaves one short word alone on the last line ("Dev burn / 03"), or cuts a Chinese, Japanese or Thai word in two, is
+ * skipped while a smaller size still avoids it.
  */
 export function fit(text: string, box: { w: number; h: number }, o: { start: number; min: number; maxLines: number; lh: number; font: FontKey; ls: number }) {
   let fallback: { size: number; lines: string[] } | null = null;
+  const whole = unspaced(text) ? breakUnits(text).filter((u) => unspaced(u.t)) : [];
   for (let size = o.start; size >= o.min; size *= 0.95) {
     const lines = wrap(text, size, box.w, o.font, o.ls);
     const widest = Math.max(...lines.map((l) => measure(l, size, o.font, o.ls)));
     if (lines.length > o.maxLines || lines.length * size * o.lh > box.h || widest > box.w) continue;
-    if (!isOrphan(lines)) return { size: Math.floor(size), lines };
+    if (!isOrphan(lines) && whole.every((u) => measure(u.t, size, o.font, o.ls) <= box.w)) return { size: Math.floor(size), lines };
     fallback ??= { size: Math.floor(size), lines };
   }
   return fallback;

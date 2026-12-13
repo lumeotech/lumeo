@@ -22,14 +22,15 @@ import { editables } from "@/lib/edit";
 import { FORMATS, formatById, type Format } from "@/lib/formats";
 import { EmptyPicture, FINISH, finishImage } from "@/lib/finish";
 import { SAMPLE_KIT, palette as paletteOf, type ColorRole, type FontKey, type Kit } from "@/lib/kit";
-import { BG_LABEL, BG_STYLES, planLayouts, VARIANT_LABEL, type Layout } from "@/lib/layout";
+import { BG_LABEL, BG_STYLES, VARIANT_LABEL, type Layout } from "@/lib/layout";
 import { POST_TEMPLATES } from "@/lib/templates";
 import { templateLayout, type MyTemplate } from "@/lib/my-templates";
 import { AD_TEMPLATES } from "@/lib/ad-templates";
 import { kept, loadTemplates, LOCAL_CHANGE } from "./account/local";
 import { dominantColors, suggestKit } from "@/lib/palette-extract";
 import { MAX_TEXT, parseAnnouncement, type Parsed } from "@/lib/parse";
-import { features, rank } from "@/lib/ranker";
+import { planPosts } from "@/lib/poster";
+import { features } from "@/lib/ranker";
 import { proofLine, proofPath, proofUrl, shortTx, type ChainSource } from "@/lib/proof";
 import { makeReceipt, receiptJson, sha256Hex, type Receipt } from "@/lib/receipt";
 import { STARTER_KITS, type StarterKit } from "@/lib/starter-kits";
@@ -315,6 +316,7 @@ export default function Studio() {
     if (pre) {
       s = { ...s, doc: { ...s.doc, text: pre.text, formatId: pre.formatId ?? s.doc.formatId } };
       if (pre.starter) s = openStarter(s, pre.starter);
+      if (pre.seed) setSeed(pre.seed);
       if (window.location.search) {
         history.replaceState(null, "", window.location.pathname);
         toast("Example loaded", { description: "Change the words, the format or the kit, then export." });
@@ -377,13 +379,15 @@ export default function Studio() {
   const fromChain = chain && chain.text === text ? chain.source : null;
   const proofText = fromChain && proofOn ? proofLine(fromChain.tx) : null;
   const proofQr = fromChain && qrOn ? proofUrl(fromChain.tx) : null;
+  // A GPU picture fills a post's background, and the poster has none: it steps aside while one is on.
+  const gpu = !!jobState?.imageUrl;
   const layouts = useMemo(() => {
     if (format.text && !parsed.value) return [];
-    const planned = rank(planLayouts(kit, format, format.text ? parsed.value : null, seed, { proof: proofText, qr: proofQr }));
+    const planned = planPosts(kit, format, format.text ? parsed.value : null, seed, { proof: proofText, qr: proofQr }).filter((l) => !gpu || l.variant !== "poster");
     const t = mineId && format.text && !proofText ? [...mine, ...AD_TEMPLATES].find((x) => x.id === mineId) : null;
     const own = t ? templateLayout(t, kit, text, format.id) : null;
     return own ? [own, ...planned] : planned;
-  }, [kit, format, parsed.value, seed, proofText, proofQr, mineId, mine, text]);
+  }, [kit, format, parsed.value, seed, proofText, proofQr, mineId, mine, text, gpu]);
   const sel = layouts[Math.min(selected, Math.max(0, layouts.length - 1))];
   // Leaving the plan (new kit, format, sentence or variation) ends an edit.
   useEffect(() => { setEditing(false); setEdited(null); }, [sel?.id, view]);
@@ -399,10 +403,10 @@ export default function Studio() {
   const allFormats = useMemo(() => {
     if (view !== "all") return [];
     return FORMATS.map((f) => {
-      const ls = f.text && !parsed.value ? [] : planLayouts(kit, f, f.text ? parsed.value : null, seed, { proof: proofText, qr: proofQr });
-      return { f, layout: rank(ls)[0] ?? null };
+      const ls = f.text && !parsed.value ? [] : planPosts(kit, f, f.text ? parsed.value : null, seed, { proof: proofText, qr: proofQr });
+      return { f, layout: ls.find((l) => !gpu || l.variant !== "poster") ?? null };
     });
-  }, [view, kit, parsed.value, seed, proofText, proofQr]);
+  }, [view, kit, parsed.value, seed, proofText, proofQr, gpu]);
   const batchItems = useMemo(() => (view === "batch" && format.text ? planBatch(batch, kit, format, seed) : []), [view, batch, kit, format, seed]);
 
   // A GPU picture goes on the post in the kit's own colors, mapped by a shader (lib/finish.ts).
@@ -1074,13 +1078,13 @@ export default function Studio() {
                   <p className="text-xs font-semibold">Background</p>
                   <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Background style">
                     {BG_STYLES.map((st) => (
-                      <button key={st} type="button" role="radio" aria-checked={style === st} onClick={() => setDoc({ style: st })} disabled={!!jobState?.imageUrl}
+                      <button key={st} type="button" role="radio" aria-checked={style === st} onClick={() => setDoc({ style: st })} disabled={gpu || active?.variant === "poster"}
                         className={cn("rounded-full px-3 py-1 text-xs ring-1 transition disabled:opacity-40", style === st ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "text-muted-foreground ring-white/10 hover:bg-white/[0.06] hover:text-foreground")}>
                         {BG_LABEL[st]}
                       </button>
                     ))}
                   </div>
-                  <p className="text-[11px] leading-relaxed text-muted-foreground">Backgrounds are drawn from your palette. Logo and text are placed by the layout engine, exactly as in export.</p>
+                  <p className="text-[11px] leading-relaxed text-muted-foreground">{active?.variant === "poster" ? "The poster has its own picture: New variation draws another. Pick a different layout to use these." : "Backgrounds are drawn from your palette. Logo and text are placed by the layout engine, exactly as in export."}</p>
                 </PopoverContent>
               </Popover>
               <div className="flex items-center">

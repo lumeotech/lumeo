@@ -5,9 +5,9 @@ import { LuCheck, LuX } from "react-icons/lu";
 import { Textarea } from "@/components/ui/textarea";
 import type { Format } from "@/lib/formats";
 import type { Kit } from "@/lib/kit";
-import { planLayouts, type Layout } from "@/lib/layout";
+import type { Layout } from "@/lib/layout";
 import { parseAnnouncement } from "@/lib/parse";
-import { rank } from "@/lib/ranker";
+import { planPosts } from "@/lib/poster";
 import { cn } from "@/lib/utils";
 import LayoutSvg from "./LayoutSvg";
 import type { Background } from "./render";
@@ -19,7 +19,7 @@ export type BatchItem = { line: string; layout: Layout | null; reason: string | 
 export function planBatch(text: string, kit: Kit, format: Format, seed: number): BatchItem[] {
   return text.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, BATCH_MAX).map((line, i) => {
     try {
-      const ls = rank(planLayouts(kit, format, parseAnnouncement(line), seed + i));
+      const ls = planPosts(kit, format, parseAnnouncement(line), seed + i);
       const best = ls.find((l) => l.pass) ?? null;
       return { line, layout: best, reason: best ? null : ls[0]?.checks.find((c) => !c.pass)?.detail ?? "no layout fits" };
     } catch (e) {

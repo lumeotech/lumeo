@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FORMATS } from "../src/lib/formats.ts";
+import { formatById, FORMATS } from "../src/lib/formats.ts";
 import { SAMPLE_KIT } from "../src/lib/kit.ts";
 import { planLayouts } from "../src/lib/layout.ts";
+import { planPosts } from "../src/lib/poster.ts";
 import { MOTION_PRESETS, VIDEO_SECONDS, frameAt, introLength, schedule, settled } from "../src/lib/motion.ts";
 import { parseAnnouncement } from "../src/lib/parse.ts";
 
@@ -49,5 +50,17 @@ test("the background drifts slowly and stays covered (scale above 1 for the whol
     // The drift never uncovers an edge: the scaled overflow on each side exceeds the offset.
     assert.ok(((bg.scale - 1) * l.width) / 2 >= Math.abs(bg.dx));
     assert.ok(((bg.scale - 1) * l.height) / 2 >= Math.abs(bg.dy));
+  }
+});
+
+test("a poster: the scene is there from the first frame, and the coin comes in as one piece", () => {
+  const [l] = planPosts(SAMPLE_KIT, formatById("post-16x9")!, parseAnnouncement("v2 is live: exports are 3x faster"), 3);
+  const coin = l.layers.findIndex((x) => x.type === "gradient"), solid = l.layers.map((x, i) => [x.type, i] as const).filter(([t]) => t !== "text").map(([, i]) => i);
+  assert.ok(l.variant === "poster" && coin > 0);
+  for (const preset of MOTION_PRESETS) {
+    const f = frameAt(l, preset, 0.3, 5);
+    for (const i of solid) assert.deepEqual(f.layers[i], i < coin ? f.layers[0] : f.layers[coin], `${preset} ${i}`);
+    assert.ok(f.layers[0].alpha === 1 && f.layers[0].dy === 0 && f.layers[coin].alpha === 1 && f.layers[coin].dy > 0);
+    assert.ok(settled(frameAt(l, preset, introLength(l), 5)));
   }
 });

@@ -5,6 +5,7 @@ import { LuCheck, LuClipboardCopy, LuDownload, LuPenTool, LuPlay, LuVideo, LuX }
 import { toast } from "sonner";
 import { CARD_LABEL, DEFAULT_STYLE, planCard, type CardSpec, type CardStyle, type CardType } from "@/lib/cards";
 import { BG_LABEL, BG_STYLES, type BgStyle } from "@/lib/layout";
+import { materialOf, onMaterial } from "@/lib/materials";
 import { colorOf, textPair } from "@/lib/kit";
 import { formatById, type FormatId } from "@/lib/formats";
 import { palette as paletteOf, type Kit } from "@/lib/kit";
@@ -45,7 +46,8 @@ export default function CardStudio({ type, kit, stored, bg, startTyped }: { type
   const [rec, setRec] = useState<number | null>(null);
   const [receipts, setReceipts] = useState<Receipt[] | null>(null);
   const [look, setLook] = useState<Omit<CardStyle, "art"> & { logo3d: boolean }>({ ...DEFAULT_STYLE, logo3d: false });
-  const [scene, setScene] = useState<BgStyle>(bg.style ?? "glow");
+  /** "material": the kit's ready picture (lib/materials.ts), for the kits that have one. */
+  const [scene, setScene] = useState<BgStyle | "material">("material");
   const [art, setArt] = useState<CardStyle["art"]>(null);
   // The 3D logo is made from the kit's own logo file, in the browser, when it is switched on.
   useEffect(() => {
@@ -56,9 +58,10 @@ export default function CardStudio({ type, kit, stored, bg, startTyped }: { type
     return () => { live = false; };
   }, [look.logo3d, kit]);
   const style = useMemo((): Partial<CardStyle> => ({ panel: look.panel, grain: look.grain, ticker: look.ticker, sticker: look.sticker?.trim() || null, art }), [look, art]);
-  bg = { ...bg, style: scene };
+  const material = bg.imageUrl ? null : materialOf(kit, bg.seed), shown = scene === "material" && !material ? bg.style ?? "glow" : scene;
+  bg = { ...bg, style: shown === "material" ? bg.style : shown };
   const format = formatById(formatId)!;
-  const layouts = useMemo(() => (spec ? planCard(kit, format, spec, bg.seed, style) : []), [kit, format, spec, bg.seed, style]);
+  const layouts = useMemo(() => (spec ? planCard(kit, format, spec, bg.seed, style).map((l) => onMaterial(l, shown === "material" ? material : null)) : []), [kit, format, spec, bg.seed, style, shown, material]);
   const sel = layouts[Math.min(selected, Math.max(0, layouts.length - 1))] ?? null;
   const label = (l: Layout) => (l.variant === "poster" ? "Big number" : l.variant === "share" ? "Share card" : l.variant[0].toUpperCase() + l.variant.slice(1));
   const name = (l: Layout) => `${slug(stored.name)}-${type}-${l.format}-${l.variant}.png`;
@@ -67,7 +70,7 @@ export default function CardStudio({ type, kit, stored, bg, startTyped }: { type
     try {
       const blob = await layoutToBlob(l, kit.logo.src, bg, { type: "png", scale: 1 });
       saveBlob(blob, name(l));
-      setReceipts([kept(l, "card")(await makeReceipt({ file: name(l), blob, layout: l, kit: { name: stored.name, colors: paletteOf(kit), logoSrc: kit.logo.src || null }, background: { source: "drawn", style: bg.style ?? "glow", seed: bg.seed } }))]);
+      setReceipts([kept(l, "card")(await makeReceipt({ file: name(l), blob, layout: l, kit: { name: stored.name, colors: paletteOf(kit), logoSrc: kit.logo.src || null }, background: { source: "drawn", style: shown, seed: bg.seed } }))]);
       toast.success("Downloaded", { description: `${l.width} × ${l.height} PNG, with its receipt below` });
     } catch (e) { toast.error((e as Error).message); }
   }
@@ -152,9 +155,9 @@ export default function CardStudio({ type, kit, stored, bg, startTyped }: { type
           </label>
           <p className="text-[10px] text-muted-foreground">Background</p>
           <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Card background">
-            {BG_STYLES.map((st) => (
-              <button key={st} type="button" role="radio" aria-checked={scene === st} onClick={() => setScene(st)} disabled={!!bg.imageUrl}
-                className={cn("rounded-full px-2.5 py-1 text-[11px] capitalize ring-1 transition disabled:opacity-40", scene === st ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "text-muted-foreground ring-white/10 hover:text-foreground")}>{BG_LABEL[st]}</button>
+            {([...(material ? ["material" as const] : []), ...BG_STYLES]).map((st) => (
+              <button key={st} type="button" role="radio" aria-checked={shown === st} onClick={() => setScene(st)} disabled={!!bg.imageUrl}
+                className={cn("rounded-full px-2.5 py-1 text-[11px] capitalize ring-1 transition disabled:opacity-40", shown === st ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "text-muted-foreground ring-white/10 hover:text-foreground")}>{st === "material" ? "Material" : BG_LABEL[st]}</button>
             ))}
           </div>
         </div>

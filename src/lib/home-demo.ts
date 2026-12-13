@@ -5,8 +5,9 @@
 import { kitFromStored } from "./design/kits.ts";
 import { formatById, type FormatId } from "./formats.ts";
 import type { Kit } from "./kit.ts";
-import { planLayouts, type Layout, type Rect } from "./layout.ts";
+import type { Layout, Rect } from "./layout.ts";
 import { parseAnnouncement } from "./parse.ts";
+import { planPosts } from "./poster.ts";
 import { STARTER_KITS } from "./starter-kits.ts";
 
 export const HOME_KITS: { id: string; name: string; colors: string[]; kit: Kit }[] = ["midnight", "paper", "neon", "forest", "sunset"].map((id) => {
@@ -27,10 +28,9 @@ export const QUEST_LINES = [
   { lang: "Japanese", line: "シーズン2開幕: 新クエスト40個" },
 ];
 
-/** The stacked sentence layout when it passes, else the first layout that does. */
+/** The layout Studio would show first. */
 export function planPost(kit: Kit, line: string, format: FormatId = "post-16x9"): Layout | null {
-  const ls = planLayouts(kit, formatById(format)!, parseAnnouncement(line), HOME_SEED);
-  return ls.find((l) => l.variant === "stack" && l.pass) ?? ls.find((l) => l.pass) ?? ls[0] ?? null;
+  return planPosts(kit, formatById(format)!, parseAnnouncement(line), HOME_SEED)[0] ?? null;
 }
 
 /** The hero canvas and the 16:9 post on it, in canvas units. */
@@ -51,7 +51,16 @@ export function checkCallouts(l: Layout): Callout[] {
   const logoAt = logo?.type === "logo" ? map(logo.rect) : clear;
   const head = largest ? map(largest.box) : safe;
   const barAt = bar?.type === "fill" ? map(bar.rect) : head;
-  const out: Callout[] = [
+  // The poster has its logo on the right, on a coin in the kit's accent.
+  const face = l.layers.find((x) => x.type === "fill" && x.shape === "circle" && !!x.sweep), coin = face?.type === "fill" ? map(face.rect) : clear;
+  const out: Callout[] = l.variant === "poster" ? [
+    { name: "Safe area", side: "l", y: 0, to: [safe.x, safe.y + safe.h * 0.15], box: safe },
+    { name: "Text contrast", side: "l", y: 0, to: [head.x, head.y + head.h / 2] },
+    { name: "Text limits", side: "l", y: 0, to: [head.x, head.y + head.h] },
+    { name: "Color accuracy", side: "r", y: 0, to: [coin.x + coin.w * 0.83, coin.y + coin.h * 0.12] },
+    { name: "Logo integrity", side: "r", y: 0, to: [logoAt.x + logoAt.w, logoAt.y + logoAt.h / 2] },
+    { name: "Clear space", side: "r", y: 0, to: [clear.x + clear.w, clear.y + clear.h], box: clear },
+  ] : [
     { name: "Logo integrity", side: "l", y: 0, to: [logoAt.x, logoAt.y + logoAt.h / 2] },
     { name: "Clear space", side: "l", y: 0, to: [clear.x, clear.y + clear.h], box: clear },
     { name: "Color accuracy", side: "l", y: 0, to: [barAt.x, barAt.y + barAt.h / 2] },

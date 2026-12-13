@@ -29,17 +29,17 @@ export const USE_CASES: UseCase[] = [
   { slug: "monthly-recap", title: "Monthly recap", when: "The month in one visual: what shipped, what grew, what is next.", format: "link-preview", line: "November recap: 12 releases, 3 partners, 1 new chain", seed: 9 },
 ];
 
-/** The Studio link that opens one example: its words and format, and a ready-made kit when one was picked. */
-export function studioLink(c: Pick<UseCase, "line" | "format" | "card"> & { kit?: string }): string {
+/** The Studio link that opens one example: its words, format and seed (the same picture), and a ready-made kit when one was picked. */
+export function studioLink(c: Pick<UseCase, "line" | "format" | "card"> & { kit?: string; seed?: number }): string {
   if (c.card) return `/studio?${new URLSearchParams({ card: c.card })}`;
-  return `/studio?${new URLSearchParams({ text: c.line, format: c.format, ...(c.kit ? { kit: c.kit } : {}) })}`;
+  return `/studio?${new URLSearchParams({ text: c.line, format: c.format, ...(c.kit ? { kit: c.kit } : {}), ...(c.seed ? { seed: String(c.seed) } : {}) })}`;
 }
 
-/** What Studio takes from its address: words (trimmed, at most MAX_TEXT), a known format and a ready-made kit, or null. */
-export function readStudioPrefill(search: string): { text: string; formatId: FormatId | null; starter: StarterKit | null } | null {
+/** What Studio takes from its address: words (trimmed, at most MAX_TEXT), a known format, a ready-made kit and a seed, or null. */
+export function readStudioPrefill(search: string): { text: string; formatId: FormatId | null; starter: StarterKit | null; seed: number | null } | null {
   const q = new URLSearchParams(search);
   const text = (q.get("text") ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_TEXT);
   if (!text) return null;
-  const f = q.get("format");
-  return { text, formatId: f && formatById(f as FormatId) ? (f as FormatId) : null, starter: STARTER_KITS.find((k) => k.id === q.get("kit")) ?? null };
+  const f = q.get("format"), seed = Number(q.get("seed"));
+  return { text, formatId: f && formatById(f as FormatId) ? (f as FormatId) : null, starter: STARTER_KITS.find((k) => k.id === q.get("kit")) ?? null, seed: Number.isInteger(seed) && seed > 0 && seed < 1e6 ? seed : null };
 }

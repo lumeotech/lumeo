@@ -12,7 +12,7 @@ export const DAILY_TOTAL = 5_000;
 
 const KINDS = new Set(["download", "download-all"]);
 const FORMATS = new Set<string>(ALL_FORMATS.map((f) => f.id));
-const VARIANTS = new Set<string>([...TEXT_VARIANTS, "mark"]);
+const VARIANTS = new Set<string>([...TEXT_VARIANTS, "poster", "mark"]);
 
 const int = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
 const num = (v: unknown) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 1e6;

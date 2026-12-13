@@ -7,10 +7,11 @@ import { Reveal } from "@/components/motion/Reveal";
 import { Button } from "@/components/ui/button";
 import { formatById, type FormatId } from "@/lib/formats";
 import { palette, SAMPLE_KIT } from "@/lib/kit";
-import { planLayouts } from "@/lib/layout";
 import { planCard, type CardType } from "@/lib/cards";
 import { cardExample } from "@/lib/card-examples";
+import { materialOf, onMaterial } from "@/lib/materials";
 import { parseAnnouncement } from "@/lib/parse";
+import { planPosts } from "@/lib/poster";
 import { studioLink, type UseCase } from "@/lib/use-cases";
 import { cn } from "@/lib/utils";
 
@@ -23,7 +24,7 @@ const ICONS: Record<string, IconType> = {
 function CasePreview({ format, line, seed, card }: { format: FormatId; line: string; seed: number; card?: CardType }) {
   const f = formatById(format)!;
   const spec = card ? cardExample(card) : null;
-  const ls = spec ? planCard(SAMPLE_KIT, f, spec, seed) : planLayouts(SAMPLE_KIT, f, parseAnnouncement(line), seed);
+  const ls = spec ? planCard(SAMPLE_KIT, f, spec, seed).map((x) => onMaterial(x, materialOf(SAMPLE_KIT, seed))) : planPosts(SAMPLE_KIT, f, parseAnnouncement(line), seed);
   const l = ls.find((x) => x.pass) ?? ls[0];
   if (!l) return null;
   return <LayoutSvg layout={l} logoSrc={SAMPLE_KIT.logo.src} bg={{ imageUrl: null, palette: palette(SAMPLE_KIT), seed }} label={`${f.name} example: ${line}`} />;

@@ -1,9 +1,17 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { handleMcp } from "../src/lib/api/mcp.ts";
 import { ApiError, parseRequest, planRequest } from "../src/lib/api/v1.ts";
-import { FORMATS } from "../src/lib/formats.ts";
+import { cardExample } from "../src/lib/card-examples.ts";
+import { planCard } from "../src/lib/cards.ts";
+import { kitFromStored } from "../src/lib/design/kits.ts";
+import { formatById, FORMATS } from "../src/lib/formats.ts";
+import { SAMPLE_KIT } from "../src/lib/kit.ts";
 import type { Layout } from "../src/lib/layout.ts";
+import { materialOf, onMaterial } from "../src/lib/materials.ts";
+import { parseAnnouncement } from "../src/lib/parse.ts";
+import { planPosts } from "../src/lib/poster.ts";
 import { STARTER_KITS } from "../src/lib/starter-kits.ts";
 
 const plan = (body: Record<string, unknown>) => planRequest(parseRequest({ look: "poster", kit: "midnight", format: "post-16x9", text: "Orbit 2.0 is live: sync is 40% faster", include: ["svg", "plan"], ...body }));
@@ -61,4 +69,43 @@ test("make_post: look poster is opt-in, its link redraws it, and a refusal names
 
 test("look refuses what it cannot draw", () => {
   for (const body of [{ look: "fancy" }, { format: "token-logo" }, { tx: `0x${"a".repeat(64)}` }]) assert.throws(() => plan(body), ApiError);
+});
+
+test("materials: every ready-made kit has its pictures on disk, an edited kit has none", () => {
+  for (const s of [...STARTER_KITS.map((k) => kitFromStored({ ...k, useExtra: true })), SAMPLE_KIT]) {
+    const all = new Set(Array.from({ length: 12 }, (_, i) => materialOf(s, i + 1)));
+    assert.ok(all.size >= 3, s.name);
+    for (const src of all) assert.ok(existsSync(`public${src}`), String(src));
+    assert.equal(materialOf({ ...s, colors: s.colors.map((c) => (c.role === "accent" ? { ...c, value: "#123456" } : c)) }, 1), null);
+    assert.equal(materialOf({ ...s, logo: { ...s.logo, src: "/own.svg" } }, 1), null);
+  }
+});
+
+test("Studio's plans: the poster leads on the kit's material, steps aside for a proof, and keeps the team's own rules", () => {
+  const kit = kitFromStored({ ...STARTER_KITS[0], useExtra: true }), p = parseAnnouncement("v2 is live: exports are 3x faster"), own = (rules: object) => ({ ...kit, rules: { ...kit.rules, own: rules } }) as typeof kit;
+  for (const f of FORMATS) if (f.text) {
+    const [l] = planPosts(kit, f, p, 3);
+    assert.equal(l.variant, "poster", f.id);
+    assert.ok(l.pass && l.layers.some((x) => x.type === "image" && x.src === "/materials/midnight-1.webp"));
+  }
+  const f = formatById("post-16x9")!, flat = planPosts({ ...kit, logo: { ...kit.logo, src: "/own.svg" } }, f, p, 3)[0];
+  assert.ok(flat.variant === "poster" && !flat.layers.some((x) => x.type === "image"));
+  assert.ok(planPosts(kit, f, p, 3, { proof: "lumeo.technology/p/0x1" }).every((l) => l.variant !== "poster"));
+  const ruled = planPosts(own({ banned: [], disclaimer: "", handle: "", minLogo: 1 }), f, p, 3)[0];
+  assert.equal(ruled.checks.length, 7);
+  assert.ok(planPosts(own({ banned: ["live"], disclaimer: "", handle: "", minLogo: 0 }), f, p, 3).every((l) => l.variant !== "poster"));
+});
+
+test("cards on a material keep their checks, and their own layers stay on top of it", () => {
+  const l = planCard(SAMPLE_KIT, formatById("square")!, cardExample("milestone")!, 1)[0], m = onMaterial(l, "/materials/lumeo-1.webp");
+  assert.equal(m.layers[0].type, "image");
+  assert.deepEqual(m.layers.slice(1), l.layers.filter((x) => x.type !== "background"));
+  assert.equal(onMaterial(l, null), l);
+});
+
+test("a Japanese headline never cuts a word in two when a smaller size keeps it whole", () => {
+  const kit = kitFromStored({ ...STARTER_KITS[5], useExtra: true });
+  const [l] = planPosts(kit, formatById("post-16x9")!, parseAnnouncement("シーズン2開幕: 新クエスト40個"), 3);
+  const lines = wordsOf(l)[0].lines.map((x) => x.text);
+  assert.ok(lines.some((t) => t.includes("シーズン")), lines.join(" / "));
 });

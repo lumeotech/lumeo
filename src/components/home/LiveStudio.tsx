@@ -7,6 +7,7 @@ import LayoutSvg from "@/components/LayoutSvg";
 import { Button } from "@/components/ui/button";
 import { CANVAS, HERO_LINE, HOME_KITS, HOME_SEED, MAX_HERO_TEXT, POST, checkCallouts, planPost } from "@/lib/home-demo";
 import { palette } from "@/lib/kit";
+import { materialOf } from "@/lib/materials";
 import { studioLink } from "@/lib/use-cases";
 import { cn } from "@/lib/utils";
 
@@ -42,7 +43,7 @@ export default function LiveStudio() {
   const marks = useMemo(() => checkCallouts(layout), [layout]);
 
   useEffect(() => {
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); setRun((n) => n + 1); } }, { threshold: 0.5 });
+    const io = new IntersectionObserver(([e]) => { if (!e.isIntersecting) return; io.disconnect(); setRun((n) => n + 1); for (const x of HOME_KITS) new Image().src = materialOf(x.kit, HOME_SEED)!; }, { threshold: 0.5 });
     io.observe(box.current!);
     return () => io.disconnect();
   }, []);
@@ -116,7 +117,7 @@ export default function LiveStudio() {
               : <p className="text-sm text-amber-300" aria-hidden="true">This line is too long for one post. Try fewer words.</p>}
             <p className="sr-only" aria-live="polite">{fitted ? `${name} kit: ${passed(CHECKS)} of ${CHECKS} checks passed` : "This line is too long for one post. Try fewer words."}</p>
             <Button className="group/button h-11 shrink-0 rounded-full px-5" asChild>
-              <Link href={studioLink({ line, format: "post-16x9", kit: id })}>Open this in Studio<LuArrowRight aria-hidden="true" className="transition-transform group-hover/button:translate-x-1" /></Link>
+              <Link href={studioLink({ line, format: "post-16x9", kit: id, seed: HOME_SEED })}>Open this in Studio<LuArrowRight aria-hidden="true" className="transition-transform group-hover/button:translate-x-1" /></Link>
             </Button>
           </div>
         </div>

@@ -77,7 +77,8 @@ export default function LayoutSvg({ layout: l, logoSrc, bg, showGuides = false, 
     if (layer.type === "image") {
       const r = layer.rect;
       return (
-        <FxG key={i} fx={layer.fx} id={gid(i)}>
+        // Keyed by its source: while a new picture loads, the old brand's one must not stay in its place.
+        <FxG key={layer.src.slice(-60)} fx={layer.fx} id={gid(i)}>
           <clipPath id={`${gid(i)}c`}><rect x={r.x} y={r.y} width={r.w} height={r.h} rx={layer.radius} /></clipPath>
           <image href={layer.src} x={r.x} y={r.y} width={r.w} height={r.h} opacity={layer.opacity} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${gid(i)}c)`} />
           {layer.fx?.stroke && <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={layer.radius} fill="none" {...strokeProps(layer.fx)} />}
@@ -89,7 +90,7 @@ export default function LayoutSvg({ layout: l, logoSrc, bg, showGuides = false, 
     }
     if (layer.type === "logo") {
       const r = layer.rect;
-      return <image key={i} href={logoSrc} x={r.x} y={r.y} width={r.w} height={r.h} preserveAspectRatio="xMidYMid meet" {...(layer.mark ? { opacity: layer.mark.opacity, transform: markTransform({ ...layer, mark: layer.mark }) } : {})} />;
+      return <image key={logoSrc.slice(-60)} href={logoSrc} x={r.x} y={r.y} width={r.w} height={r.h} preserveAspectRatio="xMidYMid meet" {...(layer.mark ? { opacity: layer.mark.opacity, transform: markTransform({ ...layer, mark: layer.mark }) } : {})} />;
     }
     if (layer.type === "qr") {
       const r = layer.rect, m = qrModule(layer);

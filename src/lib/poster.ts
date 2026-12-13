@@ -2,12 +2,15 @@ import { coin, context, motif, rect, say } from "./chain-visuals.ts";
 import { contrast } from "./color.ts";
 import type { Format } from "./formats.ts";
 import { palette, type Kit } from "./kit.ts";
-import { clearSpaceCheck, safeAreaCheck, type Check, type Layout, type Rect, type TextBlock } from "./layout.ts";
+import { clearSpaceCheck, planLayouts, safeAreaCheck, type Check, type Layout, type Rect, type TextBlock } from "./layout.ts";
+import { materialOf } from "./materials.ts";
+import { withOwnRules } from "./own-rules.ts";
 import type { Parsed } from "./parse.ts";
+import { rank } from "./ranker.ts";
 import { isRtl } from "./scripts.ts";
 
 /**
- * The poster look (opt-in, `look: "poster"` in API v1 and the MCP tools): one sentence in the flat, crisp style of the
+ * The poster look (first in Studio; `look: "poster"` in API v1 and the MCP tools): one sentence in the flat, crisp style of the
  * Hub's project pages, with the kit's logo on a coin over a field of the accent. It shares the Hub's drawing code
  * (chain-visuals.ts) but runs the same six checks as the studio's layouts, so a poster can fail and be refused. The kit
  * and the seed pick the pattern: the same request always gives the same picture.
@@ -28,8 +31,11 @@ function pick(kit: Kit, seed: number): string {
   return `0x${h.toString(16).padStart(8, "0")}`;
 }
 
-/** One poster with its six checks, or null when the words do not fit at a readable size (nothing is cut or left out). */
-export function planPoster(kit: Kit, f: Format, p: Parsed, seed: number): Layout | null {
+/**
+ * One poster with its six checks, or null when the words do not fit at a readable size (nothing is cut or left out).
+ * `material` is a picture for the field (materials.ts); without it the field is the accent with a flat pattern.
+ */
+export function planPoster(kit: Kit, f: Format, p: Parsed, seed: number, material: string | null = null): Layout | null {
   const token = pick(kit, seed), kind = (parseInt(token.slice(2), 16) >>> 8) % 4, c = context(kit, { token }, f.id, 0), { width: W, height: H } = f;
   const safe: Rect = { x: W * f.safe.left, y: H * f.safe.top, w: W * (1 - f.safe.left - f.safe.right), h: H * (1 - f.safe.top - f.safe.bottom) }, right = safe.x + safe.w, bottom = safe.y + safe.h;
   // Where the field, the coin and the words go: side by side on wide formats, stacked on the others. On profile
@@ -51,8 +57,8 @@ export function planPoster(kit: Kit, f: Format, p: Parsed, seed: number): Layout
     plain = { x: 0, y: cut, w: W, h: H - cut };
     words = { x: safe.x, y: cut + H * 0.035, w: safe.w, h: bottom - cut - H * 0.035 };
   }
-  rect(c, field, c.accent);
-  motif(c, field, c.accent, kind);
+  if (material) c.out.push({ type: "image", rect: field, src: material, radius: 0, opacity: 1 });
+  else { rect(c, field, c.accent); motif(c, field, c.accent, kind); }
   rect(c, plain, c.ground); // after the pattern, so the field keeps a clean edge
   if (kit.logo.src) coin(c, cx, cy, r, r * 0.17, r * 0.13, c.accent, MARK);
 
@@ -80,10 +86,20 @@ export function planPoster(kit: Kit, f: Format, p: Parsed, seed: number): Layout
   const checks: Check[] = [
     { name: "Logo integrity", pass: whole, onFail: "discard", detail: `kit file placed at its own ratio ${kit.logo.aspect.toFixed(2)}, not generated` },
     clearSpaceCheck(kit, blocks.map((b) => b.box), clear, null),
-    { name: "Color accuracy", pass: exact, onFail: "discard", detail: "ground, color field and words use exact kit values; shading is mixed from them" },
+    { name: "Color accuracy", pass: exact, onFail: "discard", detail: `ground, ${material ? "coin" : "color field"} and words use exact kit values; shading is mixed from them` },
     { name: "Text contrast", pass: ratio >= kit.rules.minTextContrast, onFail: "scrim", detail: `${ratio.toFixed(2)}:1 on the flat kit ground (kit minimum ${kit.rules.minTextContrast}:1)` },
     safeAreaCheck(safe, logo, text, null),
     { name: "Text limits", pass: n <= f.maxChars, onFail: "discard", detail: `headline ${n}/${f.maxChars} characters` },
   ];
   return { id: `${f.id}-poster-${seed}`, variant: "poster", format: f.id, width: W, height: H, ground: c.ground, usesBackground: false, layers: c.out, safe, logoClear: clear, checks, pass: checks.every((x) => x.pass) };
+}
+
+/**
+ * The layouts Studio and the home page offer for a post, best first: the poster when it passes, on the kit's material
+ * when it has one, then the engine's layouts as ranked. A poster has no place for a proof line or code.
+ */
+export function planPosts(kit: Kit, f: Format, p: Parsed | null, seed: number, opts: { proof?: string | null; qr?: string | null } = {}): Layout[] {
+  const ranked = rank(planLayouts(kit, f, p, seed, opts));
+  const made = p && f.text && !opts.proof && !opts.qr ? planPoster(kit, f, p, seed, materialOf(kit, seed)) : null, poster = made && withOwnRules(kit, made);
+  return poster?.pass ? [poster, ...ranked] : ranked;
 }

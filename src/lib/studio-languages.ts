@@ -1,8 +1,8 @@
 import type { Format } from "./formats.ts";
 import type { Kit } from "./kit.ts";
-import { planLayouts, VARIANT_LABEL, type Layout, type Variant } from "./layout.ts";
+import { VARIANT_LABEL, type Layout, type Variant } from "./layout.ts";
 import type { Parsed } from "./parse.ts";
-import { rank } from "./ranker.ts";
+import { planPosts } from "./poster.ts";
 import { translationProblem, type LangId, type Words } from "./translate.ts";
 
 /**
@@ -19,7 +19,7 @@ export function studioLanguages(kit: Kit, format: Format, source: Parsed, varian
     const problem = translationProblem(source, words, format.maxChars, lang);
     if (problem) return { lang, layout: null, same: false, note: `not used: ${problem}` };
     const p: Parsed = { headline: words.headline.replace(/\s+/g, " ").trim(), support: words.support?.replace(/\s+/g, " ").trim() || null, figures: source.figures };
-    const ls = rank(planLayouts(kit, format, p, seed, opts));
+    const ls = planPosts(kit, format, p, seed, opts);
     const same = ls.find((l) => l.variant === variant && l.pass) ?? null;
     const pick = same ?? ls.find((l) => l.pass) ?? null;
     if (!pick) return { lang, layout: null, same: false, note: "no layout passes its checks in this format: shorten the words" };

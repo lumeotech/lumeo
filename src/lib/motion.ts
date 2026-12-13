@@ -34,10 +34,15 @@ function pose(preset: MotionPreset, e: number, h: number): LayerPose {
   return { alpha: Math.min(1, e * 1.6), dx: 0, dy: 0, scale: 1, wipe: e };
 }
 
-/** When each layer starts entering, in seconds. Text gets one start per line. */
+/** Where a poster's coin starts in its layers (with the coin's shadow), or -1. What is under it is the scene. */
+const coinAt = (l: Layout) => (l.variant === "poster" && !l.usesBackground ? l.layers.findIndex((x) => x.type === "gradient") : -1);
+
+/** When each layer starts entering, in seconds. Text gets one start per line. A poster's scene is there from the first frame. */
 export function schedule(l: Layout): { start: number; lines: number[] | null }[] {
   let line = 0.45;
-  const out = l.layers.map((x) => {
+  const coin = coinAt(l);
+  const out = l.layers.map((x, i) => {
+    if (coin >= 0 && x.type !== "text") return { start: i < coin ? -ENTER : 0.1, lines: null };
     if (x.type === "fill" || x.type === "gradient" || x.type === "image") return { start: 0.05, lines: null };
     if (x.type === "path") return { start: 0.3, lines: null };
     if (x.type === "logo") return { start: 0.25, lines: null };
@@ -60,7 +65,7 @@ export const introLength = (l: Layout) => Math.max(0, ...schedule(l).flatMap((s)
 
 /** The frame at time t (seconds) of a clip that lasts `seconds`. */
 export function frameAt(l: Layout, preset: MotionPreset, t: number, seconds: number): Frame {
-  const plan = schedule(l);
+  const plan = schedule(l), coin = coinAt(l);
   const p = clamp01(t / seconds);
   const bg = { scale: 1.04 + 0.05 * p, dx: -l.width * 0.012 * p, dy: -l.height * 0.008 * p };
   const layers: LayerPose[] = [];
@@ -72,7 +77,9 @@ export function frameAt(l: Layout, preset: MotionPreset, t: number, seconds: num
       lines.push(ps);
       layers.push(REST);
     } else {
-      layers.push(pose(preset, easeOut((t - s.start) / ENTER), l.height));
+      const e = easeOut((t - s.start) / ENTER);
+      // The coin is many layers, so it comes in as one piece: up from below the edge, never see-through.
+      layers.push(coin >= 0 && i >= coin && e < 1 ? { ...REST, dy: (1 - e) * l.height } : pose(preset, e, l.height));
       lines.push(null);
     }
   });

@@ -1,7 +1,7 @@
 import { blend, contrast, hexToRgb, type RGB } from "../color.ts";
 import { formatById } from "../formats.ts";
 import type { Kit } from "../kit.ts";
-import { fxBounds, type Check, type Layer, type Layout, type Rect } from "../layout.ts";
+import { fxBounds, type Check, type ImageLayer, type Layer, type Layout, type Rect } from "../layout.ts";
 import { OWN_RULES, ownRulesCheck, ruleMisses } from "../own-rules.ts";
 import { flattenFrame, inflate, qrColors } from "./flatten.ts";
 import {
@@ -92,7 +92,9 @@ export function checkFrame(d: Doc, kit: Kit, frameId: string): FrameReport {
   const { layout: l, owners, frame } = flattenFrame(d, kit, frameId);
   const node = (i: number) => (owners[i] ? d.nodes[owners[i]!] : null);
   const idx = (t: Layer["type"]) => l.layers.map((x, i) => (x.type === t ? i : -1)).filter((i) => i >= 0);
-  const texts = idx("text"), logos = idx("logo"), qrs = idx("qr"), images = idx("image");
+  const texts = idx("text"), logos = idx("logo"), qrs = idx("qr");
+  // The kit's own material is a background, like a drawn one; any other picture has to keep clear of the logo.
+  const images = idx("image").filter((i) => !(l.layers[i] as ImageLayer).src.startsWith("/materials/"));
   // A turned layer counts with the box it really covers (update 37).
   const rectOf = (i: number) => { const x = l.layers[i]; return x.type === "text" ? fxBounds(inkBox(x), x.fx) : fxBounds((x as Extract<Layer, { rect: Rect }>).rect, "fx" in x ? x.fx : undefined); };
   const checks: DesignCheck[] = [];

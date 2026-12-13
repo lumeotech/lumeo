@@ -23,7 +23,7 @@ const str = (v: unknown, max: number, d: string) => (typeof v === "string" ? v.s
 const paint = (v: unknown, d: Paint): Paint => (PAINTS.includes(v as Paint) ? (v as Paint) : d);
 const isId = (v: unknown): v is string => typeof v === "string" && /^[\w-]{1,48}$/.test(v);
 /** Pictures live in the file as data URLs (PNG, JPEG, WebP, GIF), never as links to other sites. */
-export const validImageSrc = (v: unknown): v is string => typeof v === "string" && v.length < 12_000_000 && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v);
+export const validImageSrc = (v: unknown): v is string => typeof v === "string" && v.length < 12_000_000 && (/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v) || /^\/materials\/[a-z]+-\d\.webp$/.test(v));
 /**
  * A card's chart, rules and badges, and a partner's logo, are SVG pictures. They are only ever painted as an image,
  * where a browser runs no script and loads nothing else, so any inline SVG is safe to keep.
