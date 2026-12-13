@@ -27,7 +27,10 @@ export const Env: React.FC = () => {
   return null;
 };
 
-export const Coin3D: React.FC = () => {
+/** A color with its sunset taken out, as bright as it was. */
+const faded = (c: THREE.Color, gray: number) => { const l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; return c.lerp(new THREE.Color(l, l, l), gray); };
+/** `gray`: 0 is the mark in its colors, 1 the same shape without them. */
+export const Coin3D: React.FC<{ gray?: number }> = ({ gray = 0 }) => {
   const body = useMemo(() => {
     // half profile of the coin: flat face, raised lip, rounded edge, and the same on the back
     const side = [[0, D - 0.12], [2.86, D - 0.12], [2.94, D], [3.2, D], [R - 0.05, D - 0.06], [R, D - 0.2]];
@@ -39,12 +42,12 @@ export const Coin3D: React.FC = () => {
     <>
       <mesh geometry={body} rotation={[Math.PI / 2, 0, 0]}><meshPhysicalMaterial color="#1B1614" metalness={0.55} roughness={0.3} clearcoat={1} clearcoatRoughness={0.1} side={THREE.DoubleSide} /></mesh>
       {Array.from({ length: 96 }, (_, i) => {
-        const a = (i * Math.PI) / 48;
-        return <mesh key={i} geometry={ridge} position={[Math.cos(a) * R, Math.sin(a) * R, 0]} rotation={[Math.PI / 2, 0, 0]}><meshPhysicalMaterial color={sunsetAt((Math.cos(a) + 1) / 2)} metalness={0.3} roughness={0.35} clearcoat={0.6} emissive={sunsetAt((Math.cos(a) + 1) / 2)} emissiveIntensity={0.08} /></mesh>;
+        const a = (i * Math.PI) / 48, c = faded(sunsetAt((Math.cos(a) + 1) / 2), gray);
+        return <mesh key={i} geometry={ridge} position={[Math.cos(a) * R, Math.sin(a) * R, 0]} rotation={[Math.PI / 2, 0, 0]}><meshPhysicalMaterial color={c} metalness={0.3} roughness={0.35} clearcoat={0.6} emissive={c} emissiveIntensity={0.08} /></mesh>;
       })}
       {[1, -1].map((s) => RAYS.map((a) => {
         // the gradient runs left to right as seen from the side the face is on
-        const c = sunsetAt((s * Math.cos(a) * 0.95 + 1) / 2);
+        const c = faded(sunsetAt((s * Math.cos(a) * 0.95 + 1) / 2), gray);
         return (
           <mesh key={`${s}${a}`} geometry={ray} position={[Math.cos(a) * 1.63, Math.sin(a) * 1.63, s * (D + 0.06)]} rotation={[0, 0, a - Math.PI / 2]}>
             <meshPhysicalMaterial color={c} metalness={0.1} roughness={0.25} clearcoat={1} clearcoatRoughness={0.08} emissive={c} emissiveIntensity={0.1} />
