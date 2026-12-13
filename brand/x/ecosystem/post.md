@@ -1,7 +1,8 @@
 # Ecosystem update, December 13, 2026
 
-Image: `ecosystem-update.png` (1920 x 1080). Source: `video/src/Ecosystem.tsx`; render it from `video/` with
-`npx remotion still src/index-brand-ad.tsx Ecosystem ../brand/x/ecosystem/ecosystem-update.png --gl=angle --config=remotion.site.config.js`.
+Video: `brand/video/lumeo-ecosystem-update.mp4` (25 s, 1920 x 1080, 60 fps, with sound), thumbnail `brand/video/lumeo-ecosystem-update-still.png`.
+Picture, if a post needs one: `ecosystem-update.png`. Attach one of the two, not both.
+Source: `video/src/Ecosystem.tsx`; the render commands are in `video/src/index-ecosystem.tsx`.
 
 ## Main tweet
 
@@ -45,3 +46,7 @@ Read on the live site on December 13, 2026. Read them again on the day of the po
 - First jobs verified: two receipts on `/compute`, with their hashes.
 - 4 tools: `tools/list` on `/api/mcp` (list_kits, make_post, check_post, check_brand).
 - 7 days early, and the vote until December 21: `/holders`.
+- The swatches in the video: each project's colors from `GET /api/chain-hub`, strongest first and sorted by hue. Empty ones have no colors read yet.
+- The GPU picture: the output of job 0x76c378…, whose SHA-256 is the one on its receipt (checked on the downloaded file).
+- The three posts: made by `make_post` on the live server in the ocean, candy and forest kits. "Testnet opens on Friday" is an example sentence.
+- The Brand check answer: the live answer for @lumeotechnology.

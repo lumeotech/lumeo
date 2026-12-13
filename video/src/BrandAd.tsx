@@ -45,7 +45,7 @@ export const WORLDS: World1[] = [
 ];
 
 /** One world, filling `w` x `h`. The side the words sit on fades to its plain ground, as on the brand board. */
-export const Mat: React.FC<{ i: number; t: number; w?: number; h?: number; words?: boolean }> = ({ i, t, w = 1920, h = 1080, words = true }) => {
+export const Mat: React.FC<{ i: number; t: number; w?: number; h?: number; words?: boolean; calm?: number }> = ({ i, t, w = 1920, h = 1080, words = true, calm = 1040 }) => {
   const ref = useRef<HTMLCanvasElement>(null), stage = useRef<Stage | null>(null), { recipe, colors, seed, turn = 0, zoom = 1 } = WORLDS[i];
   useLayoutEffect(() => {
     stage.current = createStage(colors, recipe, seed);
@@ -54,7 +54,7 @@ export const Mat: React.FC<{ i: number; t: number; w?: number; h?: number; words
   useLayoutEffect(() => {
     const g = ref.current?.getContext("2d"), s = stage.current;
     if (!g || !s) return;
-    const [at] = s.draw([{ w, h, look: { at: 0.2 + t * 0.02, zoom, turn: turn + t * 0.02, shift: [0.22, 0] }, calm: words ? { rect: { x: -200, y: -200, w: 1040, h: h + 400 }, feather: 520 } : undefined }], (t / 14) % 1, 1);
+    const [at] = s.draw([{ w, h, look: { at: 0.2 + t * 0.02, zoom, turn: turn + t * 0.02, shift: [0.22, 0] }, calm: words ? { rect: { x: -200, y: -200, w: calm, h: h + 400 }, feather: 520 } : undefined }], (t / 14) % 1, 1);
     g.drawImage(s.canvas, at.x, at.y, w, h, 0, 0, w, h);
   });
   return <canvas ref={ref} width={w} height={h} style={{ display: "block", width: w, height: h }} />;
@@ -62,7 +62,8 @@ export const Mat: React.FC<{ i: number; t: number; w?: number; h?: number; words
 
 /* ---------- when each world opens ---------- */
 
-const OPENS = [0, 3, 4, 5, 6, 7, 7.25, 7.5, 7.75], WIPE = 0.36;
+const OPENS = [0, 3, 4, 5, 6, 7, 7.25, 7.5, 7.75];
+export const WIPE = 0.36;
 const SPINS = [1.5, ...OPENS.slice(1), 9]; // the coin turns once in the opening too, and once on "anywhere"
 /** The words of each world. They sit inside it, so the next world wipes them away with it and two lines never cross. */
 const ANY = { at: S.flash, lines: ["Any day."] };
@@ -74,14 +75,14 @@ if (OPENS.length !== WORLDS.length || OPENS.length !== WORDS.length) throw new E
 const ease = (p: number) => 1 - (1 - clamp01(p)) ** 2.4;
 
 /** Opens as twelve wedges from a point, one along each ray of the mark. */
-const Wedges: React.FC<{ t: number; at: number; until?: number; x: number; y: number; children: React.ReactNode }> = ({ t, at, until = 99, x, y, children }) => {
+export const Wedges: React.FC<{ t: number; at: number; until?: number; x: number; y: number; children: React.ReactNode }> = ({ t, at, until = 99, x, y, children }) => {
   if (t < at || t >= until) return null;
   const p = ease((t - at) / WIPE), deg = 30 * p, m = `repeating-conic-gradient(from ${-deg / 2 + (1 - p) * 24}deg at ${x}px ${y}px, #000 0deg ${deg}deg, transparent ${deg}deg 30deg)`;
   return <AbsoluteFill style={p < 1 ? { maskImage: m, WebkitMaskImage: m } : undefined}>{children}</AbsoluteFill>;
 };
 
 /** The coin, always in the same place. Both faces are the same, so after each half turn it stands as it did before. */
-const Coin: React.FC<{ turns: number; x: number; y: number; r: number; t: number; hit?: number }> = ({ turns, x, y, r, t, hit = 0 }) => (
+export const Coin: React.FC<{ turns: number; x: number; y: number; r: number; t: number; hit?: number }> = ({ turns, x, y, r, t, hit = 0 }) => (
   <ThreeCanvas width={1920} height={1080} camera={{ fov: (2 * Math.atan(540 / 2600) * 180) / Math.PI, position: [0, 0, 2600], near: 10, far: 6000 }} flat gl={{ antialias: true, alpha: true }} style={{ position: "absolute", inset: 0, filter: "drop-shadow(0 46px 44px rgba(0,0,0,.5))" }}>
     <Env />
     <ambientLight intensity={0.25} />
@@ -145,9 +146,9 @@ const Wall: React.FC<{ t: number }> = ({ t }) => {
 
 /* ---------- 4: the name ---------- */
 
-const MARK = { x: 960 - 408, y: 400, r: 138 };
-const End: React.FC<{ t: number }> = ({ t }) => {
-  const a = S.end;
+export const MARK = { x: 960 - 408, y: 400, r: 138 };
+/** The coin, the name, what it is and where. `ca` adds the contract, for posts about the project itself. */
+export const End: React.FC<{ t: number; a: number; ca?: string }> = ({ t, a, ca }) => {
   return (
     <AbsoluteFill>
       <Grid />
@@ -155,7 +156,8 @@ const End: React.FC<{ t: number }> = ({ t }) => {
       <World t={t} sway={0}>
         {[..."lumeo"].map((c, i) => <Fly key={i} left t={t} at={a + 0.12 + i * 0.05} kind="loose" to={{ x: -214 + [0, 70, 234.5, 486, 640][i], y: MARK.y - 540 }} from={{ y: 220 }}><span style={{ display: "block", fontFamily: DISPLAY, fontWeight: 800, fontSize: 277, lineHeight: 1.16, color: INK }}>{c}</span></Fly>)}
         <Fly t={t} at={a + 0.5} to={{ y: 104 }} from={{ y: 160 }}><Say size={62}>The brand studio for onchain teams.</Say></Fly>
-        <Fly t={t} at={a + 1} kind="loose" to={{ y: 288 }} from={{ y: 300 }}><span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 800, height: 124, borderRadius: 38, background: C.ember, fontFamily: MONO, fontWeight: 500, fontSize: 58, letterSpacing: "-0.02em", color: INK, whiteSpace: "nowrap" }}>lumeo.technology</span></Fly>
+        <Fly t={t} at={a + 1} kind="loose" to={{ y: ca ? 256 : 288 }} from={{ y: 300 }}><span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 800, height: 124, borderRadius: 38, background: C.ember, fontFamily: MONO, fontWeight: 500, fontSize: 58, letterSpacing: "-0.02em", color: INK, whiteSpace: "nowrap" }}>lumeo.technology</span></Fly>
+        {ca && <Fly t={t} at={a + 1.5} to={{ y: 404 }} from={{ y: 180 }}><span style={{ display: "flex", alignItems: "center", gap: 18, whiteSpace: "nowrap" }}><span style={{ fontFamily: MONO, fontWeight: 500, fontSize: 24, letterSpacing: "0.1em", color: INK, background: ALL, padding: "8px 18px", borderRadius: 999 }}>$LUMEO CA</span><span style={{ fontFamily: MONO, fontSize: 28, color: INK }}>{ca}</span></span></Fly>}
       </World>
     </AbsoluteFill>
   );
@@ -172,7 +174,7 @@ export const BrandAd: React.FC = () => {
       {SFX.map(([file, at, volume]) => <Sequence key={`${file}${at}`} from={Math.round(at * AD_FPS)} layout="none"><Audio src={staticFile(`v2/sfx/${file}.wav`)} volume={volume} /></Sequence>)}
       {t < S.wall && <Stand t={t} />}
       {t >= S.wall && t < S.end + WIPE && <Wall t={t} />}
-      <Wedges t={t} at={S.end} x={MARK.x} y={MARK.y}><End t={t} /></Wedges>
+      <Wedges t={t} at={S.end} x={MARK.x} y={MARK.y}><End t={t} a={S.end} /></Wedges>
     </AbsoluteFill>
   );
 };
