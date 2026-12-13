@@ -99,6 +99,6 @@ Alt: Three bars: 107 ms, 32 ms, 11 ms.
 
 - 1: `readColors` and `proposeKit` in `src/lib/link-kit.ts`, live since 12 December. "The color you picked" holds when the site names or uses one; a site with no color gets a plain kit.
 - 2: `look` in `src/lib/brand-alarm.ts`, live since 13 December. "Lumio" or "Lumen" do not count as the same name.
-- 3: `src/lib/chain-visuals.ts`, live since 12 December. The pattern has four kinds, so two addresses can share one; the angle and size still differ.
+- 3: `src/lib/chain-visuals.ts`, live since 12 December. The pattern has four kinds, so two addresses can share one kind.
 - 4: `translationProblem` in `src/lib/translate.ts` and `acceptCaptions` in `src/lib/caption.ts`. It checks figures only, not whether the sentence is right.
 - 5: processor time on local workerd, 12 December (commit 87b84f8): 107 ms before, 32 ms with the page cache uploaded, 11 ms as a file. It is server work, not the time a visitor waits. 20 pages in the build of 13 December.
