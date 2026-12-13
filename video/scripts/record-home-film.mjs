@@ -18,7 +18,7 @@ const page = await (await browser.newContext({ viewport: { width: 1440, height: 
 page.setDefaultTimeout(120000);
 const save = async (el, name, quality = 88) => writeFileSync(`${out}${name}.webp`, await sharp(await el.screenshot()).webp({ quality }).toBuffer());
 await page.goto(`${base}/`, { waitUntil: "load" });
-await page.addStyleTag({ content: "header{display:none!important}textarea{caret-color:transparent!important;outline:0!important}" });
+await page.addStyleTag({ content: "header,nextjs-portal{display:none!important}textarea{caret-color:transparent!important;outline:0!important}" });
 await page.evaluate(() => document.fonts.ready);
 await page.waitForTimeout(1500);
 const win = page.locator("#top div:has(> div > div > div > label[for=hero-line])").last(), box = await win.boundingBox();
@@ -37,7 +37,7 @@ for (const k of ["lumeo", "midnight", "neon", "forest", "sunset"]) {
 }
 spots.icon = await foot.evaluate((f) => { const r = f.getBoundingClientRect(), q = f.querySelector("svg image").getBoundingClientRect(); return [q.x + q.width / 2 - r.x, q.y + q.height / 2 - r.y, q.width]; });
 await page.goto(`${base}/p/${TX}`, { waitUntil: "load" });
-await page.addStyleTag({ content: "header{display:none!important}" });
+await page.addStyleTag({ content: "header,nextjs-portal{display:none!important}" });
 await page.waitForTimeout(2500);
 writeFileSync(`${out}proof.webp`, await sharp(await page.screenshot()).webp({ quality: 88 }).toBuffer());
 console.log(JSON.stringify({ window: [box.width, box.height], footer: await foot.count(), spots }));

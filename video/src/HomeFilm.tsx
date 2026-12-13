@@ -1,13 +1,14 @@
 import React from "react";
 import { ThreeCanvas } from "@remotion/three";
-import { AbsoluteFill, Audio, Img, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { planFrame } from "../../src/lib/design/adapt.ts";
-import { flattenFrame } from "../../src/lib/design/flatten.ts";
-import { emptyDoc } from "../../src/lib/design/model.ts";
-import type { FormatId } from "../../src/lib/formats.ts";
-import { CANVAS, checkCallouts, planPost, POST as POST_BOX, QUEST_LINES } from "../../src/lib/home-demo.ts";
+import { AbsoluteFill, Audio, continueRender, delayRender, Img, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { formatById, type FormatId } from "../../src/lib/formats.ts";
+import { CANVAS, checkCallouts, HOME_SEED, POST as POST_BOX, QUEST_LINES } from "../../src/lib/home-demo.ts";
 import { colorOf, SAMPLE_KIT, type Kit } from "../../src/lib/kit.ts";
-import type { Layout } from "../../src/lib/layout.ts";
+import { planLayouts, type Layout } from "../../src/lib/layout.ts";
+import { onMaterial } from "../../src/lib/materials.ts";
+import { parseAnnouncement } from "../../src/lib/parse.ts";
+import { planPoster } from "../../src/lib/poster.ts";
+import { proofLine } from "../../src/lib/proof.ts";
 import { C, DISPLAY, MONO, TEXT } from "./Ad";
 import { CA } from "./Demo";
 import { ALL, clamp01, Fly, Grid, INK, knock, mix, PAPER, Say, spr, Type, World } from "./HolderFilm";
@@ -55,15 +56,18 @@ const BASE = 0.33, CAP = 0.37;
 
 const SAY = "Our new homepage is live: you can type in it";
 const TX = "0x6d1bc1b692e01ec2edc5740f4ea09de233f9eb8e46b31a59a9a032c3982532de"; // a public WETH mint; its page is proof.webp
-const SOURCE = { tx: TX, exact: "0.238692532660175947", figure: "0.23 WETH", mustRead: "0.23 WETH", block: 134286745, token: "0x0bd7d308f8e1639fab988df18a8011f41eacad73" };
 const LUMEO: Kit = { ...SAMPLE_KIT, logo: { src: staticFile("teaser/lumeo-icon.svg"), aspect: 1 } };
-const draw = (kit: Kit, text: string, format: FormatId = "post-16x9", tx: typeof SOURCE | null = null): Layout => {
-  const r = planFrame(emptyDoc(), kit, text, format, { variant: "stack", seed: 7, scene: "bands", tx });
-  if (!r) throw new Error(`no layout for ${text}`);
-  return flattenFrame(r.doc, kit, r.id).layout;
-};
+const material = (id: string) => staticFile(`materials/${id}.webp`);
+const passed = (l: Layout | null | undefined, text: string): Layout => { if (!l?.pass) throw new Error(`no layout passes for ${text}`); return l; };
+/** The poster Studio and the home page show for a sentence, on the picture they pick for the home page's seed. */
+const draw = (id: string, kit: Kit, text: string, format: FormatId = "post-16x9") => passed(planPoster(kit, formatById(format)!, parseAnnouncement(text)!, HOME_SEED, material(`${id}-1`)), text);
+/** A post with its QR code, from the same engine. */
+const minted = (text: string) => passed(planLayouts(LUMEO, formatById("post-16x9")!, parseAnnouncement(text), HOME_SEED, { proof: proofLine(TX), qr: `https://lumeo.technology/p/${TX}` }).find((l) => l.variant === "float" && l.pass), text);
 const KITS = ["midnight", "paper", "neon", "forest", "sunset"].map((id) => { const kit = starter(id); return { id, kit, ground: colorOf(kit, "ground")!, accent: colorOf(kit, "accent")!, ink: colorOf(kit, "text")! }; });
-const flush = (c: string) => `.${c} svg { display: block; }`; // no gap under the picture
+// The site's own headline font file: it has the optical size axis, so big letters are narrower than in the film's copy.
+const font = delayRender("headline font"), face = new FontFace("Site Display", `url(${staticFile("fonts/bricolage-site.woff2")})`, { weight: "200 800" });
+face.load().then(() => { document.fonts.add(face); continueRender(font); });
+const flush = (c: string) => `.${c} svg { display: block; --font-display: "Site Display"; }`; // and no gap under the picture
 const SHADE = "0 60px 110px -40px rgba(0,0,0,.6)", WINDOW_SHADE = "0 70px 130px -50px rgba(20,12,8,.7), 0 0 0 1px rgba(20,18,17,.2)";
 
 /* ---------- the scenes' fixed points, in pixels from the centre, y down ---------- */
@@ -80,9 +84,9 @@ const onWord = (w: (typeof WORDS)[number]) => ({ x: w.x, y: ROW_Y[w.row] - CAP *
 
 const PUSH = 8.75, POST_AT = { x: 0, y: 62, w: 1010 }, K = POST_AT.w / POST_BOX.w;
 const onCanvas = (x: number, y: number): At => ({ x: POST_AT.x + (x - CANVAS.w / 2) * K, y: POST_AT.y + (y - POST_BOX.y - POST_BOX.h / 2) * K });
-const CHECKED = draw(KITS[0].kit, SAY), PLANNED = planPost(KITS[0].kit, SAY)!;
+const CHECKED = draw(KITS[0].id, KITS[0].kit, SAY);
 // the home page's own labels, in the order the ball hits them: from side to side
-const MARKS = (() => { const m = checkCallouts(PLANNED); return [0, 4, 1, 5, 2, 3].map((i, n) => ({ ...m[i], at: S.checks + n * 0.5, ok: PLANNED.checks.find((c) => c.name === m[i].name)!.pass })); })();
+const MARKS = (() => { const m = checkCallouts(CHECKED); return [0, 3, 1, 4, 2, 5].map((i, n) => ({ ...m[i], at: S.checks + n * 0.5, ok: CHECKED.checks.find((c) => c.name === m[i].name)!.pass })); })();
 if (MARKS.length !== 6 || MARKS.some((m) => !m.ok)) throw new Error("the film says six checks pass");
 const tickAt = (m: (typeof MARKS)[number]) => onCanvas(m.side === "l" ? 146 : CANVAS.w - 146, m.y);
 const COUNT = { x: 0, y: 462 };
@@ -92,7 +96,7 @@ const onDisc = (i: number) => ({ x: discX(i), y: DISC.y - DISC.r - 34 });
 const WALL_KITS = [KITS[4], KITS[2], KITS[1]], WALL_AT = [S.wall, S.wall + 1.5, S.wall + 2.5], TILE = { x: -542, y: -172, w: 1321, h: 328 };
 
 const PROOF = { x: -466, y: 40, w: 900 }, PAGE = { x: 474, y: 40, w: 860, h: 506 }, ALONE = { x: 0, y: 70, s: 1.34 }; // the post is alone and larger until its page opens
-const MINTED = draw(LUMEO, "0.23 WETH minted: new supply, on-chain on Robinhood Chain", "post-16x9", SOURCE);
+const MINTED = onMaterial(minted("0.23 WETH minted: new supply, on-chain on Robinhood Chain"), material("lumeo-1"));
 const PROOF_K = PROOF.w / MINTED.width, onProof = (x: number, y: number): At => ({ x: PROOF.x + (x - MINTED.width / 2) * PROOF_K, y: PROOF.y + (y - MINTED.height / 2) * PROOF_K });
 const QR = (() => { const l = MINTED.layers.find((x) => x.type === "qr"); if (l?.type !== "qr") throw new Error("the proof post needs its QR"); return { ...onProof(l.rect.x + l.rect.w / 2, l.rect.y + l.rect.h / 2), w: l.rect.w * PROOF_K }; })();
 // proof.webp is 2880 x 2000; the part from here, CROP.w wide, fills the page card
@@ -256,7 +260,7 @@ const TILES: { f: FormatId; s: string; x: number; y: number; w: number }[] = [
   { f: "post-16x9", s: ES, x: -1010, y: -512, w: 544 }, { f: "x-banner", s: EN, x: -438, y: -512, w: 918 }, { f: "square", s: EN, x: 508, y: -512, w: 271 }, { f: "story", s: EN, x: 807, y: -512, w: 376 },
   { f: "post-16x9", s: EN, x: -1153, y: -178, w: 583 }, { f: "square", s: ES, x: -1174, y: 184, w: 328 }, { f: "link-preview", s: EN, x: -818, y: 184, w: 625 }, { f: "post-16x9", s: ID, x: -165, y: 184, w: 583 }, { f: "x-banner", s: ES, x: 446, y: 184, w: 984 },
 ];
-const WALLS = WALL_KITS.map((k) => TILES.map((c) => draw(k.kit, c.s, c.f)));
+const WALLS = WALL_KITS.map((k) => TILES.map((c) => draw(k.id, k.kit, c.s, c.f)));
 const Wall: React.FC<{ t: number; i: number }> = ({ t, i }) => {
   const k = WALL_KITS[i], p = out3((t - S.wall) / 1.1), z = mix(2.1, 1, p) * (1 + (t - S.wall) * 0.008), bump = HOPS.reduce((s, h) => (h.t >= S.wall && h.t < S.proof ? s + knock(t, h.t, 3, 10) : s), 0) * 9;
   return (
@@ -283,7 +287,7 @@ const Proof: React.FC<{ t: number }> = ({ t }) => {
         <Fly t={t} at={a + 1} kind="loose" to={{ x: PAGE.x, y: PAGE.y }} from={{ x: QR_ALONE.x - PAGE.x, y: QR_ALONE.y - PAGE.y, s: -0.95, rz: -24 }} nudge={(u) => ({ y: knock(u, a + 2, 3, 8) * 12 })}>
           <div style={{ width: PAGE.w, height: PAGE.h, borderRadius: 16, overflow: "hidden", position: "relative", boxShadow: `${SHADE}, 0 0 0 1px rgba(255,255,255,.16)` }}><Img src={staticFile("home-film/proof.webp")} style={{ position: "absolute", left: -CROP.x * PK, top: -CROP.y * PK, width: 2880 * PK, maxWidth: "none" }} /></div>
         </Fly>
-        {p > 0 && <Lines>{[[UNDER, 462], [{ x: FIGURE.x, y: FIGURE.y + 13 }, 246]].map(([q, n], i) => <path key={i} d={`M${(q as At).x} ${(q as At).y}h${(n as number) * p}`} stroke={C.amber} strokeWidth={7} strokeLinecap="round" />)}</Lines>}
+        {p > 0 && <Lines>{[[UNDER, 336], [{ x: FIGURE.x, y: FIGURE.y + 13 }, 246]].map(([q, n], i) => <path key={i} d={`M${(q as At).x} ${(q as At).y}h${(n as number) * p}`} stroke={C.amber} strokeWidth={7} strokeLinecap="round" />)}</Lines>}
         <Fly t={t} at={a + 2.3} to={{ y: 408 }} from={{ y: 260 }}><Say size={46} color={C.cream}>Read from Robinhood Chain, not from the image.</Say></Fly>
       </World>
     </AbsoluteFill>

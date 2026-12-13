@@ -21,4 +21,5 @@ try {
 } finally {
   await browser.close();
   rmSync(page, { recursive: true, force: true });
+  rmSync(".next/dev/types/app/draw-materials", { recursive: true, force: true }); // left behind, it fails the next build
 }
