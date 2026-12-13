@@ -8,7 +8,7 @@ Times are for the night of 13 to 14 December 2026. The link and the CA go in the
 ## 1. 00:30 WIB (12:30 PM ET), `1-colors.mp4`
 
 ```
-Tech update: Lumeo stopped mistaking price colors for your brand.
+Lumeo stopped mistaking price colors for your brand.
 
 When it reads a kit from your site, it skips the green for price up, the red for price down, error states and wallet popups. What's left is the color you picked.
 ```
@@ -26,7 +26,7 @@ Alt: Four colored bars. "Your buttons" is in the kit; price up, price down and w
 ## 2. 02:30 WIB (2:30 PM ET), `2-names.mp4`
 
 ```
-Tech update: a copycat can't hide behind a typo.
+A copycat can't hide behind a typo.
 
 Lum3o. 1umeo. Lumeo with a Cyrillic "e". A computer sees different names. You'd read all of them as Lumeo, and now Brand alarm does too.
 ```
@@ -44,7 +44,7 @@ Alt: Four look-alike spellings of Lumeo, each marked "reads as lumeo".
 ## 3. 04:30 WIB (4:30 PM ET), `3-shapes.mp4`
 
 ```
-Tech update: your contract address now picks the art.
+Your contract address now picks the art.
 
 Two projects with the same orange used to get the same example visuals. Now the address decides the stripes, rays, dots and rings. Same address, same set, every time.
 ```
@@ -62,7 +62,7 @@ Alt: Five token stories in the same colors, each with a pattern chosen by its ad
 ## 4. 06:30 WIB (6:30 PM ET), `4-link.mp4`
 
 ```
-Tech update: a leaked link can't move your Brand alarm.
+A leaked link can't move your Brand alarm.
 
 The link that connects Telegram is signed. It works for one page and for one hour. Once your alarm is on, the same link is refused, so the alerts keep coming to your group.
 ```
@@ -80,7 +80,7 @@ Alt: A link for your page connects your group within the hour. Changed to anothe
 ## 5. 08:30 WIB (8:30 PM ET), `5-speed.mp4`
 
 ```
-Tech update: a first visit to a Lumeo page went from 107 ms of server work to 11.
+A first visit to a Lumeo page went from 107 ms of server work to 11.
 
 Pages that never change between releases used to be drawn again for each new server. Now 20 of them go out as plain files.
 

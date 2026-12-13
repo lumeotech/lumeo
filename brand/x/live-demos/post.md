@@ -6,7 +6,7 @@ All five were used on the live site on 14 December 2026 (WIB) before writing thi
 ## 1. `1-kit.mp4`
 
 ```
-Tech update: paste a link, get a brand kit.
+Paste a link, get a brand kit.
 
 Lumeo reads your site's logo, exact colors and fonts, then draws your first post in them. Our own site took 0.3 seconds.
 
@@ -24,7 +24,7 @@ CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ## 2. `2-poster.mp4`
 
 ```
-Tech update: one sentence now becomes a poster in your brand.
+One sentence now becomes a poster in your brand.
 
 Switch the brand and the colors, the coin and the material behind it change too. Your words and numbers don't.
 
@@ -42,7 +42,7 @@ CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ## 3. `3-colors.mp4`
 
 ```
-Tech update: you can now browse Robinhood Chain brands by color.
+You can now browse Robinhood Chain brands by color.
 
 187 projects. Tap orange and you get 32. Tap pink and you get 3. The colors come from each project's own website.
 
@@ -62,7 +62,7 @@ CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ## 4. `4-check.mp4`
 
 ```
-Tech update: check whose account it really is.
+Check whose account it really is.
 
 Anyone can copy a logo. Paste an X account, a website or a post, and Lumeo shows which Robinhood Chain brand it belongs to, and how it knows.
 
@@ -80,7 +80,7 @@ CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ## 5. `5-receipt.mp4`
 
 ```
-Tech update: our GPU backgrounds come with a public receipt.
+Our GPU backgrounds come with a public receipt.
 
 You get the prompt, the seed, the time and the image's hash. Press one button and your own browser checks that the image is the one the network verified.
 
