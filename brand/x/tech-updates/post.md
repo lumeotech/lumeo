@@ -1,5 +1,7 @@
 # Five tech updates, two hours apart
 
+**Superseded by `brand/x/live-demos/post.md`.** Updates 2 and 4 are about Brand alarm: hold them until its bot has written in a real Telegram group.
+
 Each update has a 12 second video (`.mp4`, 1920 x 1080, 60 fps) and a picture (`.png`) from the same scene; post one of them, the video first. Source `video/src/TechPictures.tsx`, commands in `video/src/index-tech.tsx`. All five shipped on 12 or 13 December 2026 and were not posted before.
 Times are for the night of 13 to 14 December 2026. The link and the CA go in the first reply.
 

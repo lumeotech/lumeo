@@ -163,7 +163,7 @@ const HOLD = 250, CARD = 270;
 export const TECH_FRAMES = 360 * 2;
 export const Still1: React.FC<{ scene: Scene }> = ({ scene }) => { const Scene = SCENES[scene]; return <Scene f={HOLD} />; };
 
-const Card: React.FC<{ f: number; world: number }> = ({ f, world }) => {
+export const Card: React.FC<{ f: number; world: number }> = ({ f, world }) => {
   const c = pop(f, 2, 14);
   return (
     <AbsoluteFill style={{ background: C.ink }}>
