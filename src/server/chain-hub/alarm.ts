@@ -2,13 +2,14 @@
  * Brand alarm's jobs (src/lib/brand-alarm.ts has the rule): compare tokens as discovery meets them, search DEX Screener
  * by name for the ones made before, look where each contract is live, and tell the teams that asked. Chain, network and storage are passed in.
  */
-import { alarmMessage, alike, discordHook, helloMessage, look, type Alike, type Brand, type Live, type SeenToken } from "../../lib/brand-alarm.ts";
+import { alarmMessage, alike, look, type Alike, type Brand, type Live, type SeenToken } from "../../lib/brand-alarm.ts";
 import { MAX_NAMED, pageNames } from "../../lib/brand-check.ts";
 import { bestByToken, DEXSCREENER, DS_CHAIN, isSharedSite, isTokenizedAsset, readPair, type Claim, type ProjectLinks, type ReadPair } from "../../lib/chain-hub.ts";
 import { cleanDomain } from "../../lib/hub.ts";
 import { readXProfile } from "../../lib/link-kit.ts";
 import { WETH } from "../../lib/pnl.ts";
 import { safeFetch, type Resolve } from "../../lib/safe-fetch.ts";
+import { say, type Telegram } from "../telegram/alarm.ts";
 
 /** `told`: nobody needs a message about it, because it is old. */
 export type FoundAlike = Alike & { brand: string; told: boolean };
@@ -29,10 +30,10 @@ export type AlarmStore = {
   proved(brand: string, live: Live, alikes: Record<string, Live>, now: Date): Promise<void>;
   brandLive(brand: string): Promise<Live | null>;
   alarmOn(brand: string): Promise<boolean>;
-  /** Null switches it off. Tokens found so far count as told, so a new channel starts quiet. */
-  setAlarm(brand: string, hook: string | null): Promise<void>;
+  /** The Telegram chat to send to; null switches it off. Tokens found so far count as told, so a new chat starts quiet. */
+  setAlarm(brand: string, chat: string | null): Promise<void>;
   /** Brands with the alarm on and tokens their team has not been told about. One found less than 15 minutes ago waits until it was looked up. */
-  toRing(now: Date, limit: number): Promise<{ token: string; name: string; hook: string; live: Live | null; alikes: Alike[] }[]>;
+  toRing(now: Date, limit: number): Promise<{ token: string; name: string; chat: string; live: Live | null; alikes: Alike[] }[]>;
   told(brand: string, tokens: string[]): Promise<void>;
   /** Forgets a token on both sides: as a brand and as another brand's look-alike. */
   dropAlikes(token: string): Promise<void>;
@@ -73,8 +74,6 @@ export async function watch(store: Pick<AlarmStore, "brands" | "addAlikes">, see
 }
 
 export const seenOf = (p: ReadPair): SeenToken => ({ token: p.token.address, name: p.token.name, symbol: p.token.symbol, links: p.links, openedAt: p.market.pairCreatedAt ? new Date(p.market.pairCreatedAt).toISOString() : null });
-
-const post = (f: typeof fetch, hook: string, message: unknown) => f(hook, { method: "POST", redirect: "manual", headers: { "content-type": "application/json" }, body: JSON.stringify(message), signal: AbortSignal.timeout(8000) });
 
 type ProveDeps = { store: Pick<AlarmStore, "toProve" | "proved">; fetch: typeof fetch; resolve?: Resolve };
 const td = new TextDecoder();
@@ -117,7 +116,7 @@ async function prove(d: ProveDeps, now: Date): Promise<number> {
 }
 
 /** One tick: search a few brands' names for tokens made before their page, look up where contracts are live, then tell the teams what is new. */
-export async function alarmTick(d: { store: AlarmStore; fetch: typeof fetch; resolve?: Resolve; now?: () => Date }): Promise<{ searched: number; found: number; proved: number; told: number }> {
+export async function alarmTick(d: { store: AlarmStore; fetch: typeof fetch; telegram: Telegram | null; resolve?: Resolve; now?: () => Date }): Promise<{ searched: number; found: number; proved: number; told: number }> {
   const now = d.now?.() ?? new Date();
   const due = await d.store.toSearch(new Date(now.getTime() - SEARCH_EVERY_MS), SEARCHES);
   const seen: SeenToken[] = [], done: string[] = [];
@@ -137,24 +136,14 @@ export async function alarmTick(d: { store: AlarmStore; fetch: typeof fetch; res
   const proved = await prove(d, now);
 
   let told = 0;
-  for (const b of await d.store.toRing(now, RINGS)) {
-    let status = 0;
-    try { status = (await post(d.fetch, b.hook, alarmMessage(b, b.alikes))).status; } catch { /* told on the next tick */ }
-    if (status >= 200 && status < 300) { await d.store.told(b.token, b.alikes.map((a) => a.token)); told += b.alikes.length; }
-    // The team deleted the webhook: nothing to post to any more.
-    else if (status === 401 || status === 403 || status === 404) await d.store.setAlarm(b.token, null);
+  if (d.telegram) for (const b of await d.store.toRing(now, RINGS)) {
+    const text = alarmMessage(b, b.alikes);
+    let r = await say(d.telegram, b.chat, text);
+    const moved = r.movedTo;
+    if (moved) r = await say(d.telegram, moved, text);
+    if (r.ok) { await (moved ? d.store.setAlarm(b.token, moved) : d.store.told(b.token, b.alikes.map((a) => a.token))); told += b.alikes.length; }
+    // The team removed the bot: nowhere to write any more.
+    else if (r.gone) await d.store.setAlarm(b.token, null);
   }
   return { searched: done.length, found, proved, told };
-}
-
-/** Switches a brand's alarm on (after a first message reached the channel) or off. An error in words, or null. */
-export async function switchAlarm(b: { token: string; name: string }, input: string, d: { store: Pick<AlarmStore, "setAlarm">; fetch: typeof fetch }): Promise<string | null> {
-  if (!input.trim()) { await d.store.setAlarm(b.token, null); return null; }
-  const hook = discordHook(input);
-  if (!hook) return "Paste a Discord webhook address, like https://discord.com/api/webhooks/…";
-  let ok = false;
-  try { ok = (await post(d.fetch, hook, helloMessage(b.name))).ok; } catch { /* below */ }
-  if (!ok) return "Discord did not accept that webhook. Check that it still exists in the channel's settings, then try again.";
-  await d.store.setAlarm(b.token, hook);
-  return null;
 }

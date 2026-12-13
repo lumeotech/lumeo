@@ -18,7 +18,7 @@ const item = (p: StoredProject): ListItem => ({ token: p.token, name: p.team?.na
 const clone = <T,>(v: T): T => structuredClone(v);
 
 const WAIT_MS = 15 * 60_000;
-type Mem = { state: Map<string, string>; pools: Map<string, PoolRow>; projects: Map<string, StoredProject>; takedowns: Takedown[]; alikes: Map<string, FoundAlike>; alarms: Map<string, { hook: string | null; searchedAt: string | null; live?: Live; provedAt?: string }> };
+type Mem = { state: Map<string, string>; pools: Map<string, PoolRow>; projects: Map<string, StoredProject>; takedowns: Takedown[]; alikes: Map<string, FoundAlike>; alarms: Map<string, { chat: string | null; searchedAt: string | null; live?: Live; provedAt?: string }> };
 // On globalThis: next dev bundles each route on its own, and they must share one memory.
 const g = globalThis as { __lumeoChainHub?: Mem };
 async function devMem() {
@@ -80,7 +80,7 @@ function devStore(): ChainStore {
     addAlikes: async (rows) => { const m = (await devMem()).alikes; for (const r of rows) { const k = `${r.brand} ${r.token}`, had = m.get(k); if (!had) m.set(k, { ...r }); else if (r.why.length > had.why.length) had.why = r.why; } },
     alikesOf: async (b, limit) => [...(await devMem()).alikes.values()].filter((a) => a.brand === b).map(({ brand: _b, told: _t, ...a }) => a).sort((x, y) => (y.openedAt ?? y.foundAt).localeCompare(x.openedAt ?? x.foundAt)).slice(0, limit),
     toSearch: async (before, limit) => { const m = await devMem(); return [...m.projects.values()].filter((p) => p.status !== "removed" && Date.parse(m.alarms.get(p.token)?.searchedAt ?? "1970-01-01") < before.getTime()).slice(0, limit).map((p) => ({ token: p.token, name: p.name })); },
-    searched: async (ts, now) => { const m = (await devMem()).alarms; for (const t of ts) m.set(t, { hook: null, ...m.get(t), searchedAt: now.toISOString() }); },
+    searched: async (ts, now) => { const m = (await devMem()).alarms; for (const t of ts) m.set(t, { chat: null, ...m.get(t), searchedAt: now.toISOString() }); },
     toProve: async (before, limit) => {
       const m = await devMem();
       return [...m.projects.values()].flatMap((p) => {
@@ -88,11 +88,11 @@ function devStore(): ChainStore {
         return l.length && (l.some((a) => !a.live) || Date.parse(al?.provedAt ?? "1970-01-01") < before.getTime()) ? [{ token: p.token, links: p.links, claim: p.claim, live: al?.live ?? null, alikes: l.sort((a, b) => Number(!!a.live) - Number(!!b.live)).map((a) => a.token) }] : [];
       }).slice(0, limit);
     },
-    proved: async (b, live, alikes, now) => { const m = await devMem(); m.alarms.set(b, { hook: null, searchedAt: null, ...m.alarms.get(b), live, provedAt: now.toISOString() }); for (const [t, l] of Object.entries(alikes)) { const a = m.alikes.get(`${b} ${t}`); if (a) a.live = l; } },
+    proved: async (b, live, alikes, now) => { const m = await devMem(); m.alarms.set(b, { chat: null, searchedAt: null, ...m.alarms.get(b), live, provedAt: now.toISOString() }); for (const [t, l] of Object.entries(alikes)) { const a = m.alikes.get(`${b} ${t}`); if (a) a.live = l; } },
     brandLive: async (b) => (await devMem()).alarms.get(b)?.live ?? null,
-    alarmOn: async (b) => !!(await devMem()).alarms.get(b)?.hook,
-    setAlarm: async (b, hook) => { const m = await devMem(); m.alarms.set(b, { searchedAt: null, ...m.alarms.get(b), hook }); for (const a of m.alikes.values()) if (a.brand === b) a.told = true; },
-    toRing: async (now, limit) => { const m = await devMem(); return [...m.alarms].flatMap(([token, a]) => { const alikes = [...m.alikes.values()].filter((x) => x.brand === token && !x.told && (x.live || now.getTime() - Date.parse(x.foundAt) > WAIT_MS)); return a.hook && alikes.length ? [{ token, name: m.projects.get(token)?.name ?? "", hook: a.hook, live: a.live ?? null, alikes }] : []; }).slice(0, limit); },
+    alarmOn: async (b) => !!(await devMem()).alarms.get(b)?.chat,
+    setAlarm: async (b, chat) => { const m = await devMem(); m.alarms.set(b, { searchedAt: null, ...m.alarms.get(b), chat }); for (const a of m.alikes.values()) if (a.brand === b) a.told = true; },
+    toRing: async (now, limit) => { const m = await devMem(); return [...m.alarms].flatMap(([token, a]) => { const alikes = [...m.alikes.values()].filter((x) => x.brand === token && !x.told && (x.live || now.getTime() - Date.parse(x.foundAt) > WAIT_MS)); return a.chat && alikes.length ? [{ token, name: m.projects.get(token)?.name ?? "", chat: a.chat, live: a.live ?? null, alikes }] : []; }).slice(0, limit); },
     told: async (b, ts) => { const m = (await devMem()).alikes; for (const t of ts) { const a = m.get(`${b} ${t}`); if (a) a.told = true; } },
     dropAlikes: async (t) => { const m = await devMem(); m.alarms.delete(t); for (const [k, a] of m.alikes) if (a.brand === t || a.token === t) m.alikes.delete(k); },
   };
@@ -114,9 +114,9 @@ export function chainStore(): ChainStore | null {
     await sql`create index if not exists lumeo_chain_pools_due on lumeo_chain_pools (checked_at, found_at)`;
     await sql`create table if not exists lumeo_chain_state (k text primary key, v text not null)`;
     await sql`create table if not exists lumeo_chain_alikes (brand text not null, token text not null, name text not null, symbol text not null, why jsonb not null, opened_at timestamptz, found_at timestamptz not null, told boolean not null default false, primary key (brand, token))`;
-    await sql`create table if not exists lumeo_chain_alarms (token text primary key, hook text, searched_at timestamptz)`;
+    await sql`create table if not exists lumeo_chain_alarms (token text primary key, chat text, searched_at timestamptz)`;
     await sql`alter table lumeo_chain_alikes add column if not exists live jsonb`;
-    await sql`alter table lumeo_chain_alarms add column if not exists live jsonb, add column if not exists proved_at timestamptz`;
+    await sql`alter table lumeo_chain_alarms add column if not exists chat text, add column if not exists live jsonb, add column if not exists proved_at timestamptz`;
     await sql`create table if not exists lumeo_chain_takedowns (id text primary key, token text not null, reason text not null, contact text not null, created_at timestamptz not null default now())`;
   })().catch((e) => { ready = null; throw e; });
   const row = (r: Record<string, unknown> | undefined): StoredProject | null => r ? { ...(r.data as Omit<StoredProject, "token" | "status" | "keyHash">), token: String(r.token), status: r.status as StoredProject["status"], keyHash: (r.key_hash as string) ?? null } : null;
@@ -218,20 +218,20 @@ export function chainStore(): ChainStore | null {
       ]);
     },
     async brandLive(b) { await ready; return ((await sql`select live from lumeo_chain_alarms where token = ${b}`)[0]?.live as Live) ?? null; },
-    async alarmOn(b) { await ready; return !!(await sql`select hook from lumeo_chain_alarms where token = ${b}`)[0]?.hook; },
-    async setAlarm(b, hook) {
+    async alarmOn(b) { await ready; return !!(await sql`select chat from lumeo_chain_alarms where token = ${b}`)[0]?.chat; },
+    async setAlarm(b, chat) {
       await ready;
       await sql.transaction([
-        sql`insert into lumeo_chain_alarms (token, hook) values (${b}, ${hook}) on conflict (token) do update set hook = excluded.hook`,
+        sql`insert into lumeo_chain_alarms (token, chat) values (${b}, ${chat}) on conflict (token) do update set chat = excluded.chat`,
         sql`update lumeo_chain_alikes set told = true where brand = ${b} and not told`,
       ]);
     },
     async toRing(now, limit) {
       await ready;
-      const rows = await sql`select a.token, a.hook, a.live, coalesce(p.data->'team'->>'name', p.data->>'name') as name,
+      const rows = await sql`select a.token, a.chat, a.live, coalesce(p.data->'team'->>'name', p.data->>'name') as name,
         jsonb_agg(jsonb_build_object('token', l.token, 'name', l.name, 'symbol', l.symbol, 'why', l.why, 'openedAt', l.opened_at, 'foundAt', l.found_at, 'live', l.live) order by l.found_at desc) as alikes
-        from lumeo_chain_alarms a join lumeo_chain_projects p on p.token = a.token join lumeo_chain_alikes l on l.brand = a.token and not l.told and (l.live is not null or l.found_at < ${new Date(now.getTime() - WAIT_MS).toISOString()}) where a.hook is not null group by 1, 2, 3, 4 limit ${limit}`;
-      return rows.map((r) => ({ token: String(r.token), name: String(r.name), hook: String(r.hook), live: (r.live as Live) ?? null, alikes: (r.alikes as Record<string, unknown>[]).map(alikeRow) }));
+        from lumeo_chain_alarms a join lumeo_chain_projects p on p.token = a.token join lumeo_chain_alikes l on l.brand = a.token and not l.told and (l.live is not null or l.found_at < ${new Date(now.getTime() - WAIT_MS).toISOString()}) where a.chat is not null group by 1, 2, 3, 4 limit ${limit}`;
+      return rows.map((r) => ({ token: String(r.token), name: String(r.name), chat: String(r.chat), live: (r.live as Live) ?? null, alikes: (r.alikes as Record<string, unknown>[]).map(alikeRow) }));
     },
     async told(b, ts) { await ready; await sql`update lumeo_chain_alikes set told = true where brand = ${b} and token = any(${ts})`; },
     async dropAlikes(t) { await ready; await sql.transaction([sql`delete from lumeo_chain_alikes where brand = ${t} or token = ${t}`, sql`delete from lumeo_chain_alarms where token = ${t}`]); },

@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { LuArrowRight, LuBellRing, LuLoaderCircle } from "react-icons/lu";
+import { LuArrowRight, LuArrowUpRight, LuBellRing } from "react-icons/lu";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { brandText, CALL, callOf, callText, whyText, type Alike, type Call, type Live } from "@/lib/brand-alarm";
 import { short } from "@/lib/brand-check";
 import { cn } from "@/lib/utils";
@@ -41,47 +40,52 @@ export default function BrandAlarm({ token, name, alikes, live, claimed, ownerKe
       )}
       {n > SHOWN && !all && <Button variant="ghost" className="mt-2 h-11 rounded-lg" onClick={() => setAll(true)}>Show all {n}</Button>}
       {!claimed ? (
-        <p className="mt-4 text-sm text-muted-foreground">Do you run {name}? <button type="button" onClick={onClaim} className="rounded font-medium text-foreground underline decoration-white/25 underline-offset-4 outline-none hover:decoration-white focus-visible:ring-2 focus-visible:ring-ring">Claim this brand</button> and Lumeo tells you in Discord when the next one shows up.</p>
+        <p className="mt-4 text-sm text-muted-foreground">Do you run {name}? <button type="button" onClick={onClaim} className="rounded font-medium text-foreground underline decoration-white/25 underline-offset-4 outline-none hover:decoration-white focus-visible:ring-2 focus-visible:ring-ring">Claim this brand</button> and Lumeo tells you in Telegram when the next one shows up.</p>
       ) : ownerKey && <Switch token={token} name={name} ownerKey={ownerKey} />}
     </div>
   );
 }
 
-/** The team's switch. The webhook's address goes to Lumeo once and never comes back, so "on" is all this page knows. */
+/** The team's switch. Telegram tells Lumeo which group was picked, so this page only knows on or off. */
 function Switch({ token, name, ownerKey }: { token: string; name: string; ownerKey: string }) {
-  const [on, setOn] = useState<boolean | null>(null);
-  const [hook, setHook] = useState("");
+  const [state, setState] = useState<{ on: boolean; link: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const on = state?.on;
   useEffect(() => {
     let off = false;
-    send({ action: "alarm", token, key: ownerKey }).then((j) => { if (!off) setOn(!!j.on); }, (e: Error) => { if (!off) setError(e.message); });
-    return () => { off = true; };
-  }, [token, ownerKey]);
-  const set = async (value: string) => {
+    const read = () => send({ action: "alarm", token, key: ownerKey }).then((j) => { if (!off) { setState(j as { on: boolean; link: string | null }); setError(null); } }, (e: Error) => { if (!off) setError(e.message); });
+    // Back from Telegram: see if the group is connected, and renew the link.
+    const back = () => { if (document.visibilityState === "visible" && !on) void read(); };
+    if (on === undefined) void read();
+    document.addEventListener("visibilitychange", back);
+    return () => { off = true; document.removeEventListener("visibilitychange", back); };
+  }, [token, ownerKey, on]);
+  const turnOff = async () => {
     setBusy(true); setError(null);
-    try { setOn(!!(await send({ action: "alarm", token, key: ownerKey, hook: value })).on); setHook(""); }
+    try { setState((await send({ action: "alarm", token, key: ownerKey, off: true })) as { on: boolean; link: string | null }); }
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
-  if (on === null && !error) return null;
+  if (!state && !error) return null;
   return (
     <div className="mt-4 rounded-xl bg-white/[0.05] p-5" aria-live="polite">
-      {on ? (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="flex items-center gap-2 text-sm"><LuBellRing aria-hidden="true" className="size-4 text-emerald-300" />The alarm is on. The next token that uses the name {name} goes to your Discord channel.</p>
-          <Button variant="ghost" className="h-11 rounded-lg px-4" disabled={busy} onClick={() => void set("")}>Turn off</Button>
-        </div>
-      ) : (
-        <form onSubmit={(e) => { e.preventDefault(); void set(hook); }}>
-          <label htmlFor="alarm-hook" className="text-sm font-medium">Discord webhook address</label>
-          <p id="alarm-help" className="mt-1 text-sm text-muted-foreground">Lumeo posts in that channel when the next token uses the name. Find the address in Discord under channel settings, Integrations, Webhooks. Lumeo sends a first message to check it and never shows the address again.</p>
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-            <Input id="alarm-hook" type="password" autoComplete="off" spellCheck={false} aria-describedby="alarm-help" aria-invalid={!!error} value={hook} onChange={(e) => setHook(e.target.value)} placeholder="https://discord.com/api/webhooks/…" maxLength={250} className="h-11 sm:flex-1" />
-            <Button type="submit" className="h-11 shrink-0 rounded-lg px-5" disabled={busy || !hook.trim()}>{busy ? <LuLoaderCircle aria-hidden="true" className="animate-spin" /> : <LuBellRing aria-hidden="true" />}Turn on</Button>
-          </div>
-        </form>
-      )}
-      {error && <p role="alert" className="mt-3 rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-200 ring-1 ring-red-400/25">{error}</p>}
+      {state && <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        {state.on ? (
+          <>
+            <p className="flex items-center gap-2 text-sm"><LuBellRing aria-hidden="true" className="size-4 shrink-0 text-emerald-300" />The alarm is on. The next token that uses the name {name} goes to your Telegram group.</p>
+            <Button variant="ghost" className="h-11 rounded-lg px-4" disabled={busy} onClick={() => void turnOff()}>Turn off</Button>
+          </>
+        ) : (
+          <>
+            <div className="max-w-xl">
+              <p className="text-sm font-medium">Get the next one in Telegram</p>
+              <p className="mt-1 text-sm text-muted-foreground">{state.link ? "Pick a group you run, and the Lumeo bot writes there when the next token uses the name. Remove the bot to stop it." : "Alarms in Telegram are not open yet. The list above is always up to date."}</p>
+            </div>
+            {state.link && <a href={state.link} target="_blank" rel="noreferrer" className="inline-flex h-11 shrink-0 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground outline-none hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring">Connect Telegram<LuArrowUpRight aria-hidden="true" className="size-4" /></a>}
+          </>
+        )}
+      </div>}
+      {error && <p role="alert" className={cn("rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-200 ring-1 ring-red-400/25", state && "mt-3")}>{error}</p>}
     </div>
   );
 }

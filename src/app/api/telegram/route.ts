@@ -1,37 +1,46 @@
 import { allow } from "@/lib/rate";
 import { secretOk } from "@/lib/telegram";
 import { readProof } from "@/server/agent/proof";
+import { chainStore } from "@/server/chain-hub/store";
 import type { HubStore } from "@/server/hub/service";
 import { chatKits, hubStores } from "@/server/hub/store";
+import { connect, say, startCode, telegram, webhookSecret } from "@/server/telegram/alarm";
 import { handleUpdate } from "@/server/telegram/bot";
 
 /**
- * POST /api/telegram — the Telegram bot's webhook (update 29). Off until the owner sets TELEGRAM_BOT_TOKEN and
- * TELEGRAM_WEBHOOK_SECRET as Worker secrets and points the bot's webhook here with that secret; every request must
- * carry it in Telegram's secret header. Always answers 200 to Telegram once the secret matches, so a failed update is
- * not retried in a loop. Neither the token nor a chat's messages are logged.
+ * POST /api/telegram: the Telegram bot's webhook. On once TELEGRAM_BOT_TOKEN is a Worker secret. It connects a group to
+ * Brand alarm (src/server/telegram/alarm.ts). Posts from a sentence or a transaction (update 29) stay off until
+ * TELEGRAM_POSTS is "1". Every request must carry the secret in Telegram's header; once it matches the answer is always
+ * 200, so a failed update is not retried in a loop. Neither the token nor a chat's messages are logged.
  */
 export const maxDuration = 20;
 const NO_HUBS: HubStore = { bySlug: async () => null, byDomain: async () => null, save: async () => {}, remove: async () => {} };
 
 export async function POST(req: Request) {
-  const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
-  const secret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim();
-  if (!token || !secret) return new Response("The bot is not switched on.", { status: 503 });
-  if (!secretOk(req.headers.get("x-telegram-bot-api-secret-token"), secret)) return new Response("Forbidden", { status: 401 });
+  const bot = telegram();
+  if (!bot) return new Response("The bot is not switched on.", { status: 503 });
+  if (!secretOk(req.headers.get("x-telegram-bot-api-secret-token"), webhookSecret(bot.token))) return new Response("Forbidden", { status: 401 });
   const raw = await req.text();
   if (raw.length > 64_000) return new Response("ok");
-  let update: unknown;
+  let update: { message?: { chat?: { id?: number | string; type?: string }; text?: unknown } } | null;
   try { update = JSON.parse(raw); } catch { return new Response("ok"); }
   try {
+    const m = update?.message, chat = m?.chat?.id == null ? null : String(m.chat.id), code = startCode(m?.text), store = chainStore();
+    if (chat && code && store) {
+      if (allow(`tg:${chat}`, 30, 600_000)) await connect(bot, store, chat, code, new Date());
+      return new Response("ok");
+    }
+    if (process.env.TELEGRAM_POSTS !== "1") {
+      if (chat && m?.chat?.type === "private" && allow(`tg:${chat}`, 5, 600_000)) await say(bot, chat, "I tell brands on Robinhood Chain when another token uses their name. Claim your brand page at lumeo.technology/hub/robinhood, then connect your Telegram group there.");
+      return new Response("ok");
+    }
     await handleUpdate(update, {
       hubs: hubStores()?.hubs ?? NO_HUBS,
       chats: chatKits(),
       events: async (tx) => (await readProof(tx)).proof.events,
       allow: (chat) => allow(`tg:${chat}`, 30, 600_000),
       send: async (method, payload) => {
-        const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload), signal: AbortSignal.timeout(8000) });
-        if (!r.ok) console.warn(`telegram ${method} failed: ${r.status}`);
+        if (!(await bot.call(method, payload)).ok) console.warn(`telegram ${method} failed`);
       },
     });
   } catch {

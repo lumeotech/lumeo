@@ -6,8 +6,9 @@ import {
 } from "../src/lib/chain-hub.ts";
 import { hashKey, newOwnerKey } from "../src/lib/hub.ts";
 import { POOL_MANAGER, TOPIC, WETH } from "../src/lib/pnl.ts";
-import { alarmMessage, alike, brandText, callOf, callText, discordHook, whyText, type Brand, type Live, type SeenToken } from "../src/lib/brand-alarm.ts";
+import { alarmMessage, alike, brandText, callOf, callText, whyText, type Brand, type Live, type SeenToken } from "../src/lib/brand-alarm.ts";
 import { alarmTick, watch, type FoundAlike } from "../src/server/chain-hub/alarm.ts";
+import { alarmCode, alarmLink, connect, startCode, telegram } from "../src/server/telegram/alarm.ts";
 import { alarm, claim, discover, draftTick, takedown, update, type ChainStore, type PoolRow, type StoredProject, type Takedown } from "../src/server/chain-hub/service.ts";
 
 const NOW = new Date("2026-12-12T12:00:00Z");
@@ -116,7 +117,7 @@ test("unclaimed pages never read as the project's own; examples use the site's w
 
 function memStore() {
   const state = new Map<string, string>(), pools = new Map<string, PoolRow>(), projects = new Map<string, StoredProject>(), takedowns: Takedown[] = [];
-  const alikes = new Map<string, FoundAlike>(), hooks = new Map<string, string | null>(), searched = new Set<string>(), lives = new Map<string, Live>();
+  const alikes = new Map<string, FoundAlike>(), chats = new Map<string, string | null>(), searched = new Set<string>(), lives = new Map<string, Live>();
   const c = <T,>(v: T): T => structuredClone(v);
   const store: ChainStore = {
     getState: async (k) => state.get(k) ?? null,
@@ -142,13 +143,13 @@ function memStore() {
     toProve: async () => [...projects.values()].flatMap((p) => { const l = [...alikes.values()].filter((a) => a.brand === p.token && !a.live); return l.length ? [{ token: p.token, links: p.links, claim: p.claim, live: lives.get(p.token) ?? null, alikes: l.map((a) => a.token) }] : []; }),
     proved: async (b, live, found) => { lives.set(b, live); for (const [t, l] of Object.entries(found)) alikes.get(`${b} ${t}`)!.live = l; },
     brandLive: async (b) => lives.get(b) ?? null,
-    alarmOn: async (b) => !!hooks.get(b),
-    setAlarm: async (b, hook) => { hooks.set(b, hook); for (const a of alikes.values()) if (a.brand === b) a.told = true; },
-    toRing: async () => [...hooks].flatMap(([token, hook]) => { const l = [...alikes.values()].filter((a) => a.brand === token && !a.told); return hook && l.length ? [{ token, name: projects.get(token)!.name, hook, live: lives.get(token) ?? null, alikes: l }] : []; }),
+    alarmOn: async (b) => !!chats.get(b),
+    setAlarm: async (b, chat) => { chats.set(b, chat); for (const a of alikes.values()) if (a.brand === b) a.told = true; },
+    toRing: async () => [...chats].flatMap(([token, chat]) => { const l = [...alikes.values()].filter((a) => a.brand === token && !a.told); return chat && l.length ? [{ token, name: projects.get(token)!.name, chat, live: lives.get(token) ?? null, alikes: l }] : []; }),
     told: async (b, ts) => { for (const t of ts) alikes.get(`${b} ${t}`)!.told = true; },
-    dropAlikes: async (t) => { hooks.delete(t); for (const [k, a] of alikes) if (a.brand === t || a.token === t) alikes.delete(k); },
+    dropAlikes: async (t) => { chats.delete(t); for (const [k, a] of alikes) if (a.brand === t || a.token === t) alikes.delete(k); },
   };
-  return { store, state, pools, projects, takedowns, alikes, hooks };
+  return { store, state, pools, projects, takedowns, alikes, chats };
 }
 
 const HEAD = 136_126_471;
@@ -346,7 +347,20 @@ test("the example post takes a real heading, not a lone word or a button's label
 
 const none = { website: null, x: null };
 const COPY = "0x" + "c0".repeat(20), OTHER = "0x" + "d1".repeat(20);
-const HOOK = `https://discord.com/api/webhooks/123456789012345678/${"a".repeat(68)}`;
+/** A bot whose messages land in `sent`; `answer` is what Telegram says to each. */
+function fakeBot(answer: (b: { chat_id: string; text: string }) => [number, object] = () => [200, { ok: true }]) {
+  const sent: { chat_id: string; text: string }[] = [], asked: string[] = [];
+  const bot = telegram("1:secret", (async (u: string | URL, init?: RequestInit) => {
+    const method = String(u).split("/").pop()!, b = JSON.parse(String(init!.body));
+    asked.push(method);
+    if (method === "getMe") return new Response(JSON.stringify({ ok: true, result: { username: "LumeoBot" } }));
+    if (method !== "sendMessage") return new Response(JSON.stringify({ ok: true, result: true }));
+    sent.push(b);
+    const [status, body] = answer(b);
+    return new Response(JSON.stringify(body), { status });
+  }) as typeof fetch)!;
+  return { bot, sent, asked };
+}
 const tok = (name: string, symbol: string, over: Partial<SeenToken> = {}): SeenToken => ({ token: COPY, name, symbol, links: none, openedAt: NOW.toISOString(), ...over });
 
 test("brand alarm: the name decides; a ticker or a website alone does not", () => {
@@ -365,13 +379,12 @@ test("brand alarm: the name decides; a ticker or a website alone does not", () =
   assert.equal(whyText(["near", "ticker"]), "Same ticker, and a name one letter away");
 });
 
-test("brand alarm: only a Discord webhook is accepted, and a token's name cannot format, link or mention", () => {
-  assert.equal(discordHook(HOOK.replace("discord.com", "canary.discord.com")), HOOK);
-  for (const bad of ["https://discord.com.evil.xyz/api/webhooks/123456789012345678/" + "a".repeat(68), "http://discord.com/api/webhooks/1/2", "https://evil.xyz/?u=" + HOOK, HOOK + "/../../x", "https://discord.com/api/webhooks/123456789012345678/a b"]) assert.equal(discordHook(bad), null, bad);
-  const m = alarmMessage({ token: TOKEN, name: "Lumeo", live: null }, Array.from({ length: 9 }, () => ({ token: COPY, name: "[free](https://evil.xyz) @everyone **L**", symbol: "L", why: ["name" as const], openedAt: null, foundAt: "", live: null })));
-  assert.deepEqual(m.allowed_mentions, { parse: [] });
-  assert.ok(m.content.length < 2000 && m.content.includes("And 4 more."));
-  assert.ok(!/(?<!\\)\[free|(?<!\\)@everyone/.test(m.content), "escaped");
+test("brand alarm: a token's name and the pages it lists cannot format, link or mention in Telegram", () => {
+  const text = alarmMessage({ token: TOKEN, name: "A&B", live: { on: "a.xyz", looked: ["a.xyz"], unread: false } }, Array.from({ length: 9 }, () => ({ token: COPY, name: "<a href='https://evil.xyz'>free</a> evil.xyz @you", symbol: "L", why: ["name" as const], openedAt: null, foundAt: "", live: { on: null, looked: ["evil.xyz", "@evil"], unread: false } })));
+  assert.ok(text.length < 4096 && text.includes("And 4 more.") && text.includes("9 more tokens use the name A&amp;B"));
+  assert.ok(text.includes("It lists <code>evil.xyz</code> and <code>@evil</code>, but its contract is not there."));
+  const loose = text.replace(/<code>[^<]*<\/code>/g, "").replace(/<a href="https:\/\/lumeo\.technology\/[^"]+">[^<]+<\/a>/g, "").replace(/<\/?b>/g, "");
+  assert.ok(!/[<>@]|xyz/.test(loose), loose);
 });
 
 test("brand alarm: a new token is read from the chain the moment its pool opens, kept once, and told once", async () => {
@@ -381,26 +394,36 @@ test("brand alarm: a new token is read from the chain the moment its pool opens,
   const { rpc } = chain([initLog(POOL_ID, ZERO, COPY)]);
   const named = async (cs: { method: string; params: unknown[] }[]) => (await rpc(cs)).map((r, i) => (cs[i].method === "eth_call" ? str((cs[i].params[0] as { data: string }).data === "0x06fdde03" ? "LUMEO " : "LMO") : r));
   const go = () => discover({ store: m.store, rpc: named, fetch: dsFetch([]), now: () => NOW, seen: async (t) => { await watch(m.store, t, NOW); } });
-  await m.store.setAlarm(OTHER, HOOK);
+  await m.store.setAlarm(OTHER, "-100");
   await go();
   assert.deepEqual([...m.alikes.values()].map((a) => [a.brand, a.token, a.name, a.why, a.told]), [[OTHER, COPY, "LUMEO", ["name"], false]]);
   const down = async (cs: { method: string; params: unknown[] }[]) => { if (cs.some((c) => c.method === "eth_call")) throw new Error("chain down"); return rpc(cs); };
   assert.equal((await discover({ store: memStore().store, rpc: down, fetch: dsFetch([]), now: () => NOW, seen: async () => {} })).pools, 1, "names that can't be read don't stop discovery");
-  const sent: string[] = [];
-  let status = 500;
-  const f = (async (u: string | URL, init?: RequestInit) => { if (String(u) === HOOK) { sent.push(String(init!.body)); return new Response(null, { status }); } return new Response(JSON.stringify({ pairs: [] })); }) as typeof fetch;
-  assert.equal((await alarmTick({ store: m.store, fetch: f, now: () => NOW })).told, 0, "Discord down: kept for the next tick");
-  status = 204;
-  assert.equal((await alarmTick({ store: m.store, fetch: f, now: () => NOW })).told, 1);
-  assert.equal((await alarmTick({ store: m.store, fetch: f, now: () => NOW })).told, 0);
+  let answer: [number, object] = [500, {}];
+  const { bot, sent } = fakeBot((b) => (b.chat_id === "-200" ? [200, { ok: true }] : answer));
+  const f = (async () => new Response(JSON.stringify({ pairs: [] }))) as typeof fetch;
+  const tick = async () => (await alarmTick({ store: m.store, fetch: f, telegram: bot, now: () => NOW })).told;
+  assert.equal((await alarmTick({ store: m.store, fetch: f, telegram: null, now: () => NOW })).told, 0, "no bot: nothing is sent or lost");
+  assert.equal(await tick(), 0, "Telegram down: kept for the next tick");
+  answer = [200, { ok: true }];
+  assert.equal(await tick(), 1);
+  assert.equal(await tick(), 0);
   assert.equal(sent.length, 2);
-  assert.match(sent[1], /Another token uses the name Lumeo/);
-  // An old token found later by search is shown, not rung; a deleted webhook switches the alarm off.
+  assert.match(sent[1].text, /Another token uses the name Lumeo/);
+  // An old token found later by search is shown, not rung. A group that got a new id keeps its alarm; one without the bot switches it off.
   await watch(m.store, [tok("Lumeo", "LUMEO", { token: "0x" + "e2".repeat(20), openedAt: "2026-08-01T00:00:00Z" })], NOW);
   assert.equal((await m.store.toRing(NOW, 9)).length, 0);
   await watch(m.store, [tok("Lumeo", "LUMEO", { token: "0x" + "e3".repeat(20) })], NOW);
-  status = 404;
-  await alarmTick({ store: m.store, fetch: f, now: () => NOW });
+  answer = [400, { ok: false, description: "Bad Request: group chat was upgraded to a supergroup chat", parameters: { migrate_to_chat_id: -200 } }];
+  assert.equal(await tick(), 1);
+  assert.equal(m.chats.get(OTHER), "-200");
+  await m.store.setAlarm(OTHER, "-300");
+  await watch(m.store, [tok("Lumeo", "LUMEO", { token: "0x" + "e4".repeat(20) })], NOW);
+  answer = [401, { ok: false, description: "Unauthorized" }];
+  await tick();
+  assert.equal(await m.store.alarmOn(OTHER), true, "a wrong token of ours is not the team's doing");
+  answer = [403, { ok: false, description: "Forbidden: bot was kicked from the group chat" }];
+  await tick();
   assert.equal(await m.store.alarmOn(OTHER), false);
 });
 
@@ -434,31 +457,51 @@ test("brand alarm: the copycat is the one whose contract is live nowhere, also w
     const hit = pages[url.replace("https://", "").replace(/\/$/, "")];
     return new Response(hit ?? "", { status: hit ? 200 : 503 });
   }) as typeof fetch;
-  assert.equal((await alarmTick({ store: m.store, fetch: f, resolve: async () => ["93.184.216.34"], now: () => NOW })).proved, 2);
+  assert.equal((await alarmTick({ store: m.store, fetch: f, telegram: null, resolve: async () => ["93.184.216.34"], now: () => NOW })).proved, 2);
   const live = await m.store.brandLive(TOKEN), got = Object.fromEntries((await m.store.alikesOf(TOKEN, 9)).map((a) => [a.token.slice(2, 4), callOf(live, a)]));
   assert.equal(live?.on, "cashcat.xyz");
   assert.deepEqual(got, { e1: "copycat", e2: "own", e3: "open" });
   assert.equal((await m.store.brandLive(OTHER))?.on, "@novaline", "the contract in the X bio counts");
   assert.equal(callOf(await m.store.brandLive(OTHER), (await m.store.alikesOf(OTHER, 9))[0]), "copycat");
   assert.equal(asked.filter((u) => u.endsWith("x.com/cashcat")).length, 1, "a page is read once per tick");
-  const text = alarmMessage({ token: TOKEN, name: "Cash Cat", live }, (await m.store.alikesOf(TOKEN, 9)).slice(0, 1)).content;
-  assert.ok(text.includes("**Likely a copycat.**") && text.includes("Cash Cat's contract is live on cashcat.xyz."), text);
+  const text = alarmMessage({ token: TOKEN, name: "Cash Cat", live }, (await m.store.alikesOf(TOKEN, 9)).slice(0, 1));
+  assert.ok(text.includes("<b>Likely a copycat.</b>") && text.includes("Cash Cat's contract is live on <code>cashcat.xyz</code>."), text);
 });
 
-test("brand alarm: only the owner key switches it, the channel hears first, and a removed page leaves nothing", async () => {
+test("brand alarm: only the owner key opens the link, the link connects one group, and a removed page leaves nothing", async () => {
   const m = memStore(), key = newOwnerKey();
   await m.store.saveProjects([{ token: TOKEN, status: "listed", name: "Lumeo", symbol: "LUMEO", market: null, links: none, launch: null, draft: null, claim: { method: "x", subject: "lumeotechnology", at: "" }, team: null, keyHash: await hashKey(key), belowSince: null, createdAt: NOW.toISOString(), updatedAt: NOW.toISOString() }]);
-  let status = 404;
-  const d = { store: m.store, fetch: (async () => new Response(null, { status })) as typeof fetch };
-  assert.deepEqual(await alarm({ token: TOKEN, key: newOwnerKey(), hook: HOOK }, d), { ok: false, status: 403, error: "That owner key does not open this page." });
-  assert.equal((await alarm({ token: TOKEN, key, hook: "https://example.com" }, d)).ok, false);
-  assert.equal((await alarm({ token: TOKEN, key, hook: HOOK }, d)).ok, false, "Discord refused it");
-  status = 204;
-  assert.deepEqual(await alarm({ token: TOKEN, key, hook: HOOK }, d), { ok: true, on: true });
-  assert.deepEqual(await alarm({ token: TOKEN, key }, d), { ok: true, on: true }, "asking changes nothing, and the address is not in the answer");
+  let status = 200;
+  const { bot, sent, asked } = fakeBot(() => [status, { ok: status === 200 }]);
+  const d = { store: m.store, telegram: bot, now: () => NOW }, page = (await m.store.project(TOKEN))!;
+  assert.deepEqual(await alarm({ token: TOKEN, key: newOwnerKey() }, d), { ok: false, status: 403, error: "That owner key does not open this page." });
+  assert.deepEqual(await alarm({ token: TOKEN, key }, { ...d, telegram: null }), { ok: true, on: false, link: null }, "no bot yet");
+  const r = await alarm({ token: TOKEN, key }, d), link = r.ok ? r.link! : "";
+  assert.match(link, /^https:\/\/t\.me\/LumeoBot\?startgroup=[\w-]{48}$/);
+  await alarmLink(bot, page, NOW);
+  assert.deepEqual(asked, ["getMe", "setWebhook"], "asked once");
+  const code = startCode(`/start@LumeoBot ${link.split("=")[1]}`)!, later = new Date(NOW.getTime() + 3_601_000);
+  assert.equal(startCode("/start hello"), null);
+  // Out of time, made up, for another page, or made before the page changed hands: nothing is switched on.
+  const other = Buffer.from(code, "base64url"); other[3] ^= 1;
+  for (const [c, at] of [[code, later], ["A".repeat(48), NOW], [other.toString("base64url"), NOW], [alarmCode("1:secret", { ...page, keyHash: "old" }, NOW), NOW]] as const) await connect(bot, m.store, "-1", c, at);
+  assert.equal(await m.store.alarmOn(TOKEN), false);
+  assert.ok(sent.length === 4 && sent.every((s) => s.text.startsWith("This link has run out")));
+  status = 403;
+  await connect(bot, m.store, "-1", code, NOW);
+  assert.equal(await m.store.alarmOn(TOKEN), false, "the bot may not write there");
+  status = 200;
+  await connect(bot, m.store, "-1", code, NOW);
+  await connect(bot, m.store, "-2", code, NOW);
+  assert.equal(m.chats.get(TOKEN), "-1", "a group member who read the code cannot move the alarm");
+  assert.match(sent.at(-2)!.text, /Brand alarm is on for <b>Lumeo<\/b>/);
+  assert.deepEqual(await alarm({ token: TOKEN, key }, d), { ok: true, on: true, link: null }, "the chat is not in the answer");
+  const off = await alarm({ token: TOKEN, key, off: true }, d);
+  assert.ok(off.ok && !off.on && off.link);
+  await m.store.setAlarm(TOKEN, "-1");
   await watch(m.store, [tok("Lumeo", "X")], NOW);
   assert.equal(m.alikes.size, 1);
-  await takedown({ token: TOKEN, key }, { ...d, rpc: async () => [], wallet: null, newId: () => "1" });
-  assert.deepEqual([m.alikes.size, m.hooks.size], [0, 0]);
+  await takedown({ token: TOKEN, key }, { store: m.store, fetch, rpc: async () => [], wallet: null, newId: () => "1" });
+  assert.deepEqual([m.alikes.size, m.chats.size], [0, 0]);
   assert.equal(await watch(m.store, [tok("Lumeo", "X")], NOW), 0, "a removed brand is not watched");
 });

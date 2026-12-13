@@ -6,6 +6,7 @@ import { sameOrigin, withSession } from "@/server/account/http";
 import { alarm, claim, takedown, update } from "@/server/chain-hub/service";
 import { rpcBatch } from "@/server/chain-hub/rpc";
 import { chainStore } from "@/server/chain-hub/store";
+import { telegram } from "@/server/telegram/alarm";
 
 /**
  * GET /api/chain-hub — the directory: listed Robinhood Chain projects, deepest pool first.
@@ -31,7 +32,7 @@ export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return json({ error: "Send this from lumeo.technology." }, 403);
   const raw = await req.text();
   if (raw.length > MAX_BODY) return json({ error: "Too large: use an SVG logo or a smaller PNG." }, 413);
-  let b: { action?: string; token?: string; key?: string; method?: string; post?: string; content?: unknown; reason?: string; contact?: string; hook?: unknown };
+  let b: { action?: string; token?: string; key?: string; method?: string; post?: string; content?: unknown; reason?: string; contact?: string; off?: unknown };
   try { b = JSON.parse(raw); } catch { return json({ error: "body must be JSON" }, 400); }
   const action = b.action;
   if (action !== "claim" && action !== "update" && action !== "takedown" && action !== "alarm") return json({ error: "action: claim, update, alarm or takedown" }, 400);
@@ -45,7 +46,7 @@ export async function POST(req: NextRequest) {
     const deps = { store, rpc: rpcBatch, fetch, wallet };
     const r = action === "claim" ? await claim({ token, key, method: String(b.method ?? ""), post: b.post }, deps)
       : action === "update" ? await update({ token, key, content: b.content }, deps)
-      : action === "alarm" ? await alarm({ token, key, hook: b.hook === undefined ? undefined : String(b.hook) }, deps)
+      : action === "alarm" ? await alarm({ token, key, off: b.off === true }, { store, telegram: telegram() })
       : await takedown({ token, key, method: b.method, post: b.post, reason: b.reason, contact: b.contact }, { ...deps, newId: () => crypto.randomUUID() });
     return r.ok ? json(r) : json({ error: r.error }, r.status);
   } catch {

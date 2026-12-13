@@ -112,7 +112,7 @@ Once a page is claimed:
 - `lumeo_chain_state`: `k` (pk), `v` (the scan cursor).
 - `lumeo_chain_takedowns`: `id`, `token`, `reason`, `contact`, `created_at`.
 - `lumeo_chain_alikes`: `brand` and `token` (pk together), `name`, `symbol`, `why` jsonb, `opened_at`, `found_at`, `told`.
-- `lumeo_chain_alarms`: `token` (pk), `hook` (the team's Discord webhook, a secret: no route returns it), `searched_at`.
+- `lumeo_chain_alarms`: `token` (pk), `chat` (the team's Telegram chat: no route returns it; `hook`, from the first hours with Discord webhooks, is no longer read), `searched_at`.
 
 ## Jobs
 
@@ -150,7 +150,7 @@ painted by the page's own classes). Drafts remember which reader made them (`rea
 
 ## Brand alarm (13 Dec 2026)
 
-Other tokens that use a project's name, on its page for everyone and in Discord for a team that claimed the page.
+Other tokens that use a project's name, on its page for everyone and in Telegram for a team that claimed the page.
 
 **The rule** (`src/lib/brand-alarm.ts`): the same name (look-alike letters count), or the same ticker with a name one
 letter away, or the same ticker with the same X account or website. It was picked by running candidates over 160 projects
@@ -162,9 +162,15 @@ counts. Logos are not compared.
 so a match is found within about five minutes. Tokens DEX Screener describes later are compared again with their links.
 Each page's name is also searched on DEX Screener when the page is new and every three days, for tokens made before.
 
-**Telling the team**: with the owner key, a team pastes a Discord webhook. Lumeo posts a first message to check it, then
-one message per tick with what is new. Tokens older than three days are shown on the page but not sent. A deleted
-webhook switches the alarm off. Only discord.com is accepted, and a token's name can't format, link or mention anyone.
+**Telling the team**: with the owner key, a team opens Connect Telegram on its page and picks a group. Telegram hands the
+bot the code in that link ([src/server/telegram/alarm.ts](../src/server/telegram/alarm.ts)): signed, for that page and
+owner key, good for an hour, and no use while an alarm is on (everyone in the group can read it). The bot says hello, then
+sends one message per tick with what is new. Tokens older than three days are shown on the page but not sent. Removing the
+bot switches the alarm off. A token's name and links are sent as code, so they can't format, link or mention anyone.
+
+To open it: make a bot with @BotFather, then `npx wrangler secret put TELEGRAM_BOT_TOKEN`. Nothing else: the webhook is set
+when the first team opens its page, and its secret comes from the token. The other half of the bot (posts from a sentence,
+update 29) stays off until TELEGRAM_POSTS is "1". Channels don't work yet, because Telegram hands them no code.
 
 **Which one is the copy**: the `alarm` step also looks where each contract is live, for the brand and for every token with
 its name: the home page of the website the token lists on DEX Screener, and the bio of the X account it lists. A claim by
@@ -173,7 +179,7 @@ brand's X account or is older than the brand's own (a token made before the laun
 live contract". Everything else is "Not settled": the brand shows no contract, a page did not answer, or the names differ
 and only the ticker and links match. A home page with more than 20 contracts (a launchpad) is no evidence either way. On
 the 40 tokens above: 29 likely copycats, 1 other project, 10 not settled. Six brands per tick, again every six hours;
-the answers are in `live` on `lumeo_chain_alikes` and `lumeo_chain_alarms`. A new token is held back from Discord until
+the answers are in `live` on `lumeo_chain_alikes` and `lumeo_chain_alarms`. A new token is held back from Telegram until
 it was looked up, for 15 minutes at most. Brand check still reads only websites, not X bios.
 
 The words are "likely" and the evidence is always next to them. Each row links to Brand check.

@@ -4,12 +4,13 @@
  * their own). Which of them is the copy is told by where a contract is live: shown on the website a token lists, or in the
  * bio of the X account it lists. Anyone can list a brand's X account; only the brand can put a contract there.
  *
- * Pure: the match, the call, its words and the Discord message. The network is in src/server/chain-hub/alarm.ts.
+ * Pure: the match, the call, its words and the Telegram message. The network is in src/server/chain-hub/alarm.ts.
  */
 import { short } from "./brand-check.ts";
 import { isSharedSite, type ProjectLinks } from "./chain-hub.ts";
 import { cleanDomain } from "./hub.ts";
 import { SITE } from "./proof.ts";
+import { esc } from "./telegram.ts";
 
 /** What a token shares with the brand. "looks": the names read the same but are not spelled the same (0 for o, a Cyrillic а). */
 export type Why = "name" | "looks" | "near" | "ticker" | "x" | "site";
@@ -84,28 +85,23 @@ export function brandText(name: string, live: Live | null): string | null {
 
 export const checkUrl = (token: string) => `${SITE}/check?q=${token}`;
 
-// ---- Discord ---------------------------------------------------------------------------------------------------
+// ---- Telegram --------------------------------------------------------------------------------------------------
 
-/** A channel's webhook address, or null. Only Discord's own host, so the Worker never posts anywhere else. */
-export function discordHook(input: string): string | null {
-  const m = /^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/(\d{15,25})\/([\w-]{40,120})\/?$/.exec(input.trim());
-  return m ? `https://discord.com/api/webhooks/${m[1]}/${m[2]}` : null;
-}
-
-/** A token's name comes from whoever made it: no Discord formatting, links or mentions in it. */
-const plain = (s: string) => s.replace(/[\\*_~`|>#[\]()<@:]/g, "\\$&");
-/** Mentions off, link previews off. */
-const body = (content: string) => ({ username: "Lumeo Brand alarm", content: content.slice(0, 1990), flags: 4, allowed_mentions: { parse: [] as string[] } });
+/** A token's name and the pages it lists come from whoever made it. Telegram turns any address or @name into a link, but not inside code. */
+const code = (s: string) => `<code>${esc(s)}</code>`;
+const coded = (l: Live | null) => l && { ...l, on: l.on && code(l.on), looked: l.looked.map(code) };
 const SHOWN = 5;
 
-export const helloMessage = (name: string) => body(`Brand alarm is on for **${plain(name)}**. When another Robinhood Chain token uses the name, it shows up here.`);
-export function alarmMessage(brand: { token: string; name: string; live: Live | null }, found: Alike[]) {
-  const more = found.length - SHOWN, about = brandText(plain(brand.name), brand.live);
-  return body([
-    `**${found.length === 1 ? "Another token uses" : `${found.length} more tokens use`} the name ${plain(brand.name)}**`,
-    ...found.slice(0, SHOWN).map((a) => `- ${plain(a.name)}${a.symbol ? ` (${plain(a.symbol)})` : ""}, ${short(a.token)}: ${callOf(brand.live, a) === "open" ? "" : `**${CALL[callOf(brand.live, a)]}.** `}${whyText(a.why)}. ${callText(a.live)} [Check it](<${checkUrl(a.token)}>)`),
+export const helloMessage = (name: string) => `Brand alarm is on for <b>${esc(name)}</b>. When another Robinhood Chain token uses the name, it shows up here, with a call on whether it is likely a copycat.`;
+export function alarmMessage(brand: { token: string; name: string; live: Live | null }, found: Alike[]): string {
+  const more = found.length - SHOWN, name = esc(brand.name), about = brandText(name, coded(brand.live));
+  return [
+    `<b>${found.length === 1 ? "Another token uses" : `${found.length} more tokens use`} the name ${name}</b>`,
+    ...found.slice(0, SHOWN).map((a) => {
+      const call = callOf(brand.live, a);
+      return `${code(a.name)}${a.symbol ? ` (${code(a.symbol)})` : ""}, ${short(a.token)}\n${call === "open" ? "" : `<b>${CALL[call]}.</b> `}${whyText(a.why)}. ${callText(coded(a.live))} <a href="${checkUrl(a.token)}">Check it</a>`;
+    }),
     ...(more > 0 ? [`And ${more} more.`] : []),
-    ...(about ? [about] : []),
-    `Your page: <${SITE}/hub/robinhood/${brand.token}>`,
-  ].join("\n"));
+    `${about ? `${about} ` : ""}<a href="${SITE}/hub/robinhood/${brand.token}">Your brand page</a>`,
+  ].join("\n\n");
 }

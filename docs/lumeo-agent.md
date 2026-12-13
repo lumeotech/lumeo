@@ -266,9 +266,10 @@ Code: [src/lib/figure-read.ts](../src/lib/figure-read.ts) (tested), [src/compone
   the chain; the visual carries the proof line and QR, the caption ends with the /p link, and a Proof page button.
 - `/kit <name>` uses the kit of the Hub at /b/<name> for that chat; `/kit sample` goes back to the sample kit;
   `/kit` shows the current one. Only a SHA-256 of the chat id is stored (table `lumeo_tg_chats`, db/005).
-- Webhook: POST /api/telegram, off (503) until the Worker has TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET; every
-  request must carry the secret in Telegram's `X-Telegram-Bot-Api-Secret-Token` header (compared in constant time),
-  or it is refused (401). 30 messages per chat per 10 minutes. Neither the token nor messages are logged.
+- Webhook: POST /api/telegram, off (503) until the Worker has TELEGRAM_BOT_TOKEN, and without these answers until
+  TELEGRAM_POSTS is "1" (Brand alarm uses the same bot, docs/chain-hub-plan.md). Every request must carry the secret made
+  from the token in Telegram's `X-Telegram-Bot-Api-Secret-Token` header (compared in constant time), or it is refused
+  (401). 30 messages per chat per 10 minutes. Neither the token nor messages are logged.
 - Workers Free: the bot does not send the image as a photo. Rasterizing a visual on the server (a WASM renderer with
   fonts) costs far more than the 10 ms of CPU a request gets, so the image is drawn in the visitor's browser at /v.
   Sending the PNG in the chat needs a server-side renderer, which needs Workers Paid.

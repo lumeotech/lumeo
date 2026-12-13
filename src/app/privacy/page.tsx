@@ -60,7 +60,7 @@ export default function PrivacyPage() {
 
         <Block title="When you publish a Hub or claim a page">
           <p>A <strong>Hub</strong> is a public page. Publishing one stores and shows what you put on it: your kit with its logo files, your posts and your links. Your owner key stays in your browser, and Lumeo stores only its SHA-256. Taking the Hub down removes the page.</p>
-          <p>The <strong>Robinhood Chain Hub</strong> makes pages from public data: the chain, DEX Screener and the project&apos;s own website. A team can claim its page or ask for it to be removed there. If you leave a contact with a removal request, it is stored with that request.</p>
+          <p>The <strong>Robinhood Chain Hub</strong> makes pages from public data: the chain, DEX Screener and the project&apos;s own website. A team can claim its page or ask for it to be removed there. If you leave a contact with a removal request, it is stored with that request. If a team connects a Telegram group to <strong>Brand alarm</strong>, Lumeo stores that group&apos;s chat number until the alarm is turned off or the bot is removed. The bot does not store messages.</p>
         </Block>
 
         <Block title="Community designs">

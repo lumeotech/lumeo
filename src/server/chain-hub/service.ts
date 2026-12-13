@@ -12,7 +12,8 @@ import { decodeAbiString } from "../../lib/chart.ts";
 import { hashKey, OWNER_KEY } from "../../lib/hub.ts";
 import { POOL_MANAGER } from "../../lib/pnl.ts";
 import { recordProof } from "../hub/service.ts";
-import { seenOf, switchAlarm, type AlarmStore } from "./alarm.ts";
+import { alarmLink, type Telegram } from "../telegram/alarm.ts";
+import { seenOf, type AlarmStore } from "./alarm.ts";
 
 export type StoredProject = ChainProject & { keyHash: string | null };
 /** A project without its kits: the logo files in them make up most of a row. */
@@ -315,12 +316,13 @@ export async function update(input: { token: string; key: string; content: unkno
   return { ok: true, project: publicProject(next) };
 }
 
-/** Brand alarm for the team: on, off, or (no `hook`) whether it is on. The address itself is never given back. */
-export async function alarm(input: { token: string; key: string; hook?: string }, d: Pick<Deps, "store" | "fetch">): Promise<{ ok: true; on: boolean } | ReturnType<typeof fail>> {
+/** Brand alarm for the team: whether it is on, and while it is off the link that connects a Telegram group (null: the bot is not set up). `off` switches it off. */
+export async function alarm(input: { token: string; key: string; off?: boolean }, d: Pick<Deps, "store" | "now"> & { telegram: Telegram | null }): Promise<{ ok: true; on: boolean; link: string | null } | ReturnType<typeof fail>> {
   const p = await withKey(input.token, input.key, d);
   if ("ok" in p) return p;
-  const error = input.hook === undefined ? null : await switchAlarm({ token: p.token, name: p.team?.name ?? p.name }, input.hook, d);
-  return error ? fail(400, error) : { ok: true, on: await d.store.alarmOn(p.token) };
+  if (input.off) await d.store.setAlarm(p.token, null);
+  const on = await d.store.alarmOn(p.token);
+  return { ok: true, on, link: on || !d.telegram ? null : await alarmLink(d.telegram, p, nowOf(d)) };
 }
 
 /** What is left of a removed page: the token, so discovery never lists it again. */
