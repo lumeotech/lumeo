@@ -7,11 +7,11 @@ Alt text: Lumeo's coin in color, with five gray coins of the same shape in a lin
 ## Main tweet
 
 ```
-27 of 185 projects on Robinhood Chain share their name with another token.
+We checked 185 projects on Robinhood Chain. 27 share their name with another token.
 
 Anyone can list your X on their token. Only you can put a CA in its bio.
 
-Brand alarm checks that, marks likely copycats on your brand page, and tells your Telegram group when a new one shows up.
+Brand alarm checks that, marks likely copycats on your brand page, and tells your Telegram group about new ones.
 ```
 
 ## First reply
