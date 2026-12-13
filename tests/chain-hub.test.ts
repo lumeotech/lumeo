@@ -8,6 +8,7 @@ import { hashKey, newOwnerKey } from "../src/lib/hub.ts";
 import { POOL_MANAGER, TOPIC, WETH } from "../src/lib/pnl.ts";
 import { alarmMessage, alike, brandText, callOf, callText, whyText, type Brand, type Live, type SeenToken } from "../src/lib/brand-alarm.ts";
 import { alarmTick, watch, type FoundAlike } from "../src/server/chain-hub/alarm.ts";
+import { patient } from "../src/server/chain-hub/patient.ts";
 import { alarmCode, alarmLink, connect, startCode, telegram } from "../src/server/telegram/alarm.ts";
 import { alarm, claim, discover, draftTick, takedown, update, type ChainStore, type PoolRow, type StoredProject, type Takedown } from "../src/server/chain-hub/service.ts";
 
@@ -504,4 +505,24 @@ test("brand alarm: only the owner key opens the link, the link connects one grou
   await takedown({ token: TOKEN, key }, { store: m.store, fetch, rpc: async () => [], wallet: null, newId: () => "1" });
   assert.deepEqual([m.alikes.size, m.chats.size], [0, 0]);
   assert.equal(await watch(m.store, [tok("Lumeo", "X")], NOW), 0, "a removed brand is not watched");
+});
+
+test("a timed job waits once when DEX Screener is busy, then asks again; other sites and long waits are left alone", async () => {
+  const waits: number[] = [], asked: string[] = [];
+  let busy = true;
+  const at = (retry: string) => patient((async (u: string | URL, init?: RequestInit) => {
+    asked.push(String(u));
+    assert.ok(!init?.signal?.aborted, "a new time limit after the wait");
+    return busy ? new Response("error code: 1015", { status: 429, headers: { "retry-after": retry } }) : new Response("{}");
+  }) as typeof fetch, async (ms) => { waits.push(ms); gone.abort(); busy = false; });
+  let gone = new AbortController();
+  const ds = "https://api.dexscreener.com/x", f = at("33");
+  assert.deepEqual((await Promise.all([f(ds, { signal: gone.signal }), f(ds), f(ds)])).map((r) => r.status), [200, 200, 200]);
+  assert.deepEqual([waits, asked.length], [[34_000], 6], "three refused requests share one wait");
+  busy = true;
+  assert.equal((await f(ds)).status, 429, "still busy after the wait: left for the next run");
+  assert.equal((await at("33")("https://x.com/a")).status, 429);
+  assert.equal((await at("900")(ds)).status, 429);
+  gone = new AbortController();
+  assert.equal(waits.length, 1);
 });

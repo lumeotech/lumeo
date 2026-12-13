@@ -182,4 +182,7 @@ the 40 tokens above: 29 likely copycats, 1 other project, 10 not settled. Six br
 the answers are in `live` on `lumeo_chain_alikes` and `lumeo_chain_alarms`. A new token is held back from Telegram until
 it was looked up, for 15 minutes at most. Brand check still reads only websites, not X bios.
 
+DEX Screener often refuses the Worker for the rest of a minute (its limit is per address, and Workers share theirs). The
+timed jobs wait that out once per run and ask again ([patient.ts](../src/server/chain-hub/patient.ts)).
+
 The words are "likely" and the evidence is always next to them. Each row links to Brand check.

@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { alarmTick, watch } from "@/server/chain-hub/alarm";
+import { patient } from "@/server/chain-hub/patient";
 import { discover, draftTick } from "@/server/chain-hub/service";
 import { rpcBatch } from "@/server/chain-hub/rpc";
 import { chainStore } from "@/server/chain-hub/store";
@@ -15,7 +16,7 @@ import { telegram } from "@/server/telegram/alarm";
  * (cloudflare/worker.ts), each step its own request. In next dev without CRON_SECRET it runs unauthenticated.
  */
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "cache-control": "no-store" } });
 
@@ -33,10 +34,10 @@ async function tick(req: NextRequest) {
   if (!store) return json({ skipped: "DATABASE_URL not set" });
   try {
     if (req.nextUrl.searchParams.get("step") === "kit") return json({ draft: await draftTick({ store, readLink: (l) => readLink(l) }) });
-    if (req.nextUrl.searchParams.get("step") === "alarm") return json({ alarm: await alarmTick({ store, fetch, telegram: telegram() }) });
+    if (req.nextUrl.searchParams.get("step") === "alarm") return json({ alarm: await alarmTick({ store, fetch: patient(fetch), telegram: telegram() }) });
     // Brand alarm failing must not fail discovery: what it missed is searched by name later.
     const seen = async (tokens: Parameters<typeof watch>[1]) => { await watch(store, tokens, new Date()).catch((e) => console.error(`[brand-alarm] ${e instanceof Error ? e.message : String(e)}`)); };
-    return json(await discover({ store, rpc: rpcBatch, fetch, seen }));
+    return json(await discover({ store, rpc: rpcBatch, fetch: patient(fetch), seen }));
   } catch (e) {
     console.error(`[chain-hub] ${e instanceof Error ? e.message : String(e)}`);
     return json({ error: e instanceof Error ? e.message.slice(0, 200) : "tick failed" }, 500);
