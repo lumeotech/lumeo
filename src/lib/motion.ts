@@ -86,5 +86,11 @@ export function frameAt(l: Layout, preset: MotionPreset, t: number, seconds: num
   return { bg, layers, lines };
 }
 
+/**
+ * How far the light has crossed a GPU scene (lib/finish.ts), 0 to 1. It lands at 1 half a second before a flat clip ends
+ * and as a 3D card comes to rest, and from there the scene is the still picture.
+ */
+export const sceneProgress = (t: number, end: number) => clamp01(t / end);
+
 /** True when every layer is at rest: the frame is exactly the checked layout. */
 export const settled = (f: Frame) => f.layers.every((p) => p === REST) && f.lines.every((ls) => !ls || ls.every((p) => p === REST));

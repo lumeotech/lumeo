@@ -164,7 +164,7 @@ export default function Docs() {
               <ol>
                 <li><strong>Parse.</strong> The announcement text is split into a headline, supporting line and any figures. Figures are kept exactly as typed.</li>
                 <li><strong>Plan.</strong> The layout engine proposes several compositions for the chosen format and its safe area.</li>
-                <li><strong>Background.</strong> Each composition gets a background in the kit's colors, drawn in the browser. The team can render one on GPU nodes instead; a shader in the browser then maps that picture onto the kit&apos;s exact colors.</li>
+                <li><strong>Background.</strong> Each composition gets a background in the kit's colors, drawn in the browser. The team can render a scene on GPU nodes instead: waves, peaks, canyons, stairs, agate or dunes, picked to suit the sentence. The node makes it in black and white, and a shader in the browser sets it in the kit&apos;s exact colors. In a video, light moves across it.</li>
                 <li><strong>Compose.</strong> Logo and text are drawn on top as vectors from the kit. The model never draws them.</li>
                 <li><strong>Check.</strong> The six brand checks run on every layout.</li>
                 <li><strong>Deliver.</strong> Passing layouts can be downloaded as PNG, JPG or a short MP4.</li>

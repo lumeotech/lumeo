@@ -218,12 +218,13 @@ export function createStage3D(canvas: HTMLCanvasElement, l: Layout, assets: Asse
   const drawFace = (t: number) => {
     const frame = cardFrame(l, opts.preset, t, opts.seconds);
     const still = frame.layers.every((p) => p.alpha === 1 && p.wipe === 1 && p.scale === 1 && p.dx === 0 && p.dy === 0) && frame.lines.every((ls) => !ls || ls.every((p) => p.alpha === 1 && p.wipe === 1 && p.scale === 1 && p.dx === 0 && p.dy === 0));
-    if (still && faceSettled) return;
+    const moving = assets.scene?.(t) ?? false;
+    if (still && !moving && faceSettled) return;
     ctx.setTransform(fit.width / l.width, 0, 0, fit.height / l.height, 0, 0);
     ctx.clearRect(0, 0, l.width, l.height);
     drawLayout(ctx, l, assets, bg, frame);
     map.needsUpdate = true;
-    faceSettled = still;
+    faceSettled = still && !moving;
   };
 
   return {

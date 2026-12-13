@@ -1,10 +1,11 @@
 "use client";
 
 import type { Layout } from "@/lib/layout";
-import { VIDEO_FPS, frameAt, type Frame, type MotionPreset } from "@/lib/motion";
-import { STAGE } from "@/lib/motion3d";
+import { openScene } from "@/lib/finish";
+import { VIDEO_FPS, frameAt, sceneProgress, type Frame, type MotionPreset } from "@/lib/motion";
+import { STAGE, restAt } from "@/lib/motion3d";
 import { cardMotion, frameOf } from "./cards/motion";
-import { drawLayout, loadAssets, type Background } from "./render";
+import { drawLayout, loadAssets, type Assets, type Background } from "./render";
 
 export type VideoDepth = "flat" | "3d";
 export type VideoOptions = { preset: MotionPreset; seconds: number; depth?: VideoDepth; onProgress?: (p: number) => void };
@@ -91,7 +92,21 @@ export async function cardToVideo(l: Layout, logoSrc: string, bg: Background, on
  */
 export async function layoutToVideo(l: Layout, logoSrc: string, bg: Background, opts: VideoOptions): Promise<VideoResult> {
   if (!canMakeVideo()) throw new Error("This browser cannot make videos. Try a recent Chrome, Edge or Safari.");
-  const assets = await loadAssets(l, logoSrc, bg);
+  const assets = await loadAssets(l, logoSrc, bg), src = bg.imageUrl;
+  if (!bg.scene || !src || !(assets.bgImage || assets.images?.has(src))) return clip(l, assets, bg, opts);
+  // The still GPU picture gives way to the same scene drawn per frame, which ends on that picture.
+  const scene = await openScene(bg.scene, bg.palette), end = opts.depth === "3d" ? restAt(opts.seconds) : opts.seconds - 0.5;
+  if (assets.bgImage) assets.bgImage = scene.canvas;
+  if (assets.images?.has(src)) assets.images.set(src, scene.canvas);
+  assets.scene = (t) => { const at = sceneProgress(t, end); scene.draw(at); return at < 1; };
+  try {
+    return await clip(l, assets, bg, opts);
+  } finally {
+    scene.close();
+  }
+}
+
+async function clip(l: Layout, assets: Assets, bg: Background, opts: VideoOptions): Promise<VideoResult> {
   const canvas = document.createElement("canvas");
   const { width, height } = videoSize(l, opts.depth);
   canvas.width = width;
@@ -112,6 +127,7 @@ export async function layoutToVideo(l: Layout, logoSrc: string, bg: Background, 
   return encode(canvas, opts.seconds, (t) => {
     ctx.setTransform(width / l.width, 0, 0, height / l.height, 0, 0);
     ctx.clearRect(0, 0, l.width, l.height);
+    assets.scene?.(t);
     drawLayout(ctx, l, assets, bg, frameAt(l, opts.preset, t, opts.seconds));
   }, opts.onProgress);
 }

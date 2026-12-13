@@ -57,6 +57,33 @@ export function backgroundJob(palette: string[], f: Pick<Format, "width" | "heig
 }
 
 /**
+ * Scenes: the pictures Studio asks a GPU node for, each with the kind of news it suits. They are asked for in black and
+ * white under hard light, because finish.ts turns light and dark into the kit's own colors: one picture fits any brand.
+ */
+export const SCENES = [
+  { id: "peaks", name: "Peaks", prompt: "layered mountain ridges in mist, sharp peaks, telephoto", suits: /milestone|reach|passed|crossed|record|holders|users|growth|grew|all[- ]time|top \d|\d%/i },
+  { id: "canyon", name: "Canyon", prompt: "slot canyon, smooth flowing sandstone walls, light beam", suits: /partner|collab|integrat|bridge|join|together|welcome|\bwith\b/i },
+  { id: "stairs", name: "Stairs", prompt: "spiral staircase seen from below, curved concrete architecture", suits: /roadmap|upgrade|update|version|\bv\d|phase|step|next|build/i },
+  { id: "agate", name: "Agate", prompt: "cut agate slice, concentric bands, macro", suits: /audit|secur|verif|lock|proof|safe|protect|brand/i },
+  { id: "dunes", name: "Dunes", prompt: "sand dunes from above, many sharp knife edge ridges", suits: /community|event|season|soon|thank|\bgm\b|recap/i },
+  { id: "wave", name: "Wave", prompt: "giant ocean wave breaking, curling crest, spray", suits: /launch|live|release|ship|open|start|new/i },
+] as const;
+export type SceneId = (typeof SCENES)[number]["id"];
+const LIGHT = "black and white photography, dramatic side light, deep black shadows, high contrast, minimal, sharp focus, 8k";
+
+/** The scene Lumeo picks for a sentence: the one whose word comes first in it, or the wave. */
+export function sceneFor(text: string): SceneId {
+  const hits = SCENES.map((s) => ({ id: s.id, at: text.search(s.suits) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at);
+  return hits[0]?.id ?? "wave";
+}
+
+/** One scene as a job: a square, so it fills a poster's field and covers every format. The sentence and the kit stay out of it. */
+export function sceneJob(scene: SceneId, model: ImageModel, seed: number): ImageJobParams {
+  const side = MODEL_LIMITS[model].maxSide;
+  return { model, prompt: `${SCENES.find((s) => s.id === scene)!.prompt}, ${LIGHT}`, negative: `${NEGATIVE}, collage, buildings, birds`, width: side, height: side, steps: MODEL_LIMITS[model].steps, guidance: 7, seed: seed >>> 0 };
+}
+
+/**
  * GpuNode listed price in micro-USDG (priceSpec in node/src/protocol.ts): SDXL 0.012 USDG for 1024² at 25 steps,
  * SD 1.5 0.004 USDG for 512² at 20 steps, both scaled by pixels × steps, with a floor. The network may match a
  * cheaper node; this is the most a job is charged, and only once it is verified.

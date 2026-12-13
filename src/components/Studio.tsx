@@ -20,6 +20,7 @@ import { aiPost, aiReady } from "@/lib/byok";
 import { contrast, isHex } from "@/lib/color";
 import { editables } from "@/lib/edit";
 import { FORMATS, formatById, type Format } from "@/lib/formats";
+import { SCENES, sceneFor, type SceneId } from "@/lib/background";
 import { EmptyPicture, FINISH, finishImage } from "@/lib/finish";
 import { SAMPLE_KIT, palette as paletteOf, type ColorRole, type FontKey, type Kit } from "@/lib/kit";
 import { BG_LABEL, BG_STYLES, VARIANT_LABEL, type Layout } from "@/lib/layout";
@@ -226,6 +227,8 @@ export default function Studio() {
   const [notice, setNotice] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [access, setAccess] = useState("");
+  /** The GPU scene picked by hand; null leaves it to the sentence. */
+  const [scene, setScene] = useState<SceneId | null>(null);
   const [jobState, setJobState] = useState<JobState | null>(null);
   const [editing, setEditing] = useState(false);
   const [edited, setEdited] = useState<Layout | null>(null);
@@ -379,18 +382,37 @@ export default function Studio() {
   const fromChain = chain && chain.text === text ? chain.source : null;
   const proofText = fromChain && proofOn ? proofLine(fromChain.tx) : null;
   const proofQr = fromChain && qrOn ? proofUrl(fromChain.tx) : null;
-  // A GPU picture fills a post's background, and the poster has none: it steps aside while one is on.
-  const gpu = !!jobState?.imageUrl;
+  // A GPU picture goes on the post in the kit's own colors, mapped by a shader (lib/finish.ts).
+  // Where the browser can't do that, the picture is used as it came.
+  const raw = jobState?.imageUrl ?? null, colors = paletteOf(kit).join(), finishKey = raw && [raw, colors].join("|");
+  const [finished, setFinished] = useState<{ key: string; url: string; finish: string | null } | null>(null);
+  useEffect(() => {
+    if (!raw || !finishKey) return;
+    let off = false, url: string | null = null;
+    finishImage(raw, colors.split(",")).then(
+      (b) => { if (!off) setFinished({ key: finishKey, url: (url = URL.createObjectURL(b)), finish: FINISH }); },
+      (e) => {
+        if (off) return;
+        if (!(e instanceof EmptyPicture)) return setFinished({ key: finishKey, url: raw, finish: null });
+        setJobState(null);
+        toast("The GPU picture came back empty", { description: "Kept the drawn background. Try New variation again." });
+      },
+    );
+    return () => { off = true; if (url) URL.revokeObjectURL(url); };
+  }, [raw, finishKey, colors]);
+  const done = finished?.key === finishKey ? finished : null;
+  // It stands behind the poster's coin, and fills the background of the other layouts.
+  const gpu = !!raw, gpuScene = done?.url ?? null;
   const layouts = useMemo(() => {
     if (format.text && !parsed.value) return [];
-    const planned = planPosts(kit, format, format.text ? parsed.value : null, seed, { proof: proofText, qr: proofQr }).filter((l) => !gpu || l.variant !== "poster");
+    const planned = planPosts(kit, format, format.text ? parsed.value : null, seed, { proof: proofText, qr: proofQr, scene: gpuScene });
     const t = mineId && format.text && !proofText ? [...mine, ...AD_TEMPLATES].find((x) => x.id === mineId) : null;
     const own = t ? templateLayout(t, kit, text, format.id) : null;
     return own ? [own, ...planned] : planned;
-  }, [kit, format, parsed.value, seed, proofText, proofQr, mineId, mine, text, gpu]);
+  }, [kit, format, parsed.value, seed, proofText, proofQr, mineId, mine, text, gpuScene]);
   const sel = layouts[Math.min(selected, Math.max(0, layouts.length - 1))];
-  // Leaving the plan (new kit, format, sentence or variation) ends an edit.
-  useEffect(() => { setEditing(false); setEdited(null); }, [sel?.id, view]);
+  // Leaving the plan (new kit, format, sentence, variation or GPU scene) ends an edit.
+  useEffect(() => { setEditing(false); setEdited(null); }, [sel?.id, view, gpuScene]);
   const active = edited ?? sel;
   // After an AI direction is applied, select the layout variant the art director asked for.
   useEffect(() => {
@@ -403,33 +425,13 @@ export default function Studio() {
   const allFormats = useMemo(() => {
     if (view !== "all") return [];
     return FORMATS.map((f) => {
-      const ls = f.text && !parsed.value ? [] : planPosts(kit, f, f.text ? parsed.value : null, seed, { proof: proofText, qr: proofQr });
-      return { f, layout: ls.find((l) => !gpu || l.variant !== "poster") ?? null };
+      const ls = f.text && !parsed.value ? [] : planPosts(kit, f, f.text ? parsed.value : null, seed, { proof: proofText, qr: proofQr, scene: gpuScene });
+      return { f, layout: ls[0] ?? null };
     });
-  }, [view, kit, parsed.value, seed, proofText, proofQr, gpu]);
+  }, [view, kit, parsed.value, seed, proofText, proofQr, gpuScene]);
   const batchItems = useMemo(() => (view === "batch" && format.text ? planBatch(batch, kit, format, seed) : []), [view, batch, kit, format, seed]);
 
-  // A GPU picture goes on the post in the kit's own colors, mapped by a shader (lib/finish.ts).
-  // Where the browser can't do that, the picture is used as it came.
-  const raw = jobState?.imageUrl ?? null, colors = paletteOf(kit).join(), finishKey = raw && [raw, colors, format.id].join("|");
-  const [finished, setFinished] = useState<{ key: string; url: string; finish: string | null } | null>(null);
-  useEffect(() => {
-    if (!raw || !finishKey) return;
-    let off = false, url: string | null = null;
-    const up = Math.max(1, 1600 / Math.max(format.width, format.height));
-    finishImage(raw, colors.split(","), Math.round(format.width * up), Math.round(format.height * up)).then(
-      (b) => { if (!off) setFinished({ key: finishKey, url: (url = URL.createObjectURL(b)), finish: FINISH }); },
-      (e) => {
-        if (off) return;
-        if (!(e instanceof EmptyPicture)) return setFinished({ key: finishKey, url: raw, finish: null });
-        setJobState(null);
-        toast("The GPU picture came back empty", { description: "Kept the drawn background. Try New variation again." });
-      },
-    );
-    return () => { off = true; if (url) URL.revokeObjectURL(url); };
-  }, [raw, finishKey, colors, format.width, format.height]);
-  const done = finished?.key === finishKey ? finished : null;
-  const bg = useMemo(() => ({ imageUrl: done?.url ?? null, palette: paletteOf(kit), seed, style }), [done, kit, seed, style]);
+  const bg = useMemo(() => ({ imageUrl: done?.url ?? null, scene: done?.finish ? raw : null, palette: paletteOf(kit), seed, style }), [done, raw, kit, seed, style]);
   // Live when GPU nodes are configured, or when only the labelled Workers AI fallback is.
   const live = status?.mode === "live" || (!!status?.renderer && status.renderer !== "mock");
   const isVideo = exportOpts.type === "mp4";
@@ -598,7 +600,7 @@ export default function Studio() {
       const res = await fetch("/api/generate", {
         method: "POST",
         headers: { "content-type": "application/json", "x-lumeo-access": access },
-        body: JSON.stringify({ format: format.id, text, palette: paletteOf(kit), seed, fallback: true }),
+        body: JSON.stringify({ format: format.id, text, scene, seed, fallback: true }),
       });
       const j = await res.json();
       if (!res.ok || !j.imageUrl) throw new Error(j.error ?? `generate answered ${res.status}`);
@@ -622,8 +624,8 @@ export default function Studio() {
         method: "POST",
         headers: { "content-type": "application/json", ...(access ? { "x-lumeo-access": access } : {}) },
         // Use SDXL only when the network has SDXL nodes online; otherwise SD 1.5, which every image node runs.
-        // The next seed in order, not a random one: the same palette, format and seed is served from the job cache.
-        body: JSON.stringify({ format: format.id, text, palette: paletteOf(kit), seed: seed + 1, model: status?.models?.some((m) => m.id === "sdxl" && m.nodesOnline > 0) ? "sdxl" : "sd15" }),
+        // The next seed in order, not a random one: the same scene and seed is served from the job cache.
+        body: JSON.stringify({ format: format.id, text, scene, seed: seed + 1, model: status?.models?.some((m) => m.id === "sdxl" && m.nodesOnline > 0) ? "sdxl" : "sd15" }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error ?? `generate answered ${res.status}`);
@@ -1095,7 +1097,17 @@ export default function Studio() {
                     <PopoverContent align="end" className="w-72">
                       <Label htmlFor="access" className="text-xs">Team access code <span className="font-normal text-muted-foreground">· GPU backgrounds</span></Label>
                       <Input id="access" type="password" autoComplete="off" value={access} onChange={(e) => setAccess(e.target.value)} placeholder="Leave empty for drawn backgrounds" className="h-11 border-0 bg-white/[0.05] ring-1 ring-white/10 lg:h-9 lg:text-xs" />
-                      <p className="text-[11px] leading-relaxed text-muted-foreground">GPU-rendered backgrounds are open to the team for now. With the code, &quot;New variation&quot; renders one on GPU nodes.</p>
+                      <p className="text-[11px] leading-relaxed text-muted-foreground">GPU-rendered scenes are open to the team for now. With the code, &quot;New variation&quot; renders one on GPU nodes, in black and white; Lumeo sets it in your kit&apos;s colors.</p>
+                      {access.trim() && (
+                        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Scene">
+                          {[{ id: null, name: `Auto: ${SCENES.find((s) => s.id === sceneFor(text))!.name}` }, ...SCENES].map((s) => (
+                            <button key={s.name} type="button" role="radio" aria-checked={scene === s.id} onClick={() => setScene(s.id)}
+                              className={cn("rounded-full px-3 py-1 text-xs ring-1 transition", scene === s.id ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "text-muted-foreground ring-white/10 hover:bg-white/[0.06] hover:text-foreground")}>
+                              {s.name}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </PopoverContent>
                   </Popover>
                 )}

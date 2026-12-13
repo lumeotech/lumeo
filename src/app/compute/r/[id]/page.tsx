@@ -53,7 +53,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           <h1 className="font-heading text-4xl leading-[0.95] font-extrabold tracking-[-0.04em] sm:text-5xl">{verified ? "Rendered on GPU nodes, verified" : `Job ${j.status}`}</h1>
           <p className="text-muted-foreground">{isUpscale(j.params)
             ? "The upscale step of a Studio background: the picture a GPU node already rendered, made larger. Nothing else was sent."
-            : "A Studio background. The GPU got only the request below: a palette described in words, a size and a seed. No logo, no headline."}</p>
+            : "A Studio background. The GPU got only the request below: a scene in words, a size and a seed. No logo, no headline."}</p>
           {explorer && <p><a href={explorer} target="_blank" rel="noopener" className="text-sm font-medium text-emerald-300 underline underline-offset-4">Open this job in the Idlex Explorer</a></p>}
         </div>
         <div className="grid gap-6 lg:grid-cols-[1fr_360px]">

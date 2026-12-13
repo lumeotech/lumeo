@@ -33,9 +33,10 @@ function pick(kit: Kit, seed: number): string {
 
 /**
  * One poster with its six checks, or null when the words do not fit at a readable size (nothing is cut or left out).
- * `material` is a picture for the field (materials.ts); without it the field is the accent with a flat pattern.
+ * `material` is a picture for the field (materials.ts); without it the field is the accent with a flat pattern. A GPU
+ * `scene` is worth seeing whole, so it gets half the poster and a smaller coin.
  */
-export function planPoster(kit: Kit, f: Format, p: Parsed, seed: number, material: string | null = null): Layout | null {
+export function planPoster(kit: Kit, f: Format, p: Parsed, seed: number, material: string | null = null, scene = false): Layout | null {
   const token = pick(kit, seed), kind = (parseInt(token.slice(2), 16) >>> 8) % 4, c = context(kit, { token }, f.id, 0), { width: W, height: H } = f;
   const safe: Rect = { x: W * f.safe.left, y: H * f.safe.top, w: W * (1 - f.safe.left - f.safe.right), h: H * (1 - f.safe.top - f.safe.bottom) }, right = safe.x + safe.w, bottom = safe.y + safe.h;
   // Where the field, the coin and the words go: side by side on wide formats, stacked on the others. On profile
@@ -46,13 +47,14 @@ export function planPoster(kit: Kit, f: Format, p: Parsed, seed: number, materia
     r = Math.min(H * (banner ? 0.36 : 0.29), W * 0.17);
     cx = banner ? right - r * 0.8 : W - Math.max(r * 1.62, W - right + r * 0.7);
     cy = H * 0.49;
-    field = banner ? { x: 0, y: 0, w: safe.x - W * 0.04, h: H } : { x: cx - r * 0.58, y: 0, w: W - cx + r * 0.58, h: H };
+    if (scene && !banner) { r = Math.min(H * 0.2, W * 0.12); cx = W * 0.74; }
+    field = banner ? { x: 0, y: 0, w: safe.x - W * 0.04, h: H } : scene ? { x: W * 0.48, y: 0, w: W * 0.52, h: H } : { x: cx - r * 0.58, y: 0, w: W - cx + r * 0.58, h: H };
     plain = banner ? { x: field.w, y: 0, w: W - field.w, h: H } : { x: 0, y: 0, w: field.x, h: H };
-    words = { x: safe.x, y: safe.y, w: cx - r - W * 0.03 - safe.x, h: safe.h };
+    words = { x: safe.x, y: safe.y, w: (scene && !banner ? field.x : cx - r) - W * 0.03 - safe.x, h: safe.h };
   } else {
     const cut = safe.y + safe.h * 0.6;
-    r = Math.min(W * 0.31, (cut - safe.y) * 0.46);
-    cx = W * 0.5; cy = cut - r * 1.06;
+    r = Math.min(W * (scene ? 0.2 : 0.31), (cut - safe.y) * (scene ? 0.3 : 0.46));
+    cx = W * 0.5; cy = scene ? safe.y + (cut - safe.y) * 0.5 : cut - r * 1.06;
     field = { x: 0, y: 0, w: W, h: cut };
     plain = { x: 0, y: cut, w: W, h: H - cut };
     words = { x: safe.x, y: cut + H * 0.035, w: safe.w, h: bottom - cut - H * 0.035 };
@@ -95,11 +97,11 @@ export function planPoster(kit: Kit, f: Format, p: Parsed, seed: number, materia
 }
 
 /**
- * The layouts Studio and the home page offer for a post, best first: the poster when it passes, on the kit's material
- * when it has one, then the engine's layouts as ranked. A poster has no place for a proof line or code.
+ * The layouts Studio and the home page offer for a post, best first: the poster when it passes, on the given GPU scene
+ * or the kit's material when there is one, then the engine's layouts as ranked. A poster has no place for a proof line or code.
  */
-export function planPosts(kit: Kit, f: Format, p: Parsed | null, seed: number, opts: { proof?: string | null; qr?: string | null } = {}): Layout[] {
+export function planPosts(kit: Kit, f: Format, p: Parsed | null, seed: number, opts: { proof?: string | null; qr?: string | null; scene?: string | null } = {}): Layout[] {
   const ranked = rank(planLayouts(kit, f, p, seed, opts));
-  const made = p && f.text && !opts.proof && !opts.qr ? planPoster(kit, f, p, seed, materialOf(kit, seed)) : null, poster = made && withOwnRules(kit, made);
+  const made = p && f.text && !opts.proof && !opts.qr ? planPoster(kit, f, p, seed, opts.scene ?? materialOf(kit, seed), !!opts.scene) : null, poster = made && withOwnRules(kit, made);
   return poster?.pass ? [poster, ...ranked] : ranked;
 }

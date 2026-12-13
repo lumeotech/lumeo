@@ -36,51 +36,75 @@ export function lightField(rgba: ArrayLike<number>, light = false): Float32Array
   return v.map((a) => (hi - lo < 1 ? 0.5 : Math.max(0, Math.min(1, (a - lo) / (hi - lo)))));
 }
 
+/** Cells a side in the depth map: the picture averaged down, so whole shapes move and not their grain. */
+const DEPTH = 24;
+export function depthOf(field: Float32Array, w: number, h: number): Float32Array {
+  const sum = new Float32Array(DEPTH * DEPTH), n = new Float32Array(DEPTH * DEPTH);
+  field.forEach((v, i) => { const c = Math.floor((Math.floor(i / w) * DEPTH) / h) * DEPTH + Math.floor(((i % w) * DEPTH) / w); sum[c] += v; n[c]++; });
+  return sum.map((v, i) => (n[i] ? v / n[i] : 0.5));
+}
+
 const FRAG = /* glsl */ `#version 300 es
 precision highp float;
-uniform sampler2D uField; uniform vec2 uSize, uTexels; uniform vec3 uRamp[5];
+uniform sampler2D uField, uDepth; uniform vec2 uSize, uTexels; uniform vec3 uRamp[5]; uniform float uAt;
 out vec4 color;
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 // Cubic, so edges stay smooth when the picture is enlarged.
-float field(vec2 q) {
-  vec2 p = q * uTexels - 0.5, f = fract(p); p -= f;
+float cubic(sampler2D map, vec2 q, vec2 texels) {
+  vec2 p = q * texels - 0.5, f = fract(p); p -= f;
   vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, w3 = f * f * f / 6.0, w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0, w2 = 1.0 - w0 - w1 - w3;
-  vec2 g0 = w0 + w1, g1 = w2 + w3, a = (p - 0.5 + w1 / g0) / uTexels, b = (p + 1.5 + w3 / g1) / uTexels;
-  return g0.y * (g0.x * texture(uField, a).r + g1.x * texture(uField, vec2(b.x, a.y)).r) + g1.y * (g0.x * texture(uField, vec2(a.x, b.y)).r + g1.x * texture(uField, b).r);
+  vec2 g0 = w0 + w1, g1 = w2 + w3, a = (p - 0.5 + w1 / g0) / texels, b = (p + 1.5 + w3 / g1) / texels;
+  return g0.y * (g0.x * texture(map, a).r + g1.x * texture(map, vec2(b.x, a.y)).r) + g1.y * (g0.x * texture(map, vec2(a.x, b.y)).r + g1.x * texture(map, b).r);
 }
+float field(vec2 q) { return cubic(uField, q, uTexels); }
 vec3 ramp(float t) {
   t = clamp(t, 0.0, 1.0);
-  vec3 c = mix(uRamp[0], uRamp[1], smoothstep(0.0, 0.22, t));
-  c = mix(c, uRamp[2], smoothstep(0.16, 0.42, t)); c = mix(c, uRamp[3], smoothstep(0.36, 0.62, t));
-  return mix(c, uRamp[4], smoothstep(0.74, 1.0, t));
+  vec3 c = mix(uRamp[0], uRamp[1], smoothstep(0.0, 0.3, t));
+  c = mix(c, uRamp[2], smoothstep(0.18, 0.5, t)); c = mix(c, uRamp[3], smoothstep(0.4, 0.78, t));
+  return mix(c, uRamp[4], smoothstep(0.76, 1.0, t));
 }
 void main() {
   vec2 q = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y) / uSize, e = 0.9 / uTexels;
+  // In a clip the camera pulls back as light crosses the scene; the lighter parts stand nearer. At 1 all of it is zero.
+  float away = (1.0 - uAt) * (1.0 - uAt), dark = 1.0 - smoothstep(0.35, 1.0, uAt);
+  if (away > 0.0) q = 0.5 + (q - 0.5) * (1.0 - away * (0.1 + 0.16 * cubic(uDepth, q, vec2(${DEPTH}.0))));
   float t = field(q), around = (field(q + vec2(e.x, 0.0)) + field(q - vec2(e.x, 0.0)) + field(q + vec2(0.0, e.y)) + field(q - vec2(0.0, e.y))) / 4.0;
   // A little sharper than the picture, to make up for enlarging it.
-  color = vec4(ramp(t + (t - around) * 1.2) + (hash(gl_FragCoord.xy) - 0.5) * 0.03, 1.0);
+  t += (t - around) * 1.2;
+  float band = (q.x * 0.8 + q.y * 0.6 - mix(-0.25, 1.65, smoothstep(0.0, 0.85, uAt))) / 0.3;
+  t *= mix(1.0, 0.22 + 1.05 * exp(-band * band), dark);
+  color = vec4(ramp(t) + (hash(gl_FragCoord.xy) - 0.5) * 0.03, 1.0);
 }`;
 const VERT = `#version 300 es
 void main() { vec2 v = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(v * 2.0 - 1.0, 0.0, 1.0); }`;
 
-/** Draws the picture in the kit's colors. Throws EmptyPicture for a flat picture, and where WebGL 2 is missing. */
-export async function finishImage(src: string, palette: string[], width: number, height: number): Promise<Blob> {
+export type Scene = {
+  /** The picture in the kit's colors, as last drawn. */
+  canvas: HTMLCanvasElement;
+  /** Draws the scene with the light `at` of its way across (0 to 1). At 1 it is the still picture. */
+  draw: (at: number) => void;
+  close: () => void;
+};
+
+/** The picture in the kit's colors, at its own shape and 1600 pixels on the short side. Throws EmptyPicture for a flat picture, and where WebGL 2 is missing. */
+export async function openScene(src: string, palette: string[]): Promise<Scene> {
   const img = new Image();
   img.src = src;
   await img.decode();
-  // Cut to the post's shape at the picture's own size, so nothing is enlarged before the shader.
-  const fit = Math.min(img.naturalWidth / width, img.naturalHeight / height), w = Math.round(width * fit), h = Math.round(height * fit);
+  const w = img.naturalWidth, h = img.naturalHeight, up = Math.max(1, 1600 / Math.min(w, h));
   const cut = document.createElement("canvas");
   cut.width = w; cut.height = h;
   const ctx = cut.getContext("2d", { willReadFrequently: true })!;
-  ctx.drawImage(img, Math.round((w - img.naturalWidth) / 2), Math.round((h - img.naturalHeight) / 2));
+  ctx.drawImage(img, 0, 0);
   const data = lightField(ctx.getImageData(0, 0, w, h).data, isLight(palette));
   if (data.every((v) => v === 0.5)) throw new EmptyPicture();
+  const depth = depthOf(data, w, h);
 
   const canvas = document.createElement("canvas");
-  canvas.width = width; canvas.height = height;
+  canvas.width = Math.round(w * up); canvas.height = Math.round(h * up);
   const gl = canvas.getContext("webgl2", { antialias: false, preserveDrawingBuffer: true });
   if (!gl) throw new Error("WebGL 2 is not available");
+  const close = () => gl.getExtension("WEBGL_lose_context")?.loseContext();
   try {
     const program = gl.createProgram();
     for (const [type, source] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]] as const) {
@@ -90,20 +114,36 @@ export async function finishImage(src: string, palette: string[], width: number,
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error("The finish did not compile");
     gl.useProgram(program);
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, w, h, 0, gl.RED, gl.FLOAT, data);
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     const at = (name: string) => gl.getUniformLocation(program, name);
-    gl.uniform2f(at("uSize"), width, height);
+    for (const [unit, name, tw, th, values] of [[0, "uField", w, h, data], [1, "uDepth", DEPTH, DEPTH, depth]] as const) {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, tw, th, 0, gl.RED, gl.FLOAT, values);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      gl.uniform1i(at(name), unit);
+    }
+    gl.uniform2f(at("uSize"), canvas.width, canvas.height);
     gl.uniform2f(at("uTexels"), w, h);
     gl.uniform3fv(at("uRamp"), finishRamp(palette).flat().map((v) => v / 255));
-    gl.viewport(0, 0, width, height);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/png"));
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    const uAt = at("uAt");
+    return { canvas, close, draw: (v) => { gl.uniform1f(uAt, v); gl.drawArrays(gl.TRIANGLES, 0, 3); } };
+  } catch (e) {
+    close();
+    throw e;
+  }
+}
+
+/** The still picture as a file. */
+export async function finishImage(src: string, palette: string[]): Promise<Blob> {
+  const scene = await openScene(src, palette);
+  try {
+    scene.draw(1);
+    const blob = await new Promise<Blob | null>((ok) => scene.canvas.toBlob(ok, "image/png"));
     if (!blob) throw new Error("The finish could not be saved");
     return blob;
   } finally {
-    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    scene.close();
   }
 }

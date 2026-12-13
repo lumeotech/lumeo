@@ -10,7 +10,8 @@ import { loadScriptFonts } from "./script-fonts";
 /** CSS variable that holds each kit font (set by next/font in the root layout). */
 export const FONT_VAR: Record<FontKey, string> = { display: "--font-display", text: "--font-text", mono: "--font-jetbrains" };
 
-export type Background = { imageUrl: string | null; palette: string[]; seed: number; style?: BgStyle };
+/** `scene` is the GPU picture as it came, when imageUrl is that picture in the kit's colors: a video moves light across it. */
+export type Background = { imageUrl: string | null; palette: string[]; seed: number; style?: BgStyle; scene?: string | null };
 
 /** Background layers for a layout: the generated image, or (mock mode) a seeded scene from the palette. */
 export function backgroundLayers(l: Layout, bg: Background): Layer[] | "image" {
@@ -42,7 +43,10 @@ export type ExportOptions = { type?: "png" | "jpeg"; scale?: 1 | 2 };
 export const layoutToPng = (l: Layout, logoSrc: string, bg: Background) => layoutToBlob(l, logoSrc, bg);
 
 /** Images and fonts a layout needs, loaded once and reused for every frame. */
-export type Assets = { logo: HTMLImageElement; bgImage: HTMLImageElement | null; family: (f: FontKey) => string; images?: Map<string, HTMLImageElement> };
+type Picture = HTMLImageElement | HTMLCanvasElement;
+/** `scene` draws the GPU scene for time t and says whether it is still moving. */
+export type Assets = { logo: HTMLImageElement; bgImage: Picture | null; family: (f: FontKey) => string; images?: Map<string, Picture>; scene?: (t: number) => boolean };
+const sizeOf = (p: Picture) => ("naturalWidth" in p ? [p.naturalWidth, p.naturalHeight] : [p.width, p.height]);
 
 export async function loadAssets(l: Layout, logoSrc: string, bg: Background): Promise<Assets> {
   const css = getComputedStyle(document.documentElement);
@@ -184,9 +188,9 @@ export function drawLayout(ctx: CanvasRenderingContext2D, l: Layout, a: Assets, 
   const back = backgroundLayers(l, bg);
   if (back === "image" && a.bgImage) {
     // object-fit: cover, centred, as the SVG preview's xMidYMid slice.
-    const img = a.bgImage;
-    const s = Math.max(l.width / img.naturalWidth, l.height / img.naturalHeight);
-    const w = img.naturalWidth * s, h = img.naturalHeight * s;
+    const img = a.bgImage, [iw, ih] = sizeOf(img);
+    const s = Math.max(l.width / iw, l.height / ih);
+    const w = iw * s, h = ih * s;
     ctx.drawImage(img, (l.width - w) / 2, (l.height - h) / 2, w, h);
   } else if (back !== "image") back.forEach((x) => { ctx.save(); paint(x); ctx.restore(); });
   ctx.restore();
@@ -206,8 +210,8 @@ export function drawLayout(ctx: CanvasRenderingContext2D, l: Layout, a: Assets, 
         // Saved like a fill, so the picture's opacity (the grain's 0.14) does not carry over to the layers above it.
         ctx.save();
         // object-fit: cover inside the rect, clipped to its rounded corners.
-        const r = layer.rect, s = Math.max(r.w / img.naturalWidth, r.h / img.naturalHeight);
-        const w = img.naturalWidth * s, h = img.naturalHeight * s;
+        const [iw, ih] = sizeOf(img), r = layer.rect, s = Math.max(r.w / iw, r.h / ih);
+        const w = iw * s, h = ih * s;
         const base = ctx.globalAlpha;
         const outline = () => { ctx.globalAlpha *= base; ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, layer.radius); ctx.stroke(); };
         withFx(layer.fx, () => {
