@@ -7,7 +7,7 @@ import {
 import { hashKey, newOwnerKey } from "../src/lib/hub.ts";
 import { POOL_MANAGER, TOPIC, WETH } from "../src/lib/pnl.ts";
 import { alarmMessage, alike, brandText, callOf, callText, whyText, type Brand, type Live, type SeenToken } from "../src/lib/brand-alarm.ts";
-import { alarmTick, watch, type FoundAlike } from "../src/server/chain-hub/alarm.ts";
+import { alarmTick, proveTick, watch, type FoundAlike } from "../src/server/chain-hub/alarm.ts";
 import { patient } from "../src/server/chain-hub/patient.ts";
 import { alarmCode, alarmLink, connect, startCode, telegram } from "../src/server/telegram/alarm.ts";
 import { alarm, claim, discover, draftTick, takedown, update, type ChainStore, type PoolRow, type StoredProject, type Takedown } from "../src/server/chain-hub/service.ts";
@@ -458,7 +458,7 @@ test("brand alarm: the copycat is the one whose contract is live nowhere, also w
     const hit = pages[url.replace("https://", "").replace(/\/$/, "")];
     return new Response(hit ?? "", { status: hit ? 200 : 503 });
   }) as typeof fetch;
-  assert.equal((await alarmTick({ store: m.store, fetch: f, telegram: null, resolve: async () => ["93.184.216.34"], now: () => NOW })).proved, 2);
+  assert.equal(await proveTick({ store: m.store, fetch: f, resolve: async () => ["93.184.216.34"], now: () => NOW }), 2);
   const live = await m.store.brandLive(TOKEN), got = Object.fromEntries((await m.store.alikesOf(TOKEN, 9)).map((a) => [a.token.slice(2, 4), callOf(live, a)]));
   assert.equal(live?.on, "cashcat.xyz");
   assert.deepEqual(got, { e1: "copycat", e2: "own", e3: "open" });
@@ -525,4 +525,26 @@ test("a timed job waits once when DEX Screener is busy, then asks again; other s
   assert.equal((await at("900")(ds)).status, 429);
   gone = new AbortController();
   assert.equal(waits.length, 1);
+});
+
+test("brand alarm: one run stays under the Worker's 50 connections and the next ones finish the rest", async () => {
+  const m = memStore(), E = (i: number) => "0x" + i.toString(16).padStart(40, "a"), page = { status: "listed" as const, market: null, launch: null, draft: null, claim: null, team: null, keyHash: null, belowSince: null, createdAt: NOW.toISOString(), updatedAt: NOW.toISOString() };
+  await m.store.saveProjects([{ ...page, token: TOKEN, name: "Cash Cat", symbol: "CASHCAT", links: { website: "https://cashcat.xyz/", x: "cashcat" } }]);
+  await watch(m.store, Array.from({ length: 9 }, (_, i) => tok("Cash Cat", "CASHCAT", { token: E(i) })), NOW);
+  let used = 0;
+  const f = (async (u: string | URL) => {
+    used++;
+    if (String(u).includes("/tokens/v1/")) return new Response(JSON.stringify(Array.from({ length: 9 }, (_, i) => pair({ baseToken: { address: E(i), name: "Cash Cat", symbol: "CASHCAT" }, info: { websites: [{ url: `https://copy${i}.xyz` }], socials: [{ type: "twitter", url: `https://x.com/copy${i}` }] } }))));
+    return new Response(String(u).includes("cashcat.xyz") ? TOKEN : "<p>hi</p>");
+  }) as typeof fetch;
+  const left = async () => (await m.store.alikesOf(TOKEN, 99)).filter((a) => !a.live).length;
+  for (let run = 0, before = 9; before > 0; run++) {
+    used = 0;
+    await proveTick({ store: m.store, fetch: f, resolve: async () => { used += 2; return ["93.184.216.34"]; }, now: () => NOW });
+    const now = await left();
+    assert.ok(used <= 30, `${used} connections`);
+    assert.ok(now < before && run < 9, "every run gets further");
+    before = now;
+  }
+  await assert.rejects(proveTick({ store: { ...m.store, toProve: async () => [{ token: TOKEN, links: none, claim: null, live: null, alikes: [E(1)] }] }, fetch: (async () => new Response("", { status: 429 })) as typeof fetch }), /DEX Screener answered 429/, "shows in the log");
 });

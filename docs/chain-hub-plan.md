@@ -172,13 +172,14 @@ To open it: make a bot with @BotFather, then `npx wrangler secret put TELEGRAM_B
 when the first team opens its page, and its secret comes from the token. The other half of the bot (posts from a sentence,
 update 29) stays off until TELEGRAM_POSTS is "1". Channels don't work yet, because Telegram hands them no code.
 
-**Which one is the copy**: the `alarm` step also looks where each contract is live, for the brand and for every token with
+**Which one is the copy**: the `prove` step looks where each contract is live, for the brand and for every token with
 its name: the home page of the website the token lists on DEX Screener, and the bio of the X account it lists. A claim by
 DNS, tag or X post counts too. Brand live and the other one nowhere: "Likely a copycat", also when that token lists the
 brand's X account or is older than the brand's own (a token made before the launch). Live somewhere else: "Has its own
 live contract". Everything else is "Not settled": the brand shows no contract, a page did not answer, or the names differ
 and only the ticker and links match. A home page with more than 20 contracts (a launchpad) is no evidence either way. On
-the 40 tokens above: 29 likely copycats, 1 other project, 10 not settled. Six brands per tick, again every six hours;
+the 40 tokens above: 29 likely copycats, 1 other project, 10 not settled. Up to six brands per tick, fewer when their
+pages would take more connections than one Worker run may open (50), again every six hours;
 the answers are in `live` on `lumeo_chain_alikes` and `lumeo_chain_alarms`. A new token is held back from Telegram until
 it was looked up, for 15 minutes at most. Brand check still reads only websites, not X bios.
 

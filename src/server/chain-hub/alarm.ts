@@ -8,7 +8,7 @@ import { bestByToken, DEXSCREENER, DS_CHAIN, isSharedSite, isTokenizedAsset, rea
 import { cleanDomain } from "../../lib/hub.ts";
 import { readXProfile } from "../../lib/link-kit.ts";
 import { WETH } from "../../lib/pnl.ts";
-import { safeFetch, type Resolve } from "../../lib/safe-fetch.ts";
+import { dohResolve, safeFetch, type Resolve } from "../../lib/safe-fetch.ts";
 import { say, type Telegram } from "../telegram/alarm.ts";
 
 /** `told`: nobody needs a message about it, because it is old. */
@@ -43,11 +43,16 @@ const SEARCH_EVERY_MS = 3 * 86_400_000;
 /** A token whose pool is older than this is shown on the page, but is no news. */
 const NEWS_MS = 3 * 86_400_000;
 const SEARCHES = 6;
-const RINGS = 10;
+const RINGS = 5;
 const PROVE_EVERY_MS = 6 * 3_600_000;
 const PROVES = 6;
-/** Tokens looked up per brand and tick: with the brand itself, what one DEX Screener call takes. */
-export const PROVE_TOKENS = 29;
+/** Tokens looked up per tick: what one DEX Screener call takes. */
+export const PROVE_TOKENS = 30;
+/**
+ * A Worker run may open 50 connections. The tables, the queries and DEX Screener take up to 20 of them, and one token up
+ * to 12: for its website and its X page, two DNS lookups, the page and three redirects each.
+ */
+const PROVE_CONNECTIONS = 28, PER_TOKEN = 12;
 const clean = (s: string) => s.replace(/\p{C}/gu, "").replace(/\s+/g, " ").trim().slice(0, 60);
 
 /** Keeps every token here that uses a brand's name. */
@@ -78,12 +83,16 @@ export const seenOf = (p: ReadPair): SeenToken => ({ token: p.token.address, nam
 type ProveDeps = { store: Pick<AlarmStore, "toProve" | "proved">; fetch: typeof fetch; resolve?: Resolve };
 const td = new TextDecoder();
 
-/** Looks for each contract where its own token says to look: the home page of its website and the bio of its X account. */
-async function prove(d: ProveDeps, now: Date): Promise<number> {
+/** One tick of its own: looks for each contract where its own token says to look, the home page of its website and the bio of its X account. Gives the number of brands looked up. */
+export async function proveTick(d: ProveDeps & { now?: () => Date }): Promise<number> {
+  const now = d.now?.() ?? new Date();
+  let left = PROVE_CONNECTIONS;
+  const fetchImpl = ((u: string, init?: RequestInit) => { left--; return d.fetch(u, init); }) as typeof fetch;
+  const resolve: Resolve = (host) => { left -= 2; return (d.resolve ?? dohResolve)(host); };
   const seen = new Map<string, Promise<string[]>>(), read = new Map<string, Promise<string[] | "many" | null>>();
   /** The contracts a page shows, or null when it did not answer. A page that is gone shows none. */
   const contracts = (url: string, of: (html: string) => string[] | "many" | null) => {
-    if (!read.has(url)) read.set(url, safeFetch(url, { maxBytes: 1_500_000, timeoutMs: 8000, accept: "text/html,application/xhtml+xml", fetchImpl: d.fetch, resolve: d.resolve, seen })
+    if (!read.has(url)) read.set(url, safeFetch(url, { maxBytes: 1_500_000, timeoutMs: 8000, accept: "text/html,application/xhtml+xml", fetchImpl, resolve, seen })
       .then((r) => (r.status >= 200 && r.status < 300 ? of(td.decode(r.bytes)) : r.status === 404 || r.status === 410 ? [] : null), () => null));
     return read.get(url)!;
   };
@@ -99,24 +108,32 @@ async function prove(d: ProveDeps, now: Date): Promise<number> {
     ])).filter((s): s is { at: string; got: string[] | null } => s.got !== "many");
     return { on: spots.find((s) => s.got?.includes(token))?.at ?? null, looked: spots.filter((s) => s.got).map((s) => s.at), unread: spots.some((s) => !s.got) };
   };
-  return (await Promise.all((await d.store.toProve(new Date(now.getTime() - PROVE_EVERY_MS), PROVES)).map(async (b) => {
-    try {
-      const r = await d.fetch(`${DEXSCREENER}/tokens/v1/${DS_CHAIN}/${b.alikes.slice(0, PROVE_TOKENS).join(",")}`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8000) });
-      if (!r.ok) return 0;
-      const raw: unknown = await r.json();
-      // A copy can sit in a pool with any token, and only its links matter here.
-      const pairs = bestByToken((Array.isArray(raw) ? raw : []).map((p) => readPair(p, now) ?? readPair({ ...(p as object), quoteToken: { address: WETH } }, now)).filter((p): p is ReadPair => !!p));
-      const own = await liveOf(b.token, b.links, b.claim);
-      const alikes = Object.fromEntries(await Promise.all(b.alikes.slice(0, PROVE_TOKENS).map(async (t) => [t, await liveOf(t, pairs.get(t)?.links ?? { website: null, x: null }, null)] as const)));
-      // A brand's site that is down for an hour still showed its contract the last time.
-      await d.store.proved(b.token, own.unread && !own.on && b.live?.on ? b.live : own, alikes, now);
-      return 1;
-    } catch { return 0; /* looked up again on the next tick */ }
-  }))).reduce((a: number, n) => a + n, 0);
+  const due: ToProve[] = [];
+  for (const b of await d.store.toProve(new Date(now.getTime() - PROVE_EVERY_MS), PROVES)) {
+    const room = PROVE_TOKENS - due.reduce((n, x) => n + x.alikes.length, 0);
+    if (room > 0) due.push({ ...b, alikes: b.alikes.slice(0, room) });
+  }
+  if (!due.length) return 0;
+  const r = await d.fetch(`${DEXSCREENER}/tokens/v1/${DS_CHAIN}/${[...new Set(due.flatMap((b) => b.alikes))].join(",")}`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error(`DEX Screener answered ${r.status}`);
+  const raw: unknown = await r.json();
+  // A copy can sit in a pool with any token, and only its links matter here.
+  const pairs = bestByToken((Array.isArray(raw) ? raw : []).map((p) => readPair(p, now) ?? readPair({ ...(p as object), quoteToken: { address: WETH } }, now)).filter((p): p is ReadPair => !!p));
+  let done = 0;
+  // One after the other, so the count of connections is known before the next one. What does not fit is looked up on the next tick.
+  for (const b of due) {
+    if (left < PER_TOKEN) break;
+    const own = await liveOf(b.token, b.links, b.claim), alikes: Record<string, Live> = {};
+    for (const t of b.alikes) if (left >= PER_TOKEN) alikes[t] = await liveOf(t, pairs.get(t)?.links ?? { website: null, x: null }, null);
+    // A brand's site that is down for an hour still showed its contract the last time.
+    await d.store.proved(b.token, own.unread && !own.on && b.live?.on ? b.live : own, alikes, now);
+    done++;
+  }
+  return done;
 }
 
-/** One tick: search a few brands' names for tokens made before their page, look up where contracts are live, then tell the teams what is new. */
-export async function alarmTick(d: { store: AlarmStore; fetch: typeof fetch; telegram: Telegram | null; resolve?: Resolve; now?: () => Date }): Promise<{ searched: number; found: number; proved: number; told: number }> {
+/** One tick: search a few brands' names for tokens made before their page, then tell the teams what is new. */
+export async function alarmTick(d: { store: AlarmStore; fetch: typeof fetch; telegram: Telegram | null; now?: () => Date }): Promise<{ searched: number; found: number; told: number }> {
   const now = d.now?.() ?? new Date();
   const due = await d.store.toSearch(new Date(now.getTime() - SEARCH_EVERY_MS), SEARCHES);
   const seen: SeenToken[] = [], done: string[] = [];
@@ -133,8 +150,6 @@ export async function alarmTick(d: { store: AlarmStore; fetch: typeof fetch; tel
   const found = await watch(d.store, seen, now);
   if (done.length) await d.store.searched(done, now);
 
-  const proved = await prove(d, now);
-
   let told = 0;
   if (d.telegram) for (const b of await d.store.toRing(now, RINGS)) {
     const text = alarmMessage(b, b.alikes);
@@ -145,5 +160,5 @@ export async function alarmTick(d: { store: AlarmStore; fetch: typeof fetch; tel
     // The team removed the bot: nowhere to write any more.
     else if (r.gone) await d.store.setAlarm(b.token, null);
   }
-  return { searched: done.length, found, proved, told };
+  return { searched: done.length, found, told };
 }
