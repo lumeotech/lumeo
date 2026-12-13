@@ -11,8 +11,9 @@ const GROUPS: { title: string; lede: string; items: Item[] }[] = [
     { href: "/design", icon: LuFrame, name: "Design", body: "A canvas editor where every frame is checked against your kit, a week at a time." },
   ] },
   { title: "Check", lede: "Before and after you post: is it really yours?", items: [
+    { href: "/check", icon: LuShieldCheck, name: "Brand check", body: "Paste an account, a site or a post and see whose brand it really is." },
     { href: "/audit", icon: LuClipboardCheck, name: "Brand audit", body: "Score posts you already published against your kit, then fix them in Design." },
-    { href: "/check", icon: LuScanLine, name: "Check an image", body: "Drop a screenshot: Lumeo reads its proof QR and checks the figure against the chain." },
+    { href: "/check#image", icon: LuScanLine, name: "Check an image", body: "Drop a screenshot: Lumeo reads its proof QR and checks the figure against the chain." },
   ] },
   { title: "Prove", lede: "Every figure from the chain can be checked by anyone.", items: [
     { href: "/try", icon: LuLink, name: "Proof pages", body: "A transaction becomes a visual with a QR to its own page on /p." },

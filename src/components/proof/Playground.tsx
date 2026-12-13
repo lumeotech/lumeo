@@ -220,7 +220,7 @@ export default function Playground() {
             <input type="checkbox" checked={qrOn} onChange={(e) => { setQrOn(e.target.checked); setReceipts([]); }} className="accent-orange-400" />
             QR code to the proof page
           </label>
-          <p className="text-[11px] leading-relaxed text-muted-foreground">Anyone can scan the code from a screen, or drop a screenshot on <Link href="/check" className="underline underline-offset-4">/check</Link>. It survives reposts and recompression; the link in the post text may not.</p>
+          <p className="text-[11px] leading-relaxed text-muted-foreground">Anyone can scan the code from a screen, or drop a screenshot on <Link href="/check#image" className="underline underline-offset-4">/check</Link>. It survives reposts and recompression; the link in the post text may not.</p>
         </section>
       </div>
 

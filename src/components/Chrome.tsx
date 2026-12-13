@@ -33,7 +33,7 @@ const MORE: NavLink[] = [
   { href: "/dashboard", label: "Dashboard", icon: LuLayoutDashboard },
   { href: "/community", label: "Community designs", icon: LuUsers },
   { href: "/holders", label: "Holder access", icon: LuKeyRound },
-  { href: "/check", label: "Check an image", icon: LuScanLine },
+  { href: "/check", label: "Brand check", icon: LuScanLine },
   { href: "/audit", label: "Brand audit", icon: LuFileSearch },
   { href: "/hub", label: "Official Hub", icon: LuBadgeCheck },
   { href: SITE.githubUrl, label: "GitHub", icon: FaGithub },
@@ -116,7 +116,7 @@ export function SiteHeader({ here, cta = STUDIO }: { here?: string; cta?: NavLin
 }
 
 const FOOTER_LINKS: { label: string; links: NavLink[] }[] = [
-  { label: "Product", links: [{ href: "/studio", label: "Studio" }, { href: "/use-cases", label: "Use cases" }, { href: "/try", label: "Try a transaction" }, { href: "/check", label: "Check an image" }, { href: "/hub", label: "Official Hub" }, { href: "/dashboard", label: "Dashboard" }] },
+  { label: "Product", links: [{ href: "/studio", label: "Studio" }, { href: "/use-cases", label: "Use cases" }, { href: "/try", label: "Try a transaction" }, { href: "/check", label: "Brand check" }, { href: "/hub", label: "Official Hub" }, { href: "/dashboard", label: "Dashboard" }] },
   { label: "About Lumeo", links: [{ href: "/docs", label: "Docs" }, { href: SITE.releasesUrl, label: "Releases" }, { href: SITE.githubUrl, label: "GitHub" }, { href: SITE.xUrl, label: "X" }, { href: "/privacy", label: "Privacy" }] },
 ];
 

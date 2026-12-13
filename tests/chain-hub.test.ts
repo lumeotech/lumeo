@@ -129,6 +129,7 @@ function memStore() {
     stale: async (before, limit) => [...projects.values()].filter((p) => p.status !== "removed" && Date.parse(p.updatedAt) < before.getTime()).slice(0, limit).map(c),
     needsDraft: async () => c([...projects.values()].find((p) => p.status === "listed" && !p.claim && (!p.draft || (p.draft.ok && (p.draft.reader ?? 1) < 3))) ?? null),
     listed: async () => [] as ListItem[],
+    tokensOfSymbol: async () => [], tokensOfX: async (x) => [...projects.values()].filter((p) => p.links.x === x).map((p) => p.token),
     addTakedown: async (t) => { takedowns.push(t); },
   };
   return { store, state, pools, projects, takedowns };

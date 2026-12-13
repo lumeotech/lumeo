@@ -37,6 +37,10 @@ export type ChainStore = {
   logo(token: string): Promise<{ name: string; links: StoredProject["links"]; src: string } | null>;
   /** Listed projects, deepest pool first. */
   listed(limit: number): Promise<ListItem[]>;
+  /** Tokens whose project lists this X account (lowercase), deepest pool first. */
+  tokensOfX(handle: string): Promise<string[]>;
+  /** Tokens with this ticker (uppercase), deepest pool first. */
+  tokensOfSymbol(symbol: string): Promise<string[]>;
   addTakedown(t: Takedown): Promise<void>;
 };
 export type RpcCall = { method: string; params: unknown[] };
@@ -88,6 +92,12 @@ async function tokenPairs(f: typeof fetch, tokens: string[], now: Date): Promise
 }
 
 export type TickResult = { scanned: [number, number] | null; pools: number; checked: number; added: number; refreshed: number };
+
+/** A new page for a token that clears the bar. */
+export const newPage = (r: ReadPair, launch: Launch | null, now: Date): StoredProject => ({
+  token: r.token.address, status: "listed", name: r.token.name, symbol: r.token.symbol, market: r.market, links: r.links, launch,
+  draft: null, claim: null, team: null, keyHash: null, belowSince: null, createdAt: now.toISOString(), updatedAt: now.toISOString(),
+});
 
 /** One discovery tick: scan new pools and a sample of swaps, look up due pools on DEX Screener, refresh stale pages. */
 export async function discover(d: Deps): Promise<TickResult> {
@@ -156,10 +166,7 @@ export async function discover(d: Deps): Promise<TickResult> {
     if (!cur) {
       if (problem) continue;
       added++;
-      save.push({
-        token, status: "listed", name: r.token.name, symbol: r.token.symbol, market: r.market, links: r.links, launch: launchOfToken.get(token) ?? null,
-        draft: null, claim: null, team: null, keyHash: null, belowSince: null, createdAt: now.toISOString(), updatedAt: now.toISOString(),
-      });
+      save.push(newPage(r, launchOfToken.get(token) ?? null, now));
       continue;
     }
     fresher.push({

@@ -17,7 +17,7 @@ import { STARTER_KITS } from "../src/lib/starter-kits.ts";
 const plan = (body: Record<string, unknown>) => planRequest(parseRequest({ look: "poster", kit: "midnight", format: "post-16x9", text: "Orbit 2.0 is live: sync is 40% faster", include: ["svg", "plan"], ...body }));
 const wordsOf = (l: Layout) => l.layers.flatMap((x) => (x.type === "text" ? [x.block] : []));
 const call = async (args: Record<string, unknown>) => {
-  const r = await handleMcp({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "make_post", arguments: args } }, { origin: "https://x.test", hubKit: async () => null });
+  const r = await handleMcp({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "make_post", arguments: args } }, { origin: "https://x.test", hubKit: async () => null, brandCheck: async () => { throw new Error("not used"); } });
   return r!.result as { isError?: boolean; content: { text: string }[]; structuredContent: { image: string; layout: string; checks: { pass: boolean }[] } };
 };
 
