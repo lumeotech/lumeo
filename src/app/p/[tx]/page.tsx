@@ -95,7 +95,7 @@ export default async function ProofPage({ params }: Params) {
             <p className="flex items-center gap-2 font-semibold"><LuInfo aria-hidden="true" className="size-4 text-sky-300" />This is Lumeo&apos;s example transaction</p>
             <p className="text-muted-foreground">A public past burn that Lumeo uses in its demos: /try and Design open with it, and the sample visuals in Lumeo&apos;s own posts carry its QR code. If you scanned or dropped one of those, this is where it points. It says nothing about your image.</p>
             <div className="flex flex-wrap gap-2">
-              <Link href="/check" className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 text-xs font-medium ring-1 ring-white/10 hover:bg-white/[0.1]"><LuScanLine aria-hidden="true" className="size-3.5" />Check your own image</Link>
+              <Link href="/check#image" className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 text-xs font-medium ring-1 ring-white/10 hover:bg-white/[0.1]"><LuScanLine aria-hidden="true" className="size-3.5" />Check your own image</Link>
               <Link href="/studio" className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 text-xs font-medium ring-1 ring-white/10 hover:bg-white/[0.1]"><LuSparkles aria-hidden="true" className="size-3.5" />Make visuals with your brand</Link>
             </div>
           </section>
@@ -125,7 +125,7 @@ export default async function ProofPage({ params }: Params) {
           </section>
         )}
 
-        <Link href="/check" className="group flex items-center justify-between rounded-2xl bg-white/[0.03] p-5 ring-1 ring-white/10 transition hover:bg-white/[0.06]">
+        <Link href="/check#image" className="group flex items-center justify-between rounded-2xl bg-white/[0.03] p-5 ring-1 ring-white/10 transition hover:bg-white/[0.06]">
           <span><span className="block font-semibold">Only have a screenshot?</span><span className="text-sm text-muted-foreground">Visuals made from a transaction carry a QR code to this page. Scan it, or drop the screenshot on /check.</span></span>
           <LuScanLine aria-hidden="true" className="size-5 transition group-hover:scale-110" />
         </Link>

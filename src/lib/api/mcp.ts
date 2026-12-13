@@ -1,13 +1,14 @@
 import { FORMATS } from "../formats.ts";
 import type { HubKit } from "../hub.ts";
+import { answerText, AskError, type Answer } from "../brand-check.ts";
 import { STARTER_KITS } from "../starter-kits.ts";
 import { POST_TEMPLATES } from "../templates.ts";
 import { API_VERSION, ApiError, parseRequest, planRequest, type LayoutsResponse } from "./v1.ts";
 
 /**
  * Lumeo as a remote MCP server (update 46): JSON-RPC over Streamable HTTP, stateless, one JSON answer per POST. Three
- * tools on top of API v1: list the kits, make a post, check a post. Pure handling, so it is tested directly; the route
- * (src/app/api/mcp) adds the key, the rate limit and the Hub lookup. Nothing is stored.
+ * tools on top of API v1 (list the kits, make a post, check a post) and Brand check. Pure handling, so it is tested directly; the route
+ * (src/app/api/mcp) adds the key, the rate limit and the Hub lookups. Nothing is stored.
  */
 
 export const MCP_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -15,7 +16,7 @@ const DEFAULT_FORMAT = "post-16x9";
 
 type Rpc = { jsonrpc?: unknown; id?: unknown; method?: unknown; params?: unknown };
 export type RpcReply = { jsonrpc: "2.0"; id: string | number | null; result?: unknown; error?: { code: number; message: string } };
-export type McpDeps = { origin: string; hubKit: (slug: string) => Promise<HubKit | null> };
+export type McpDeps = { origin: string; hubKit: (slug: string) => Promise<HubKit | null>; brandCheck: (query: string) => Promise<Answer> };
 
 const kitProps = {
   kit: { type: "string", description: `A ready-made kit: ${STARTER_KITS.map((k) => k.id).join(", ")}.` },
@@ -53,6 +54,13 @@ export const TOOLS = [
     description: "Runs Lumeo's six brand checks on a sentence in a kit and format, for every layout, without making an image: which layouts pass, and for the rest which check fails and why. Use it to test wording before make_post.",
     inputSchema: { type: "object", properties: postProps, required: ["text"] },
     annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: "check_brand",
+    title: "Check whose brand something is",
+    description: "Brand check: says which Robinhood Chain brand an X account, a website, an X post, a token contract or a ticker belongs to, with that brand's website, account and contract. Evidence: the team claimed its brand page on Lumeo, or the token and its website name each other. Use it before tagging, linking or quoting a project in a post. Repeat the reason it gives, never turn \"not proven\" into \"fake\", and do not use it as a safety check or advice to buy.",
+    inputSchema: { type: "object", properties: { query: { type: "string", description: "An X account (@orbit), a website, the link to an X post, a contract (0x…) or a ticker ($ORBIT)." } }, required: ["query"] },
+    annotations: { readOnlyHint: true, openWorldHint: true },
   },
 ];
 
@@ -133,6 +141,10 @@ async function callTool(name: string, args: Record<string, unknown>, deps: McpDe
     ].join("\n");
     return ok(text, out);
   }
+  if (name === "check_brand") {
+    const a = await deps.brandCheck(String(args.query ?? ""));
+    return ok(answerText(a), a);
+  }
   const { body, variant, hub } = await toV1Body(args, deps);
   const plan = planRequest(parseRequest({ ...body, include: [] }));
   const passing = plan.layouts.filter((l) => l.pass);
@@ -174,7 +186,7 @@ export async function handleMcp(msg: unknown, deps: McpDeps): Promise<RpcReply |
         protocolVersion: MCP_VERSIONS.includes(asked) ? asked : MCP_VERSIONS[0],
         capabilities: { tools: {} },
         serverInfo: { name: "lumeo", title: "Lumeo", version: API_VERSION, websiteUrl: "https://lumeo.technology/docs#mcp" },
-        instructions: "Lumeo makes on-brand post visuals from one sentence and a brand kit, and checks them. Call list_kits to see kits and formats, make_post to get an image link with its six brand checks, check_post to test wording. Never change the numbers the person gives.",
+        instructions: "Lumeo makes on-brand post visuals from one sentence and a brand kit, and checks them. Call list_kits to see kits and formats, make_post to get an image link with its six brand checks, check_post to test wording. check_brand says which Robinhood Chain brand an X account, website, post or contract belongs to. Never change the numbers the person gives.",
       });
     }
     case "ping": return reply({});
@@ -184,7 +196,7 @@ export async function handleMcp(msg: unknown, deps: McpDeps): Promise<RpcReply |
       if (!TOOLS.some((t) => t.name === name)) return err(-32602, `unknown tool: ${name}`);
       const args = (params.arguments && typeof params.arguments === "object" && !Array.isArray(params.arguments) ? params.arguments : {}) as Record<string, unknown>;
       try { return reply(await callTool(name, args, deps)); } catch (e) {
-        if (e instanceof ApiError) return reply(fail(e.message));
+        if (e instanceof ApiError || e instanceof AskError) return reply(fail(e.message));
         throw e;
       }
     }

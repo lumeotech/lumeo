@@ -70,6 +70,7 @@ function devStore(): ChainStore {
     logo: async (t) => { const p = (await devMem()).projects.get(t), src = p?.team?.kit.logo.src ?? (p?.draft?.ok ? p.draft.logos[0]?.src : undefined); return p && p.status !== "removed" && src ? { name: p.name, links: p.links, src } : null; },
     listed: async (limit) => [...(await devMem()).projects.values()].filter((p) => p.status === "listed")
       .sort((a, b) => (b.market?.liquidityUsd ?? 0) - (a.market?.liquidityUsd ?? 0)).slice(0, limit).map(item),
+    tokensOfX: async (x) => [...(await devMem()).projects.values()].filter((p) => p.status !== "removed" && p.links.x === x).map((p) => p.token),
     addTakedown: async (t) => { (await devMem()).takedowns.push(clone(t)); },
   };
 }
@@ -142,6 +143,10 @@ export function chainStore(): ChainStore | null {
         (coalesce(data->'team'->'kit'->'logo'->>'src', '') <> '' or jsonb_array_length(coalesce(data->'draft'->'logos', '[]'::jsonb)) > 0) as has_logo
         from lumeo_chain_projects where status = 'listed' order by liquidity desc limit ${limit}`;
       return rows.map((r) => ({ token: String(r.token), name: String(r.team_name ?? r.name), symbol: String(r.symbol ?? ""), market: (r.market as ListItem["market"]) ?? null, claimed: !!r.claimed, hasLogo: !!r.has_logo, colors: listColors((r.team_kit as Parameters<typeof listColors>[0]) ?? null, (r.found as Parameters<typeof listColors>[1]) ?? null), face: (r.face as ListItem["face"]) ?? "display", x: (r.x as string) ?? null, listedAt: new Date(r.created_at as string).toISOString() }));
+    },
+    async tokensOfX(x) {
+      await ready;
+      return (await sql`select token from lumeo_chain_projects where status <> 'removed' and data->'links'->>'x' = ${x} order by liquidity desc limit 10`).map((r) => String(r.token));
     },
     async addTakedown(t) { await ready; await sql`insert into lumeo_chain_takedowns (id, token, reason, contact, created_at) values (${t.id}, ${t.token}, ${t.reason}, ${t.contact}, ${t.createdAt})`; },
   };

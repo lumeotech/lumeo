@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { LuBadgeCheck, LuExternalLink, LuInfo, LuLoaderCircle, LuPencil, LuShieldCheck, LuTrash2 } from "react-icons/lu";
 import LayoutSvg from "@/components/LayoutSvg";
+import BrandCheck from "@/components/proof/BrandCheck";
 import { sourceOf } from "@/components/LinkKitReview";
 import { Button } from "@/components/ui/button";
 import { planCard, type CardSpec } from "@/lib/cards";
@@ -247,6 +248,12 @@ export default function ProjectView({ token }: { token: string }) {
                   <p className="p-4 text-xs text-muted-foreground">{unclaimed ? `Logo as found on ${p.draft?.ok ? p.draft.source : "the site"}, shown as-is. The kit's files can be downloaded once the team claims the page.` : shown.kit.logo.name}</p>
                 </div>
               )}
+          </section>
+
+          <section aria-labelledby="check">
+            <h2 id="check" className={h2}>Is it really {name}?</h2>
+            <p className="mt-1 mb-4 max-w-xl text-sm text-muted-foreground">Saw an account, a site or a post that uses this brand? Paste it here.</p>
+            <BrandCheck brand={{ token: p.token, name }} />
           </section>
 
           {(shown || busy) && <section aria-labelledby="live">

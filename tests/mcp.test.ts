@@ -3,9 +3,14 @@ import { test } from "node:test";
 import { handleMcp, imageUrl, queryToArgs, toV1Body, type McpDeps } from "../src/lib/api/mcp.ts";
 import { parseRequest, planRequest } from "../src/lib/api/v1.ts";
 import type { HubKit } from "../src/lib/hub.ts";
+import { AskError, type Answer } from "../src/lib/brand-check.ts";
 
 const HUB: HubKit = { name: "Orbit", colors: ["#0E1B3D", "#3DDC97", "#F2F5FA", "#5B8CFF"], useExtra: false, display: "display", body: "mono", logo: { src: "", aspect: 1, name: "" } };
-const deps: McpDeps = { origin: "https://lumeo.test", hubKit: async (s) => (s === "orbit" ? HUB : null) };
+const ANSWER: Answer = {
+  ask: { kind: "ticker", symbol: "ORB" }, tone: "good", title: "One contract uses $ORB", detail: "It is named on its own website (orbit.xyz).", checkedAt: "2026-12-13T00:00:00Z",
+  tokens: [{ token: "0x" + "a1".repeat(20), name: "Orbit", symbol: "ORB", verdict: "named", why: "The token lists orbit.xyz.", website: "orbit.xyz", x: "orbit", xOnSite: true, unread: false, hub: true }],
+};
+const deps: McpDeps = { origin: "https://lumeo.test", hubKit: async (s) => (s === "orbit" ? HUB : null), brandCheck: async (q) => { if (q !== "$ORB") throw new AskError("Paste a contract."); return ANSWER; } };
 const rpc = (method: string, params?: unknown, id: number | undefined = 1) => handleMcp({ jsonrpc: "2.0", id, method, params }, deps);
 const call = async (name: string, args: Record<string, unknown>) => (await rpc("tools/call", { name, arguments: args }))!.result as { content: { text: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean };
 
@@ -26,9 +31,16 @@ test("notifications get no reply, unknown methods and tools are JSON-RPC errors"
   assert.deepEqual((await rpc("ping"))!.result, {});
 });
 
-test("tools/list has the three tools, each with an object schema", async () => {
+test("check_brand answers with the verdict and the contract; a bad question comes back as a tool error", async () => {
+  const r = await call("check_brand", { query: "$ORB" });
+  assert.match(r.content[0].text, /One contract uses \$ORB[\s\S]*0xa1a1[\s\S]*safety check or advice to buy/);
+  assert.equal((r.structuredContent as { tone: string }).tone, "good");
+  assert.deepEqual([(await call("check_brand", {})).isError, (await call("check_brand", {})).content[0].text], [true, "Paste a contract."]);
+});
+
+test("tools/list has the four tools, each with an object schema", async () => {
   const { tools } = (await rpc("tools/list"))!.result as { tools: { name: string; inputSchema: { type: string } }[] };
-  assert.deepEqual(tools.map((t) => t.name), ["list_kits", "make_post", "check_post"]);
+  assert.deepEqual(tools.map((t) => t.name), ["list_kits", "make_post", "check_post", "check_brand"]);
   for (const t of tools) assert.equal(t.inputSchema.type, "object");
 });
 

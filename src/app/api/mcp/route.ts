@@ -2,11 +2,13 @@ import { NextResponse, type NextRequest } from "next/server";
 import { handleMcp } from "@/lib/api/mcp";
 import { keyAllowed } from "@/lib/api/v1";
 import { allow, clientIp } from "@/lib/rate";
+import { checkBrand } from "@/server/chain-hub/brand-check";
+import { chainStore } from "@/server/chain-hub/store";
 import { hubDb } from "@/server/hub/store";
 
 /**
  * POST /api/mcp — Lumeo as a remote MCP server (Streamable HTTP, stateless, JSON answers): add this URL as a connector
- * in Claude, ChatGPT or any MCP client. Tools: list_kits, make_post, check_post (src/lib/api/mcp.ts). The same keys
+ * in Claude, ChatGPT or any MCP client. Tools: list_kits, make_post, check_post, check_brand (src/lib/api/mcp.ts). The same keys
  * as API v1 ("Authorization: Bearer lk_…", 1,200 tool calls an hour); without one, 300 an hour per address, higher
  * than v1's 60 because assistant platforms call from shared addresses. Only tool calls count. Docs: /docs#mcp.
  */
@@ -49,6 +51,7 @@ export async function POST(req: NextRequest) {
     const reply = await handleMcp(msg, {
       origin: new URL(req.url).origin,
       hubKit: async (slug) => (await hubDb()?.bySlug(slug))?.kit ?? null,
+      brandCheck: (query) => checkBrand(query, { store: chainStore(), fetch }),
     });
     return reply ? json(reply) : new NextResponse(null, { status: 202, headers: CORS });
   } catch {
