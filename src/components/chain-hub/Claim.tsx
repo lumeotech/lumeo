@@ -21,7 +21,7 @@ const saveKey = (token: string, key: string | null) => {
 const box = "space-y-5 rounded-xl border border-white/15 bg-card p-5 sm:p-6";
 const tab = (on: boolean) => cn("inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm ring-1 transition", on ? "bg-white text-black ring-white" : "text-muted-foreground ring-white/10 hover:text-foreground hover:ring-white/25");
 
-async function send(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+export async function send(body: Record<string, unknown>): Promise<Record<string, unknown>> {
   const r = await fetch("/api/chain-hub", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const j = (await r.json().catch(() => ({}))) as Record<string, unknown>;
   if (!r.ok) throw new Error(String(j.error ?? "The server did not answer."));

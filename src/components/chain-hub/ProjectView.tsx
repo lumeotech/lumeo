@@ -6,6 +6,7 @@ import LayoutSvg from "@/components/LayoutSvg";
 import BrandCheck from "@/components/proof/BrandCheck";
 import { sourceOf } from "@/components/LinkKitReview";
 import { Button } from "@/components/ui/button";
+import type { Alike } from "@/lib/brand-alarm";
 import { planCard, type CardSpec } from "@/lib/cards";
 import { addressUrl, claimLabel, DEXSCREENER, exampleLine, listColors, tokenUrl, xHandleOfUrl, type ChainProject } from "@/lib/chain-hub";
 import { chartPath } from "@/lib/chart";
@@ -17,6 +18,7 @@ import type { HubKit } from "@/lib/hub";
 import { palette, type Kit } from "@/lib/kit";
 import type { Layout } from "@/lib/layout";
 import { cn } from "@/lib/utils";
+import BrandAlarm from "./BrandAlarm";
 import { ClaimPanel, savedKey, TakedownPanel, TeamEditor } from "./Claim";
 import { pageKit, type ShownKit } from "./kit";
 import Reach from "./Reach";
@@ -91,6 +93,7 @@ function Fact({ label, href, nofollow, children }: { label: ReactNode; href?: st
 
 export default function ProjectView({ token }: { token: string }) {
   const [p, setP] = useState<ChainProject | null>(null);
+  const [alikes, setAlikes] = useState<Alike[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [panel, setPanel] = useState<"claim" | "remove" | "edit" | null>(null);
   const [key, setKey] = useState<string | null>(null);
@@ -104,7 +107,7 @@ export default function ProjectView({ token }: { token: string }) {
     if (window.location.hash === "#remove") setPanel("remove");
     fetch(`/api/chain-hub/${token}`, { cache: "no-store" }).then(async (r) => {
       const j = await r.json().catch(() => ({}));
-      if (r.ok && j.project) setP(j.project as ChainProject); else setError(j.error ?? "This page could not be read.");
+      if (r.ok && j.project) { setAlikes((j.alikes as Alike[] | undefined) ?? []); setP(j.project as ChainProject); } else setError(j.error ?? "This page could not be read.");
     }).catch(() => setError("This page could not be read. Check your connection."));
   }, [token]);
 
@@ -254,6 +257,11 @@ export default function ProjectView({ token }: { token: string }) {
             <h2 id="check" className={h2}>Is it really {name}?</h2>
             <p className="mt-1 mb-4 max-w-xl text-sm text-muted-foreground">Saw an account, a site or a post that uses this brand? Paste it here.</p>
             <BrandCheck brand={{ token: p.token, name }} />
+          </section>
+
+          <section aria-labelledby="alarm">
+            <h2 id="alarm" className={h2}>Brand alarm</h2>
+            <BrandAlarm token={p.token} name={name} alikes={alikes} claimed={!unclaimed} ownerKey={key} onClaim={openTop("claim")} />
           </section>
 
           {(shown || busy) && <section aria-labelledby="live">

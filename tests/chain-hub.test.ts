@@ -6,7 +6,9 @@ import {
 } from "../src/lib/chain-hub.ts";
 import { hashKey, newOwnerKey } from "../src/lib/hub.ts";
 import { POOL_MANAGER, TOPIC, WETH } from "../src/lib/pnl.ts";
-import { claim, discover, draftTick, takedown, update, type ChainStore, type PoolRow, type StoredProject, type Takedown } from "../src/server/chain-hub/service.ts";
+import { alarmMessage, alike, discordHook, whyText, type Brand, type SeenToken } from "../src/lib/brand-alarm.ts";
+import { alarmTick, watch, type FoundAlike } from "../src/server/chain-hub/alarm.ts";
+import { alarm, claim, discover, draftTick, takedown, update, type ChainStore, type PoolRow, type StoredProject, type Takedown } from "../src/server/chain-hub/service.ts";
 
 const NOW = new Date("2026-12-12T12:00:00Z");
 const TOKEN = "0x5be717bedbd31be918e7ba830da24b851055454d";
@@ -114,6 +116,7 @@ test("unclaimed pages never read as the project's own; examples use the site's w
 
 function memStore() {
   const state = new Map<string, string>(), pools = new Map<string, PoolRow>(), projects = new Map<string, StoredProject>(), takedowns: Takedown[] = [];
+  const alikes = new Map<string, FoundAlike>(), hooks = new Map<string, string | null>(), searched = new Set<string>();
   const c = <T,>(v: T): T => structuredClone(v);
   const store: ChainStore = {
     getState: async (k) => state.get(k) ?? null,
@@ -131,8 +134,18 @@ function memStore() {
     listed: async () => [] as ListItem[],
     tokensOfSymbol: async () => [], tokensOfX: async (x) => [...projects.values()].filter((p) => p.links.x === x).map((p) => p.token),
     addTakedown: async (t) => { takedowns.push(t); },
+    brands: async () => [...projects.values()].map((p) => ({ token: p.token, names: [p.name, p.team?.name ?? ""].filter(Boolean), symbol: p.symbol, links: p.links, removed: p.status === "removed" })),
+    addAlikes: async (rows) => { for (const r of rows) { const k = `${r.brand} ${r.token}`, had = alikes.get(k); if (!had) alikes.set(k, c(r)); else if (r.why.length > had.why.length) had.why = r.why; } },
+    alikesOf: async (b) => [...alikes.values()].filter((a) => a.brand === b),
+    toSearch: async () => [...projects.values()].filter((p) => p.status !== "removed" && !searched.has(p.token)).map((p) => ({ token: p.token, name: p.name })),
+    searched: async (ts) => { for (const t of ts) searched.add(t); },
+    alarmOn: async (b) => !!hooks.get(b),
+    setAlarm: async (b, hook) => { hooks.set(b, hook); for (const a of alikes.values()) if (a.brand === b) a.told = true; },
+    toRing: async () => [...hooks].flatMap(([token, hook]) => { const l = [...alikes.values()].filter((a) => a.brand === token && !a.told); return hook && l.length ? [{ token, name: projects.get(token)!.name, hook, alikes: l }] : []; }),
+    told: async (b, ts) => { for (const t of ts) alikes.get(`${b} ${t}`)!.told = true; },
+    dropAlikes: async (t) => { hooks.delete(t); for (const [k, a] of alikes) if (a.brand === t || a.token === t) alikes.delete(k); },
   };
-  return { store, state, pools, projects, takedowns };
+  return { store, state, pools, projects, takedowns, alikes, hooks };
 }
 
 const HEAD = 136_126_471;
@@ -324,4 +337,84 @@ test("the example post takes a real heading, not a lone word or a button's label
   const line = (...headings: string[]) => exampleLine({ name: "Morph", draft: { ok: true, source: "morph.test", headings } as never }).text;
   assert.equal(line("Launches", "inspector — ×", "Proof of work. In the original sense."), "Proof of work. In the original sense.");
   assert.equal(line("Launches"), "Morph on Robinhood Chain");
+});
+
+// ---- Brand alarm -----------------------------------------------------------------------------------------------
+
+const none = { website: null, x: null };
+const COPY = "0x" + "c0".repeat(20), OTHER = "0x" + "d1".repeat(20);
+const HOOK = `https://discord.com/api/webhooks/123456789012345678/${"a".repeat(68)}`;
+const tok = (name: string, symbol: string, over: Partial<SeenToken> = {}): SeenToken => ({ token: COPY, name, symbol, links: none, openedAt: NOW.toISOString(), ...over });
+
+test("brand alarm: the name decides; a ticker or a website alone does not", () => {
+  const b: Brand = { token: TOKEN, names: ["Cash Cat"], symbol: "CASHCAT", links: { website: "https://cashcat.xyz/", x: "cashcat" } };
+  assert.deepEqual(alike(b, tok("CASH CAT", "CC")), ["name"]);
+  assert.deepEqual(alike(b, tok("cash-cat", "CashCat")), ["name", "ticker"]);
+  assert.deepEqual(alike(b, tok("\u0421ash C4t", "X")), ["looks"], "a Cyrillic letter and a 4 read as the same name");
+  assert.deepEqual(alike(b, tok("Cash Cats", "CASHCAT")), ["near", "ticker"]);
+  assert.equal(alike(b, tok("Cash Cats", "CATS")), null, "one letter off without the ticker is another name");
+  assert.equal(alike(b, tok("Something", "CASHCAT")), null, "most tokens that only share a ticker are unrelated");
+  assert.deepEqual(alike(b, tok("Something", "CASHCAT", { links: { website: null, x: "cashcat" } })), ["ticker", "x"]);
+  assert.equal(alike(b, tok("Dog", "DOG", { links: { website: "https://cashcat.xyz", x: null } })), null, "launchpads: their tokens list their site");
+  assert.equal(alike({ ...b, names: ["🐱"], symbol: "" }, tok("🐶", "")), null, "nothing left to compare is not a match");
+  assert.deepEqual(alike({ ...b, names: ["富贵"] }, tok("富贵", "A")), ["name"]);
+  assert.equal(whyText(["name", "ticker", "x", "site"]), "Same name and ticker, lists the same X account and website");
+  assert.equal(whyText(["near", "ticker"]), "Same ticker, and a name one letter away");
+});
+
+test("brand alarm: only a Discord webhook is accepted, and a token's name cannot format, link or mention", () => {
+  assert.equal(discordHook(HOOK.replace("discord.com", "canary.discord.com")), HOOK);
+  for (const bad of ["https://discord.com.evil.xyz/api/webhooks/123456789012345678/" + "a".repeat(68), "http://discord.com/api/webhooks/1/2", "https://evil.xyz/?u=" + HOOK, HOOK + "/../../x", "https://discord.com/api/webhooks/123456789012345678/a b"]) assert.equal(discordHook(bad), null, bad);
+  const m = alarmMessage({ token: TOKEN, name: "Lumeo" }, Array.from({ length: 9 }, () => ({ token: COPY, name: "[free](https://evil.xyz) @everyone **L**", symbol: "L", why: ["name" as const], openedAt: null, foundAt: "" })));
+  assert.deepEqual(m.allowed_mentions, { parse: [] });
+  assert.ok(m.content.length < 2000 && m.content.includes("And 4 more."));
+  assert.ok(!/(?<!\\)\[free|(?<!\\)@everyone/.test(m.content), "escaped");
+});
+
+test("brand alarm: a new token is read from the chain the moment its pool opens, kept once, and told once", async () => {
+  const m = memStore();
+  await m.store.saveProjects([{ token: OTHER, status: "listed", name: "Lumeo", symbol: "LUMEO", market: null, links: none, launch: null, draft: null, claim: null, team: null, keyHash: null, belowSince: null, createdAt: NOW.toISOString(), updatedAt: NOW.toISOString() }]);
+  const str = (v: string) => "0x" + "20".padStart(64, "0") + v.length.toString(16).padStart(64, "0") + Buffer.from(v).toString("hex").padEnd(64, "0");
+  const { rpc } = chain([initLog(POOL_ID, ZERO, COPY)]);
+  const named = async (cs: { method: string; params: unknown[] }[]) => (await rpc(cs)).map((r, i) => (cs[i].method === "eth_call" ? str((cs[i].params[0] as { data: string }).data === "0x06fdde03" ? "LUMEO " : "LMO") : r));
+  const go = () => discover({ store: m.store, rpc: named, fetch: dsFetch([]), now: () => NOW, seen: async (t) => { await watch(m.store, t, NOW); } });
+  await m.store.setAlarm(OTHER, HOOK);
+  await go();
+  assert.deepEqual([...m.alikes.values()].map((a) => [a.brand, a.token, a.name, a.why, a.told]), [[OTHER, COPY, "LUMEO", ["name"], false]]);
+  const down = async (cs: { method: string; params: unknown[] }[]) => { if (cs.some((c) => c.method === "eth_call")) throw new Error("chain down"); return rpc(cs); };
+  assert.equal((await discover({ store: memStore().store, rpc: down, fetch: dsFetch([]), now: () => NOW, seen: async () => {} })).pools, 1, "names that can't be read don't stop discovery");
+  const sent: string[] = [];
+  let status = 500;
+  const f = (async (u: string | URL, init?: RequestInit) => { if (String(u) === HOOK) { sent.push(String(init!.body)); return new Response(null, { status }); } return new Response(JSON.stringify({ pairs: [] })); }) as typeof fetch;
+  assert.equal((await alarmTick({ store: m.store, fetch: f, now: () => NOW })).told, 0, "Discord down: kept for the next tick");
+  status = 204;
+  assert.equal((await alarmTick({ store: m.store, fetch: f, now: () => NOW })).told, 1);
+  assert.equal((await alarmTick({ store: m.store, fetch: f, now: () => NOW })).told, 0);
+  assert.equal(sent.length, 2);
+  assert.match(sent[1], /Another token uses the name Lumeo/);
+  // An old token found later by search is shown, not rung; a deleted webhook switches the alarm off.
+  await watch(m.store, [tok("Lumeo", "LUMEO", { token: "0x" + "e2".repeat(20), openedAt: "2026-08-01T00:00:00Z" })], NOW);
+  assert.equal((await m.store.toRing(9)).length, 0);
+  await watch(m.store, [tok("Lumeo", "LUMEO", { token: "0x" + "e3".repeat(20) })], NOW);
+  status = 404;
+  await alarmTick({ store: m.store, fetch: f, now: () => NOW });
+  assert.equal(await m.store.alarmOn(OTHER), false);
+});
+
+test("brand alarm: only the owner key switches it, the channel hears first, and a removed page leaves nothing", async () => {
+  const m = memStore(), key = newOwnerKey();
+  await m.store.saveProjects([{ token: TOKEN, status: "listed", name: "Lumeo", symbol: "LUMEO", market: null, links: none, launch: null, draft: null, claim: { method: "x", subject: "lumeotechnology", at: "" }, team: null, keyHash: await hashKey(key), belowSince: null, createdAt: NOW.toISOString(), updatedAt: NOW.toISOString() }]);
+  let status = 404;
+  const d = { store: m.store, fetch: (async () => new Response(null, { status })) as typeof fetch };
+  assert.deepEqual(await alarm({ token: TOKEN, key: newOwnerKey(), hook: HOOK }, d), { ok: false, status: 403, error: "That owner key does not open this page." });
+  assert.equal((await alarm({ token: TOKEN, key, hook: "https://example.com" }, d)).ok, false);
+  assert.equal((await alarm({ token: TOKEN, key, hook: HOOK }, d)).ok, false, "Discord refused it");
+  status = 204;
+  assert.deepEqual(await alarm({ token: TOKEN, key, hook: HOOK }, d), { ok: true, on: true });
+  assert.deepEqual(await alarm({ token: TOKEN, key }, d), { ok: true, on: true }, "asking changes nothing, and the address is not in the answer");
+  await watch(m.store, [tok("Lumeo", "X")], NOW);
+  assert.equal(m.alikes.size, 1);
+  await takedown({ token: TOKEN, key }, { ...d, rpc: async () => [], wallet: null, newId: () => "1" });
+  assert.deepEqual([m.alikes.size, m.hooks.size], [0, 0]);
+  assert.equal(await watch(m.store, [tok("Lumeo", "X")], NOW), 0, "a removed brand is not watched");
 });

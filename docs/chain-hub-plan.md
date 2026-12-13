@@ -111,11 +111,14 @@ Once a page is claimed:
 - `lumeo_chain_pools`: `pool` (pk), `token`, `launch` jsonb, `found_at`, `checked_at`.
 - `lumeo_chain_state`: `k` (pk), `v` (the scan cursor).
 - `lumeo_chain_takedowns`: `id`, `token`, `reason`, `contact`, `created_at`.
+- `lumeo_chain_alikes`: `brand` and `token` (pk together), `name`, `symbol`, `why` jsonb, `opened_at`, `found_at`, `told`.
+- `lumeo_chain_alarms`: `token` (pk), `hook` (the team's Discord webhook, a secret: no route returns it), `searched_at`.
 
 ## Jobs
 
 The existing cron (every 5 minutes, `cloudflare/worker.ts`) also calls `/api/chain-hub/discover` (scan, DEX Screener,
-recheck) and `/api/chain-hub/discover?step=kit` (one draft kit per call). Both send `CRON_SECRET`. They are separate
+recheck), `/api/chain-hub/discover?step=kit` (one draft kit per call) and `/api/chain-hub/discover?step=alarm` (Brand
+alarm's searches and messages). All send `CRON_SECRET`. They are separate
 requests so each gets its own 50 outgoing calls.
 
 ## Design (third version, 13 Dec 2026)
@@ -144,3 +147,23 @@ site: the kit would carry the platform's logo. The X profile is read instead.
 
 The kit reader skips button icons in a site's header (the X mark, icon-library glyphs, plain line icons, and SVGs
 painted by the page's own classes). Drafts remember which reader made them (`reader`), so older ones are read again.
+
+## Brand alarm (13 Dec 2026)
+
+Other tokens that use a project's name, on its page for everyone and in Discord for a team that claimed the page.
+
+**The rule** (`src/lib/brand-alarm.ts`): the same name (look-alike letters count), or the same ticker with a name one
+letter away, or the same ticker with the same X account or website. It was picked by running candidates over 160 projects
+and 378 tokens on 13 December: it keeps 40 tokens for 30 projects, and each of them does use the name. A shared ticker
+alone added 30 more that were mostly unrelated, and a shared website alone caught launchpads' own tokens, so neither
+counts. Logos are not compared.
+
+**When**: discovery reads the name of every new pool's token from the chain (about 5 tokens per tick, one batch of calls),
+so a match is found within about five minutes. Tokens DEX Screener describes later are compared again with their links.
+Each page's name is also searched on DEX Screener when the page is new and every three days, for tokens made before.
+
+**Telling the team**: with the owner key, a team pastes a Discord webhook. Lumeo posts a first message to check it, then
+one message per tick with what is new. Tokens older than three days are shown on the page but not sent. A deleted
+webhook switches the alarm off. Only discord.com is accepted, and a token's name can't format, link or mention anyone.
+
+It never says a token is fake: each row links to Brand check, which says whose it is.

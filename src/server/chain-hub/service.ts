@@ -7,16 +7,19 @@ import {
   launchOf, oembedProves, oembedUrl, poolsFromLogs, postRef, projectSide, publicProject, readPair, V3_FACTORY,
   type ChainLog, type ChainProject, type ListItem, type Claim, type ClaimMethod, type Draft, type Launch, type ReadPair,
 } from "../../lib/chain-hub.ts";
+import type { SeenToken } from "../../lib/brand-alarm.ts";
+import { decodeAbiString } from "../../lib/chart.ts";
 import { hashKey, OWNER_KEY } from "../../lib/hub.ts";
 import { POOL_MANAGER } from "../../lib/pnl.ts";
 import { recordProof } from "../hub/service.ts";
+import { seenOf, switchAlarm, type AlarmStore } from "./alarm.ts";
 
 export type StoredProject = ChainProject & { keyHash: string | null };
 /** A project without its kits: the logo files in them make up most of a row. */
 export type SlimProject = Omit<StoredProject, "draft" | "team">;
 export type PoolRow = { pool: string; token: string | null; launch: Launch | null; foundAt: string; checkedAt: string | null };
 export type Takedown = { id: string; token: string; reason: string; contact: string; createdAt: string };
-export type ChainStore = {
+export type ChainStore = AlarmStore & {
   getState(k: string): Promise<string | null>;
   setState(k: string, v: string): Promise<void>;
   /** New pools are added; a known pool only gains a token or launch it lacked. */
@@ -50,6 +53,8 @@ export type Deps = {
   rpc: (calls: RpcCall[]) => Promise<unknown[]>;
   fetch: typeof fetch;
   now?: () => Date;
+  /** Discovery hands over every token it met, with its name: Brand alarm compares them. */
+  seen?: (tokens: SeenToken[]) => Promise<void>;
 };
 
 const DAY = 86_400_000;
@@ -67,6 +72,8 @@ const REFRESH_MS = 3_600_000;
 const MISSING_MS = 6 * 3_600_000;
 const DRAFT_RETRY_MS = 3 * DAY;
 const MAX_RECEIPTS = 40;
+/** New tokens whose name is read per tick, two calls each (about 5 open every 5 minutes). */
+const MAX_NAMES = 50;
 
 const hex = (n: number) => `0x${n.toString(16)}`;
 const nowOf = (d: Pick<Deps, "now">) => d.now?.() ?? new Date();
@@ -134,6 +141,17 @@ export async function discover(d: Deps): Promise<TickResult> {
   if (rows.length) await d.store.addPools(rows);
   if (ok) await d.store.setState("cursor", String(ranges[ok - 1][1] + 1));
 
+  // A new token's name, from the chain: DEX Screener is asked about it a day later, or once it trades.
+  const seen: SeenToken[] = [];
+  if (d.seen) {
+    const made = [...new Set(rows.flatMap((p) => p.token ?? []))].slice(0, MAX_NAMES);
+    const words = (await Promise.all(chunks(made, 10).map((c) => d.rpc(c.flatMap((to) => ["0x06fdde03", "0x95d89b41"].map((data) => ({ method: "eth_call", params: [{ to, data }, "latest"] }))))
+      // No names this time must not stop the figures below: DEX Screener names these tokens later.
+      .catch(() => new Array<unknown>(c.length * 2).fill(null))))).flat();
+    const word = (i: number) => (typeof words[i] === "string" ? decodeAbiString(words[i]) : "");
+    made.forEach((token, i) => seen.push({ token, name: word(i * 2), symbol: word(i * 2 + 1), links: { website: null, x: null }, openedAt: now.toISOString() }));
+  }
+
   // DEX Screener: due pools, then pages whose figures are older than an hour.
   const due = await d.store.duePools(found.filter((p) => p.via === "swap").map((p) => p.pool), now, MAX_DUE);
   const read: ReadPair[] = [];
@@ -181,6 +199,7 @@ export async function discover(d: Deps): Promise<TickResult> {
   }
   if (save.length) await d.store.saveProjects(save);
   if (fresher.length) await d.store.saveFigures(fresher);
+  await d.seen?.([...seen, ...[...best.values()].map(seenOf)]);
   return { scanned: ok ? [ranges[0][0], ranges[ok - 1][1]] : null, pools: found.length, checked: checked.length, added, refreshed: fresh ? stale.length : 0 };
 }
 
@@ -296,6 +315,14 @@ export async function update(input: { token: string; key: string; content: unkno
   return { ok: true, project: publicProject(next) };
 }
 
+/** Brand alarm for the team: on, off, or (no `hook`) whether it is on. The address itself is never given back. */
+export async function alarm(input: { token: string; key: string; hook?: string }, d: Pick<Deps, "store" | "fetch">): Promise<{ ok: true; on: boolean } | ReturnType<typeof fail>> {
+  const p = await withKey(input.token, input.key, d);
+  if ("ok" in p) return p;
+  const error = input.hook === undefined ? null : await switchAlarm({ token: p.token, name: p.team?.name ?? p.name }, input.hook, d);
+  return error ? fail(400, error) : { ok: true, on: await d.store.alarmOn(p.token) };
+}
+
 /** What is left of a removed page: the token, so discovery never lists it again. */
 const tombstone = (p: StoredProject, now: string): StoredProject => ({
   token: p.token, status: "removed", name: "", symbol: "", market: null, links: { website: null, x: null }, launch: null, draft: null, claim: null, team: null, keyHash: null,
@@ -316,6 +343,7 @@ export async function takedown(
   const key = String(input.key ?? "");
   if (key && p.keyHash && OWNER_KEY.test(key) && (await hashKey(key)) === p.keyHash) {
     await d.store.saveProjects([tombstone(p, now)]);
+    await d.store.dropAlikes(p.token);
     return { ok: true, removed: true };
   }
   if (input.method) {
@@ -324,6 +352,7 @@ export async function takedown(
     if ("error" in proof) return fail(proof.status, proof.error);
     if (p.claim && !sameProof(p.claim, proof.method, proof.subject)) return fail(409, "This page is claimed through another proof. Its team can remove it, or send a request for review.");
     await d.store.saveProjects([tombstone(p, now)]);
+    await d.store.dropAlikes(p.token);
     return { ok: true, removed: true };
   }
   const reason = String(input.reason ?? "").replace(/\s+/g, " ").trim().slice(0, 500);

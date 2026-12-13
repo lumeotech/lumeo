@@ -62,5 +62,6 @@ export default {
     if (env.X_CLIENT_ID) await call(env, ctx, "/api/x/tick", `x ${controller.cron}`);
     await call(env, ctx, "/api/chain-hub/discover", "chain-hub");
     await call(env, ctx, "/api/chain-hub/discover?step=kit", "chain-hub kit");
+    await call(env, ctx, "/api/chain-hub/discover?step=alarm", "brand alarm");
   },
 };
