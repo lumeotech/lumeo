@@ -5,21 +5,23 @@ import { useEffect, useState } from "react";
 import { LuArrowRight, LuBellRing, LuLoaderCircle } from "react-icons/lu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { whyText, type Alike } from "@/lib/brand-alarm";
+import { brandText, CALL, callOf, callText, whyText, type Alike, type Call, type Live } from "@/lib/brand-alarm";
 import { short } from "@/lib/brand-check";
+import { cn } from "@/lib/utils";
 import { send } from "./Claim";
 
 const SHOWN = 5;
+const TONE: Record<Call, string> = { copycat: "text-red-300", own: "text-foreground", open: "text-amber-200" };
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
-/** Brand alarm on a project's page: the other tokens that use its name, and the switch that tells the team about the next one. */
-export default function BrandAlarm({ token, name, alikes, claimed, ownerKey, onClaim }: { token: string; name: string; alikes: Alike[]; claimed: boolean; ownerKey: string | null; onClaim: () => void }) {
+/** Brand alarm on a project's page: the other tokens that use its name, which of them are likely copycats, and the switch that tells the team about the next one. */
+export default function BrandAlarm({ token, name, alikes, live, claimed, ownerKey, onClaim }: { token: string; name: string; alikes: Alike[]; live: Live | null; claimed: boolean; ownerKey: string | null; onClaim: () => void }) {
   const [all, setAll] = useState(false);
-  const n = alikes.length;
+  const n = alikes.length, copies = alikes.filter((a) => callOf(live, a) === "copycat").length;
   return (
     <div>
       <p className="mt-1 mb-4 max-w-xl text-sm text-muted-foreground">
-        {n ? `${n === 50 ? "50 or more other tokens use" : n === 1 ? "One other token uses" : `${n} other tokens use`} this name on Robinhood Chain. Sharing a name does not prove a copy, so check one to see whose it is.`
+        {n ? `${n === 50 ? "50 or more other tokens use" : n === 1 ? "One other token uses" : `${n} other tokens use`} this name on Robinhood Chain${!copies ? "" : copies === n ? (n === 1 ? ", likely a copycat" : ", all likely copycats") : `, ${copies} likely ${copies === 1 ? "a copycat" : "copycats"}`}. ${brandText(name, live) ?? ""}`
           : "No other token with this name found so far. Lumeo looks at new Robinhood Chain tokens every five minutes."}
       </p>
       {n > 0 && (
@@ -28,7 +30,8 @@ export default function BrandAlarm({ token, name, alikes, claimed, ownerKey, onC
             <li key={a.token} className="flex items-center justify-between gap-4 py-3">
               <div className="min-w-0">
                 <p className="font-medium break-words">{a.name}{a.symbol && <span className="ml-2 text-sm font-normal text-muted-foreground">{a.symbol}</span>}</p>
-                <p className="text-sm text-muted-foreground">{whyText(a.why)}</p>
+                <p className={cn("text-sm font-medium", TONE[callOf(live, a)])}>{CALL[callOf(live, a)]}</p>
+                <p className="text-sm text-muted-foreground">{whyText(a.why)}. {callText(a.live)}</p>
                 <p className="text-xs text-muted-foreground"><span className="font-mono" title={a.token}>{short(a.token)}</span>, {a.openedAt ? `pool opened ${day(a.openedAt)}` : `seen ${day(a.foundAt)}`}</p>
               </div>
               <Link href={`/check?q=${a.token}`} aria-label={`Check ${a.name}, ${short(a.token)}`} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded text-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">Check it<LuArrowRight aria-hidden="true" className="size-3.5" /></Link>

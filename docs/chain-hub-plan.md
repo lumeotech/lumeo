@@ -166,4 +166,14 @@ Each page's name is also searched on DEX Screener when the page is new and every
 one message per tick with what is new. Tokens older than three days are shown on the page but not sent. A deleted
 webhook switches the alarm off. Only discord.com is accepted, and a token's name can't format, link or mention anyone.
 
-It never says a token is fake: each row links to Brand check, which says whose it is.
+**Which one is the copy**: the `alarm` step also looks where each contract is live, for the brand and for every token with
+its name: the home page of the website the token lists on DEX Screener, and the bio of the X account it lists. A claim by
+DNS, tag or X post counts too. Brand live and the other one nowhere: "Likely a copycat", also when that token lists the
+brand's X account or is older than the brand's own (a token made before the launch). Live somewhere else: "Has its own
+live contract". Everything else is "Not settled": the brand shows no contract, a page did not answer, or the names differ
+and only the ticker and links match. A home page with more than 20 contracts (a launchpad) is no evidence either way. On
+the 40 tokens above: 29 likely copycats, 1 other project, 10 not settled. Six brands per tick, again every six hours;
+the answers are in `live` on `lumeo_chain_alikes` and `lumeo_chain_alarms`. A new token is held back from Discord until
+it was looked up, for 15 minutes at most. Brand check still reads only websites, not X bios.
+
+The words are "likely" and the evidence is always next to them. Each row links to Brand check.

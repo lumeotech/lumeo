@@ -6,7 +6,7 @@ import {
 } from "../src/lib/chain-hub.ts";
 import { hashKey, newOwnerKey } from "../src/lib/hub.ts";
 import { POOL_MANAGER, TOPIC, WETH } from "../src/lib/pnl.ts";
-import { alarmMessage, alike, discordHook, whyText, type Brand, type SeenToken } from "../src/lib/brand-alarm.ts";
+import { alarmMessage, alike, brandText, callOf, callText, discordHook, whyText, type Brand, type Live, type SeenToken } from "../src/lib/brand-alarm.ts";
 import { alarmTick, watch, type FoundAlike } from "../src/server/chain-hub/alarm.ts";
 import { alarm, claim, discover, draftTick, takedown, update, type ChainStore, type PoolRow, type StoredProject, type Takedown } from "../src/server/chain-hub/service.ts";
 
@@ -116,7 +116,7 @@ test("unclaimed pages never read as the project's own; examples use the site's w
 
 function memStore() {
   const state = new Map<string, string>(), pools = new Map<string, PoolRow>(), projects = new Map<string, StoredProject>(), takedowns: Takedown[] = [];
-  const alikes = new Map<string, FoundAlike>(), hooks = new Map<string, string | null>(), searched = new Set<string>();
+  const alikes = new Map<string, FoundAlike>(), hooks = new Map<string, string | null>(), searched = new Set<string>(), lives = new Map<string, Live>();
   const c = <T,>(v: T): T => structuredClone(v);
   const store: ChainStore = {
     getState: async (k) => state.get(k) ?? null,
@@ -139,9 +139,12 @@ function memStore() {
     alikesOf: async (b) => [...alikes.values()].filter((a) => a.brand === b),
     toSearch: async () => [...projects.values()].filter((p) => p.status !== "removed" && !searched.has(p.token)).map((p) => ({ token: p.token, name: p.name })),
     searched: async (ts) => { for (const t of ts) searched.add(t); },
+    toProve: async () => [...projects.values()].flatMap((p) => { const l = [...alikes.values()].filter((a) => a.brand === p.token && !a.live); return l.length ? [{ token: p.token, links: p.links, claim: p.claim, live: lives.get(p.token) ?? null, alikes: l.map((a) => a.token) }] : []; }),
+    proved: async (b, live, found) => { lives.set(b, live); for (const [t, l] of Object.entries(found)) alikes.get(`${b} ${t}`)!.live = l; },
+    brandLive: async (b) => lives.get(b) ?? null,
     alarmOn: async (b) => !!hooks.get(b),
     setAlarm: async (b, hook) => { hooks.set(b, hook); for (const a of alikes.values()) if (a.brand === b) a.told = true; },
-    toRing: async () => [...hooks].flatMap(([token, hook]) => { const l = [...alikes.values()].filter((a) => a.brand === token && !a.told); return hook && l.length ? [{ token, name: projects.get(token)!.name, hook, alikes: l }] : []; }),
+    toRing: async () => [...hooks].flatMap(([token, hook]) => { const l = [...alikes.values()].filter((a) => a.brand === token && !a.told); return hook && l.length ? [{ token, name: projects.get(token)!.name, hook, live: lives.get(token) ?? null, alikes: l }] : []; }),
     told: async (b, ts) => { for (const t of ts) alikes.get(`${b} ${t}`)!.told = true; },
     dropAlikes: async (t) => { hooks.delete(t); for (const [k, a] of alikes) if (a.brand === t || a.token === t) alikes.delete(k); },
   };
@@ -365,7 +368,7 @@ test("brand alarm: the name decides; a ticker or a website alone does not", () =
 test("brand alarm: only a Discord webhook is accepted, and a token's name cannot format, link or mention", () => {
   assert.equal(discordHook(HOOK.replace("discord.com", "canary.discord.com")), HOOK);
   for (const bad of ["https://discord.com.evil.xyz/api/webhooks/123456789012345678/" + "a".repeat(68), "http://discord.com/api/webhooks/1/2", "https://evil.xyz/?u=" + HOOK, HOOK + "/../../x", "https://discord.com/api/webhooks/123456789012345678/a b"]) assert.equal(discordHook(bad), null, bad);
-  const m = alarmMessage({ token: TOKEN, name: "Lumeo" }, Array.from({ length: 9 }, () => ({ token: COPY, name: "[free](https://evil.xyz) @everyone **L**", symbol: "L", why: ["name" as const], openedAt: null, foundAt: "" })));
+  const m = alarmMessage({ token: TOKEN, name: "Lumeo", live: null }, Array.from({ length: 9 }, () => ({ token: COPY, name: "[free](https://evil.xyz) @everyone **L**", symbol: "L", why: ["name" as const], openedAt: null, foundAt: "", live: null })));
   assert.deepEqual(m.allowed_mentions, { parse: [] });
   assert.ok(m.content.length < 2000 && m.content.includes("And 4 more."));
   assert.ok(!/(?<!\\)\[free|(?<!\\)@everyone/.test(m.content), "escaped");
@@ -394,11 +397,52 @@ test("brand alarm: a new token is read from the chain the moment its pool opens,
   assert.match(sent[1], /Another token uses the name Lumeo/);
   // An old token found later by search is shown, not rung; a deleted webhook switches the alarm off.
   await watch(m.store, [tok("Lumeo", "LUMEO", { token: "0x" + "e2".repeat(20), openedAt: "2026-08-01T00:00:00Z" })], NOW);
-  assert.equal((await m.store.toRing(9)).length, 0);
+  assert.equal((await m.store.toRing(NOW, 9)).length, 0);
   await watch(m.store, [tok("Lumeo", "LUMEO", { token: "0x" + "e3".repeat(20) })], NOW);
   status = 404;
   await alarmTick({ store: m.store, fetch: f, now: () => NOW });
   assert.equal(await m.store.alarmOn(OTHER), false);
+});
+
+test("brand alarm: the copycat is the one whose contract is live nowhere, also when it lists the brand's own X account", async () => {
+  const at = (on: string | null, looked: string[] = [], unread = false): Live => ({ on, looked, unread });
+  assert.equal(callOf(at("cashcat.xyz"), { why: ["name"], live: at(null, ["@cashcat"]) }), "copycat");
+  assert.equal(callOf(at("cashcat.xyz"), { why: ["name"], live: at("other.xyz") }), "own", "two projects can share a name");
+  assert.equal(callOf(at("cashcat.xyz"), { why: ["name"], live: at(null, [], true) }), "open", "a site that did not answer is no evidence");
+  assert.equal(callOf(at(null, ["cashcat.xyz"]), { why: ["name"], live: at(null) }), "open", "nobody's contract is live: any of them can be the copy");
+  assert.equal(callOf(at("cashcat.xyz"), { why: ["name"], live: null }), "open");
+  assert.equal(callOf(at("cashcat.xyz"), { why: ["ticker", "x"], live: at(null, ["@cashcat"]) }), "open", "another name is another project, whatever it lists");
+  assert.equal(callText(at(null, ["@cashcat"])), "It lists @cashcat, but its contract is not there.");
+  assert.equal(brandText("Cash Cat", at("cashcat.xyz")), "Cash Cat's contract is live on cashcat.xyz.");
+  assert.match(brandText("Cash Cat", at(null, ["cashcat.xyz", "@cashcat"]))!, /^cashcat\.xyz and @cashcat do not show a contract for Cash Cat\. Until/);
+
+  const m = memStore(), E = (n: string) => "0x" + n.repeat(20), page = { status: "listed" as const, market: null, launch: null, draft: null, claim: null, team: null, keyHash: null, belowSince: null, createdAt: NOW.toISOString(), updatedAt: NOW.toISOString() };
+  await m.store.saveProjects([
+    { ...page, token: TOKEN, name: "Cash Cat", symbol: "CASHCAT", links: { website: "https://cashcat.xyz/app", x: "cashcat" } },
+    { ...page, token: OTHER, name: "Novaline", symbol: "NOVA", links: { website: null, x: "novaline" } },
+  ]);
+  await watch(m.store, [tok("Cash Cat", "CASHCAT", { token: E("e1") }), tok("Cash Cat", "CASHCAT", { token: E("e2") }), tok("Cash Cat", "CASHCAT", { token: E("e3") }), tok("Novaline", "NOVA", { token: E("e4") })], NOW);
+  const bio = (text: string) => `<meta property="og:title" content="Cat (@cat) / X"><meta property="og:description" content="${text}">`;
+  const pages: Record<string, string> = { "cashcat.xyz": `CA ${TOKEN.toUpperCase().replace("0X", "0x")}`, "x.com/cashcat": bio("the cat"), "x.com/novaline": bio(`CA: ${OTHER}`), "othercat.xyz": `<b>${E("e2")}</b>` };
+  const asked: string[] = [];
+  const f = (async (u: string | URL) => {
+    const url = String(u);
+    if (url.includes("/search")) return new Response(JSON.stringify({ pairs: [] }));
+    const ds = (token: string, info: object) => pair({ baseToken: { address: token, name: "Cash Cat", symbol: "CASHCAT" }, info });
+    if (url.includes("/tokens/v1/")) return new Response(JSON.stringify([ds(E("e1"), { websites: [], socials: [{ type: "twitter", url: "https://x.com/cashcat" }] }), ds(E("e2"), { websites: [{ url: "https://othercat.xyz" }], socials: [] }), ds(E("e3"), { websites: [{ url: "https://down.xyz" }], socials: [] })]));
+    asked.push(url);
+    const hit = pages[url.replace("https://", "").replace(/\/$/, "")];
+    return new Response(hit ?? "", { status: hit ? 200 : 503 });
+  }) as typeof fetch;
+  assert.equal((await alarmTick({ store: m.store, fetch: f, resolve: async () => ["93.184.216.34"], now: () => NOW })).proved, 2);
+  const live = await m.store.brandLive(TOKEN), got = Object.fromEntries((await m.store.alikesOf(TOKEN, 9)).map((a) => [a.token.slice(2, 4), callOf(live, a)]));
+  assert.equal(live?.on, "cashcat.xyz");
+  assert.deepEqual(got, { e1: "copycat", e2: "own", e3: "open" });
+  assert.equal((await m.store.brandLive(OTHER))?.on, "@novaline", "the contract in the X bio counts");
+  assert.equal(callOf(await m.store.brandLive(OTHER), (await m.store.alikesOf(OTHER, 9))[0]), "copycat");
+  assert.equal(asked.filter((u) => u.endsWith("x.com/cashcat")).length, 1, "a page is read once per tick");
+  const text = alarmMessage({ token: TOKEN, name: "Cash Cat", live }, (await m.store.alikesOf(TOKEN, 9)).slice(0, 1)).content;
+  assert.ok(text.includes("**Likely a copycat.**") && text.includes("Cash Cat's contract is live on cashcat.xyz."), text);
 });
 
 test("brand alarm: only the owner key switches it, the channel hears first, and a removed page leaves nothing", async () => {
