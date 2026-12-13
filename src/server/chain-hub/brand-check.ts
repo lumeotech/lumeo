@@ -17,8 +17,13 @@ const td = new TextDecoder();
 export type BrandCheckDeps = { store: Pick<ChainStore, "projects" | "tokensOfX" | "tokensOfSymbol" | "saveProjects"> | null; fetch: typeof fetch; resolve?: Resolve; now?: () => Date; wait?: (ms: number) => Promise<void> };
 
 export async function checkBrand(input: string, d: BrandCheckDeps): Promise<Answer> {
-  const ask = parseAsk(input);
+  let ask = parseAsk(input);
   if ("error" in ask) throw new AskError(ask.error);
+  // An X account typed without its @ reads as a ticker. When the Hub knows the account and no such ticker, it is the account.
+  if (ask.kind === "ticker" && d.store && !input.includes("$")) {
+    const handle = ask.symbol.toLowerCase(), [accounts, tickers] = await Promise.all([d.store.tokensOfX(handle), d.store.tokensOfSymbol(ask.symbol)]);
+    if (accounts.length && !tickers.length) ask = { kind: "x", handle };
+  }
   const now = d.now?.() ?? new Date();
 
   const wait = d.wait ?? ((ms: number) => new Promise<void>((ok) => setTimeout(ok, ms)));

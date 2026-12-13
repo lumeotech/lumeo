@@ -3,6 +3,7 @@ import { test } from "node:test";
 import type { Claim } from "../src/lib/chain-hub.ts";
 import { AskError, answerText, forBrand, judgeToken, pageNames, parseAsk, siteState } from "../src/lib/brand-check.ts";
 import { checkBrand, type BrandCheckDeps } from "../src/server/chain-hub/brand-check.ts";
+import { readPair } from "../src/lib/chain-hub.ts";
 import type { SlimProject, StoredProject } from "../src/server/chain-hub/service.ts";
 
 const REAL = "0x" + "a1".repeat(20), FAKE = "0x" + "b2".repeat(20), THIRD = "0x" + "c3".repeat(20), WETH_LIKE = "0x" + "00".repeat(20);
@@ -88,6 +89,12 @@ test("a ticker answers with the brand behind it, whatever the pools hold", async
   const odd = { ...pair(FAKE), quoteToken: { address: THIRD, name: "Other", symbol: "OTH" } };
   assert.equal((await checkBrand("$orb", net([pair(REAL), odd], SITE))).tokens.length, 2, "a copy in a pool with another token is found too");
   assert.match((await checkBrand("NOPE", net(twins, SITE))).title, /^No brand found for \$NOPE/);
+});
+
+test("an X account typed without its @ is the account, even when DEX Screener refuses", async () => {
+  const hub = [{ token: REAL, name: "Orbit", symbol: "ORB", status: "unclaimed", links: { website: "https://orbit.xyz/", x: "orbit" }, market: readPair(pair(REAL), new Date())!.market }] as unknown as Partial<SlimProject>[];
+  for (const down of [false, true]) assert.deepEqual((await checkBrand("Orbit", net([pair(REAL)], SITE, { hub, down }))).ask, { kind: "x", handle: "orbit" });
+  assert.equal((await checkBrand("orb", net([pair(REAL)], SITE, { hub }))).ask.kind, "ticker");
 });
 
 test("a website: the token's own, or one that shows a token that lists another site", async () => {
