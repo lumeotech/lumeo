@@ -71,6 +71,7 @@ function devStore(): ChainStore {
     listed: async (limit) => [...(await devMem()).projects.values()].filter((p) => p.status === "listed")
       .sort((a, b) => (b.market?.liquidityUsd ?? 0) - (a.market?.liquidityUsd ?? 0)).slice(0, limit).map(item),
     tokensOfX: async (x) => [...(await devMem()).projects.values()].filter((p) => p.status !== "removed" && p.links.x === x).map((p) => p.token),
+    tokensOfSymbol: async (y) => [...(await devMem()).projects.values()].filter((p) => p.status !== "removed" && p.symbol.toUpperCase() === y).map((p) => p.token),
     addTakedown: async (t) => { (await devMem()).takedowns.push(clone(t)); },
   };
 }
@@ -147,6 +148,10 @@ export function chainStore(): ChainStore | null {
     async tokensOfX(x) {
       await ready;
       return (await sql`select token from lumeo_chain_projects where status <> 'removed' and data->'links'->>'x' = ${x} order by liquidity desc limit 10`).map((r) => String(r.token));
+    },
+    async tokensOfSymbol(y) {
+      await ready;
+      return (await sql`select token from lumeo_chain_projects where status <> 'removed' and upper(data->>'symbol') = ${y} order by liquidity desc limit 10`).map((r) => String(r.token));
     },
     async addTakedown(t) { await ready; await sql`insert into lumeo_chain_takedowns (id, token, reason, contact, created_at) values (${t.id}, ${t.token}, ${t.reason}, ${t.contact}, ${t.createdAt})`; },
   };

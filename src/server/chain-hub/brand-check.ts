@@ -14,27 +14,46 @@ import { newPage, type ChainStore } from "./service.ts";
 const MAX_TOKENS = 6;
 const td = new TextDecoder();
 
-export type BrandCheckDeps = { store: Pick<ChainStore, "projects" | "tokensOfX" | "saveProjects"> | null; fetch: typeof fetch; resolve?: Resolve; now?: () => Date };
+export type BrandCheckDeps = { store: Pick<ChainStore, "projects" | "tokensOfX" | "tokensOfSymbol" | "saveProjects"> | null; fetch: typeof fetch; resolve?: Resolve; now?: () => Date; wait?: (ms: number) => Promise<void> };
 
 export async function checkBrand(input: string, d: BrandCheckDeps): Promise<Answer> {
   const ask = parseAsk(input);
   if ("error" in ask) throw new AskError(ask.error);
   const now = d.now?.() ?? new Date();
 
-  const ds = async (path: string): Promise<unknown[]> => {
-    let j: unknown;
-    try {
-      const r = await d.fetch(`${DEXSCREENER}${path}`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8000) });
-      if (!r.ok) throw new Error(String(r.status));
-      j = await r.json();
-    } catch { throw new AskError("DEX Screener did not answer. Try again in a minute.", 502); }
-    return Array.isArray(j) ? j : ((j as { pairs?: unknown[] | null }).pairs ?? []);
+  const wait = d.wait ?? ((ms: number) => new Promise<void>((ok) => setTimeout(ok, ms)));
+  /** Null when DEX Screener refused twice: it limits by address, and a Worker shares its address with other sites. */
+  const ds = async (path: string): Promise<unknown[] | null> => {
+    for (let n = 0; n < 2; n++) {
+      if (n) await wait(400);
+      try {
+        const r = await d.fetch(`${DEXSCREENER}${path}`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(6000) });
+        if (!r.ok) continue;
+        const j: unknown = await r.json();
+        return Array.isArray(j) ? j : ((j as { pairs?: unknown[] | null }).pairs ?? []);
+      } catch { /* again, then the Hub */ }
+    }
+    return null;
+  };
+  /** The Hub's own reading, an hour old at most, instead. What it does not know either is an error, never "not found". */
+  const fromHub = async (tokens: string[]): Promise<Map<string, ReadPair>> => {
+    const rows = d.store && tokens.length ? await d.store.projects(tokens) : [];
+    const got = new Map(rows.flatMap((p) => (p.status !== "removed" && p.market ? [[p.token, { token: { address: p.token, name: p.name, symbol: p.symbol }, market: p.market, links: p.links }] as [string, ReadPair]] : [])));
+    if (!got.size) throw new AskError("DEX Screener did not answer. Try again in a minute.", 502);
+    return got;
   };
   // The Hub reads pools against ETH, WETH or USDG. A copy can sit in a pool with any other token, so its base token counts here too.
   const read = (raw: unknown[]) => bestByToken(raw.map((p) => readPair(p, now) ?? readPair({ ...(p as object), quoteToken: { address: WETH } }, now)).filter((p): p is ReadPair => !!p));
-  const byAddress = async (tokens: string[]) => (tokens.length ? read(await ds(`/tokens/v1/${DS_CHAIN}/${tokens.slice(0, 30).join(",")}`)) : new Map<string, ReadPair>());
+  const byAddress = async (tokens: string[]) => {
+    if (!tokens.length) return new Map<string, ReadPair>();
+    const raw = await ds(`/tokens/v1/${DS_CHAIN}/${tokens.slice(0, 30).join(",")}`);
+    return raw ? read(raw) : fromHub(tokens);
+  };
   // shortcut: DEX Screener's search answers with 30 pairs from every chain, so a very common ticker can miss contracts here.
-  const byTicker = async (symbol: string) => new Map([...read(await ds(`/latest/dex/search?q=${encodeURIComponent(symbol)}`))].filter(([, p]) => p.token.symbol.toUpperCase() === symbol));
+  const byTicker = async (symbol: string) => {
+    const raw = await ds(`/latest/dex/search?q=${encodeURIComponent(symbol)}`);
+    return raw ? new Map([...read(raw)].filter(([, p]) => p.token.symbol.toUpperCase() === symbol)) : fromHub(d.store ? await d.store.tokensOfSymbol(symbol) : []);
+  };
 
   // One read per site and question. Only the home page counts: a page deeper in can be a listing anyone made.
   const pages = new Map<string, Promise<PageNames | null>>(), seen = new Map<string, Promise<string[]>>();
@@ -71,7 +90,9 @@ export async function checkBrand(input: string, d: BrandCheckDeps): Promise<Answ
   if (ask.kind === "token") {
     const self = (await byAddress([ask.token])).get(ask.token);
     if (!self) return answer(sayToken(ask.token, []), []);
-    const tokens = await judge(new Map([...(self.token.symbol ? await byTicker(self.token.symbol.toUpperCase()) : []), [ask.token, self]]), ask.token);
+    // The others with its ticker only help to name a copy: without them the token is judged on its own.
+    const twins = self.token.symbol ? await byTicker(self.token.symbol.toUpperCase()).catch(() => []) : [];
+    const tokens = await judge(new Map([...twins, [ask.token, self]]), ask.token);
     return answer(sayToken(ask.token, tokens), tokens.sort((a, b) => Number(b.token === ask.token) - Number(a.token === ask.token)));
   }
   if (ask.kind === "ticker") {

@@ -39,6 +39,8 @@ export type ChainStore = {
   listed(limit: number): Promise<ListItem[]>;
   /** Tokens whose project lists this X account (lowercase), deepest pool first. */
   tokensOfX(handle: string): Promise<string[]>;
+  /** Tokens with this ticker (uppercase), deepest pool first. */
+  tokensOfSymbol(symbol: string): Promise<string[]>;
   addTakedown(t: Takedown): Promise<void>;
 };
 export type RpcCall = { method: string; params: unknown[] };

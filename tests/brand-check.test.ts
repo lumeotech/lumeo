@@ -50,8 +50,8 @@ const pair = (address: string, over: { symbol?: string; liq?: number; site?: str
 function net(pairs: ReturnType<typeof pair>[], sites: Record<string, string>, o: { author?: string; hub?: Partial<SlimProject>[]; down?: boolean; saved?: StoredProject[] } = {}): BrandCheckDeps {
   const hub = (o.hub ?? []) as SlimProject[];
   return {
-    resolve: async () => ["93.184.216.34"], now: () => new Date("2026-12-13T00:00:00Z"),
-    store: { saveProjects: async (ps) => { o.saved?.push(...ps); }, projects: async (ts) => hub.filter((p) => ts.includes(p.token)), tokensOfX: async (x) => pairs.filter((p) => p.info.socials[0]?.url.endsWith(`/${x}`)).map((p) => p.baseToken.address) },
+    wait: async () => {}, resolve: async () => ["93.184.216.34"], now: () => new Date("2026-12-13T00:00:00Z"),
+    store: { tokensOfSymbol: async (y) => hub.filter((p) => p.symbol?.toUpperCase() === y).map((p) => p.token), saveProjects: async (ps) => { o.saved?.push(...ps); }, projects: async (ts) => hub.filter((p) => ts.includes(p.token)), tokensOfX: async (x) => pairs.filter((p) => p.info.socials[0]?.url.endsWith(`/${x}`)).map((p) => p.baseToken.address) },
     fetch: (async (url: string | URL) => {
       const u = new URL(String(url));
       if (u.hostname === "api.dexscreener.com") {
@@ -134,6 +134,9 @@ test("a source that is down is an error, never a verdict", async () => {
   await assert.rejects(checkBrand(REAL, net(twins, SITE, { down: true })), (e: AskError) => e.status === 502);
   assert.match((await checkBrand("$ORB", net(twins, {}))).detail, /did not answer just now/);
   assert.equal((await checkBrand(REAL, net(twins, {}))).tone, "unsure", "an unread website proves nothing either way");
+  const market = { liquidityUsd: 1 } as SlimProject["market"], known = [{ token: REAL, status: "listed" as const, claim: null, name: "Orbit", symbol: "ORB", market, links: { website: "https://orbit.xyz/", x: "orbit" } }];
+  for (const q of [REAL, "$orb", "orbit.xyz", "@orbit"]) assert.equal((await checkBrand(q, net(twins, SITE, { down: true, hub: known }))).tone, "good", `${q}: the Hub's own reading answers when DEX Screener does not`);
+  await assert.rejects(checkBrand(FAKE, net(twins, SITE, { down: true, hub: known })), (e: AskError) => e.status === 502);
   const claimed = await checkBrand(REAL, net(twins, {}, { hub: [{ token: REAL, status: "listed", claim: { method: "dns", subject: "orbit.xyz", at: "" } }] }));
   assert.deepEqual([claimed.tone, claimed.tokens[0].verdict, claimed.tokens[0].hub], ["good", "claimed", true]);
 });
