@@ -168,8 +168,8 @@ owner key, good for an hour, and no use while an alarm is on (everyone in the gr
 sends one message per tick with what is new. Tokens older than three days are shown on the page but not sent. Removing the
 bot switches the alarm off. A token's name and links are sent as code, so they can't format, link or mention anyone.
 
-To open it: make a bot with @BotFather, then `npx wrangler secret put TELEGRAM_BOT_TOKEN`. Nothing else: the webhook is set
-when the first team opens its page, and its secret comes from the token. The other half of the bot (posts from a sentence,
+To open it: make a bot with @BotFather, then `npx wrangler secret put TELEGRAM_BOT_TOKEN`. Nothing else: the next timed
+run sets the webhook, and its secret comes from the token. The other half of the bot (posts from a sentence,
 update 29) stays off until TELEGRAM_POSTS is "1". Channels don't work yet, because Telegram hands them no code.
 
 **Which one is the copy**: the `prove` step looks where each contract is live, for the brand and for every token with

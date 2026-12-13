@@ -45,14 +45,19 @@ export function alarmCode(t: string, page: { token: string; keyHash: string | nu
 export const startCode = (text: unknown): string | null => /^\/start(?:@\w+)?\s+([\w-]{48})$/.exec(typeof text === "string" ? text.trim() : "")?.[1] ?? null;
 
 let botName: string | null = null;
-/** The link a team opens, or null when Telegram did not answer. The first one also points the bot at this site. */
-export async function alarmLink(t: Telegram, page: { token: string; keyHash: string | null }, now: Date): Promise<string | null> {
+/** Points the bot at this site, once per server, and gives its name; null when Telegram did not answer. The timed job calls it too, so a new bot answers within five minutes. */
+export async function readyBot(t: Telegram): Promise<string | null> {
   if (!botName) {
     const me = await t.call("getMe"), name = (me.result as { username?: string } | undefined)?.username;
     if (!me.ok || !name || !(await t.call("setWebhook", { url: `${SITE}/api/telegram`, secret_token: webhookSecret(t.token), allowed_updates: ["message"] })).ok) return null;
     botName = name;
   }
-  return `https://t.me/${botName}?startgroup=${alarmCode(t.token, page, now)}`;
+  return botName;
+}
+/** The link a team opens, or null when Telegram did not answer. */
+export async function alarmLink(t: Telegram, page: { token: string; keyHash: string | null }, now: Date): Promise<string | null> {
+  const name = await readyBot(t);
+  return name && `https://t.me/${name}?startgroup=${alarmCode(t.token, page, now)}`;
 }
 
 /** Sends one alarm message. Link previews off. */

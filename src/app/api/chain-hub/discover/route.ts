@@ -6,7 +6,7 @@ import { discover, draftTick } from "@/server/chain-hub/service";
 import { rpcBatch } from "@/server/chain-hub/rpc";
 import { chainStore } from "@/server/chain-hub/store";
 import { readLink } from "@/server/link-kit";
-import { telegram } from "@/server/telegram/alarm";
+import { readyBot, telegram } from "@/server/telegram/alarm";
 
 /**
  * GET or POST /api/chain-hub/discover with "Authorization: Bearer <CRON_SECRET>": one tick of the Robinhood Chain Hub
@@ -35,7 +35,10 @@ async function tick(req: NextRequest) {
   try {
     if (req.nextUrl.searchParams.get("step") === "kit") return json({ draft: await draftTick({ store, readLink: (l) => readLink(l) }) });
     if (req.nextUrl.searchParams.get("step") === "prove") return json({ proved: await proveTick({ store, fetch: patient(fetch) }) });
-    if (req.nextUrl.searchParams.get("step") === "alarm") return json({ alarm: await alarmTick({ store, fetch: patient(fetch), telegram: telegram() }) });
+    if (req.nextUrl.searchParams.get("step") === "alarm") {
+      const bot = telegram(), name = bot && await readyBot(bot);
+      return json({ bot: name, alarm: await alarmTick({ store, fetch: patient(fetch), telegram: bot }) });
+    }
     // Brand alarm failing must not fail discovery: what it missed is searched by name later.
     const seen = async (tokens: Parameters<typeof watch>[1]) => { await watch(store, tokens, new Date()).catch((e) => console.error(`[brand-alarm] ${e instanceof Error ? e.message : String(e)}`)); };
     return json(await discover({ store, rpc: rpcBatch, fetch: patient(fetch), seen }));
