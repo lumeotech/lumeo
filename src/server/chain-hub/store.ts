@@ -188,7 +188,7 @@ export function chainStore(): ChainStore | null {
     async toSearch(before, limit) {
       await ready;
       return (await sql`select p.token, p.data->>'name' as name from lumeo_chain_projects p left join lumeo_chain_alarms a on a.token = p.token
-        where p.status <> 'removed' and (a.searched_at is null or a.searched_at < ${before.toISOString()}) order by p.claimed desc, a.searched_at nulls first, p.liquidity desc limit ${limit}`).map((r) => ({ token: String(r.token), name: String(r.name) }));
+        where p.status <> 'removed' and (a.searched_at is null or a.searched_at < ${before.toISOString()}) order by p.claimed desc, (p.status = 'listed') desc, a.searched_at nulls first, p.liquidity desc limit ${limit}`).map((r) => ({ token: String(r.token), name: String(r.name) }));
     },
     async searched(ts, now) { await ready; await sql`insert into lumeo_chain_alarms (token, searched_at) select unnest(${ts}::text[]), ${now.toISOString()}::timestamptz on conflict (token) do update set searched_at = excluded.searched_at`; },
     async alarmOn(b) { await ready; return !!(await sql`select hook from lumeo_chain_alarms where token = ${b}`)[0]?.hook; },

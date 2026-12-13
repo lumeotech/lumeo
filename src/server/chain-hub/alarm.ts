@@ -14,7 +14,7 @@ export type AlarmStore = {
   addAlikes(rows: FoundAlike[]): Promise<void>;
   /** Newest first. */
   alikesOf(brand: string, limit: number): Promise<Alike[]>;
-  /** Pages whose name was never searched, or not since `before`; claimed ones first. */
+  /** Pages whose name was never searched, or not since `before`: claimed ones first, then those in the directory. */
   toSearch(before: Date, limit: number): Promise<{ token: string; name: string }[]>;
   searched(tokens: string[], now: Date): Promise<void>;
   alarmOn(brand: string): Promise<boolean>;
@@ -30,7 +30,7 @@ export type AlarmStore = {
 const SEARCH_EVERY_MS = 3 * 86_400_000;
 /** A token whose pool is older than this is shown on the page, but is no news. */
 const NEWS_MS = 3 * 86_400_000;
-const SEARCHES = 3;
+const SEARCHES = 6;
 const RINGS = 10;
 const clean = (s: string) => s.replace(/\p{C}/gu, "").replace(/\s+/g, " ").trim().slice(0, 60);
 
