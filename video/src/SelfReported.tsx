@@ -30,7 +30,7 @@ export const SelfReported: React.FC = () => {
   return (
     <AbsoluteFill style={{ background: C.ink, overflow: "hidden" }}>
       {f < CHAIN && <Shot f={f} src="self-reported/typed.jpg" views={[[-40, [10, 5, 930]], [2, [51, 120, 530]], [BADGE, [62, 290, 420]]]} />}
-      {f < BADGE + 6 && <div style={{ opacity: 1 - io(f, BADGE - 4, BADGE + 4) }}><Words f={f} at={14} a="Nice number." b="Says who?" size={120} sun={WARM} /></div>}
+      {f < BADGE + 6 && <div style={{ opacity: 1 - io(f, BADGE - 4, BADGE + 4) }}><Words f={f} at={14} a="Big number." b="Is it real?" size={120} sun={WARM} /></div>}
       {f >= BADGE && f < CHAIN && <Words f={f} at={BADGE + 16} a="You typed it," b="the card says so." size={124} top sun={WARM} />}
       {f >= CHAIN && f < LANGS && <>
         <Shot f={f - CHAIN} src="self-reported/chain.jpg" views={[[0, [10, 5, 930]], [QR - CHAIN, [470, 262, 420]]]} />
