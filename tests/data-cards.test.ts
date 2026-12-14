@@ -98,3 +98,18 @@ test("countdown: days left in UTC calendar days; a past date is refused", () => 
   assert.ok("error" in countdownSpec({ project: "x", event: "y", at: "2026-12-01T10:00" }, now));
   assert.ok("error" in countdownSpec({ project: "x", event: "y", at: "soon" }, now));
 });
+
+test("top receivers: smart-account wallets count as wallets, and the search goes on past a page of contracts", async () => {
+  const { topReceivers } = await import("../src/lib/chain-read.ts");
+  const at = (n: number) => `0x${n.toString(16).padStart(40, "0")}`, real = globalThis.fetch;
+  // The first 45 receivers are contracts, then plain wallets and EIP-7702 ones in turn.
+  globalThis.fetch = (async (_: unknown, init: RequestInit) => {
+    const n = parseInt(JSON.parse(String(init.body)).params[0], 16);
+    return new Response(JSON.stringify({ result: n <= 45 ? "0x6080" : n % 2 ? "0x" : `0xef0100${"ab".repeat(20)}` }));
+  }) as typeof fetch;
+  try {
+    const r = await topReceivers(Array.from({ length: 120 }, (_, i) => ({ address: at(i + 1), amount: BigInt(1000 - i) })), 1);
+    assert.deepEqual(r.top.map((x) => x.address), [46, 47, 48, 49, 50].map(at));
+    assert.deepEqual([r.looked, r.contracts], [80, 45]);
+  } finally { globalThis.fetch = real; }
+});

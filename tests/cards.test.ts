@@ -44,7 +44,7 @@ test("a typed PnL card says so, carries no QR, and computes its numbers from the
   for (const l of planCard(SAMPLE_KIT, formatById("square")!, pnlSpec(w))) {
     assert.ok(l.pass, l.checks.filter((c) => !c.pass).map((c) => c.detail).join("; "));
     assert.ok(!l.layers.some((x) => x.type === "qr"));
-    assert.ok(texts(l).some((b) => b.lines.some((ln) => ln.text.startsWith(NOT_CHECKED.slice(0, 20)))), "the proof line says it was not checked");
+    for (const s of ["SELF-REPORTED", NOT_CHECKED.split(":")[0]]) assert.ok(texts(l).some((b) => b.lines.some((ln) => ln.text.startsWith(s))), `${l.variant}: ${s}`);
     if (l.variant !== "share") assert.equal(texts(l).find((b) => b.role === "headline")!.signal, "loss");
   }
   assert.deepEqual(manualWords({ token: "x", quote: "y", entry: "0", exit: "1", amount: "1", held: "", date: "" }), { error: "Entry, exit and amount are positive numbers." });

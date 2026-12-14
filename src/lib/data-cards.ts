@@ -50,7 +50,8 @@ export function statsSpec(d: ChartData): CardSpec {
 export const BURNS = new Set(["0x0000000000000000000000000000000000000000", "0x000000000000000000000000000000000000dead"]);
 export const TOP_N = 5;
 /** How many of the biggest receivers are checked for code (contracts are left out). Proof pages rank the same way: changing it changes what old leaderboard links show. */
-export const TOP_CANDIDATES = 40;
+/** How far down the list of receivers the search for wallets goes. */
+export const MAX_CANDIDATES = 400;
 
 /** Tokens received per address in the window, biggest first (burn addresses and the token itself left out). */
 export function receivedBy(logs: TransferLog[], token: string): { address: string; amount: bigint }[] {

@@ -16,7 +16,7 @@ const field = "h-8 w-full rounded-md bg-white/[0.05] px-2 text-xs ring-1 ring-wh
 /**
  * The PnL card's inputs (update 31). From the chain: the buy and sell transactions (2–4 hashes, the wallet is their
  * sender), read in this browser from Robinhood Chain; every figure on the card is then the chain's, and the card
- * carries a proof QR to a page that reads them again. Typed: the maker's own numbers, marked "Not checked onchain",
+ * carries a proof QR to a page that reads them again. Typed: the maker's own numbers, marked "Self-reported",
  * with no QR. Nothing is sent to Lumeo's server or stored.
  */
 export default function PnlForm({ onSpec, compact, startTyped }: { onSpec: (s: CardSpec | null) => void; compact?: boolean; startTyped?: boolean }) {
@@ -127,7 +127,7 @@ export default function PnlForm({ onSpec, compact, startTyped }: { onSpec: (s: C
             <input value={m.date} onChange={(e) => setM({ ...m, date: e.target.value })} maxLength={20} className={field} />
           </label>
           {"error" in typed && <p role="alert" className="text-[11px] text-amber-300">{typed.error}</p>}
-          <p className="text-[10px] leading-relaxed text-muted-foreground">Typed numbers are your own: the card says “Not checked onchain” and has no QR.</p>
+          <p className="text-[10px] leading-relaxed text-muted-foreground">Typed numbers are your own: the card carries a “Self-reported” badge and no QR.</p>
         </div>
       )}
       <p className="text-[10px] text-muted-foreground">Every PnL card carries “Not financial advice”.</p>

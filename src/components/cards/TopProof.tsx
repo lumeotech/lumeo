@@ -5,10 +5,10 @@ import { useEffect, useState } from "react";
 import { LuExternalLink, LuLoaderCircle, LuSparkles } from "react-icons/lu";
 import { AGENT_CHAIN, displayFigure, exactUnits } from "@/lib/agent";
 import { symbolOf, utcDate, utcTime, type TokenMeta } from "@/lib/chart";
-import { parseTop, receivedBy, topWallets, TOP_CANDIDATES } from "@/lib/data-cards";
+import { parseTop, receivedBy } from "@/lib/data-cards";
 import { shortAddr } from "@/lib/pnl";
 
-type Got = { token: TokenMeta; time: { from: number; to: number }; from: number; to: number; transfers: number; top: { address: string; amount: bigint }[]; skipped: number };
+type Got = { token: TokenMeta; time: { from: number; to: number }; from: number; to: number; transfers: number; top: { address: string; amount: bigint }[]; looked: number; skipped: number };
 
 /** Reads a Leaderboard card's blocks again and ranks the receivers the same way. */
 export default function TopProof() {
@@ -20,11 +20,10 @@ export default function TopProof() {
     if (!s) { setError("That leaderboard link is not valid."); return; }
     const ac = new AbortController();
     (async () => {
-      const { contractsAmong, readTransfers } = await import("@/lib/chain-read");
+      const { readTransfers, topReceivers } = await import("@/lib/chain-read");
       const r = await readTransfers({ ...s, buckets: 12, metric: "transfers" }, { signal: ac.signal, onProgress: setProgress });
-      const ranked = receivedBy(r.logs, s.token).slice(0, TOP_CANDIDATES);
-      const contracts = await contractsAmong(ranked.map((x) => x.address), s.to, ac.signal);
-      setGot({ token: r.token, time: r.time, from: s.from, to: s.to, transfers: r.logs.length, top: topWallets(ranked, contracts), skipped: ranked.filter((x) => contracts.has(x.address)).length });
+      const { top, looked, contracts } = await topReceivers(receivedBy(r.logs, s.token), s.to, ac.signal);
+      setGot({ token: r.token, time: r.time, from: s.from, to: s.to, transfers: r.logs.length, top, looked, skipped: contracts });
     })().catch((e) => { if (!ac.signal.aborted) setError((e as Error).message); });
     return () => ac.abort();
   }, []);
@@ -46,7 +45,7 @@ export default function TopProof() {
           ))}
         </ol>
         <p className="mt-4 text-xs text-muted-foreground">
-          {got.transfers.toLocaleString("en-US")} transfers in blocks {got.from.toLocaleString("en-US")}–{got.to.toLocaleString("en-US")} ({utcTime(got.time.from)}–{utcTime(got.time.to)} UTC, {utcDate(got.time.to)}). Amounts received are summed per address; burn addresses and the token itself are left out, and so are addresses with contract code at the last block ({got.skipped} of the {TOP_CANDIDATES} biggest, such as pools and routers). Figures cut to two decimals, never rounded up.
+          {got.transfers.toLocaleString("en-US")} transfers in blocks {got.from.toLocaleString("en-US")}–{got.to.toLocaleString("en-US")} ({utcTime(got.time.from)}–{utcTime(got.time.to)} UTC, {utcDate(got.time.to)}). Amounts received are summed per address; burn addresses and the token itself are left out, and so are addresses with contract code at the last block ({got.skipped} of the {got.looked} biggest, such as pools and routers). Figures cut to two decimals, never rounded up.
         </p>
       </section>
       <Link href="/studio?card=leaderboard" className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 text-xs font-medium ring-1 ring-white/10 hover:bg-white/[0.1]"><LuSparkles aria-hidden="true" className="size-3.5" />Make a Leaderboard card in your brand</Link>

@@ -42,7 +42,7 @@ async function caption(ask: Ask, body: { format?: unknown; brand?: unknown; head
   const brand = typeof body.brand === "string" ? body.brand.trim().slice(0, 40) || null : null;
   if (typeof body.headline !== "string" || (body.support != null && typeof body.support !== "string")) return json({ error: "headline (and support) must be text" }, 400);
   const v = visualText(body.headline, (body.support as string | null | undefined) ?? null);
-  if (v.headline.length < 2 || v.headline.length > 120 || (v.support?.length ?? 0) > 200) return json({ error: "The visual's words must be 2 to 120 characters, plus an optional supporting line." }, 400);
+  if (v.headline.length < 2 || v.headline.length > 120 || (v.support?.length ?? 0) > 400) return json({ error: "The visual's words must be 2 to 120 characters, plus an optional supporting line." }, 400);
   if (!format || !format.text) return json({ error: "Pick a format with text." }, 400);
   const proof = body.proof === true;
   const fallback = plainAlt(v.headline, v.support, { brand, format: format.name, proof });

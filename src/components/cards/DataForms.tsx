@@ -7,7 +7,7 @@ import { isAddress } from "@/lib/agent";
 import type { CardSpec } from "@/lib/cards";
 import { BUCKETS, chartPath, CHART_METRICS, EXAMPLE_TOKEN, METRIC_LABEL, WINDOWS, type ChartMetric } from "@/lib/chart";
 import {
-  countdownSpec, COUNTDOWN_EXAMPLE, exampleMark, partnershipSpec, PARTNERSHIP_EXAMPLE, type PartnershipInput, leaderboardSpec, milestoneSpec, MILESTONE_EXAMPLE, recapSpec, RECAP_EXAMPLE, receivedBy, statsSpec, topPath, topWallets, TOP_CANDIDATES,
+  countdownSpec, COUNTDOWN_EXAMPLE, exampleMark, partnershipSpec, PARTNERSHIP_EXAMPLE, type PartnershipInput, leaderboardSpec, milestoneSpec, MILESTONE_EXAMPLE, recapSpec, RECAP_EXAMPLE, receivedBy, statsSpec, topPath,
   type CountdownInput, type MilestoneInput, type RecapInput,
 } from "@/lib/data-cards";
 import { cn } from "@/lib/utils";
@@ -94,14 +94,13 @@ export function LeaderboardForm({ onSpec }: { onSpec: (s: CardSpec | null) => vo
   const read = useChainRead<{ spec: CardSpec; path: string }>();
   useEffect(() => { onSpec(read.result?.spec ?? null); }, [read.result, onSpec]);
   const go = () => read.run(async (signal, step) => {
-    const { contractsAmong, latestSpec, readTransfers } = await import("@/lib/chain-read");
+    const { latestSpec, readTransfers, topReceivers } = await import("@/lib/chain-read");
     const spec = await latestSpec(token, blocksOf(win), "transfers", BUCKETS, signal);
     const r = await readTransfers(spec, { signal, onProgress: setProgress });
     const ranked = receivedBy(r.logs, spec.token);
     step("Leaving out pools and other contracts…");
-    const contracts = await contractsAmong(ranked.slice(0, TOP_CANDIDATES).map((x) => x.address), spec.to, signal);
-    const top = topWallets(ranked.slice(0, TOP_CANDIDATES), contracts);
-    if (!top.length) throw new Error("No wallet received this token in that window.");
+    const { top } = await topReceivers(ranked, spec.to, signal);
+    if (!top.length) throw new Error(ranked.length ? "Only pools and other contracts received this token in that window. Try the last hour." : "Nobody received this token in that window. Try the last hour, or another token.");
     const s = { token: spec.token, from: spec.from, to: spec.to };
     return { spec: leaderboardSpec(s, r.token, r.time, top), path: topPath(s) };
   });
@@ -157,7 +156,7 @@ function useTyped<I>(initial: I, make: (i: I) => CardSpec | { error: string }, o
   useEffect(() => { onSpec("error" in made ? null : made); }, [made, onSpec]);
   return { input, setInput, error: "error" in made ? made.error : null };
 }
-const TYPED_NOTE = "Your own numbers: the card says “Not checked onchain” and has no QR. Holder counts need an indexer, so Lumeo does not read them from the chain.";
+const TYPED_NOTE = "Your own numbers: the card carries a “Self-reported” badge and no QR. Holder counts need an indexer, so Lumeo does not read them from the chain.";
 
 export function MilestoneForm({ onSpec }: { onSpec: (s: CardSpec | null) => void }) {
   const { input: m, setInput: set, error } = useTyped<MilestoneInput>(MILESTONE_EXAMPLE, milestoneSpec, onSpec);
@@ -190,7 +189,7 @@ export function RecapForm({ onSpec }: { onSpec: (s: CardSpec | null) => void }) 
         </div>
       ))}
       {error && <p role="alert" className="text-[11px] text-amber-300">{error}</p>}
-      <p className={note}>Your own numbers: the card says “Not checked onchain” and has no QR. Leave a tile empty to drop it.</p>
+      <p className={note}>Your own numbers: the card carries a “Self-reported” badge and no QR. Leave a tile empty to drop it.</p>
     </div>
   );
 }

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { LuCheck, LuClipboardCopy, LuDownload, LuPenTool, LuPlay, LuVideo, LuX } from "react-icons/lu";
 import { toast } from "sonner";
-import { CARD_LABEL, DEFAULT_STYLE, planCard, type CardSpec, type CardStyle, type CardType } from "@/lib/cards";
+import { cardWords, CARD_LABEL, DEFAULT_STYLE, planCard, type CardSpec, type CardStyle, type CardType } from "@/lib/cards";
 import { BG_LABEL, BG_STYLES, type BgStyle } from "@/lib/layout";
 import { materialOf, onMaterial } from "@/lib/materials";
 import { colorOf, textPair } from "@/lib/kit";
@@ -15,6 +15,7 @@ import type { StoredKit } from "@/lib/studio-store";
 import { cn } from "@/lib/utils";
 import { copyPng, saveBlob, slug } from "../export";
 import LayoutSvg from "../LayoutSvg";
+import CaptionPanel from "../CaptionPanel";
 import ReceiptCard from "../ReceiptCard";
 import { layoutToBlob, type Background } from "../render";
 import AnimatedLayout from "./AnimatedLayout";
@@ -151,7 +152,7 @@ export default function CardStudio({ type, kit, stored, bg, startTyped }: { type
             </label>
           ))}
           <label className="block space-y-1 text-[10px] text-muted-foreground">Badge (optional)
-            <input value={look.sticker ?? ""} maxLength={14} placeholder="Live, New, Verified…" onChange={(e) => setLook({ ...look, sticker: e.target.value })} className="h-8 w-full rounded-md bg-white/[0.05] px-2 text-xs ring-1 ring-white/10 outline-none focus:ring-orange-400/50" />
+            <input value={look.sticker ?? ""} maxLength={14} placeholder="Live, New, Soon…" onChange={(e) => setLook({ ...look, sticker: e.target.value })} className="h-8 w-full rounded-md bg-white/[0.05] px-2 text-xs ring-1 ring-white/10 outline-none focus:ring-orange-400/50" />
           </label>
           <p className="text-[10px] text-muted-foreground">Background</p>
           <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Card background">
@@ -161,6 +162,7 @@ export default function CardStudio({ type, kit, stored, bg, startTyped }: { type
             ))}
           </div>
         </div>
+        {spec && sel && <CaptionPanel className="rounded-none border-t border-white/10 bg-transparent px-0 pt-4 pb-0 ring-0" {...cardWords(spec)} formatId={formatId} formatName={format.name} brand={stored.id === "kit_sample" ? null : stored.name} pass={sel.pass} />}
         </div>
         <div className={SIDE_FOOT} role="group" aria-label="Export">
           {receipts && <ReceiptCard items={receipts} zip={null} />}

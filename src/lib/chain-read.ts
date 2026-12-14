@@ -1,4 +1,5 @@
 import { bucketize, decodeAbiString, decodeTransfer, steps, TRANSFER_TOPIC, validSpec, type ChartData, type ChartMetric, type ChartSpec, type RpcLog, type TokenMeta, type TransferLog } from "./chart.ts";
+import { MAX_CANDIDATES, TOP_N, topWallets } from "./data-cards.ts";
 
 /**
  * Reads for the onchain chart card (update 22), made in the visitor's own browser, straight from Robinhood Chain's
@@ -103,12 +104,23 @@ export async function readTransfers(spec: ChartSpec, opts: { onProgress?: (p: nu
   return { token, time: { from: tFrom, to: tTo }, logs };
 }
 
-/** Which of these addresses hold code (pools, routers, other contracts) at the given block. */
+/** Which of these addresses are contracts (pools, routers) at the given block. A wallet that only points to smart-account code (EIP-7702, 0xef0100…) is still someone's wallet. */
 export async function contractsAmong(addresses: string[], block: number, signal?: AbortSignal): Promise<Set<string>> {
   const out = new Set<string>();
   await Promise.all(addresses.map(async (a) => {
     const code = await call<string>("eth_getCode", [a, hex(block)], signal);
-    if (code && code !== "0x") out.add(a.toLowerCase());
+    if (code && code !== "0x" && !code.toLowerCase().startsWith("0xef0100")) out.add(a.toLowerCase());
   }));
   return out;
+}
+
+/** The wallets that received the most: down the ranked list, a batch at a time, until there are enough of them. */
+export async function topReceivers(ranked: { address: string; amount: bigint }[], block: number, signal?: AbortSignal) {
+  const contracts = new Set<string>();
+  let looked = 0;
+  while (looked < Math.min(ranked.length, MAX_CANDIDATES) && topWallets(ranked.slice(0, looked), contracts).length < TOP_N) {
+    for (const a of await contractsAmong(ranked.slice(looked, looked + 40).map((x) => x.address), block, signal)) contracts.add(a);
+    looked = Math.min(ranked.length, looked + 40);
+  }
+  return { top: topWallets(ranked.slice(0, looked), contracts), looked, contracts: contracts.size };
 }

@@ -1,6 +1,7 @@
 import { contrast, hexToRgb, luminance, worstContrastOnScrim } from "./color.ts";
 import type { Format } from "./formats.ts";
 import { colorOf, textPair, type FontKey, type Kit } from "./kit.ts";
+import { NOT_CHECKED } from "./pnl.ts";
 import { clearSpaceCheck, fit, logoCheck, measure, qrPlanFor, safeAreaCheck, type Check, type Layer, type Layout, type PathLayer, type Rect, type TextBlock, type Variant } from "./layout.ts";
 
 /**
@@ -203,6 +204,19 @@ const round = (r: Rect): Rect => ({ x: Math.round(r.x), y: Math.round(r.y), w: M
 const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /** A fill and a text color for an opaque shape (ticker, badge, avatar initials) whose text passes the kit's minimum. */
+/**
+ * The proof line of a card whose figures were typed: a solid "Self-reported" pill, then the words. Always on the card,
+ * in the kit's text color with the ground on it, so it cannot be missed next to cards read from the chain.
+ */
+function selfReported(c: Ctx, x: number, bottom: number, w: number, size: number): { pill: Layer; words: [TextBlock, TextBlock] } | null {
+  const h = size * SELF_H, label = "SELF-REPORTED", pillW = measure(label, size, c.kit.type.text, 0.06) * 1.04 + h;
+  const name = textAt(c, label, { x, y: bottom - h + (h - size * 1.2) / 2, w: pillW, h: size * 1.2 }, { size, min: size, anchor: "middle", font: c.kit.type.text, weight: 800, ls: 0.06, color: c.ground, role: "proof" });
+  const at = x + pillW + c.u * 1.2, line = (s: string, min: number) => textAt(c, s, { x: at, y: bottom - h + (h - size * 1.2) / 2, w: x + w - at, h: size * 1.2 }, { size, min, font: c.kit.type.text, weight: 500, role: "proof" });
+  const words = line(NOT_CHECKED, size * 0.9) ?? line(NOT_CHECKED.split(":")[0], size * 0.8);
+  return name && words ? { pill: { type: "fill", shape: "rect", rect: { x, y: bottom - h, w: pillW, h }, color: c.text, opacity: 1, radius: h / 2 }, words: [name, words] } : null;
+}
+const SELF_H = 1.9;
+
 function opaquePair(c: Ctx): { fill: string; ink: string } | null {
   for (const fill of [c.accent, c.text].filter(Boolean) as string[]) {
     const ink = [c.ground, c.text].filter((x) => x !== fill).sort((a, b) => contrast(b, fill) - contrast(a, fill))[0];
@@ -377,7 +391,7 @@ function planOne(kit: Kit, f: Format, spec: CardSpec, variant: Variant, seed: nu
     const small = Math.max(12, u * 2.2 * Math.max(scale, 0.85));
     const lines = ([[spec.footer, Math.max(12, u * 2.6 * Math.max(scale, 0.85)), 600, "support"], [spec.proof.line, Math.max(12, u * 2.4 * Math.max(scale, 0.85)), 500, "proof"], [spec.disclaimer, small, 500, "proof"]] as const)
       .filter(([s]) => !!s) as unknown as [string, number, number, TextBlock["role"]][];
-    const linesH = lines.reduce((h, [, size]) => h + size * 1.2 + u * 0.7, 0);
+    const linesH = lines.reduce((h, [s, size]) => h + size * (s === NOT_CHECKED ? SELF_H : 1.2) + u * 0.7, 0);
     const tileCols = spec.tiles?.length ? (leftW / u < 70 && spec.tiles.length > 3 ? 2 : spec.tiles.length) : 0;
     const tileRows = tileCols ? Math.ceil(spec.tiles!.length / tileCols) : 0;
     const tilesH = tileRows ? tileRows * (Math.max(12, u * 2.5 * scale) * 1.2 + u * 0.9 + u * 5.2 * scale * 1.05) + (tileRows - 1) * u * 2.2 : 0;
@@ -387,6 +401,14 @@ function planOne(kit: Kit, f: Format, spec: CardSpec, variant: Variant, seed: nu
     let by = inner.y + inner.h;
     let fits = true;
     for (const [s, size, weight, role] of [...lines].reverse()) {
+      if (s === NOT_CHECKED) {
+        const own = selfReported(c, inner.x, by, leftW, size);
+        if (!own) { fits = false; break; }
+        layers.push(own.pill);
+        add(own.words[0], text); add(own.words[1]);
+        by -= size * SELF_H + u * 0.7;
+        continue;
+      }
       const b = textAt(c, s, { x: inner.x, y: by - size * 1.2, w: leftW, h: size * 1.2 }, { size, min: 11, font: kit.type.text, weight, role });
       if (!b) { fits = false; break; }
       add(b);
@@ -631,6 +653,14 @@ function planShare(kit: Kit, f: Format, spec: CardSpec, seed: number, style: Car
     if (bottom - Math.max(linesH, tall ? qrSide : 0) < y + u * 2) continue;
     let by = bottom;
     for (const [s, size, weight, role] of [...lines].reverse()) {
+      if (s === NOT_CHECKED) {
+        const own = selfReported(c, safe.x, by, leftW, size);
+        if (!own) { ok = false; break; }
+        layers.push(own.pill);
+        add(own.words[0], text); add(own.words[1]);
+        by -= size * SELF_H + u * 0.7;
+        continue;
+      }
       const two = s === spec.proof.line;
       const b = textAt(c, s, { x: safe.x, y: by - size * 1.2 * (two ? 2 : 1), w: leftW, h: size * 1.2 * (two ? 2 : 1) }, { size, min: floor, font: kit.type.text, weight, role, lines: two ? 2 : 1, valign: "bottom" });
       if (!add(b)) { ok = false; break; }
@@ -655,6 +685,12 @@ function planShare(kit: Kit, f: Format, spec: CardSpec, seed: number, style: Car
     return { id: `${f.id}-share-${seed}`, variant: "share", format: f.id, width: W, height: H, ground, usesBackground: true, layers: rounded, safe: round(safe), logoClear: round(clear), checks, pass: checks.every((x) => x.pass) };
   }
   return null;
+}
+
+/** What a card says, as a headline and a line under it: for its alt text and captions. */
+export function cardWords(spec: CardSpec): { headline: string; support: string | null } {
+  const rest = [spec.sub, ...(spec.share?.rows ?? spec.tiles ?? []).map((t) => `${t.label} ${t.value}`), ...(spec.rows ?? []).map((r) => `${r.rank}. ${r.who} ${r.value}`), ...(spec.people ?? []).map((p) => p.name), spec.footer, spec.proof.line === NOT_CHECKED ? "Self-reported, not checked onchain" : spec.proof.qr && "With a QR code to the proof page"].filter(Boolean).join(", ");
+  return { headline: `${spec.kicker}: ${spec.hero}`, support: rest || null };
 }
 
 /** A card's variants for a format: the share card (a PnL), the classic card (the story card in 9:16) and the big-number poster. */
