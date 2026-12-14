@@ -8,7 +8,7 @@ import path from "node:path";
 const [, , pw, only, base = "https://lumeo.technology"] = process.argv, out = path.resolve(import.meta.dirname, "../public/self-reported");
 const { chromium } = createRequire(path.join(pw, "x.js"))("playwright-core"), sharp = createRequire(path.resolve(import.meta.dirname, "../../package.json"))("sharp");
 const CARDS = [
-  ["typed", "Milestone", "Sunset"], ["chain", "Stats", "Ocean"],
+  ["typed", "Milestone"], ["chain", "Stats"],
   ["es", "Milestone", "Forest", "Spanish"], ["ko", "Milestone", "Neon", "Korean"], ["ar", "Milestone", "Paper", "Arabic"],
   ["ja", "Milestone", "Signal", "Japanese"], ["hi", "Milestone", "Lime", "Hindi"], ["de", "Milestone", "Candy", "German"],
 ];
@@ -19,8 +19,10 @@ for (const [id, type, kit, lang] of CARDS.filter(([id]) => !only || only.split("
   page.setDefaultTimeout(60_000);
   await page.goto(`${base}/studio`);
   await page.waitForTimeout(3500);
-  await page.getByRole("button", { name: /^Brand kit/ }).last().click();
-  await page.getByRole("button", { name: `Add the ${kit} kit` }).click();
+  if (kit) {
+    await page.getByRole("button", { name: /^Brand kit/ }).last().click();
+    await page.getByRole("button", { name: `Add the ${kit} kit` }).click();
+  }
   await page.waitForTimeout(800);
   await page.getByRole("button", { name: /^Card/ }).first().click();
   await page.getByRole("radio", { name: type, exact: true }).click();
@@ -51,7 +53,7 @@ for (const [id, type, kit, lang] of CARDS.filter(([id]) => !only || only.split("
   const shot = await stage.asElement().screenshot();
   await sharp(shot).jpeg({ quality: 92 }).toFile(path.join(out, `${id}.jpg`));
   const { width, height } = await sharp(shot).metadata();
-  console.log(id, kit, lang ?? "", `${width}x${height}`, (await stage.asElement().textContent()).slice(0, 110));
+  console.log(id, kit ?? "Lumeo sample", lang ?? "", `${width}x${height}`, (await stage.asElement().textContent()).slice(0, 110));
   await page.context().close();
 }
 await browser.close();

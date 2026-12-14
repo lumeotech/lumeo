@@ -1,6 +1,6 @@
 # Where a number comes from
 
-For self-reported.mp4 (13.8 s, 16:9). Orbit and its 10,000 holders are Studio's sample text; the WETH volume was read from the chain on 14 December 2026, and its QR opens the page that reads the same blocks again.
+For self-reported.mp4 (15 s, 16:9). Orbit, its 10,000 holders and the numbers on the opening pills are sample text; the WETH volume was read from the chain on 14 December 2026, and its QR opens the page that reads the same blocks again.
 
 ## Tweet, with self-reported.mp4
 
