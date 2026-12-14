@@ -23,9 +23,9 @@ The brands in the video are Lumeo's own sample kits.
 ## Quote of the Cast post, with cast-colors.mp4
 
 ```
-Cast just got better with your own logo.
+Scroll crypto X for a minute: flat logo, gradient, repeat.
 
-Drop it into Studio and the 3D version now takes its colors from your file. Wordmarks are easier to read too.
+Drop your logo into Lumeo and it comes back in 3D, in its own colors. Wordmarks work too.
 ```
 
 The same first reply. The three clips are downloads from the live Studio after the fixes of 14 December 2026; the logos are sample logos.
