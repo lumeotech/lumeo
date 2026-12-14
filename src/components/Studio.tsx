@@ -98,6 +98,8 @@ const POLL_MS = 3000;
 const POLL_MAX_MS = 4 * 60_000;
 /** A GPU job with no picture after this long (a network outage, no node online) is rendered on the fallback instead. */
 const FALLBACK_AFTER_MS = 45_000;
+/** The job goes on at the network after that (a slow node's job moves to another one after 3 minutes), so Studio keeps asking for this long. */
+const LATE_MAX_MS = 10 * 60_000, LATE_POLL_MS = 10_000;
 
 const SAMPLE: StoredKit = {
   id: "kit_sample", name: "Lumeo sample", colors: [...SAMPLE_KIT.colors.map((c) => c.value), "#7B3FE4"], useExtra: false,
@@ -464,6 +466,8 @@ export default function Studio() {
     setView("one");
   }
   const onEdit = useCallback((l: Layout) => setEdited(l), []);
+  const editRef = useRef(false);
+  useEffect(() => { editRef.current = editing || !!edited; }, [editing, edited]);
   function toggleConsent(on: boolean) {
     setConsent(on);
     try { localStorage.setItem(CONSENT, on ? "yes" : "no"); } catch { /* ignore */ }
@@ -568,7 +572,7 @@ export default function Studio() {
   /* ---------- background ---------- */
 
   /** Polls until the job is verified (its receipt is ready) or has failed; a failed job filed again is followed by its retry. */
-  function poll(id: string, started: number) {
+  function poll(id: string, started: number, late = false) {
     fetch(`/api/generate/${id}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((s) => {
@@ -576,8 +580,18 @@ export default function Studio() {
         if (s.error) throw new Error(s.error);
         const next = s.retry ?? id;
         jobIdRef.current = next;
-        if (!s.imageUrl && !s.done && Date.now() - started > FALLBACK_AFTER_MS) return void fallbackRender();
-        setJobState({ status: s.status, imageUrl: s.imageUrl ?? null, provider: "gpu-nodes", model: s.model, receipt: s.receipt ?? null, explorer: s.explorer ?? null, upscaling: !!s.upscaling });
+        const job: JobState = { status: s.status, imageUrl: s.imageUrl ?? null, provider: "gpu-nodes", model: s.model, receipt: s.receipt ?? null, explorer: s.explorer ?? null, upscaling: !!s.upscaling };
+        if (late) {
+          if (s.done && s.imageUrl) lateScene(next, job);
+          else if ((!s.done || next !== id) && Date.now() - started < LATE_MAX_MS) pollRef.current = window.setTimeout(() => poll(next, started, true), LATE_POLL_MS);
+          return;
+        }
+        if (!s.imageUrl && !s.done && Date.now() - started > FALLBACK_AFTER_MS) {
+          void fallbackRender();
+          pollRef.current = window.setTimeout(() => poll(next, started, true), LATE_POLL_MS);
+          return;
+        }
+        setJobState(job);
         // The image shows while "verifying"; it can only be downloaded with its receipt once verified.
         if (s.imageUrl) setBusy(false);
         if (!s.done && Date.now() - started < POLL_MAX_MS) pollRef.current = window.setTimeout(() => poll(next, started), POLL_MS);
@@ -586,7 +600,19 @@ export default function Studio() {
           if (!s.imageUrl) toast("GPU render did not finish", { description: "Kept the drawn background. Try New variation again." });
         }
       })
-      .catch((e) => { toast.error(String(e.message ?? e)); setBusy(false); });
+      .catch((e) => {
+        if (late) { // one failed read must not lose the picture
+          if (jobIdRef.current === id && Date.now() - started < LATE_MAX_MS) pollRef.current = window.setTimeout(() => poll(id, started, true), LATE_POLL_MS);
+          return;
+        }
+        toast.error(String(e.message ?? e)); setBusy(false);
+      });
+  }
+
+  /** The nodes' picture came after the fallback's: it takes its place, or is offered when that would undo someone's edits. */
+  function lateScene(id: string, job: JobState) {
+    if (!editRef.current) { setJobState(job); return void toast.success("The GPU nodes' picture arrived", { description: "It is on your post now." }); }
+    toast("The GPU nodes' picture arrived", { description: "Using it resets your edits to this post.", duration: 30_000, action: { label: "Use it", onClick: () => { if (jobIdRef.current === id) setJobState(job); } } });
   }
 
   /**
@@ -595,7 +621,6 @@ export default function Studio() {
    */
   /** The labelled fallback renderer, asked for by the studio when GPU nodes did not answer in time. */
   async function fallbackRender() {
-    jobIdRef.current = null;
     try {
       const res = await fetch("/api/generate", {
         method: "POST",
@@ -604,7 +629,8 @@ export default function Studio() {
       });
       const j = await res.json();
       if (!res.ok || !j.imageUrl) throw new Error(j.error ?? `generate answered ${res.status}`);
-      setJobState({ status: "done", imageUrl: j.imageUrl, provider: "workers-ai", model: j.job?.model, reason: j.fallbackReason });
+      // The nodes' own picture may have come first.
+      setJobState((now) => (now?.imageUrl ? now : { status: "done", imageUrl: j.imageUrl, provider: "workers-ai", model: j.job?.model, reason: j.fallbackReason }));
     } catch (e) {
       toast("GPU nodes did not answer in time", { description: `Kept the drawn background. ${(e as Error).message}` });
     } finally {

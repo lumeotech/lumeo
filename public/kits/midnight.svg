@@ -1,1 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Midnight mark"><circle cx="256" cy="256" r="200" fill="#3DDC97"/><circle cx="330" cy="196" r="150" fill="#0D1B2A"/><circle cx="168" cy="352" r="34" fill="#5B8CFF"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Midnight mark"><path d="M54 256A202 202 0 0 1 146 87L256 274L366 87A202 202 0 0 1 366 425V268L256 440L146 268V425A202 202 0 0 1 54 256Z" fill="#3DDC97"/></svg>
