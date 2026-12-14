@@ -183,7 +183,7 @@ export function openShader(src: string, palette: string[], size = SIZE): Scene {
         gl.uniform1f(uAt, v);
         gl.uniform1i(uAA, v < 1 ? 1 : 2); // a clip is smaller than the canvas, which smooths its edges already
         // In strips, so a slow GPU never holds the screen long enough for the browser to drop it.
-        for (let i = 0; i < STRIPS; i++) { gl.scissor(0, (size / STRIPS) * i, size, size / STRIPS); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.flush(); }
+        for (let i = 0; i < STRIPS; i++) { const y = Math.floor((size / STRIPS) * i); gl.scissor(0, y, size, Math.ceil(size / STRIPS) + 1); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.flush(); }
       },
     };
   } catch (e) {
