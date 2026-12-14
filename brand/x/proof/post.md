@@ -1,31 +1,23 @@
-# Post: proof ("Graphics can lie. The chain can't.")
+# Where a number comes from
 
-Video: `brand/video/lumeo-proof.mp4` (1920x1080, 32 s, no sound). It is a light 3D motion explainer in the update 46
-look: warm paper with a pixel grid, three.js depth, and a sunset pixel wipe at every scene change.
-1. A Lumeo PnL card with its return quietly edited from +3.33% to +83.33%.
-2. The edited card goes into Lumeo's check. The figures are read, the trades are read from Robinhood Chain, and the
-   edited figures are flagged with the gap: 80 points more, and a PnL 25.2 times the chain's.
-3. A real Lumeo card. Its proof QR is scanned and resolves to the on-chain record.
-4. The end card shows the CA.
+For proof.mp4 (13.8 s, 16:9). Orbit and its 10,000 holders are Studio's sample text; the WETH volume was read from the chain on 14 December 2026, and its QR opens the page that reads the same blocks again.
 
-The cards are Lumeo's live share card (Neon starter kit, the trade's price as 3D towers) for a real PUNCH/ETH trade.
-No wallet and no other app are shown, and the figures are the ones the live check gave. Source: `video/src/ProofMotion.tsx`, entry
-`video/src/index-proof.tsx`.
-
-Owner's rule: no URL and no CA in the main post. Both go in the first reply. English, no emoji. A person posts.
-
-## Main post (with the video)
+## Tweet, with proof.mp4
 
 ```
-Graphics can lie. The chain can't.
+"10,000 holders." Says who?
 
-Drop a PnL screenshot into Lumeo and it checks the figures against Robinhood Chain. Real updates carry a QR that proves them on-chain.
+Type a number into a Lumeo card and the card says Self-reported. Let Lumeo read it onchain and the card gets a QR anyone can scan.
+
+Now in 14 languages. The number never changes.
 ```
 
 ## First reply
 
 ```
-Check one yourself: lumeo.technology/check
+Make yours: lumeo.technology/studio?card=milestone
 
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
+
+The 14 languages are for Milestone, Recap, Countdown and Partnership cards. Holder counts are always typed: Lumeo reads volume, transfers and active addresses from the chain, so do not say it checks holders.

@@ -16,10 +16,10 @@ const BRANDS = ["lumeo", "forest", "neon", "paper", "signal", "lime"];
 const SCAN = 20, FOUR = 78, CLIPS = 168, starts = BRANDS.map((_, i) => CLIPS + (i ? 78 + (i - 1) * 50 : 0)), END = CLIPS + 78 + 5 * 50;
 export const CAST_FRAMES = (END + 84) * 2;
 
-const Words: React.FC<{ f: number; at: number; a: string; b: string; size?: number }> = ({ f, at, a, b, size = 136 }) => (
-  <div style={{ position: "absolute", left: 96, bottom: 84 }}>
+export const Words: React.FC<{ f: number; at: number; a: string; b: string; size?: number; top?: boolean; sun?: string }> = ({ f, at, a, b, size = 136, top, sun = ALL }) => (
+  <div style={{ position: "absolute", left: 96, ...(top ? { top: 72 } : { bottom: 84 }) }}>
     <div style={up(f, at, 50)}><Type size={size} color={C.cream}>{a}</Type></div>
-    <div style={up(f, at + 6, 50)}><Type size={size} sun={ALL}>{b}</Type></div>
+    <div style={up(f, at + 6, 50)}><Type size={size} sun={sun}>{b}</Type></div>
   </div>
 );
 const full: React.CSSProperties = { position: "absolute", inset: 0, width: "100%", height: "100%" };

@@ -1,8 +1,7 @@
+// Proof, from video/. First: node scripts/record-proof.mjs <playwright dir>
+// npx remotion render src/index-proof.tsx Proof ../brand/x/proof/proof.mp4 --codec h264 --crf 17 --gl=angle --config=remotion.site.config.js
 import React from "react";
 import { Composition, registerRoot } from "remotion";
-import { ProofMotion, PROOF_FRAMES } from "./ProofMotion";
+import { PROOF_FRAMES, ProofFilm } from "./ProofFilm";
 
-/** The proof post ("Graphics can lie. The chain can't."), render with src/index-proof.tsx --gl=angle --config=remotion.site.config.js. */
-const RootProof: React.FC = () => <Composition id="ProofMotion" component={ProofMotion} durationInFrames={PROOF_FRAMES} fps={30} width={1920} height={1080} />;
-
-registerRoot(RootProof);
+registerRoot(() => <Composition id="Proof" component={ProofFilm} durationInFrames={PROOF_FRAMES} fps={60} width={1920} height={1080} />);
