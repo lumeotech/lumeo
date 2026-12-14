@@ -34,6 +34,10 @@ test("the shape is the logo's own; a mark on a plate is cut from the plate; noth
   assert.equal(area(fade), area(flat), "a plate that fades from color to color has no mark on it");
   assert.equal(logoShape(draw(() => null), N), null);
   assert.deepEqual(boxOf(icon, N), { cx: 32, cy: 32, side: 20 });
+  // A glass logo: see-through in the middle, and still one piece. With nothing in the middle it stays a ring.
+  const glass = draw((x, y) => (disc(x, y, 22) ? [255, 90, 40] : null));
+  for (let i = 0; i < N * N; i++) if (disc(i % N, (i / N) | 0, 12)) glass[i * 4 + 3] = 60;
+  assert.equal(area(logoShape(glass, N)!), area(flat));
 });
 
 test("a surface job says nothing of a brand, is the same every time, and its picture is on the site", () => {

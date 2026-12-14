@@ -66,12 +66,12 @@ const gap = (p: ArrayLike<number>, i: number, c: readonly number[]) => Math.abs(
  * logo that comes on a solid plate is cut from the plate: what differs from the plate's color is the shape.
  */
 export function logoShape(rgba: ArrayLike<number>, n: number): Uint8Array | null {
-  const solid = Uint8Array.from({ length: n * n }, (_, i) => (rgba[i * 4 + 3] > 127 ? 1 : 0));
+  const ink = Uint8Array.from({ length: n * n }, (_, i) => (rgba[i * 4 + 3] > 127 ? 1 : 0)), solid = fillGlass(ink, rgba, n);
   let x0 = n, y0 = n, x1 = -1, y1 = -1, area = 0;
   solid.forEach((v, i) => { if (!v) return; const x = i % n, y = (i / n) | 0; area++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
   if (area < n * n * 0.004) return null;
-  // A plate is a filled square, squircle or disc (a disc fills 79% of its box).
-  if (area / ((x1 - x0 + 1) * (y1 - y0 + 1)) < 0.75) return solid;
+  // A plate is a filled square, squircle or disc (a disc fills 79% of its box). On glass, the light is not a mark.
+  if (solid !== ink || area / ((x1 - x0 + 1) * (y1 - y0 + 1)) < 0.75) return solid;
   const seen = new Map<number, number>();
   // The plate's color is the commonest one along the shape's own rim.
   const rim = outlineField(solid, n);
@@ -91,6 +91,29 @@ export function logoShape(rgba: ArrayLike<number>, n: number): Uint8Array | null
     if (gap(rgba, (i - s) * 4, [rgba[(i + s) * 4], rgba[(i + s) * 4 + 1], rgba[(i + s) * 4 + 2]]) > 80) sharp++;
   }
   return sharp > edges / 2 ? mark : solid;
+}
+
+/** A glass logo has see-through patches inside: those are part of the object. A hole is empty but for its soft rim. */
+function fillGlass(solid: Uint8Array, rgba: ArrayLike<number>, n: number): Uint8Array {
+  const done = solid.slice(), out = solid.slice(), area = solid.reduce((a, b) => a + b, 0);
+  let glass = 0;
+  for (let i = 0; i < n * n; i++) {
+    if (done[i]) continue;
+    const patch = [i];
+    let tinted = 0, open = false;
+    done[i] = 1;
+    for (let k = 0; k < patch.length; k++) {
+      const at = patch[k], x = at % n;
+      if (rgba[at * 4 + 3] > 16) tinted++;
+      if (x === 0 || x === n - 1 || at < n || at >= n * (n - 1)) open = true;
+      for (const to of [x > 0 ? at - 1 : -1, x < n - 1 ? at + 1 : -1, at - n, at + n]) if (to >= 0 && to < n * n && !done[to]) { done[to] = 1; patch.push(to); }
+    }
+    if (open || tinted < patch.length * 0.3) continue;
+    glass += tinted;
+    for (const at of patch) out[at] = 1;
+  }
+  // The small counter of a letter in a small file is mostly soft rim too, but there is very little of it.
+  return glass > area * 0.02 ? out : solid;
 }
 
 /** The box around a shape, squared off: its middle and its longer side, in cells. */
