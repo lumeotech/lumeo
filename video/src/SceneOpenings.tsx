@@ -14,16 +14,16 @@ import { LIGHT } from "./StyleStudy";
  * first frame is the thumbnail on X, so it is complete at once; what goes wrong then happens from frame 22 on.
  */
 const INKS = ["#0B0A0A", "#FF6B35", "#F4F1EA", "#D83791"], TURN_AT = 22;
-type Opening = React.FC<{ f: number }>;
+export type Opening = React.FC<{ f: number }>;
 
 /** The coin with its middle at x, y and `size` pixels from middle to edge. It turns over once and can lose its color. */
-const Coin: React.FC<{ f: number; x: number; y: number; size: number; lean?: number; loses?: boolean; turns?: boolean; glow?: string }> = ({ f, x, y, size, lean = -0.5, loses = true, turns = true, glow = "rgba(0,0,0,.55)" }) => (
+export const Coin: React.FC<{ f: number; x: number; y: number; size: number; lean?: number; loses?: boolean; turns?: boolean; glow?: string }> = ({ f, x, y, size, lean = -0.5, loses = true, turns = true, glow = "rgba(0,0,0,.55)" }) => (
   <ThreeCanvas width={1920} height={1080} camera={CAMERA} flat gl={{ antialias: true, alpha: true }} style={{ position: "absolute", inset: 0, filter: `drop-shadow(0 50px 44px ${glow})` }}>
     <Env /><ambientLight intensity={0.35} /><directionalLight position={[-5, 7, 9]} intensity={1.6} color="#FFFFFF" />
     <group position={[x - 960, 540 - y, 0]} scale={size / R} rotation={[0.12, lean + f / 170 + (turns ? pop(f, TURN_AT, 15) * Math.PI * 2 : 0), 0]}><Coin3D gray={loses ? io(f, TURN_AT + 2, TURN_AT + 16) : 0} /></group>
   </ThreeCanvas>
 );
-const At: React.FC<{ x: number; y: number; children: React.ReactNode }> = ({ x, y, children }) => <div style={{ position: "absolute", left: x, top: y }}>{children}</div>;
+export const At: React.FC<{ x: number; y: number; children: React.ReactNode }> = ({ x, y, children }) => <div style={{ position: "absolute", left: x, top: y }}>{children}</div>;
 const rnd = (n: number) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
 
 /** 1. A wall of daily work on black, every square in color, until it goes dark from left to right. */

@@ -24,13 +24,15 @@ import { Card } from "./TechPictures";
  * scene on a website. Every post in them is planned and drawn by the site's own code, frame by frame, not a mock-up.
  * All times are in thirtieths of a second.
  */
-const file = (n: string) => staticFile(`scene-films/${n}`), FONTS = `:root{--font-display:${DISPLAY};--font-text:${TEXT};--font-jetbrains:${MONO}}`;
+const file = (n: string) => staticFile(`scene-films/${n}`);
+export const FONTS = `:root{--font-display:${DISPLAY};--font-text:${TEXT};--font-jetbrains:${MONO}}`;
 const ROLES = ["ground", "accent", "text", "extra"] as const;
 const kitOf = (name: string, logo: string, colors: string[]): Kit => ({ ...SAMPLE_KIT, name, logo: { src: file(logo), aspect: 1 }, colors: colors.map((value, i) => ({ role: ROLES[i], value })) });
-const INKS = ["#0B0A0A", "#FF6B35", "#F4F1EA", "#D83791"], LUMEO = kitOf("Lumeo", "lumeo-icon.svg", INKS);
-const starter = (id: string) => { const k = STARTER_KITS.find((x) => x.id === id)!; return kitOf(k.name, `kits/${id}.svg`, k.colors); };
-const colorsOf = (k: Kit) => k.colors.map((c) => c.value);
-const END_CARD = 84, shadow = "0 60px 90px -34px rgba(60,25,10,.55)";
+export const INKS = ["#0B0A0A", "#FF6B35", "#F4F1EA", "#D83791"], LUMEO = kitOf("Lumeo", "lumeo-icon.svg", INKS);
+export const starter = (id: string) => { const k = STARTER_KITS.find((x) => x.id === id)!; return kitOf(k.name, `kits/${id}.svg`, k.colors); };
+export const colorsOf = (k: Kit) => k.colors.map((c) => c.value);
+const END_CARD = 84;
+export const shadow = "0 60px 90px -34px rgba(60,25,10,.55)";
 
 /** A post as Studio makes it, at `t` seconds of its own five second clip. */
 const Post: React.FC<{ kit: Kit; text: string; scene: string; t: number; fmt?: FormatId; shot?: string; style?: React.CSSProperties }> = ({ kit, text, scene, t, fmt = "post-16x9", shot, style }) => {
@@ -60,13 +62,13 @@ const Post: React.FC<{ kit: Kit; text: string; scene: string; t: number; fmt?: F
   return <div ref={box} style={{ aspectRatio: `${format.width} / ${format.height}`, overflow: "hidden", ...style }} />;
 };
 
-const Head: React.FC<{ f: number; at: number; a: string; b: string; size?: number; top?: number; out?: number; color?: string }> = ({ f, at, a, b, size = 112, top = 48, out = 0, color }) => (
+export const Head: React.FC<{ f: number; at: number; a: string; b: string; size?: number; top?: number; out?: number; color?: string }> = ({ f, at, a, b, size = 112, top = 48, out = 0, color }) => (
   <div style={{ position: "absolute", left: 0, right: 0, top, display: "flex", justifyContent: "center", gap: 24, opacity: 1 - out }}>
     <div style={up(f, at, 50)}><Type size={size} color={color}>{a}</Type></div><div style={up(f, at + 6, 50)}><Type size={size} sun={ALL}>{b}</Type></div>
   </div>
 );
 /** A thing standing in the room: it comes up from below, leaning back, and comes to stand. */
-const Stand: React.FC<{ f: number; at: number; x: number; y: number; w: number; h: number; turn?: number; extra?: string; children: React.ReactNode }> = ({ f, at, x, y, w, h, turn = 0, extra = "", children }) => {
+export const Stand: React.FC<{ f: number; at: number; x: number; y: number; w: number; h: number; turn?: number; extra?: string; children: React.ReactNode }> = ({ f, at, x, y, w, h, turn = 0, extra = "", children }) => {
   const p = pop(f, at, 16);
   return (
     <div style={{ position: "absolute", left: x, top: y, width: w, height: h, perspective: 1900 }}>
@@ -74,20 +76,20 @@ const Stand: React.FC<{ f: number; at: number; x: number; y: number; w: number; 
     </div>
   );
 };
-const Pointer: React.FC<{ x: number; y: number; press?: boolean }> = ({ x, y, press }) => (
+export const Pointer: React.FC<{ x: number; y: number; press?: boolean }> = ({ x, y, press }) => (
   <svg width="74" height="74" viewBox="0 0 24 24" style={{ position: "absolute", left: x, top: y, transform: `scale(${press ? 0.82 : 1})`, filter: "drop-shadow(0 10px 12px rgba(0,0,0,.45))" }}><path d="M4 2.5 20 11l-7 2.2L9.8 20z" fill="#FFFFFF" stroke={INK} strokeWidth="1.4" strokeLinejoin="round" /></svg>
 );
-const Pane: React.FC<{ size: number; children: React.ReactNode }> = ({ size, children }) => (
+export const Pane: React.FC<{ size: number; children: React.ReactNode }> = ({ size, children }) => (
   <div style={{ position: "absolute", inset: 0, borderRadius: 34, background: "#0E0D0D", boxShadow: shadow, fontFamily: MONO, fontWeight: 500, fontSize: size, lineHeight: 1.75, color: C.cream, padding: "44px 56px", boxSizing: "border-box", whiteSpace: "pre", overflow: "hidden" }}>{children}</div>
 );
-const Caret: React.FC<{ f: number }> = ({ f }) => <span style={{ opacity: f % 16 < 9 ? 1 : 0, color: C.ember }}>|</span>;
-const Said: React.FC<{ f: number; src: string; a: string; b: string }> = ({ f, src, a, b }) => (
+export const Caret: React.FC<{ f: number }> = ({ f }) => <span style={{ opacity: f % 16 < 9 ? 1 : 0, color: C.ember }}>|</span>;
+export const Said: React.FC<{ f: number; src: string; a: string; b: string }> = ({ f, src, a, b }) => (
   <AbsoluteFill style={{ overflow: "hidden" }}><Shader src={src} colors={INKS} at={f / 200} style={{ inset: 0, width: 1920, height: 1080 }} /><Shade /><Words f={f} at={4} a={a} b={b} size={150} /></AbsoluteFill>
 );
 
-type Cue = readonly [string, number, number];
+export type Cue = readonly [string, number, number];
 /** The video's own opening, the scenes, the end card, the wipes between them and the sound. */
-const film = (end: number, wipes: number[], cues: Cue[], Open: React.FC<{ f: number }>, Body: React.FC<{ f: number }>) => {
+export const film = (end: number, wipes: number[], cues: Cue[], Open: React.FC<{ f: number }>, Body: React.FC<{ f: number }>) => {
   const frames = (end + END_CARD) * 2, first = wipes[0];
   const all: Cue[] = [["flip", 24, 0.35], ["deny", 32, 0.28], ...[...wipes, end].map((at): Cue => ["whoosh", at - 14, 0.3]), ...cues];
   const Film: React.FC = () => {
