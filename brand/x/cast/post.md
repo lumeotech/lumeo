@@ -9,7 +9,7 @@ Your logo can now be a 3D object.
 
 Pick Chrome, Liquid, Satin or Holo in Studio. Lumeo casts your logo in it and lights it in your brand colors. In video, it turns.
 
-It all runs in your browser, so your logo file never leaves your computer.
+The 3D is made in your browser. Nothing to install, and no upload to make it.
 ```
 
 ## First reply

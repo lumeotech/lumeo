@@ -29,7 +29,7 @@ import { POST_TEMPLATES } from "@/lib/templates";
 import { templateLayout, type MyTemplate } from "@/lib/my-templates";
 import { AD_TEMPLATES } from "@/lib/ad-templates";
 import { kept, loadTemplates, LOCAL_CHANGE } from "./account/local";
-import { dominantColors, suggestKit } from "@/lib/palette-extract";
+import { dominantColors, logoKit } from "@/lib/palette-extract";
 import { MAX_TEXT, parseAnnouncement, type Parsed } from "@/lib/parse";
 import { planPosts } from "@/lib/poster";
 import { features } from "@/lib/ranker";
@@ -512,7 +512,13 @@ export default function Studio() {
           if (ctx) {
             ctx.drawImage(img, 0, 0, c.width, c.height);
             const cs = dominantColors(ctx.getImageData(0, 0, c.width, c.height).data);
-            setLogoColors(cs.length ? suggestKit(cs, SAMPLE_KIT.rules.minTextContrast) : null);
+            const own = cs.length ? logoKit(cs, SAMPLE_KIT.rules.minTextContrast) : null;
+            // Someone's own logo on the untouched sample kit: Lumeo's colors were never theirs, so the logo's take over.
+            if (own && k.colors.join() === SAMPLE.colors.join()) {
+              setKit({ colors: own, ...(k.name === SAMPLE.name ? { name: "My kit" } : {}) });
+              setLogoColors(null);
+              toast("Your kit now has your logo's colors", { action: { label: "Undo", onClick: () => setKit({ colors: SAMPLE.colors, name: k.name }) } });
+            } else setLogoColors(own);
           }
         } catch { setLogoColors(null); }
       };
@@ -956,7 +962,7 @@ export default function Studio() {
                   {cast && (!kit.logo.src ? <p className="text-[11px] leading-relaxed text-amber-300">Add a logo to this kit first.</p>
                     : (proofText || proofQr || !format.text) && <p className="text-[11px] leading-relaxed text-amber-300">{format.text ? "Cast shows on the Poster layout, which has no room for a proof line or code. Turn those off to see it." : "Cast shows on post formats."}</p>)}
                   <p className="text-[11px] leading-relaxed text-muted-foreground">
-                    Your logo is cast here, in your browser, and goes nowhere.
+                    Your logo is cast here, in your browser. Casting sends it nowhere.
                     {(() => { const job = SURFACES.find((s) => s.id === cast)?.job; return job && <> A GPU node made the surface, once for everyone, and never sees a logo: <Link href={`/compute/r/${job}`} className="text-orange-300 hover:underline">its receipt</Link>.</>; })()}
                   </p>
                 </Section>
@@ -1020,9 +1026,9 @@ export default function Studio() {
                   <LuSparkles className="size-4 shrink-0 text-orange-300" />
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-medium">Colors from your logo</p>
-                    <div className="mt-1.5 flex gap-1">{logoColors.map((c) => <span key={c} className="size-5 rounded-full ring-1 ring-white/20" style={{ background: c }} />)}</div>
+                    <div className="mt-1.5 flex gap-1">{logoColors.map((c, i) => <span key={i} className="size-5 rounded-full ring-1 ring-white/20" style={{ background: c }} />)}</div>
                   </div>
-                  <Button size="sm" className="h-7 rounded-full px-3 text-xs" onClick={() => { setKit({ colors: [...logoColors, k.colors[3] ?? "#7B3FE4"] }); setLogoColors(null); }}>Apply</Button>
+                  <Button size="sm" className="h-7 rounded-full px-3 text-xs" onClick={() => { setKit({ colors: logoColors }); setLogoColors(null); }}>Apply</Button>
                 </div>
               )}
               {health.passed < health.total && (

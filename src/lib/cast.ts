@@ -138,7 +138,7 @@ void main() { vec2 v = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Positio
 
 const FRAG = /* glsl */ `#version 300 es
 precision highp float;
-uniform sampler2D uShape, uSkin; uniform vec2 uSize; uniform vec3 uGround, uAccent, uExtra; uniform float uAt, uLight, uDeep, uRound, uBump; uniform int uLook;
+uniform sampler2D uShape, uSkin; uniform vec2 uSize; uniform vec3 uGround, uAccent, uExtra; uniform float uAt, uLight, uWide, uDeep, uRound, uBump; uniform int uLook;
 out vec4 color;
 const int SATIN = 2, HOLO = 3;
 const float PUFF = 0.11, SCALE = 0.62, WALL = -0.4;
@@ -209,7 +209,7 @@ vec3 look(vec2 px) {
   // The camera and the backdrop stand still; the object turns, so its side of the work is done in its own space.
   vec2 uv = (px - 0.5 * uSize) / uSize.y;
   mat3 back = transpose(turn);
-  vec3 eye = vec3(0.0, 0.0, 3.4), ray = normalize(vec3(uv * 0.45, -1.0)), ro = back * eye, rd = back * ray;
+  vec3 eye = vec3(0.0, 0.0, 3.4), ray = normalize(vec3(uv * mix(0.45, 0.36, uWide), -1.0)), ro = back * eye, rd = back * ray;
   vec3 lamp = normalize(vec3(mix(1.7, -0.78, uLight), 0.62, 0.62)), key = back * lamp;
   const vec2 e = vec2(0.004, 0.0);
   float t = march(ro, rd, 2.4, 3.9);
@@ -244,12 +244,19 @@ vec3 look(vec2 px) {
 void main() {
   // It turns from its right side to its left and never shows its back, where a letter would read mirrored.
   float s = 1.0 - uAt; s = s * s * s;
-  float y = -0.5 + s * 1.45, x = 0.2 + s * 0.25;
+  float y = mix(-0.5, -0.24, uWide) + s * mix(1.45, 0.95, uWide), x = mix(0.2, 0.12, uWide) + s * 0.25;
   turn = mat3(1.0, 0.0, 0.0, 0.0, cos(x), sin(x), 0.0, -sin(x), cos(x)) * mat3(cos(y), 0.0, -sin(y), 0.0, 1.0, 0.0, sin(y), 0.0, cos(y));
   vec3 c = vec3(0.0);
   for (int i = 0; i < 4; i++) c += look(gl_FragCoord.xy + vec2(float(i & 1) - 0.5, float(i >> 1) - 0.5) * 0.5 + vec2(float(i >> 1) - 0.5, 0.5 - float(i & 1)) * 0.2);
   color = vec4(c / 4.0, 1.0);
 }`;
+
+/** A wordmark: more than twice and a half as wide as it is high. */
+function wideOf(mask: Uint8Array, n: number) {
+  let top = n, bottom = -1;
+  mask.forEach((v, i) => { if (v) { const y = (i / n) | 0; top = Math.min(top, y); bottom = Math.max(bottom, y); } });
+  return boxOf(mask, n).side > (bottom - top + 1) * 2.5;
+}
 
 async function picture(src: string) {
   const img = new Image();
@@ -259,12 +266,27 @@ async function picture(src: string) {
 }
 
 /** The logo's distance field, read at twice its size so its edge is smooth, with its empty margins left out. Null when the logo has no shape to cast. */
-async function readLogo(src: string): Promise<Float32Array | null> {
-  const img = await picture(src), n = FIELD * 2, cut = document.createElement("canvas"), k = (n * FILL) / Math.max(img.naturalWidth || 1, img.naturalHeight || 1);
+async function readLogo(src: string): Promise<{ field: Float32Array; wide: boolean } | null> {
+  const file = await picture(src), bare = /^data:image\/svg\+xml;base64,(.+)$/.exec(src), n = FIELD * 2;
+  // Without a viewBox an SVG does not grow with the box it is drawn in.
+  const text = bare ? atob(bare[1]) : "", img = bare && !/viewBox/i.test(text) ? await picture(`data:image/svg+xml;base64,${btoa(text.replace(/<svg\b/, `<svg viewBox="0 0 ${file.naturalWidth || 300} ${file.naturalHeight || 150}"`))}`) : file;
+  const cut = document.createElement("canvas"), long = Math.max(img.naturalWidth, img.naturalHeight) || n, k = (n * FILL) / long;
   cut.width = cut.height = n;
-  const ctx = cut.getContext("2d", { willReadFrequently: true })!, w = (img.naturalWidth || 1) * k, h = (img.naturalHeight || 1) * k;
-  ctx.drawImage(img, (n - w) / 2, (n - h) / 2, w, h);
-  const shape = logoShape(ctx.getImageData(0, 0, n, n).data, n);
+  const ctx = cut.getContext("2d", { willReadFrequently: true })!, w = (img.naturalWidth || n) * k, h = (img.naturalHeight || n) * k;
+  ctx.imageSmoothingQuality = "high";
+  const pixels = () => { ctx.drawImage(img, (n - w) / 2, (n - h) / 2, w, h); return ctx.getImageData(0, 0, n, n).data; };
+  let data = pixels(), near = 1;
+  const ink = Uint8Array.from({ length: n * n }, (_, i) => (data[i * 4 + 3] > 127 ? 1 : 0));
+  if (!ink.includes(1)) return null;
+  // A small mark in a large empty file is drawn again, closer, so it is neither missed nor coarse.
+  const around = boxOf(ink, n);
+  if (around.side < n * FILL * 0.8) {
+    near = (n * FILL) / around.side;
+    ctx.clearRect(0, 0, n, n);
+    ctx.setTransform(near, 0, 0, near, n / 2 - around.cx * near, n / 2 - around.cy * near);
+    data = pixels();
+  }
+  const shape = logoShape(data, n);
   if (!shape) return null;
   const fine = outlineField(shape, n), box = boxOf(shape, n), zoom = box.side / (n * FILL);
   const read = (x: number, y: number) => fine[Math.min(n - 1, Math.max(0, y)) * n + Math.min(n - 1, Math.max(0, x))];
@@ -275,20 +297,23 @@ async function readLogo(src: string): Promise<Float32Array | null> {
   // The outline was read pixel by pixel; without this its steps show as stripes down the sides.
   // A thin mark gets less of it, or its letters would melt together.
   const thick = -field.reduce((a, b) => Math.min(a, b), 0) * FIELD;
-  return blur(field, FIELD, FIELD, Math.max(1, Math.min(3, Math.round(thick / 8))));
+  // A small PNG has steps of its own, as wide as its pixels.
+  const step = /^data:image\/svg|\.svg$/.test(src) ? 0 : ((FIELD * FILL) / long) * near / zoom;
+  return { field: blur(field, FIELD, FIELD, Math.max(1, Math.min(3, Math.round(thick / 8)), Math.min(6, Math.round(Math.min(step, thick / 3) * 0.6)))), wide: wideOf(shape, n) };
 }
 
 /** The cast before a wall of the same surface, `size` pixels square, with the logo in the middle half. `draw(at)`: 0 turned the other way, 1 at rest. Throws when the logo has no shape or WebGL 2 is missing. */
 export async function openCast(logo: string, surface: CastSurface, palette: string[], size = 1600): Promise<Scene> {
-  const [shape, skin] = await Promise.all([readLogo(logo), picture(surface.src)]);
-  if (!shape) throw new Error("This logo has no outline to cast");
+  const [read, skin] = await Promise.all([readLogo(logo), picture(surface.src)]);
+  if (!read) throw new Error("This logo has no outline to cast");
+  const { field: shape, wide } = read;
   const w = skin.naturalWidth, h = skin.naturalHeight, cut = document.createElement("canvas");
   cut.width = w; cut.height = h;
   const ctx = cut.getContext("2d", { willReadFrequently: true })!;
   ctx.drawImage(skin, 0, 0);
-  const { height, steep } = relief(lightField(ctx.getImageData(0, 0, w, h).data), w, h), wide = blur(height, w, h, Math.round(w / 90));
+  const { height, steep } = relief(lightField(ctx.getImageData(0, 0, w, h).data), w, h), folds = blur(height, w, h, Math.round(w / 90));
   // Two channels: the surface, and its widest folds for the backdrop.
-  const skins = Float32Array.from({ length: w * h * 2 }, (_, i) => (i % 2 ? wide : height)[i >> 1]);
+  const skins = Float32Array.from({ length: w * h * 2 }, (_, i) => (i % 2 ? folds : height)[i >> 1]);
 
   const puff = blur(puffField(shape, FIELD), FIELD, FIELD, 2), shapes = Float32Array.from({ length: FIELD * FIELD * 2 }, (_, i) => (i % 2 ? puff : shape)[i >> 1]);
 
@@ -323,7 +348,8 @@ export async function openCast(logo: string, surface: CastSurface, palette: stri
     gl.uniform3f(at("uExtra"), ...light(palette[3] ?? palette[1] ?? palette[0]));
     // A thin mark gets less depth and a tighter edge, so a wordmark stays readable.
     const thick = -shape.reduce((a, b) => Math.min(a, b), 0);
-    gl.uniform1f(at("uDeep"), Math.min(0.045, Math.max(0.02, thick)));
+    gl.uniform1f(at("uDeep"), Math.min(0.045, Math.max(0.01, thick * (wide ? 0.6 : 1))));
+    gl.uniform1f(at("uWide"), wide ? 1 : 0);
     gl.uniform1f(at("uBump"), BUMP[surface.look] / Math.max(steep, 1));
     gl.uniform1i(at("uLook"), LOOKS.indexOf(surface.look));
     gl.uniform1f(at("uRound"), Math.min(0.026, thick * 0.4));

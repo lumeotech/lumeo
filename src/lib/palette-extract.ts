@@ -36,15 +36,25 @@ export function dominantColors(pixels: Uint8ClampedArray, k = 5, iterations = 12
 
 const saturation = ([r, g, b]: RGB) => { const mx = Math.max(r, g, b) / 255, mn = Math.min(r, g, b) / 255; return mx === 0 ? 0 : (mx - mn) / mx; };
 
-export function suggestKit(colors: { hex: string }[], minContrast = 4.5): string[] {
-  const rgb = colors.map((c) => ({ hex: c.hex, c: hexToRgb(c.hex) }));
+export function suggestKit(colors: { hex: string; share?: number }[], minContrast = 4.5): string[] {
+  const rgb = colors.map((c) => ({ hex: c.hex, share: c.share ?? 1 / colors.length, c: hexToRgb(c.hex) }));
   const dark = rgb.filter((x) => luminance(x.c) < 0.06).sort((a, b) => luminance(a.c) - luminance(b.c))[0];
-  const ground = dark?.hex ?? "#0B0A0A";
+  // A logo that is dark all over would vanish on its own color: it stands on a light ground.
+  const seen = rgb.filter((x) => contrast(x.hex, dark?.hex ?? "#0B0A0A") > 1.8).reduce((sum, x) => sum + x.share, 0);
+  const ground = seen < 0.15 ? "#F4F1EA" : dark?.hex ?? "#0B0A0A";
   const vivid = [...rgb].filter((x) => x.hex !== ground).sort((a, b) => saturation(b.c) - saturation(a.c))[0];
-  const accent = vivid && saturation(vivid.c) > 0.25 ? vivid.hex : "#FF6B35";
-  const textOptions = ["#F4F1EA", "#FFFFFF", ...rgb.map((x) => x.hex)];
+  const accent = vivid && saturation(vivid.c) > 0.25 ? vivid.hex : (vivid?.hex ?? "#FF6B35");
+  const textOptions = ["#F4F1EA", "#FFFFFF", "#0B0A0A", ...rgb.map((x) => x.hex)];
   const text = textOptions.sort((a, b) => contrast(b, ground) - contrast(a, ground))[0];
   return contrast(text, ground) >= minContrast ? [ground, accent, text] : [ground, accent, "#F4F1EA"];
+}
+
+/** suggestKit with the fourth color: the logo's second vivid color, or a lighter or darker shade of the accent. */
+export function logoKit(colors: { hex: string; share?: number }[], minContrast = 4.5): string[] {
+  const kit = suggestKit(colors, minContrast), at = hexToRgb(kit[1]);
+  const second = colors.filter((x) => saturation(hexToRgb(x.hex)) > 0.25 && Math.hypot(...hexToRgb(x.hex).map((v, i) => v - at[i])) > 90 && contrast(x.hex, kit[0]) > 1.5).sort((a, b) => saturation(hexToRgb(b.hex)) - saturation(hexToRgb(a.hex)))[0];
+  const to = luminance(at) > 0.6 ? 0 : 255;
+  return [...kit, second?.hex ?? rgbToHex(at.map((v) => Math.round(v + (to - v) * 0.4)) as RGB).toUpperCase()];
 }
 
 /** The background a logo file brings with it (an app icon's square, a round avatar): its color when the middle of all four edges is the same solid color, else null. */

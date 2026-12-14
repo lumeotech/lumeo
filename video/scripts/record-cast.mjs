@@ -21,8 +21,8 @@ if (what === "turns") {
   js = swap(js, "canvas.width = canvas.height = size;", "canvas.width = 1920; canvas.height = 1080;");
   js = swap(js, `gl.uniform2f(at("uSize"), size, size);`, `gl.uniform2f(at("uSize"), 1920, 1080);`);
   js = swap(js, "gl.viewport(0, 0, size, size);", "gl.viewport(0, 0, 1920, 1080);");
-  js = swap(js, "vec3(uv * 0.45, -1.0)", "vec3(uv * 0.27 - vec2(0.0925, 0.0), -1.0)");
-  js = swap(js, "float y = -0.5 + s * 1.45, x = 0.2 + s * 0.25;", "float y = mix(0.85, -0.62, uAt), x = 0.16;");
+  js = swap(js, "vec3(uv * mix(0.45, 0.36, uWide), -1.0)", "vec3(uv * 0.27 - vec2(0.0925, 0.0), -1.0)");
+  js = swap(js, "float y = mix(-0.5, -0.24, uWide) + s * mix(1.45, 0.95, uWide), x = mix(0.2, 0.12, uWide) + s * 0.25;", "float y = mix(0.85, -0.62, uAt), x = 0.16;");
   const server = http.createServer((q, r) => {
     const file = path.join(root, "public", new URL(q.url, "http://x").pathname);
     if (q.url === "/") { r.setHeader("content-type", "text/html"); return r.end("<body></body>"); }

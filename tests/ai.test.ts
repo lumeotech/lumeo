@@ -59,6 +59,22 @@ test("logo colors: dominant clusters and a readable starting kit", async () => {
   assert.ok(contrast(kit[2], kit[0]) >= 4.5);
 });
 
+test("logo colors: a black logo gets a light ground, a blue one keeps its blue, and nothing of Lumeo's comes along", async () => {
+  const { logoKit } = await import("../src/lib/palette-extract.ts");
+  const { contrast } = await import("../src/lib/color.ts");
+  const black = logoKit([{ hex: "#111111", share: 1 }]);
+  assert.ok(contrast("#111111", black[0]) > 10 && contrast(black[2], black[0]) >= 4.5);
+  assert.equal(black[1], "#111111");
+  const blue = logoKit([{ hex: "#1F6FEB", share: 1 }]);
+  assert.equal(blue[1], "#1F6FEB");
+  assert.equal(blue.length, 4);
+  const white = logoKit([{ hex: "#FFFFFF", share: 1 }]);
+  assert.ok(contrast("#FFFFFF", white[0]) > 10);
+  // A dark plate with a bright mark keeps the plate's color as the ground.
+  assert.equal(logoKit([{ hex: "#112233", share: 0.7 }, { hex: "#FFAA00", share: 0.3 }])[0], "#112233");
+  for (const kit of [black, blue, white]) assert.ok(!kit.includes("#FF6B35") && !kit.includes("#7B3FE4"));
+});
+
 test("assistant suggestions: rewrites keep numbers and fit, colors must be kit roles", async () => {
   const { acceptSuggestions } = await import("../src/lib/ai-guard.ts");
   const base = { why: "x", ops: [], headline: null, support: null, headlineColor: null };
