@@ -1,5 +1,6 @@
 // The material for the Cast film (src/CastFilm.tsx).
 // node scripts/record-cast.mjs <playwright dir> turns          one logo turning in each look, from lib/cast.ts with a closer, wider camera
+//   for another project: turns <name> <logo file> <ground,accent,text,extra>, saved as public/cast/<name>-<look>.mp4
 // node scripts/record-cast.mjs <playwright dir> clips [base]   six brands' videos, as Studio itself exports them
 // node scripts/record-cast.mjs <playwright dir> own [base]     three logo files uploaded to the untouched sample kit, for CastColors
 import { createRequire } from "node:module";
@@ -8,14 +9,14 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 
-const [, , pw, what, base = "https://lumeo.technology"] = process.argv, root = path.resolve(import.meta.dirname, "../.."), out = path.resolve(import.meta.dirname, "../public/cast");
+const [, , pw, what, base = "https://lumeo.technology"] = process.argv, [, , , , name, logoFile, kitColors] = process.argv, root = path.resolve(import.meta.dirname, "../.."), out = path.resolve(import.meta.dirname, "../public/cast");
 const ffmpeg = process.env.FFMPEG ?? path.resolve(import.meta.dirname, "../node_modules/@remotion/compositor-win32-x64-msvc/ffmpeg.exe");
 const { chromium } = createRequire(path.join(pw, "x.js"))("playwright-core");
 fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--use-angle=d3d11", "--enable-gpu"] });
 
 if (what === "turns") {
-  const LOOKS = { chrome: "folds", liquid: "swirls", satin: "folds", holo: "rings" }, MIDNIGHT = ["#0D1B2A", "#3DDC97", "#F2F5FA", "#5B8CFF"], FRAMES = 344;
+  const LOOKS = { chrome: "folds", liquid: "swirls", satin: "folds", holo: "rings" }, KIT = logoFile ? kitColors.split(",") : ["#0D1B2A", "#3DDC97", "#F2F5FA", "#5B8CFF"], LOGO = logoFile ? `data:image/${logoFile.endsWith(".svg") ? "svg+xml" : "png"};base64,${fs.readFileSync(logoFile).toString("base64")}` : "/kits/midnight.svg", FRAMES = 344;
   const swap = (s, a, b) => { if (s.split(a).length !== 2) throw new Error(`lib/cast.ts changed: ${a}`); return s.replace(a, () => b); };
   let js = createRequire(path.join(root, "package.json"))("esbuild").buildSync({ entryPoints: [path.join(root, "src/lib/cast.ts")], bundle: true, format: "iife", globalName: "Cast", write: false }).outputFiles[0].text;
   // A wide frame with the logo large and right of the middle, turning steadily: uAt is its angle here.
@@ -35,15 +36,15 @@ if (what === "turns") {
   await page.goto(`http://localhost:${server.address().port}/`);
   await page.addScriptTag({ content: js });
   for (const [look, file] of Object.entries(LOOKS)) {
-    await page.evaluate(async ([look, file, kit]) => { window.scene?.close(); window.scene = await Cast.openCast("/kits/midnight.svg", { src: `/surfaces/${file}.webp`, look }, kit); }, [look, file, MIDNIGHT]);
-    const enc = spawn(ffmpeg, ["-nostdin", "-v", "error", "-y", "-f", "image2pipe", "-c:v", "mjpeg", "-r", "60", "-i", "pipe:0", "-c:v", "libx264", "-crf", "14", "-g", "15", "-pix_fmt", "yuv420p", path.join(out, `turn-${look}.mp4`)].filter((a) => a !== "-nostdin"), { stdio: ["pipe", "inherit", "inherit"] });
+    await page.evaluate(async ([look, file, kit, logo]) => { window.scene?.close(); window.scene = await Cast.openCast(logo, { src: `/surfaces/${file}.webp`, look }, kit); }, [look, file, KIT, LOGO]);
+    const enc = spawn(ffmpeg, ["-nostdin", "-v", "error", "-y", "-f", "image2pipe", "-c:v", "mjpeg", "-r", "60", "-i", "pipe:0", "-c:v", "libx264", "-crf", "14", "-g", "15", "-pix_fmt", "yuv420p", path.join(out, `${logoFile ? name : "turn"}-${look}.mp4`)].filter((a) => a !== "-nostdin"), { stdio: ["pipe", "inherit", "inherit"] });
     for (let i = 0; i < FRAMES; i++) {
       const jpg = await page.evaluate((at) => { window.scene.draw(at); return window.scene.canvas.toDataURL("image/jpeg", 0.96).split(",")[1]; }, i / (FRAMES - 1));
       if (!enc.stdin.write(Buffer.from(jpg, "base64"))) await new Promise((ok) => enc.stdin.once("drain", ok));
     }
     enc.stdin.end();
     await new Promise((ok) => enc.once("close", ok));
-    console.log(look, fs.statSync(path.join(out, `turn-${look}.mp4`)).size);
+    console.log(look, fs.statSync(path.join(out, `${logoFile ? name : "turn"}-${look}.mp4`)).size);
   }
   server.close();
 } else {
