@@ -4,8 +4,9 @@
  *
  * A job is filed once per distinct request: the cache key is the SHA-256 of the exact params a GPU sees (model, prompt,
  * size, steps, seed), and a verified job with the same key is served again without a new job. Each team (one access
- * code) may file GPU_DAILY_JOBS jobs a UTC day, and the deployment GPU_DAILY_TOTAL. The webhook and the studio's poll
- * both settle a job through `settle`: once verified, Lumeo fetches the output and stores its SHA-256 for the receipt.
+ * code) may file GPU_DAILY_JOBS jobs a UTC day, and the deployment GPU_DAILY_TOTAL. Anyone else is a visitor:
+ * GPU_DAILY_VISITOR jobs a day each, until the day's jobs reach GPU_DAILY_OPEN, so visitors can never use up the team's
+ * share. The webhook and the studio's poll both settle a job through `settle`: once verified, Lumeo fetches the output and stores its SHA-256 for the receipt.
  * A failed, disputed or refunded job is filed again once; a retry that fails too ends there.
  *
  * Upscale: a verified SD 1.5 background (512 to 768 px a side) is sent once more as an upscale job (Real-ESRGAN x4, at
@@ -58,7 +59,7 @@ export type JobStore = {
   claim(id: string, field: "retriedAs" | "upscaledAs"): Promise<boolean>;
   /** The newest verified job with this key and a stored output hash. */
   cached(key: string): Promise<JobRow | null>;
-  /** Background jobs (not upscales) filed since `since` (ISO), by this team and by everyone. */
+  /** Background jobs (not upscales, not the free second try) filed since `since` (ISO), by this team and by everyone. */
   filedSince(since: string, team: string): Promise<{ team: number; all: number }>;
   /** Verified backgrounds (not upscales): how many, the median seconds to verified (last 200), the newest `n`. */
   stats(n: number): Promise<JobStats>;
@@ -78,14 +79,16 @@ export const ENDED = ["verified", "failed", "disputed", "refunded"];
 const FAILED = ["failed", "disputed", "refunded"];
 export const DAILY_PER_TEAM = 40;
 export const DAILY_TOTAL = 200;
+export const DAILY_PER_VISITOR = 3;
+export const DAILY_OPEN = 150;
 
-export function dailyLimits(env: Record<string, string | undefined> = process.env) {
-  const n = (raw: string | undefined, d: number) => {
-    const v = raw?.trim() ? Number(raw) : NaN;
-    return Number.isInteger(v) && v >= 0 ? v : d;
-  };
-  return { perTeam: n(env.GPU_DAILY_JOBS, DAILY_PER_TEAM), total: n(env.GPU_DAILY_TOTAL, DAILY_TOTAL) };
-}
+const whole = (raw: string | undefined, d: number) => {
+  const v = raw?.trim() ? Number(raw) : NaN;
+  return Number.isInteger(v) && v >= 0 ? v : d;
+};
+export const dailyLimits = (env: Record<string, string | undefined> = process.env) => ({ perTeam: whole(env.GPU_DAILY_JOBS, DAILY_PER_TEAM), total: whole(env.GPU_DAILY_TOTAL, DAILY_TOTAL) });
+/** The same for a visitor without an access code; GPU_DAILY_VISITOR=0 closes rendering to visitors. */
+export const visitorLimits = (env: Record<string, string | undefined> = process.env) => ({ perTeam: whole(env.GPU_DAILY_VISITOR, DAILY_PER_VISITOR), total: Math.min(whole(env.GPU_DAILY_OPEN, DAILY_OPEN), dailyLimits(env).total) });
 
 /** Same request, same key: everything a GPU node is sent, in a fixed order. */
 export const cacheKey = (p: ImageJobParams) =>
@@ -93,6 +96,9 @@ export const cacheKey = (p: ImageJobParams) =>
 
 /** A team is one access code, kept only as a short hash. */
 export const teamOf = async (accessCode: string) => `code:${(await sha256Hex(accessCode)).slice(0, 16)}`;
+
+/** A visitor is an address, kept only as a hash with a server secret and the UTC day: it cannot be undone or followed to the next day. */
+export const visitorOf = async (ip: string, secret: string, now = new Date()) => `visitor:${(await sha256Hex(JSON.stringify([secret, now.toISOString().slice(0, 10), ip]))).slice(0, 16)}`;
 
 /** Transient: a network error or a 5xx. A 4xx (bad request, key, empty Compute Pass) is not worth a second try. */
 const transient = (e: unknown) => {
@@ -122,7 +128,7 @@ export function upscaleScale(width: number, height: number): 2 | 4 | null {
 
 export type Filed =
   | { kind: "cached"; row: JobRow }
-  | { kind: "filed"; row: JobRow }
+  | { kind: "filed"; row: JobRow; left: number }
   | { kind: "quota"; scope: "team" | "total"; limit: number };
 
 /** Serves a verified job with the same params, or files a new one within the day's quota. */
@@ -141,7 +147,7 @@ export async function fileBackground(d: JobDeps, params: ImageJobParams, team: s
     createdAt: now.toISOString(), endedAt: null, retryOf: null, retriedAs: null, upscaledAs: null,
   };
   await d.store.add(row);
-  return { kind: "filed", row };
+  return { kind: "filed", row, left: limits.perTeam - used.team - 1 };
 }
 
 /**
@@ -266,7 +272,7 @@ export function memoryJobStore(): JobStore {
     },
     cached: async (key) => copy(verified().find((r) => r.key === key && r.outputSha256 && r.outputUrl) ?? null),
     filedSince: async (since, team) => {
-      const today = [...rows.values()].filter((r) => r.createdAt >= since && !isUpscale(r.params));
+      const today = [...rows.values()].filter((r) => r.createdAt >= since && !r.retryOf && !isUpscale(r.params));
       return { team: today.filter((r) => r.team === team).length, all: today.length };
     },
     stats: async (n) => {

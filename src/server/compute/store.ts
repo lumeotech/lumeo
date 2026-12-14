@@ -55,7 +55,7 @@ export function jobStore(): JobStore {
     },
     async filedSince(since, team) {
       await ready;
-      const [c] = await sql`select count(*) filter (where team = ${team})::int as team, count(*)::int as total from lumeo_gpu_jobs where created_at >= ${since} and key not like 'up:%'`;
+      const [c] = await sql`select count(*) filter (where team = ${team})::int as team, count(*)::int as total from lumeo_gpu_jobs where created_at >= ${since} and retry_of is null and key not like 'up:%'`;
       return { team: Number(c?.team ?? 0), all: Number(c?.total ?? 0) };
     },
     async stats(n) {

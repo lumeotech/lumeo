@@ -4,6 +4,7 @@ import { gpunodeConfig, listModels } from "@/lib/gpunode";
 import { MODELS_TTL_MS, createModelsCache, type ModelsEntry } from "@/lib/gpunode-models";
 import { cacheApiStore } from "@/lib/tx-cache";
 import { workersAi } from "@/lib/workers-ai";
+import { visitorLimits } from "./jobs";
 import { jobStore } from "./store";
 
 const cachedModels = createModelsCache(cacheApiStore<ModelsEntry>("gpu", `public, max-age=${MODELS_TTL_MS / 1000}`));
@@ -16,12 +17,15 @@ const cachedModels = createModelsCache(cacheApiStore<ModelsEntry>("gpu", `public
 export async function networkStatus(recent = 10) {
   const cfg = gpunodeConfig();
   const ai = !!workersAi();
+  const open = cfg.mode === "live" ? visitorLimits().perTeam : 0;
   const base = {
     mode: cfg.mode,
     renderer: cfg.mode === "live" ? "gpu-nodes" : ai ? "workers-ai (fallback only)" : "mock",
     fallback: ai ? `workers-ai (${WORKERS_AI_MODEL}), labelled, only when GPU nodes cannot take a job` : "none",
     webhook: cfg.webhookSecret ? "configured" : "not configured",
-    liveGeneration: cfg.mode === "mock" && !ai ? "mock" : cfg.accessCode ? "needs access code" : "off: LUMEO_ACCESS_CODE not set",
+    liveGeneration: cfg.mode === "mock" && !ai ? "mock" : open ? `open: ${open} a day per visitor` : cfg.accessCode ? "needs access code" : "off: LUMEO_ACCESS_CODE not set",
+    /** Free renders a day for a visitor without an access code; 0 when rendering is closed to visitors. */
+    openPerDay: open,
   };
   const [models, lumeo] = await Promise.all([
     cfg.mode === "live" ? cachedModels(listModels) : null,

@@ -1,7 +1,8 @@
 import { neon } from "@neondatabase/serverless";
 
 /**
- * One daily budget for every model call on this deployment (the studio's AI, the agent, captions, translations), so
+ * One daily budget for every model call on this deployment (the studio's AI, the agent, captions, translations, a
+ * visitor's fallback background), so
  * the bill is bounded whatever the per-client limits miss. AI_DAILY_CALLS sets it (default 1,500 calls a UTC day; 0
  * turns the AI off). The count lives in Neon (table lumeo_ai_budget, db/007_ai_budget.sql, created on first use), so
  * every instance shares it. Without DATABASE_URL, or while the database cannot be reached, each instance counts on its
@@ -57,3 +58,7 @@ export function neonCounter(): DayCounter | null {
     return Number(rows[0]?.calls ?? Infinity);
   };
 }
+
+const localBudget = memoryCounter();
+/** One model call from today's shared budget: false when the day's limit is reached. */
+export const takeModelCall = () => takeAiCall(neonCounter(), localBudget, aiDailyLimit());

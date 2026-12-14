@@ -5,7 +5,7 @@ import { formatById } from "../src/lib/formats.ts";
 import { sha256Hex } from "../src/lib/receipt.ts";
 import { createModelsCache, imageModels, type ModelsEntry } from "../src/lib/gpunode-models.ts";
 import { signGpuNodePayload, signatureHeader, verifyGpuNodeSignature } from "../src/lib/gpunode-signature.ts";
-import { applyEvent, readBackground, upscaleScale, type JobSpec, cacheKey, dailyLimits, fileBackground, median, memoryJobStore, readJob, teamOf, type JobDeps, type Network } from "../src/server/compute/jobs.ts";
+import { applyEvent, readBackground, upscaleScale, type JobSpec, cacheKey, dailyLimits, fileBackground, median, memoryJobStore, readJob, teamOf, visitorLimits, visitorOf, type JobDeps, type Network } from "../src/server/compute/jobs.ts";
 
 const params = (seed = 7) => backgroundJob(["#0D1B2A", "#3DDC97"], formatById("post-16x9")!, "sdxl", seed);
 const PNG = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
@@ -120,6 +120,29 @@ test("daily quota per team and for the deployment, reset at 00:00 UTC", async ()
   assert.deepEqual(dailyLimits({ GPU_DAILY_JOBS: "5", GPU_DAILY_TOTAL: "x" }), { perTeam: 5, total: 200 });
   assert.match(await teamOf("secret code"), /^code:[0-9a-f]{16}$/);
   assert.ok(!(await teamOf("secret code")).includes("secret"));
+});
+
+test("visitors: a few free renders each, the team keeps its share, and a failed job's second try is not counted", async () => {
+  assert.deepEqual(visitorLimits({}), { perTeam: 3, total: 150 });
+  assert.deepEqual(visitorLimits({ GPU_DAILY_VISITOR: "0", GPU_DAILY_OPEN: "900" }), { perTeam: 0, total: 200 });
+  const day = at("2026-12-14T10:00:00Z"), a = await visitorOf("203.0.113.7", "s", day()), b = await visitorOf("203.0.113.8", "s", day());
+  assert.match(a, /^visitor:[0-9a-f]{16}$/);
+  assert.notEqual(a, b);
+  assert.notEqual(a, await visitorOf("203.0.113.7", "s", at("2026-12-15T10:00:00Z")()), "the same address is someone else the next day");
+  assert.notEqual(a, await visitorOf("203.0.113.7", "other", day()));
+
+  const { net } = fakeNet();
+  const d: JobDeps = { store: memoryJobStore(), net, now: day };
+  const limits = { perTeam: 2, total: 3 };
+  const first = await fileBackground(d, params(1), a, limits);
+  assert.equal(first.kind === "filed" && first.left, 1);
+  await applyEvent(d, { id: first.kind === "filed" ? first.row.id : "", status: "failed" });
+  const second = await fileBackground(d, params(2), a, limits);
+  assert.equal(second.kind === "filed" && second.left, 0, "the second try of a failed job is free");
+  assert.deepEqual(await fileBackground(d, params(3), a, limits), { kind: "quota", scope: "team", limit: 2 });
+  assert.equal((await fileBackground(d, params(4), b, limits)).kind, "filed");
+  assert.deepEqual(await fileBackground(d, params(5), b, limits), { kind: "quota", scope: "total", limit: 3 });
+  assert.equal((await fileBackground(d, params(6), "code:team")).kind, "filed", "the team still renders");
 });
 
 test("stats: verified count, median seconds from filing to verified, newest first", async () => {

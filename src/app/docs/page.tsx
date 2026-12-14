@@ -143,7 +143,7 @@ export default function Docs() {
                 ["Studio", "The web app. Edits the kit, takes the announcement text, shows results, handles downloads."],
                 ["Kit library", "Keeps your kits in your browser. Sign in with a wallet and they are saved to your account too, so they follow you to another device."],
                 ["Layout engine", "Places logo, text and color blocks for the chosen format. Deterministic: same input, same layout."],
-                ["Backgrounds", "Drawn in the browser from the kit's colors. The Lumeo team can also render them on GPU nodes; that is not open to everyone yet."],
+                ["Backgrounds", "Drawn in the browser from the kit's colors. Studio can also render a scene on a GPU node: three free a day, with no account."],
                 ["Brand check", "Runs six checks on every layout. A layout that fails one can't be downloaded."],
               ]} />
             </Section>
@@ -164,7 +164,7 @@ export default function Docs() {
               <ol>
                 <li><strong>Parse.</strong> The announcement text is split into a headline, supporting line and any figures. Figures are kept exactly as typed.</li>
                 <li><strong>Plan.</strong> The layout engine proposes several compositions for the chosen format and its safe area.</li>
-                <li><strong>Background.</strong> Each composition gets a background in the kit's colors, drawn in the browser. The team can render a scene on GPU nodes instead: waves, peaks, canyons, stairs, agate or dunes, picked to suit the sentence. The node makes it in black and white, and a shader in the browser sets it in the kit&apos;s exact colors. In a video, light moves across it.</li>
+                <li><strong>Background.</strong> Each composition gets a background in the kit's colors, drawn in the browser. GPU scene renders one on a GPU node instead: waves, peaks, canyons, stairs, agate or dunes, picked to suit the sentence. The node makes it in black and white, and a shader in the browser sets it in the kit&apos;s exact colors. In a video, light moves across it.</li>
                 <li><strong>Compose.</strong> Logo and text are drawn on top as vectors from the kit. The model never draws them.</li>
                 <li><strong>Check.</strong> The six brand checks run on every layout.</li>
                 <li><strong>Deliver.</strong> Passing layouts can be downloaded as PNG, JPG or a short MP4.</li>
@@ -203,7 +203,7 @@ export default function Docs() {
             </Section>
 
             <Section id="studio" title="Studio" state="Preview">
-              <p>The studio runs in the browser, with no account needed. Backgrounds are drawn from your palette; rendering them on GPU nodes is open to the team only for now.</p>
+              <p>The studio runs in the browser, with no account needed. Backgrounds are drawn from your palette, or rendered on a GPU node with GPU scene: three free a day for everyone, while the day's shared renders last. A verified render has a public receipt. When no node answers in time, Workers AI renders it and the picture is labelled that way, with no GPU-node receipt.</p>
               <DataTable head={["Feature", "What it does"]} rows={[
                 ["Brand kits", "Up to 40 kits, saved in the browser. Each holds a logo, three or four colors and two typefaces. A kit can be exported as a file and imported on another device."],
                 ["Content calendar", "In Design, plan a week: a start date and seven days, each with its own words and format. One click lays out a frame per day, checked like any other, tagged with its date (copies made in other formats keep it). Studio's Batch hands its lines over with Plan as a week in Design. The week exports as one ZIP: a folder per day with its PNGs, and week.csv listing what goes out when."],
@@ -331,7 +331,7 @@ export default function Docs() {
                 ["Layout engine, 13 formats and the six brand checks", "Preview"],
                 ["API v1 (layouts over HTTP)", "Preview"],
                 ["Lumeo in AI assistants: a remote MCP server for Claude, ChatGPT and other MCP clients", "Preview"],
-                ["Backgrounds rendered on GPU nodes (team only for now)", "In development"],
+                ["Backgrounds rendered on GPU nodes (three free a day)", "Preview"],
                 ["Dashboard with many designs, and optional wallet sign-in", "Preview"],
                 ["Robinhood Chain Hub (/hub/robinhood): claimable brand pages", "Preview"],
                 ["Community designs (/community)", "Preview"],

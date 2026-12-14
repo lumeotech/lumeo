@@ -13,7 +13,8 @@
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "lumeo" }],
   // Workers AI: only the labelled fallback for Studio backgrounds (src/lib/workers-ai.ts). GPU nodes always go first;
   // the var WORKERS_AI=off turns the fallback off. GPU quota: GPU_DAILY_JOBS (per access code, default 40) and
-  // GPU_DAILY_TOTAL (default 200) a UTC day.
+  // GPU_DAILY_TOTAL (default 200) a UTC day. Visitors without a code: GPU_DAILY_VISITOR each (default 3, 0 closes it),
+  // until the day's jobs reach GPU_DAILY_OPEN (default 150).
   "ai": { "binding": "AI" },
   "routes": [
     { "pattern": "lumeo.technology", "custom_domain": true },

@@ -68,7 +68,7 @@ export default function PrivacyPage() {
         </Block>
 
         <Block title="Background rendering">
-          <p>Backgrounds are drawn in your browser. GPU rendering is open to the Lumeo team only for now: with the team&apos;s access code, a new variation is sent as a job to a partner GPU network, or to Cloudflare Workers AI when no GPU node can take it. The job carries only what a renderer needs: the size, a seed and a prompt built from color names. It never carries a logo, a sentence or a kit file. That network lists each job in its public explorer, without the prompt.</p>
+          <p>Backgrounds are drawn in your browser. When you press <strong>GPU scene</strong>, a job is sent to a partner GPU network, or to Cloudflare Workers AI when no GPU node can take it. The job carries only what a renderer needs: the size, a seed and the prompt of one of Lumeo&apos;s own scenes. It never carries a logo, a sentence, your colors or a kit file. Your sentence does reach Lumeo&apos;s server, to pick the scene, and is not stored. To count the free renders, Lumeo stores a code made from your IP address and a server secret with each job. The code changes every day, and the address itself is not stored. That network lists each job in its public explorer, without the prompt.</p>
         </Block>
 
         <Block title="AI features">

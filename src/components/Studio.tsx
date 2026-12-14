@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import {
-  LuArrowLeft, LuBot, LuBox, LuCalendarDays, LuCheck, LuCircleHelp, LuClipboardCopy, LuContrast, LuCopy, LuDownload, LuEye, LuEyeOff, LuFileDown, LuFileUp, LuIdCard, LuImage, LuKeyRound, LuLanguages, LuLayers,
+  LuArrowLeft, LuBot, LuBox, LuCalendarDays, LuCheck, LuCpu, LuCircleHelp, LuClipboardCopy, LuContrast, LuCopy, LuDownload, LuEye, LuEyeOff, LuFileDown, LuFileUp, LuIdCard, LuImage, LuLanguages, LuLayers,
   LuLayoutTemplate, LuLink, LuListChecks, LuLoaderCircle, LuMessageSquareText, LuMonitorSmartphone, LuPalette, LuPenTool, LuPlus, LuRotateCcw, LuRows3, LuShieldCheck, LuShuffle, LuSparkles, LuTrash2,
   LuTriangleAlert, LuType, LuUpload, LuVideo, LuX,
 } from "react-icons/lu";
@@ -76,11 +76,11 @@ const BrandVideoStudio = dynamic(() => import("./brand-video/BrandVideoStudio"),
 
 /**
  * Lumeo Studio (preview). Everything runs in the browser: brand kits, layout plans, brand checks and export.
- * Backgrounds are preview scenes from the palette until GPU rendering is connected; when the server reports live
- * compute, "New variation" files a real background job instead (access code required).
+ * Backgrounds are drawn from the palette, and "New variation" draws another. "GPU scene" files a real job on a GPU node:
+ * a few free ones a day for anyone, more with the team's access code.
  */
 
-type Status = { mode: "live" | "mock"; renderer?: string; models: { id: string; nodesOnline: number }[] | null };
+type Status = { mode: "live" | "mock"; renderer?: string; models: { id: string; nodesOnline: number }[] | null; openPerDay?: number };
 type JobState = { status: string; imageUrl: string | null; provider?: "gpu-nodes" | "workers-ai"; model?: string; receipt?: string | null; explorer?: string | null; upscaling?: boolean; reason?: string };
 type View = "one" | "all" | "batch";
 
@@ -239,6 +239,9 @@ export default function Studio() {
   const [notice, setNotice] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [access, setAccess] = useState("");
+  /** Free GPU renders this visitor has left today, as the server last said; null before the first one. */
+  const [rendersLeft, setRendersLeft] = useState<number | null>(null);
+  const [gpuOpen, setGpuOpen] = useState(false);
   /** The GPU scene picked by hand; null leaves it to the sentence. */
   const [scene, setScene] = useState<SceneId | SurfaceId | null>(null);
   /** The look the logo is cast in, or none. */
@@ -346,7 +349,7 @@ export default function Studio() {
       if (localStorage.getItem(WELCOME) !== "done" && !brought.current && !isNarrow()) { firstRun.current = true; setWelcome(true); }
     } catch { /* ignore */ }
     setReady(true);
-    fetch("/api/compute/status").then((r) => r.json()).then((x) => setStatus({ mode: x.mode, renderer: x.renderer, models: Array.isArray(x.models) ? x.models : null })).catch(() => setStatus(null));
+    fetch("/api/compute/status").then((r) => r.json()).then((x) => setStatus({ mode: x.mode, renderer: x.renderer, models: Array.isArray(x.models) ? x.models : null, openPerDay: Number(x.openPerDay) || 0 })).catch(() => setStatus(null));
     void aiReady().then(setAiOn);
     return () => { if (pollRef.current) clearTimeout(pollRef.current); };
   }, []);
@@ -655,16 +658,14 @@ export default function Studio() {
     toast("The GPU nodes' picture arrived", { description: "Using it resets your edits to this post.", duration: 30_000, action: { label: "Use it", onClick: () => { if (jobIdRef.current === id) setJobState(job); } } });
   }
 
-  /**
-   * A new background variation: a new drawn seed, or a real GPU job when compute is live and a team access code is
-   * entered. GPU renders are team-only for now, so everyone else keeps drawn backgrounds instead of an error.
-   */
+  const renderHeaders = (): Record<string, string> => ({ "content-type": "application/json", ...(access.trim() ? { "x-lumeo-access": access.trim() } : {}) });
+
   /** The labelled fallback renderer, asked for by the studio when GPU nodes did not answer in time. */
   async function fallbackRender() {
     try {
       const res = await fetch("/api/generate", {
         method: "POST",
-        headers: { "content-type": "application/json", "x-lumeo-access": access },
+        headers: renderHeaders(),
         body: JSON.stringify({ format: format.id, text, scene, seed, fallback: true }),
       });
       const j = await res.json();
@@ -678,22 +679,32 @@ export default function Studio() {
     }
   }
 
-  async function variation() {
+  /** Another drawn background. */
+  function variation() {
     if (pollRef.current) clearTimeout(pollRef.current);
-    if (!live || !access.trim()) { setJobState(null); jobIdRef.current = null; setSeed((s) => s + 1); return; }
+    setJobState(null);
+    jobIdRef.current = null;
+    setSeed((s) => s + 1);
+  }
+
+  /** A scene rendered by a GPU node, as a real job. */
+  async function renderScene() {
     if (parsed.error && format.text) return void toast.error(parsed.error);
+    if (pollRef.current) clearTimeout(pollRef.current);
+    setGpuOpen(false);
     setBusy(true);
     setJobState(null);
     jobIdRef.current = null;
     try {
       const res = await fetch("/api/generate", {
         method: "POST",
-        headers: { "content-type": "application/json", ...(access ? { "x-lumeo-access": access } : {}) },
+        headers: renderHeaders(),
         // Use SDXL only when the network has SDXL nodes online; otherwise SD 1.5, which every image node runs.
         // The next seed in order, not a random one: the same scene and seed is served from the job cache.
         body: JSON.stringify({ format: format.id, text, scene, seed: seed + 1, model: status?.models?.some((m) => m.id === "sdxl" && m.nodesOnline > 0) ? "sdxl" : "sd15" }),
       });
       const j = await res.json();
+      if (typeof j.left === "number") setRendersLeft(j.left);
       if (!res.ok) throw new Error(j.error ?? `generate answered ${res.status}`);
       setSeed(j.seed ?? seed + 1);
       // The Workers AI fallback answers with the image itself (a data: URL): no job to poll, labelled as the fallback.
@@ -1161,7 +1172,7 @@ export default function Studio() {
                 </button>
               ))}
             </div>
-            <div className="flex items-center lg:ml-auto lg:gap-1">
+            <div className="flex flex-wrap items-center lg:ml-auto lg:gap-1">
               {view === "one" && <StageTool label="Preview on X" on={onX} onClick={() => setOnX((x) => !x)}><LuMonitorSmartphone className="size-3.5" /></StageTool>}
               <StageTool label="Guides" on={guides} onClick={() => setGuides((g) => !g)} iconOnly>{guides ? <LuEyeOff className="size-3.5" /> : <LuEye className="size-3.5" />}</StageTool>
               <Popover>
@@ -1180,24 +1191,31 @@ export default function Studio() {
                 </PopoverContent>
               </Popover>
               <div className="flex items-center">
-                <StageTool label="New variation" onClick={variation} disabled={busy}>{busy ? <LuLoaderCircle className="size-3.5 animate-spin" /> : <LuShuffle className="size-3.5" />}</StageTool>
-                {live && (
-                  <Popover>
-                    <PopoverTrigger aria-label={`Team access code${access.trim() ? ", entered" : ""}`} title="Team access code" className={cn(STAGE_TOOL, "justify-center px-2", access.trim() ? "text-emerald-300" : "text-muted-foreground hover:text-foreground")}><LuKeyRound className="size-3.5" aria-hidden /></PopoverTrigger>
-                    <PopoverContent align="end" className="w-72">
-                      <Label htmlFor="access" className="text-xs">Team access code <span className="font-normal text-muted-foreground">· GPU backgrounds</span></Label>
-                      <Input id="access" type="password" autoComplete="off" value={access} onChange={(e) => setAccess(e.target.value)} placeholder="Leave empty for drawn backgrounds" className="h-11 border-0 bg-white/[0.05] ring-1 ring-white/10 lg:h-9 lg:text-xs" />
-                      <p className="text-[11px] leading-relaxed text-muted-foreground">GPU-rendered scenes are open to the team for now. With the code, &quot;New variation&quot; renders one on GPU nodes, in black and white; Lumeo sets it in your kit&apos;s colors.</p>
-                      {access.trim() && (
-                        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Scene">
-                          {[{ id: null, name: `Auto: ${SCENES.find((s) => s.id === sceneFor(text))!.name}` }, ...SCENES, ...SURFACES].map((s) => (
-                            <button key={s.name} type="button" role="radio" aria-checked={scene === s.id} onClick={() => setScene(s.id)}
-                              className={cn("rounded-full px-3 py-1 text-xs ring-1 transition", scene === s.id ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "text-muted-foreground ring-white/10 hover:bg-white/[0.06] hover:text-foreground")}>
-                              {s.name}
-                            </button>
-                          ))}
-                        </div>
-                      )}
+                <StageTool label="New variation" onClick={variation} disabled={busy}><LuShuffle className="size-3.5" /></StageTool>
+                {live && format.text && (
+                  <Popover open={gpuOpen} onOpenChange={setGpuOpen}>
+                    <PopoverTrigger disabled={busy} aria-label={busy ? "Rendering on a GPU node" : "GPU scene"} title="GPU scene" className={cn(STAGE_TOOL, busy ? "text-orange-200 disabled:opacity-100" : jobState?.imageUrl ? "text-emerald-300" : "text-muted-foreground hover:text-foreground")}>{busy ? <LuLoaderCircle className="size-3.5 animate-spin" aria-hidden /> : <LuCpu className="size-3.5" aria-hidden />}<span className={cn(!busy && "@max-2xl:hidden")}>{busy ? "Rendering…" : "GPU scene"}</span></PopoverTrigger>
+                    <PopoverContent align="end" className="st-touch w-80">
+                      <p className="text-sm font-semibold">Render a scene on a GPU node</p>
+                      <p className="text-xs leading-relaxed text-muted-foreground">Lumeo picks one that suits your sentence, or choose it here. The node makes it in black and white and Lumeo sets it in your kit&apos;s colors. Your logo, words and kit never go to the node.</p>
+                      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Scene">
+                        {[{ id: null, name: `Auto: ${SCENES.find((s) => s.id === sceneFor(text))!.name}` }, ...SCENES, ...(access.trim() ? SURFACES : [])].map((s) => (
+                          <button key={s.name} type="button" role="radio" aria-checked={scene === s.id} onClick={() => setScene(s.id)}
+                            className={cn("rounded-full px-3 py-1 text-xs ring-1 transition", scene === s.id ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "text-muted-foreground ring-white/10 hover:bg-white/[0.06] hover:text-foreground")}>
+                            {s.name}
+                          </button>
+                        ))}
+                      </div>
+                      <Button className="h-11 w-full rounded-full lg:h-9" onClick={() => void renderScene()} disabled={busy || (!access.trim() && (!status?.openPerDay || rendersLeft === 0))}><LuCpu />Render this scene</Button>
+                      <p className="text-xs leading-relaxed text-muted-foreground" role="status">
+                        {access.trim() ? "Using the team's access code." : !status?.openPerDay ? "Open to the team only right now." : rendersLeft === null ? `${status.openPerDay} free a day. No account, no wallet.` : rendersLeft > 0 ? `${rendersLeft} free ${rendersLeft === 1 ? "render" : "renders"} left today.` : "No free renders left today. They come back at 00:00 UTC."}
+                        {" "}Usually under a minute.
+                      </p>
+                      <details className="text-xs text-muted-foreground">
+                        <summary className="cursor-pointer py-1 hover:text-foreground">Team access code</summary>
+                        <Label htmlFor="access" className="sr-only">Team access code</Label>
+                        <Input id="access" type="password" autoComplete="off" value={access} onChange={(e) => setAccess(e.target.value)} className="mt-1 h-11 border-0 bg-white/[0.05] ring-1 ring-white/10 lg:h-9 lg:text-xs" />
+                      </details>
                     </PopoverContent>
                   </Popover>
                 )}
@@ -1222,6 +1240,7 @@ export default function Studio() {
                 {jobState?.imageUrl && (
                   <p className="max-lg:order-3 shrink-0 px-4 pb-2 text-center text-[11px] text-muted-foreground max-lg:bg-background max-lg:py-2">
                     {jobState.provider === "workers-ai" ? `Background rendered on Workers AI, the fallback${jobState.reason ? `: ${jobState.reason}` : ""}.` : jobState.status === "verified" ? "Background rendered on GPU nodes, verified." : "Background rendered on GPU nodes, verification running."}{done?.finish ? " Set in your kit's colors." : ""}
+                    {jobState.status === "verified" && jobState.receipt && <> <a href={jobState.receipt} target="_blank" rel="noopener" className="text-emerald-300 underline underline-offset-4">Open the receipt</a></>}
                   </p>
                 )}
                 <Strip label="Layouts for this sentence" items={layouts.map((l, i) => ({

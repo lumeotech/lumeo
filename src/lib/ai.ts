@@ -2,7 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { z } from "zod";
-import { aiDailyLimit, memoryCounter, neonCounter, takeAiCall } from "./ai-budget";
+import { takeModelCall } from "./ai-budget";
 import { AiError, askOpenRouter, MAX_TOKENS, OPENROUTER_MODEL } from "./openrouter";
 
 /**
@@ -28,10 +28,8 @@ const getClient = () => (client ??= new Anthropic({ timeout: 25_000, maxRetries:
 
 type Schema = Parameters<typeof betaZodOutputFormat>[0];
 
-const localBudget = memoryCounter();
-
 export async function ask<T>(system: string, user: string, schema: z.ZodType): Promise<T> {
-  if (!(await takeAiCall(neonCounter(), localBudget, aiDailyLimit()))) throw new AiError(503, "The AI has reached today's limit on this deployment. Try again tomorrow.");
+  if (!(await takeModelCall())) throw new AiError(503, "The AI has reached today's limit on this deployment. Try again tomorrow.");
   if (aiProvider() === "anthropic") return askAnthropic<T>(system, user, schema as Schema);
   try {
     return await askOpenRouter<T>(process.env.OPENROUTER_API_KEY!.trim(), process.env.OPENROUTER_MODEL?.trim() || OPENROUTER_MODEL, system, user, schema);

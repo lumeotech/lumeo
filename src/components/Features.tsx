@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { IconType } from "react-icons";
 import {
-  LuActivity, LuCircleCheck, LuCpu, LuFrame, LuHammer, LuImage, LuLayoutTemplate, LuLock, LuPaintbrush, LuPalette, LuRocket,
+  LuActivity, LuCircleCheck, LuCpu, LuFrame, LuImage, LuLayoutTemplate, LuLock, LuPaintbrush, LuPalette, LuRocket,
   LuShieldCheck, LuShuffle, LuSparkles, LuTextCursorInput, LuType, LuWorkflow, LuCheck, LuLayoutGrid, LuCalendar, LuMegaphone, LuUsers,
 } from "react-icons/lu";
 import { IconChip } from "@/components/IconChip";
@@ -196,11 +196,7 @@ const ROADMAP: { stage: string; tone: "live" | "now" | "later"; icon: IconType; 
       { icon: LuCheck, title: "Render receipts", body: "Every download carries its SHA-256, its layout and its checks." },
       { icon: LuShieldCheck, title: "Proof links", body: "Anyone can check a figure against the chain. Try any transaction, no wallet." },
       { icon: LuUsers, title: "Agent v1", body: "Drafts posts from on-chain events, three ways. It never posts." },
-    ],
-  },
-  {
-    stage: "Building now", tone: "now", icon: LuHammer, items: [
-      { icon: LuCpu, title: "Background renders", body: "Async jobs with results back by signed webhook. Mock backgrounds until it is connected." },
+      { icon: LuCpu, title: "GPU scenes", body: "Backgrounds rendered on GPU nodes, three free a day, each with a public receipt." },
     ],
   },
   { stage: "Planned later", tone: "later", icon: LuRocket, items: [{ icon: LuWorkflow, title: "Automatic posting, opt-in", body: "For projects that ask for it, per format, with an activity log. Until then a person approves every post." }] },
@@ -211,7 +207,7 @@ const TONE_TEXT = { live: "text-emerald-300", now: "text-amber-300", later: "tex
 export function Roadmap() {
   return (
     <section id="status" className="mx-auto max-w-6xl scroll-mt-24 px-6 pt-24">
-      <SectionHead icon={LuActivity} eyebrow="Status" title="Where Lumeo stands" lede="The studio, the AI art director, API v1, ready-made kits, receipts, proof links and the agent are live. Background renders on GPU nodes are next, and this page changes as each part ships." />
+      <SectionHead icon={LuActivity} eyebrow="Status" title="Where Lumeo stands" lede="The studio, the AI art director, API v1, ready-made kits, receipts, proof links, the agent and background renders on GPU nodes are live. This page changes as each part ships." />
       {/* One panel, one row per stage, titles only: the details live in Docs. */}
       <Reveal className="mt-10 divide-y divide-white/[0.06] rounded-2xl bg-white/[0.02] ring-1 ring-white/10">
         {ROADMAP.map((col) => (
