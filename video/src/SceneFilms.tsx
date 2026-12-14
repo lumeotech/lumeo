@@ -14,7 +14,8 @@ import { Words } from "./CastFilm";
 import { ALL, Grid, INK, Type } from "./HolderFilm";
 import { PixelWipe, SUNSET_STOPS } from "./HubFilm";
 import { pop, up } from "./IdlexCollab";
-import { Problem, Shade, Shader } from "./LinkKitFilm";
+import { Shade, Shader } from "./LinkKitFilm";
+import { OpenMoving, OpenPush, OpenShot, OpenSignature, OpenWebsite } from "./SceneOpenings";
 import { LIGHT } from "./StyleStudy";
 import { Card } from "./TechPictures";
 
@@ -85,8 +86,8 @@ const Said: React.FC<{ f: number; src: string; a: string; b: string }> = ({ f, s
 );
 
 type Cue = readonly [string, number, number];
-/** Opening with the coin, the scenes, the end card, the wipes between them and the sound. */
-const film = (end: number, wipes: number[], cues: Cue[], problem: [string, string, number?], Body: React.FC<{ f: number }>) => {
+/** The video's own opening, the scenes, the end card, the wipes between them and the sound. */
+const film = (end: number, wipes: number[], cues: Cue[], Open: React.FC<{ f: number }>, Body: React.FC<{ f: number }>) => {
   const frames = (end + END_CARD) * 2, first = wipes[0];
   const all: Cue[] = [["flip", 24, 0.35], ["deny", 32, 0.28], ...[...wipes, end].map((at): Cue => ["whoosh", at - 14, 0.3]), ...cues];
   const Film: React.FC = () => {
@@ -94,7 +95,7 @@ const film = (end: number, wipes: number[], cues: Cue[], problem: [string, strin
     return (
       <AbsoluteFill style={{ background: C.ink, overflow: "hidden" }}>
         <style>{FONTS}</style>
-        {f < first && <Problem f={f} a={problem[0]} b={problem[1]} size={problem[2]} />}
+        {f < first && <Open f={f} />}
         {f >= first && f < end && <Body f={f} />}
         {f >= end && <Card f={f - end} world={0} />}
         {wipes.map((at, i) => <PixelWipe key={at} f={f} at={at} stops={SUNSET_STOPS} from={i % 2 ? "br" : "l"} />)}
@@ -166,7 +167,7 @@ const Feed: React.FC<{ f: number }> = ({ f }) => (
   </AbsoluteFill>
 );
 const Push = film(FEED + PUSHES.length * BEAT + 26, [PUSH, STUDIO, FEED], [...[0, 2, 4, 6, 8, 10, 12].map((k): Cue => ["key", PUSH + 24 + k, 0.35]), ["tick", PUSH + 45, 0.5], ["riser", STUDIO + 8, 0.25], ["scan", STUDIO + 46, 0.3], ["click", STUDIO + 68, 0.6], ["boom", FEED, 0.45], ...[1, 2, 3].map((i): Cue => ["flip", FEED + i * BEAT, 0.45])],
-  ["You ship daily.", "Nobody sees it."], ({ f }) => (f < STUDIO ? <Terminal f={f} /> : f < FEED ? <Arrives f={f} /> : <Feed f={f} />));
+  OpenPush, ({ f }) => (f < STUDIO ? <Terminal f={f} /> : f < FEED ? <Arrives f={f} /> : <Feed f={f} />));
 
 /* ---------- 2. the first post from a link moves ---------- */
 
@@ -203,7 +204,7 @@ const Others: React.FC<{ f: number }> = ({ f }) => {
   return <AbsoluteFill style={{ overflow: "hidden" }}><Post key={i} kit={kit} text={text} scene={`shader:${look}`} t={0.7 + t / 24} style={{ width: 1920, height: 1080, transform: `scale(${1.06 - 0.05 * io(t, 0, CUT)})` }} /></AbsoluteFill>;
 };
 const Moving = film(SAID + 54, [ASK, OTHERS, SAID], [...[0, 4, 8, 12, 16, 20].map((k): Cue => ["key", ASK + 13 + k, 0.35]), ["click", ASK + 38, 0.6], ["boom", PLAY, 0.5], ["whoosh", PLAY - 6, 0.35], ["click", PLAY + 74, 0.6], ["flip", OTHERS + CUT, 0.45], ["flip", OTHERS + CUT * 2, 0.45]],
-  ["They scroll", "past stills."], ({ f }) => (f < PLAY ? <Link f={f} /> : f < OTHERS ? <Playing f={f} /> : f < SAID ? <Others f={f} /> : <Said f={f - SAID} src="shader:silk:56" a="Paste a link." b="Get a video." />));
+  OpenMoving, ({ f }) => (f < PLAY ? <Link f={f} /> : f < OTHERS ? <Playing f={f} /> : f < SAID ? <Others f={f} /> : <Said f={f - SAID} src="shader:silk:56" a="Paste a link." b="Get a video." />));
 
 /* ---------- 3. a brand's own scene ---------- */
 
@@ -238,7 +239,7 @@ const Every: React.FC<{ f: number }> = ({ f }) => {
   );
 };
 const Signature = film(EVERY + 112, [PICK, EVERY], [...[0, 2, 4, 6].map((k): Cue => ["tick", PICK + k * 2, 0.25]), ["click", PICK + 56, 0.6], ["boom", PICK + 70, 0.45], ...[0, 1, 2, 3].map((i): Cue => ["flip", EVERY + i * 5, 0.35])],
-  ["Cover the logo.", "Whose post is it?", 134], ({ f }) => (f < EVERY ? <Pick f={f} /> : <Every f={f} />));
+  OpenSignature, ({ f }) => (f < EVERY ? <Pick f={f} /> : <Every f={f} />));
 
 /* ---------- 4. the product shot ---------- */
 
@@ -270,7 +271,7 @@ const Phones: React.FC<{ f: number }> = ({ f }) => (
   </AbsoluteFill>
 );
 const ShotFilm = film(TOLD + 52, [FLAT, STANDS, PHONE, TOLD], [["scan", FLAT + 22, 0.3], ["click", FLAT + 50, 0.55], ["boom", STANDS + 2, 0.5], ...[0, 1, 2].map((i): Cue => ["flip", PHONE + i * 5, 0.35])],
-  ["Great app.", "Flat screenshot.", 140], ({ f }) => (f < STANDS ? <Flat f={f} /> : f < PHONE ? <Shot f={f} /> : f < TOLD ? <Phones f={f} /> : <Said f={f - TOLD} src="shader:glass:12" a="One screenshot." b="Picture or video." />));
+  OpenShot, ({ f }) => (f < STANDS ? <Flat f={f} /> : f < PHONE ? <Shot f={f} /> : f < TOLD ? <Phones f={f} /> : <Said f={f - TOLD} src="shader:glass:12" a="One screenshot." b="Picture or video." />));
 
 /* ---------- 5. the scene on a team's own website ---------- */
 
@@ -312,6 +313,6 @@ const Website: React.FC<{ f: number }> = ({ f }) => {
   );
 };
 const Web = film(SITE + TURN * 3, [PASTE, SITE], [["click", PASTE + 20, 0.55], ...[0, 6, 12, 18, 24].map((k): Cue => ["key", PASTE + 26 + k, 0.3]), ["riser", SITE + 2, 0.25], ["boom", SITE + 20, 0.45], ["flip", SITE + TURN, 0.45], ["flip", SITE + TURN * 2, 0.45]],
-  ["Bold posts.", "Plain website."], ({ f }) => (f < SITE ? <Paste f={f} /> : <Website f={f} />));
+  OpenWebsite, ({ f }) => (f < SITE ? <Paste f={f} /> : <Website f={f} />));
 
 export const FILMS = { Push, Moving, Signature, Shot: ShotFilm, Website: Web };

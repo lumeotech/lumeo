@@ -41,7 +41,7 @@ export const Shade: React.FC = () => <AbsoluteFill style={{ background: "linear-
 const full: React.CSSProperties = { inset: 0, width: 1920, height: 1080 };
 
 /** The problem, told by the coin: it turns once and its color is gone. */
-export const Problem: React.FC<{ f: number; a?: string; b?: string; size?: number }> = ({ f, a = "Good brand.", b = "Basic posts.", size = 150 }) => {
+const Problem: React.FC<{ f: number }> = ({ f }) => {
   const turn = pop(f, 24, 15), gray = io(f, 26, 40);
   return (
     <AbsoluteFill>
@@ -51,8 +51,8 @@ export const Problem: React.FC<{ f: number; a?: string; b?: string; size?: numbe
         <group position={[-560, 0, 0]} scale={(340 / R) * (0.7 + 0.3 * pop(f, -6, 14))} rotation={[0.12, -0.55 + f / 160 + turn * Math.PI * 2, 0]}><Coin3D gray={gray} /></group>
       </ThreeCanvas>
       <div style={{ position: "absolute", left: 812, top: 372 }}>
-        <div style={up(f, -20, 60)}><Type size={size} sun={ALL}>{a}</Type></div>
-        <div style={up(f, 22, 60)}><Type size={size} color="#8B857E">{b}</Type></div>
+        <div style={up(f, -20, 60)}><Type size={150} sun={ALL}>Good brand.</Type></div>
+        <div style={up(f, 22, 60)}><Type size={150} color="#8B857E">Basic posts.</Type></div>
       </div>
     </AbsoluteFill>
   );
