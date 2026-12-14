@@ -35,13 +35,13 @@ const Gl: React.FC<{ open: () => Scene | Promise<Scene>; at: number; style: Reac
   useLayoutEffect(() => { if (!scene) return; scene.draw(at); continueRender(wait); }, [scene, at, wait]);
   return <div ref={box} style={{ position: "absolute", overflow: "hidden", ...style }} />;
 };
-const Shader: React.FC<{ src: string; colors: string[]; at: number; style: React.CSSProperties; size?: number }> = ({ src, colors, at, style, size = 1920 }) => <Gl open={() => openShader(src, colors, size)} at={1 + at} style={style} />;
+export const Shader: React.FC<{ src: string; colors: string[]; at: number; style: React.CSSProperties; size?: number }> = ({ src, colors, at, style, size = 1920 }) => <Gl open={() => openShader(src, colors, size)} at={1 + at} style={style} />;
 /** Dark under the words, so they read on any scene. */
-const Shade: React.FC = () => <AbsoluteFill style={{ background: "linear-gradient(0deg, rgba(8,7,7,.96) 8%, rgba(8,7,7,.86) 30%, rgba(8,7,7,0) 62%)" }} />;
+export const Shade: React.FC = () => <AbsoluteFill style={{ background: "linear-gradient(0deg, rgba(8,7,7,.96) 8%, rgba(8,7,7,.86) 30%, rgba(8,7,7,0) 62%)" }} />;
 const full: React.CSSProperties = { inset: 0, width: 1920, height: 1080 };
 
 /** The problem, told by the coin: it turns once and its color is gone. */
-const Problem: React.FC<{ f: number }> = ({ f }) => {
+export const Problem: React.FC<{ f: number; a?: string; b?: string; size?: number }> = ({ f, a = "Good brand.", b = "Basic posts.", size = 150 }) => {
   const turn = pop(f, 24, 15), gray = io(f, 26, 40);
   return (
     <AbsoluteFill>
@@ -51,8 +51,8 @@ const Problem: React.FC<{ f: number }> = ({ f }) => {
         <group position={[-560, 0, 0]} scale={(340 / R) * (0.7 + 0.3 * pop(f, -6, 14))} rotation={[0.12, -0.55 + f / 160 + turn * Math.PI * 2, 0]}><Coin3D gray={gray} /></group>
       </ThreeCanvas>
       <div style={{ position: "absolute", left: 812, top: 372 }}>
-        <div style={up(f, -20, 60)}><Type size={150} sun={ALL}>Good brand.</Type></div>
-        <div style={up(f, 22, 60)}><Type size={150} color="#8B857E">Basic posts.</Type></div>
+        <div style={up(f, -20, 60)}><Type size={size} sun={ALL}>{a}</Type></div>
+        <div style={up(f, 22, 60)}><Type size={size} color="#8B857E">{b}</Type></div>
       </div>
     </AbsoluteFill>
   );
