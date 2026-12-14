@@ -10,12 +10,13 @@ const out = (t: number, p = 4) => 1 - (1 - Math.max(0, Math.min(1, t))) ** p;
 export const introTurn = (t: number) => Math.min(1, Math.max(0, t) / 2);
 
 /** How much smaller the logo stands in a wide frame, where the name needs room under it. */
-export const introFar = ({ w, h }: { w: number; h: number }) => (w > h ? 1.6 : 1);
+export const introFar = ({ w, h }: { w: number; h: number }) => (w > h ? 1.6 : 1.1);
 
 /** One frame, complete from the first: that one is the thumbnail. `cast` is square with the logo in its middle half. `font` is the CSS family for the name; without a name the logo stands in the middle. */
 export function drawIntro(ctx: CanvasRenderingContext2D, w: number, h: number, cast: CanvasImageSource, t: number, name: string | null, font: string) {
-  const short = Math.min(w, h), long = Math.max(w, h), near = 1 + 0.75 * (1 - out(t / 1.5)) - 0.04 * Math.min(1, t / INTRO_SECONDS), side = long * 1.04 * near;
-  const lift = name ? short * 0.085 * out((t - 0.5) / 1.1) : 0;
+  const short = Math.min(w, h), long = Math.max(w, h), near = 1 + 0.75 * (1 - out(t / 1.5)) - 0.04 * Math.min(1, t / INTRO_SECONDS), lift = name ? short * 0.085 * out((t - 0.5) / 1.1) : 0;
+  // Lifted for the name, the picture still reaches the bottom edge of a square or upright frame.
+  const side = long * 1.045 * near + (w > h ? 0 : 2 * lift);
   ctx.drawImage(cast, (w - side) / 2, (h - side) / 2 - lift, side, side);
   if (name) {
     const size = fitName(ctx, name, font, short * 0.12, w * 0.84), letters = [...name], at = (t - 0.95) / 0.75;

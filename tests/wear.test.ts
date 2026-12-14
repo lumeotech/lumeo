@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { cutGround } from "../src/lib/cutout.ts";
 import { readScene, wearPath } from "../src/lib/scene-link.ts";
 import { placed } from "../src/lib/wear.ts";
+import { drawIntro, INTRO_SECONDS } from "../src/lib/intro.ts";
 
 /** A dark disc on a background given per pixel. */
 function picture(n: number, back: (x: number, y: number) => number[]) {
@@ -44,5 +45,15 @@ test("a picture always covers its frame, wherever it is moved", () => {
   for (const [w, h] of [[800, 800], [1200, 600], [500, 1200]]) for (const zoom of [1, 2.4]) for (const x of [-1, 0, 1]) for (const y of [-1, 1]) {
     const p = placed(w, h, 100, { zoom, x, y });
     assert.ok(p.x <= 0.001 && p.y <= 0.001 && p.x + p.w >= 99.999 && p.y + p.h >= 99.999);
+  }
+});
+
+test("the intro's picture covers the whole frame at every moment, in every size", () => {
+  for (const [w, h] of [[1920, 1080], [1080, 1080], [1080, 1920]]) for (const name of [null, "Midnight"]) for (let t = 0; t <= INTRO_SECONDS; t += 0.05) {
+    let box: number[] = [];
+    const ctx = { drawImage: (_: unknown, ...b: number[]) => { box = b; }, measureText: () => ({ width: 400 }), save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, fillText() {} } as unknown as CanvasRenderingContext2D;
+    drawIntro(ctx, w, h, {} as CanvasImageSource, t, name, "x");
+    const [x, y, dw, dh] = box;
+    assert.ok(x <= 0 && y <= 0 && x + dw >= w && y + dh >= h, `${w}x${h} at ${t.toFixed(2)} s: ${box.map(Math.round)}`);
   }
 });
