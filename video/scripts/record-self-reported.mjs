@@ -1,11 +1,11 @@
-// The cards of the Proof video, taken from the live Studio at three to seven times screen size: a typed Milestone with its
+// The cards of the SelfReported video, taken from the live Studio at three to seven times screen size: a typed Milestone with its
 // Self-reported badge, a Stats card read from the chain with its QR, and the Milestone as a story in six languages.
-// node scripts/record-proof.mjs <playwright dir> [names, comma-separated] [base]
+// node scripts/record-self-reported.mjs <playwright dir> [names, comma-separated] [base]
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
 
-const [, , pw, only, base = "https://lumeo.technology"] = process.argv, out = path.resolve(import.meta.dirname, "../public/proof");
+const [, , pw, only, base = "https://lumeo.technology"] = process.argv, out = path.resolve(import.meta.dirname, "../public/self-reported");
 const { chromium } = createRequire(path.join(pw, "x.js"))("playwright-core"), sharp = createRequire(path.resolve(import.meta.dirname, "../../package.json"))("sharp");
 const CARDS = [
   ["typed", "Milestone", "Sunset"], ["chain", "Stats", "Ocean"],
