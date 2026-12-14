@@ -595,8 +595,8 @@ export default function Studio() {
     setLogoColors(null);
     return true;
   }
-  /** A push becomes the words of an announcement. */
-  function postPush(t: string) { setCardType("announcement"); setDoc({ text: t }); setSelected(0); }
+  /** A push becomes the words of an announcement, on the next scene. */
+  function postPush(t: string) { setCardType("announcement"); if (t !== text) { setDoc({ text: t }); setSeed((s) => s + 1); } setSelected(0); }
   /** A kit from your link (update 39), saved from the review: it joins the library, then the first post is next. */
   function saveLinkKit(kitToAdd: StoredKit, from?: { repo: RepoRead; text: string }, video?: boolean) {
     if (!addKit(kitToAdd)) return;
@@ -1165,7 +1165,7 @@ export default function Studio() {
               </div>
             </Section>
 
-            <Section {...kitSection} id="scene" title="Scene" icon={LuWaves} note={k.scene ? "this brand's own" : "new for each post"}>
+            <Section {...kitSection} id="scene" title="Scene" icon={LuWaves} note={k.scene ? "this brand's own" : "pick your own"}>
               <ScenePicker key={k.id} colors={colors} value={k.scene} onPick={(scene) => { setKit({ scene }); setSeed(1); setSelected(0); setJobState(null); }} />
             </Section>
 

@@ -53,7 +53,7 @@ export default function ScenePicker({ colors, value, onPick }: { colors: string;
         })}
       </div>
       <button type="button" aria-pressed={!value} onClick={() => onPick(undefined)} className={cn("flex min-h-9 items-center gap-2 rounded-full px-3 text-xs ring-1 transition", value ? "text-muted-foreground ring-white/10 hover:text-foreground" : "bg-orange-400/15 text-orange-200 ring-orange-400/40")}>
-        <LuShuffle className="size-3.5" aria-hidden />A different one for each post
+        <LuShuffle className="size-3.5" aria-hidden />A new one with every variation
       </button>
       {value && (
         <div className="space-y-2 rounded-xl bg-white/[0.04] p-3">
