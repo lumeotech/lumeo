@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { cardIn, cardParts, LANGUAGE_CARDS } from "@/lib/card-languages";
 import { cardWords, CARD_LABEL, DEFAULT_STYLE, planCard, type CardSpec, type CardStyle, type CardType } from "@/lib/cards";
 import { BG_LABEL, BG_STYLES, type BgStyle } from "@/lib/layout";
-import { materialOf, onMaterial } from "@/lib/materials";
+import { onMaterial } from "@/lib/materials";
 import { colorOf, textPair } from "@/lib/kit";
 import { formatById, type FormatId } from "@/lib/formats";
 import { palette as paletteOf, type Kit } from "@/lib/kit";
@@ -20,6 +20,8 @@ import LayoutSvg from "../LayoutSvg";
 import CaptionPanel from "../CaptionPanel";
 import ReceiptCard from "../ReceiptCard";
 import { layoutToBlob, type Background } from "../render";
+import { sceneOfPost } from "../BatchView";
+import { useScenes } from "../useScenes";
 import AnimatedLayout from "./AnimatedLayout";
 import CardForm from "./CardForm";
 import CardLanguages, { type CardRows } from "./CardLanguages";
@@ -27,6 +29,18 @@ import { ActionBar, Preview, SIDE, SIDE_BODY, SIDE_FOOT, SPLIT, STAGE, STAGE_BAR
 import { kept } from "../account/local";
 
 export const CARD_HANDOFF = "lumeo.design.card";
+/** The scene lives in this tab only, so it goes to Design as a picture of its own. */
+async function withPictures(l: Layout, scene: string | null): Promise<Layout> {
+  if (!scene) return l;
+  const img = new Image(), c = document.createElement("canvas");
+  img.src = scene;
+  await img.decode();
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  c.getContext("2d")!.drawImage(img, 0, 0);
+  const src = c.toDataURL("image/jpeg", 0.9);
+  return { ...l, layers: l.layers.map((x) => (x.type === "image" && x.src === scene ? { ...x, src } : x)) };
+}
+
 export type CardHandoff = { kit: StoredKit; layout: Layout; name: string };
 
 /** Hands a planned card to Design as a new frame, in the same kit. */
@@ -55,8 +69,8 @@ export default function CardStudio({ type, kit, stored, bg, startTyped }: { type
   const [saved, setSaved] = useState<{ key: string; rows: CardRows }>({ key: "", rows: {} });
   const [lang, setLang] = useState<LangId | null>(null);
   const [look, setLook] = useState<Omit<CardStyle, "art"> & { logo3d: boolean }>({ ...DEFAULT_STYLE, logo3d: false });
-  /** "material": the kit's ready picture (lib/materials.ts), for the kits that have one. */
-  const [scene, setScene] = useState<BgStyle | "material">("material");
+  /** "scene": the kit's own scene (lib/shader-scene.ts), as on every post. */
+  const [scene, setScene] = useState<BgStyle | "scene">("scene");
   const [art, setArt] = useState<CardStyle["art"]>(null);
   // The 3D logo is made from the kit's own logo file, in the browser, when it is switched on.
   useEffect(() => {
@@ -66,11 +80,13 @@ export default function CardStudio({ type, kit, stored, bg, startTyped }: { type
       .then((a) => { if (live) setArt(a); }).catch(() => { if (live) setArt(null); });
     return () => { live = false; };
   }, [look.logo3d, kit]);
-  const style = useMemo((): Partial<CardStyle> => ({ panel: look.panel, grain: look.grain, ticker: look.ticker, sticker: look.sticker?.trim() || null, art }), [look, art]);
-  const material = bg.imageUrl ? null : materialOf(kit, bg.seed), shown = scene === "material" && !material ? bg.style ?? "glow" : scene;
-  bg = { ...bg, style: shown === "material" ? bg.style : shown };
+  const plain = useMemo((): Partial<CardStyle> => ({ panel: look.panel, grain: look.grain, ticker: look.ticker, sticker: look.sticker?.trim() || null, art }), [look, art]);
+  const sceneSrc = bg.imageUrl ? null : sceneOfPost(kit, bg.seed), wanted = useMemo(() => (sceneSrc && scene === "scene" ? [sceneSrc] : []), [sceneSrc, scene]), colors = paletteOf(kit).join();
+  const picture = useScenes(wanted, colors)[sceneSrc ?? ""] ?? null, shown = scene === "scene" && !picture ? bg.style ?? "glow" : scene;
+  bg = { ...bg, style: shown === "scene" ? bg.style : shown };
+  const style = useMemo(() => ({ ...plain, scene: shown === "scene" ? picture : null }), [plain, shown, picture]);
   const format = formatById(formatId)!;
-  const dress = useCallback((l: Layout) => onMaterial(l, shown === "material" ? material : null), [shown, material]);
+  const dress = useCallback((l: Layout) => onMaterial(l, shown === "scene" ? picture : null), [shown, picture]);
   const translates = LANGUAGE_CARDS.includes(type), wordsKey = useMemo(() => (spec && translates ? cardParts(spec).map((p) => p.text).join("\n") : ""), [spec, translates]);
   const rows = saved.key === wordsKey ? saved.rows : NO_ROWS;
   // The card on the stage: the original, or the picked language while its words can be used.
@@ -81,7 +97,7 @@ export default function CardStudio({ type, kit, stored, bg, startTyped }: { type
   const layouts = useMemo(() => (inLang ? plan(inLang) : originals), [plan, inLang, originals]);
   const at = (ls: Layout[]) => ls[Math.min(selected, Math.max(0, ls.length - 1))] ?? null;
   const sel = at(layouts), original = at(originals);
-  const label = (l: Layout) => (l.variant === "poster" ? "Big number" : l.variant === "share" ? "Share card" : l.variant[0].toUpperCase() + l.variant.slice(1));
+  const label = (l: Layout) => (l.variant === "poster" ? "Big number" : l.variant === "share" ? "Share card" : l.variant === "scene" ? "Beside your scene" : l.variant[0].toUpperCase() + l.variant.slice(1));
   const name = (l: Layout) => `${slug(stored.name)}-${type}-${l.format}-${l.variant}${shownLang ? `-${shownLang}` : ""}.png`;
   const receiptOf = async (file: string, blob: Blob, l: Layout) => kept(l, "card")(await makeReceipt({ file, blob, layout: l, kit: { name: stored.name, colors: paletteOf(kit), logoSrc: kit.logo.src || null }, background: { source: "drawn", style: shown, seed: bg.seed } }));
 
@@ -113,7 +129,7 @@ export default function CardStudio({ type, kit, stored, bg, startTyped }: { type
     setRec(0);
     try {
       const { cardToVideo } = await import("../video");
-      const v = await cardToVideo(l, kit.logo.src, bg, setRec);
+      const v = await cardToVideo(l, kit.logo.src, shown === "scene" ? { ...bg, imageUrl: picture, scene: sceneSrc, cast: null } : bg, setRec);
       saveBlob(v.blob, name(l).replace(/.png$/, `.${v.ext}`));
       toast.success("Downloaded", { description: `${v.width} × ${v.height} ${v.ext.toUpperCase()}, the card's entrance then the card held still` });
     } catch (e) { toast.error((e as Error).message); } finally { setRec(null); }
@@ -147,7 +163,7 @@ export default function CardStudio({ type, kit, stored, bg, startTyped }: { type
           <>
             <Preview ratio={sel.width / sel.height}>
               <div className="overflow-hidden rounded-lg shadow-[0_24px_80px_-30px_rgba(0,0,0,0.9)] ring-1 ring-white/15">
-                <AnimatedLayout key={`${sel.id}-${shownLang}`} play={play} layout={sel} logoSrc={kit.logo.src} bg={bg} label={`${CARD_LABEL[type]} card, ${format.name}, ${label(sel)}${shownLang ? `, ${langName(shownLang)}` : ""}`} />
+                <AnimatedLayout key={`${sel.id}-${shownLang}-${sel.usesBackground}`} play={play} layout={sel} logoSrc={kit.logo.src} bg={bg} label={`${CARD_LABEL[type]} card, ${format.name}, ${label(sel)}${shownLang ? `, ${langName(shownLang)}` : ""}`} />
               </div>
             </Preview>
             <Strip label="Card layouts" items={layouts.map((l, i) => ({
@@ -189,9 +205,9 @@ export default function CardStudio({ type, kit, stored, bg, startTyped }: { type
           </label>
           <p className="text-[10px] text-muted-foreground">Background</p>
           <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Card background">
-            {([...(material ? ["material" as const] : []), ...BG_STYLES]).map((st) => (
-              <button key={st} type="button" role="radio" aria-checked={shown === st} onClick={() => setScene(st)} disabled={!!bg.imageUrl}
-                className={cn("rounded-full px-2.5 py-1 text-[11px] capitalize ring-1 transition disabled:opacity-40", shown === st ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "text-muted-foreground ring-white/10 hover:text-foreground")}>{st === "material" ? "Material" : BG_LABEL[st]}</button>
+            {([...(sceneSrc ? ["scene" as const] : []), ...BG_STYLES]).map((st) => (
+              <button key={st} type="button" role="radio" aria-checked={(bg.imageUrl ? shown : scene) === st} onClick={() => setScene(st)} disabled={!!bg.imageUrl}
+                className={cn("rounded-full px-2.5 py-1 text-[11px] capitalize ring-1 transition disabled:opacity-40", (bg.imageUrl ? shown : scene) === st ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "text-muted-foreground ring-white/10 hover:text-foreground")}>{st === "scene" ? "Your scene" : BG_LABEL[st]}</button>
             ))}
           </div>
         </div>
@@ -209,7 +225,7 @@ export default function CardStudio({ type, kit, stored, bg, startTyped }: { type
           <button type="button" disabled={!sel?.pass || rec !== null} onClick={() => sel && void video(sel)} aria-live="polite" className="flex h-8 w-full items-center justify-center gap-1.5 rounded-full text-xs ring-1 ring-white/15 transition hover:bg-white/[0.06] disabled:opacity-40"><LuVideo className="size-3.5" aria-hidden />{rec === null ? "Download video" : `Drawing the video… ${Math.round(rec * 100)}%`}</button>
           <div className="grid grid-cols-2 gap-1.5">
             <button type="button" disabled={!sel?.pass} onClick={() => sel && void copy(sel)} className="flex h-8 items-center justify-center gap-1.5 rounded-full text-xs ring-1 ring-white/15 transition hover:bg-white/[0.06] disabled:opacity-40"><LuClipboardCopy className="size-3.5" />Copy</button>
-            <button type="button" disabled={!sel} onClick={() => sel && openCardInDesign({ kit: stored, layout: sel, name: `${CARD_LABEL[type]} · ${card?.hero ?? ""}`.slice(0, 48) })} className="flex h-8 items-center justify-center gap-1.5 rounded-full text-xs ring-1 ring-white/15 transition hover:bg-white/[0.06] disabled:opacity-40"><LuPenTool className="size-3.5" />Open in Design</button>
+            <button type="button" disabled={!sel} onClick={() => sel && void withPictures(sel, picture).then((layout) => openCardInDesign({ kit: stored, layout, name: `${CARD_LABEL[type]} · ${card?.hero ?? ""}`.slice(0, 48) }), () => toast.error("The scene could not be opened in Design"))} className="flex h-8 items-center justify-center gap-1.5 rounded-full text-xs ring-1 ring-white/15 transition hover:bg-white/[0.06] disabled:opacity-40"><LuPenTool className="size-3.5" />Open in Design</button>
           </div>
         </div>
       </aside>

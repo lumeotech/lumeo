@@ -27,7 +27,7 @@ export function parseShader(src: string): { look: ShaderLook; seed: number } | n
 
 const FRAG = /* glsl */ `#version 300 es
 precision highp float;
-uniform vec2 uSize; uniform vec3 uGround, uAccent, uExtra, uPale, uDeep; uniform float uLight, uAt, uSeed; uniform int uLook, uAA;
+uniform vec2 uSize, uFrom; uniform vec3 uGround, uAccent, uExtra, uPale, uDeep; uniform float uLight, uAt, uSeed; uniform int uLook, uAA;
 out vec4 color;
 const float PI = 3.14159265;
 mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
@@ -140,19 +140,19 @@ vec3 shade(vec2 q) {
 }
 void main() {
   vec3 c = vec3(0); float n = float(uAA);
-  for (int y = 0; y < uAA; y++) for (int x = 0; x < uAA; x++) { vec2 p = gl_FragCoord.xy - 0.5 + (vec2(x, y) + 0.5) / n; vec3 s = shade((2.0 * p - uSize) / uSize.y); c += s / (1.0 + max(max(s.r, s.g), s.b) * 0.22) * 1.16; }
+  for (int y = 0; y < uAA; y++) for (int x = 0; x < uAA; x++) { vec2 p = gl_FragCoord.xy + uFrom - 0.5 + (vec2(x, y) + 0.5) / n; vec3 s = shade((2.0 * p - uSize) / uSize.y); c += s / (1.0 + max(max(s.r, s.g), s.b) * 0.22) * 1.16; }
   c = sqrt(clamp(c / (n * n), 0.0, 1.0));
   color = vec4(c + (hash(gl_FragCoord.xy) - 0.5) / 160.0, 1.0);
 }`;
 const VERT = `#version 300 es
 void main() { vec2 v = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(v * 2.0 - 1.0, 0.0, 1.0); }`;
 
-const SIZE = 1600, STRIPS = 16;
+const SIZE = 1600;
 
-/** Opens a scene by its address. In a clip it moves and comes to rest on the still picture. Throws where WebGL 2 is missing. */
-export function openShader(src: string, palette: string[], size = SIZE): Scene & { show: (src: string) => void } {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
+/** Opens a scene by its address, square or as the middle of the square that covers [width, height]. In a clip it moves and comes to rest on the still picture. Throws where WebGL 2 is missing. */
+export function openShader(src: string, palette: string[], size: number | [number, number] = SIZE): Scene & { show: (src: string) => void } {
+  const canvas = document.createElement("canvas"), [w, h] = typeof size === "number" ? [size, size] : size, side = Math.max(w, h);
+  canvas.width = w; canvas.height = h;
   const gl = canvas.getContext("webgl2", { antialias: false, preserveDrawingBuffer: true });
   if (!gl) throw new Error("WebGL 2 is not available");
   const close = () => gl.getExtension("WEBGL_lose_context")?.loseContext();
@@ -170,7 +170,8 @@ export function openShader(src: string, palette: string[], size = SIZE): Scene &
     const light = luminance(hexToRgb(palette[0])) > 0.4, extra = palette[3] ? hexToRgb(palette[3]).map((v) => v / 255) : mix(accent, [0, 0, 0], 0.5);
     const colors = { uGround: ground, uAccent: accent, uExtra: extra, uPale: mix(accent, [1, 1, 1], 0.82), uDeep: light ? mix(extra, [0, 0, 0], 0.55) : mix(ground, extra, 0.1) };
     for (const [name, v] of Object.entries(colors)) gl.uniform3fv(at(name), v);
-    gl.uniform2f(at("uSize"), size, size);
+    gl.uniform2f(at("uSize"), side, side);
+    gl.uniform2f(at("uFrom"), (side - w) / 2, (side - h) / 2);
     gl.uniform1f(at("uLight"), light ? 1 : 0);
     /** Another scene on the same canvas; the next draw shows it. */
     const show = (next: string) => {
@@ -180,16 +181,16 @@ export function openShader(src: string, palette: string[], size = SIZE): Scene &
       gl.uniform1i(at("uLook"), SHADER_LOOKS.indexOf(s.look));
     };
     show(src);
-    gl.viewport(0, 0, size, size);
+    gl.viewport(0, 0, w, h);
     gl.enable(gl.SCISSOR_TEST);
-    const uAt = at("uAt"), uAA = at("uAA");
+    const uAt = at("uAt"), uAA = at("uAA"), strips = Math.max(16, Math.ceil((w * h) / 160_000));
     return {
       canvas, close, show,
       draw(v, fine = v >= 1) {
         gl.uniform1f(uAt, v);
         gl.uniform1i(uAA, fine ? 2 : 1); // a clip is smaller than the canvas, which smooths its edges already
         // In strips, so a slow GPU never holds the screen long enough for the browser to drop it.
-        for (let i = 0; i < STRIPS; i++) { const y = Math.floor((size / STRIPS) * i); gl.scissor(0, y, size, Math.ceil(size / STRIPS) + 1); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.flush(); }
+        for (let i = 0; i < strips; i++) { const y = Math.floor((h / strips) * i); gl.scissor(0, y, w, Math.ceil(h / strips) + 1); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.flush(); }
       },
     };
   } catch (e) {

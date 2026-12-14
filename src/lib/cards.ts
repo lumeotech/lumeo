@@ -515,9 +515,10 @@ function planOne(kit: Kit, f: Format, spec: CardSpec, variant: Variant, seed: nu
 /**
  * How a card looks (update 33), for any card type: a glass or solid panel, grain, a ticker tape of its own words, a
  * badge, and a picture (the 3D logo) for cards with no chart or rows. Everything in kit colors and held to the checks.
+ * `scene`: the address of the kit's scene as a picture (shader-scene.ts), for the card whose numbers stand beside it.
  */
-export type CardStyle = { panel: "glass" | "solid"; grain: boolean; ticker: boolean; sticker: string | null; art: { src: string; aspect: number } | null };
-export const DEFAULT_STYLE: CardStyle = { panel: "glass", grain: false, ticker: false, sticker: null, art: null };
+export type CardStyle = { panel: "glass" | "solid"; grain: boolean; ticker: boolean; sticker: string | null; art: { src: string; aspect: number } | null; scene: string | null };
+export const DEFAULT_STYLE: CardStyle = { panel: "glass", grain: false, ticker: false, sticker: null, art: null, scene: null };
 
 /** A solid signal block and the kit color (ground or text) that reads on it, darkest-first until one passes. */
 export function signalBlock(kit: Kit, s: Signal): { fill: string; ink: string } | null {
@@ -586,14 +587,22 @@ function towerLayers(c: Ctx, region: Rect, series: number[], gain: boolean, avoi
   return out;
 }
 
+/** Any card of numbers as label and value rows, for the scene card. Null for cards built around people, and for right-to-left words. */
+function shareOf(spec: CardSpec): CardSpec["share"] {
+  if (spec.share) return spec.share;
+  if (spec.people?.length || isRtl([spec.kicker, spec.hero, spec.sub, spec.footer].join(" "))) return null;
+  return { pair: spec.kicker, side: null, rows: spec.tiles ?? (spec.rows ?? []).map((r) => ({ label: `${r.rank}. ${r.who}`, value: r.value })) };
+}
+
 /**
  * The share card (update 40, art from update 42): one layout drawn the way DEX and CEX apps share a trade. The logo and
  * the kit's name, the pair with its side (Long 10x), the figure on a solid signal block, label and value rows with
  * hairlines, then the date, the proof line and the disclaimer, with the proof QR in the corner. The picture side is
- * the kit's own picture (the 3D logo) or the trade's price as towers over a glow; a story puts it on top.
+ * the kit's own picture (the 3D logo) or the trade's price as towers over a glow; a story puts it on top. With `scene` any
+ * card of numbers is laid out this way, next to the kit's scene in full view.
  */
-function planShare(kit: Kit, f: Format, spec: CardSpec, seed: number, style: CardStyle): Layout | null {
-  const share = spec.share;
+function planShare(kit: Kit, f: Format, spec: CardSpec, seed: number, style: CardStyle, scene: string | null = null): Layout | null {
+  const share = scene ? shareOf(spec) : spec.share;
   if (!share) return null;
   const W = f.width, H = f.height, u = Math.min(W, H) / 100;
   if (W / H > 2.2) return null; // banners have no room for the rows
@@ -609,13 +618,19 @@ function planShare(kit: Kit, f: Format, spec: CardSpec, seed: number, style: Car
   const qrSide = qr ? qr.side : 0;
   const colW = tall ? safe.w : safe.w * (wide ? 0.5 : 0.6);
   const artX = safe.x + colW + u * (wide ? 7 : 5);
-  const art: Rect = tall ? { x: 0, y: 0, w: W, h: safe.y + safe.h * 0.12 } : { x: artX, y: 0, w: W - artX, h: H };
+  const art: Rect = tall ? { x: 0, y: 0, w: W, h: scene ? H * (spec.share ? 0.3 : 0.42) : safe.y + safe.h * 0.12 } : { x: artX, y: 0, w: W - artX, h: H };
   const top = tall ? art.h + u * 5 : safe.y;
 
   for (let scale = 1; scale >= 0.6; scale -= 0.1) {
     const layers: Layer[] = [{ type: "background" }, { type: "fill", shape: "rect", rect: { x: 0, y: 0, w: W, h: H }, color: ground, opacity: 1, radius: 0 }];
+    if (scene) {
+      // The scene in full view; the kit's ground ends where the words do.
+      const from = tall ? art.h - H * 0.1 : safe.x + colW + u, pic: Rect = tall ? { x: 0, y: 0, w: W, h: art.h } : { x: from, y: 0, w: W - from, h: H };
+      layers.push({ type: "image", rect: pic, src: scene, radius: 0, opacity: 1 },
+        { type: "gradient", rect: tall ? { x: 0, y: from, w: W, h: art.h - from } : { x: from - 2, y: 0, w: W * 0.2, h: H }, color: ground, dir: tall ? "y" : "x", stops: tall ? [[0, 0], [0.5, 0.5], [1, 1]] : [[0, 1], [0.25, 0.85], [0.6, 0.35], [1, 0]] });
+    }
     if (style.grain) layers.push({ type: "image", rect: { x: 0, y: 0, w: W, h: H }, src: grainSrc(text, W, H, seed), radius: 0, opacity: 0.14 });
-    if (style.art) {
+    if (scene) { /* the scene is the picture */ } else if (style.art) {
       const box = { x: art.x + u * 3, y: art.y + u * 3, w: art.w - u * 6, h: art.h - u * 6 };
       const k = Math.min(box.w / style.art.aspect, box.h), aw = k * style.art.aspect;
       layers.push({ type: "image", rect: { x: box.x + (box.w - aw) / 2, y: box.y + (box.h - k) / 2, w: aw, h: k }, src: style.art.src, radius: 0, opacity: 1 });
@@ -634,7 +649,12 @@ function planShare(kit: Kit, f: Format, spec: CardSpec, seed: number, style: Car
     layers.push({ type: "logo", rect: logo });
     const nSize = Math.max(floor, Math.min(lh * 0.62, u * 3.4));
     const nx = clear.x + clear.w + 2;
-    if (!add(textAt(c, kit.name, { x: nx, y: logo.y + (lh - nSize * 1.2) / 2, w: safe.x + colW - nx, h: nSize * 1.2 }, { size: nSize, min: floor, font: kit.type.text, weight: 600 }))) return null;
+    if (scene && spec.partner) {
+      const x = textAt(c, "×", { x: nx, y: logo.y + (lh - nSize * 1.2) / 2, w: nSize, h: nSize * 1.2 }, { size: nSize, min: floor, font: kit.type.text, weight: 600 });
+      if (!add(x)) return null;
+      const px = x!.box.x + x!.box.w + cs, pw = Math.min(lh * spec.partner.aspect, safe.x + colW - px);
+      layers.push({ type: "image", rect: { x: px, y: logo.y + (lh - pw / spec.partner.aspect) / 2, w: pw, h: pw / spec.partner.aspect }, src: spec.partner.src, radius: 0, opacity: 1 });
+    } else if (!add(textAt(c, kit.name, { x: nx, y: logo.y + (lh - nSize * 1.2) / 2, w: safe.x + colW - nx, h: nSize * 1.2 }, { size: nSize, min: floor, font: kit.type.text, weight: 600 }))) return null;
     let y = clear.y + clear.h + u * (wide ? 3.4 : 2.4) * scale;
 
     // The pair, and its side as an outlined chip.
@@ -655,25 +675,34 @@ function planShare(kit: Kit, f: Format, spec: CardSpec, seed: number, style: Car
     // The figure on a solid block.
     const hSize = u * (tall ? 17 : wide ? 16.5 : 14) * scale, padX = u * 2.6, padY = u * (wide ? 2.2 : 1.8);
     // Heavy display faces run wider than the measured advance: keep a tenth of the block free.
-    const hero = textAt(c, spec.hero, { x: safe.x + padX, y: y + padY, w: (colW - 2 * padX) * 0.9, h: hSize }, { size: hSize, min: hSize * 0.6, font: kit.type.display, weight: 800, ls: -0.035, role: "headline", color: block.ink });
+    const heroOn = (lines: 1 | 2) => textAt(c, spec.hero, { x: safe.x + padX, y: y + padY, w: (colW - 2 * padX) * 0.9, h: hSize * (lines === 2 ? 1.5 : 1) }, { size: hSize * (lines === 2 ? 0.72 : 1), lines, min: hSize * (lines === 2 ? 0.4 : 0.6), font: kit.type.display, weight: 800, ls: -0.035, role: "headline", color: block.ink });
+    const hero = (spec.heroLines === 2 && scene ? null : heroOn(1)) ?? (scene ? heroOn(2) : null);
     if (!hero) continue;
     const blockRect: Rect = { x: safe.x, y, w: colW, h: hero.box.h + 2 * padY };
     layers.push({ type: "fill", shape: "rect", rect: blockRect, color: block.fill, opacity: 1, radius: u * 0.6, ...(spec.heroSignal ? { signal: spec.heroSignal } : {}) });
     add(hero, block.fill);
     y = blockRect.y + blockRect.h + u * 2.6 * scale;
 
+    if (scene && spec.sub && !spec.share) {
+      const sub = textAt(c, spec.sub, { x: safe.x, y, w: colW, h: u * 5.4 * scale }, { size: u * 4.4 * scale, min: Math.max(floor, u * 2.6 * scale), font: kit.type.text, weight: 600, role: "support", signal: spec.subSignal ?? null });
+      if (!add(sub)) continue;
+      y = sub!.box.y + sub!.box.h + u * 2.4 * scale;
+    }
+
     // Label and value rows, values set right.
     const rSize = u * (tall ? 4.4 : wide ? 4 : 3.2) * scale, rowH = rSize * (wide ? 2 : 2.15);
+    // A count is short and what it counts is not; a trade's rows are the other way round.
+    const lab = spec.share ? 0.36 : 0.66;
     let ok = true;
     share.rows.forEach((r, i) => {
       if (!ok) return;
       const ry = y + i * rowH + (rowH - rSize * 1.2) / 2;
-      const val = textAt(c, r.value, { x: safe.x + colW * 0.36, y: ry, w: colW * 0.64, h: rSize * 1.2 }, { size: rSize, min: Math.max(floor, rSize * 0.6), font: kit.type.display, weight: 700, signal: r.signal ?? null });
+      const val = textAt(c, r.value, { x: safe.x + colW * lab, y: ry, w: colW * (1 - lab), h: rSize * 1.2 }, { size: rSize, min: Math.max(floor, rSize * 0.6), font: kit.type.display, weight: 700, signal: r.signal ?? null });
       if (!val) { ok = false; return; }
       const shift = safe.x + colW - (val.box.x + val.box.w);
       val.lines = val.lines.map((l) => ({ ...l, x: l.x + shift }));
       val.box = { ...val.box, x: val.box.x + shift };
-      ok = add(textAt(c, r.label, { x: safe.x, y: ry, w: colW * 0.34, h: rSize * 1.2 }, { size: Math.min(rSize, val.size), min: floor, font: kit.type.text, weight: 500 })) && add(val);
+      ok = add(textAt(c, r.label, { x: safe.x, y: ry, w: colW * (lab - 0.02), h: rSize * 1.2 }, { size: Math.min(rSize, val.size), min: floor, font: kit.type.text, weight: 500 })) && add(val);
       if (i < share.rows.length - 1) layers.push(pathLayer("Row rule", `M${f1(safe.x)} ${f1(y + (i + 1) * rowH)}H${f1(safe.x + colW)}`, { x: safe.x, y: y + (i + 1) * rowH - 1, w: colW, h: 2 }, { stroke: text, strokeWidth: Math.max(1, u * 0.12), opacity: 0.16, decor: true }));
     });
     if (!ok) continue;
@@ -686,7 +715,9 @@ function planShare(kit: Kit, f: Format, spec: CardSpec, seed: number, style: Car
     // The proof line may take two lines rather than drop under the floor.
     const linesH = lines.reduce((h, [, size, , role], i) => h + size * 1.2 * (i === 1 && role === "proof" ? 2 : 1) + u * 0.7, 0);
     const bottom = safe.y + safe.h;
-    if (bottom - Math.max(linesH, tall ? qrSide : 0) < y + u * 2) continue;
+    const left = bottom - Math.max(linesH, tall ? qrSide : 0) - y - u * 2;
+    if (left < 0) continue;
+    if (scene && !spec.share && spec.chart?.kind === "line" && left > u * 14) layers.push(...chartLayers(c, spec.chart, { x: safe.x, y: y + u * 2, w: colW, h: left - u * 2 }));
     let by = bottom;
     for (const [s, size, weight, role] of [...lines].reverse()) {
       if (s === NOT_CHECKED) {
@@ -712,13 +743,13 @@ function planShare(kit: Kit, f: Format, spec: CardSpec, seed: number, style: Car
     const checks: Check[] = [
       logoCheck(kit, ground),
       clearSpaceCheck(kit, textRects, clear, qrRect),
-      { name: "Color accuracy", pass: true, onFail: "discard", detail: `ground, towers and type use exact kit values${spec.heroSignal ? "; the figure block and gains or losses in signal green or red, tuned to pass contrast" : ""}${style.art ? "; the 3D logo extruded from the kit file" : ""}` },
+      { name: "Color accuracy", pass: true, onFail: "discard", detail: `ground, ${scene ? "scene" : "towers"} and type use ${scene ? "the kit's colors" : "exact kit values"}${spec.heroSignal ? "; the figure block and gains or losses in signal green or red, tuned to pass contrast" : ""}${style.art ? "; the 3D logo extruded from the kit file" : ""}` },
       { name: "Text contrast", pass: worst >= kit.rules.minTextContrast, onFail: "scrim", detail: `${worst.toFixed(2)}:1 worst case, on the kit ground or the figure block (kit minimum ${kit.rules.minTextContrast}:1)` },
       safeAreaCheck(safe, logo, contentRect, qrRect),
       { name: "Text limits", pass: spec.hero.length <= f.maxChars, onFail: "discard", detail: `figure ${spec.hero.length}/${f.maxChars} characters; every line fits its box at ${Math.round(Math.min(...texts.map((t) => t.size)))} px or more` },
     ];
     const rounded = layers.map((x): Layer => x.type === "fill" || x.type === "logo" || x.type === "qr" || x.type === "path" || x.type === "image" ? { ...x, rect: round(x.rect) } as Layer : x);
-    return { id: `${f.id}-share-${seed}`, variant: "share", format: f.id, width: W, height: H, ground, usesBackground: true, layers: rounded, safe: round(safe), logoClear: round(clear), checks, pass: checks.every((x) => x.pass) };
+    return { id: `${f.id}-${scene ? "scene" : "share"}-${seed}`, variant: scene ? "scene" : "share", format: f.id, width: W, height: H, ground, usesBackground: !scene, layers: rounded, safe: round(safe), logoClear: round(clear), checks, pass: checks.every((x) => x.pass) };
   }
   return null;
 }
@@ -729,14 +760,15 @@ export function cardWords(spec: CardSpec): { headline: string; support: string |
   return { headline: `${spec.kicker}: ${spec.hero}`, support: rest || null };
 }
 
-/** A card's variants for a format: the share card (a PnL), the classic card (the story card in 9:16) and the big-number poster. */
+/** A card's variants for a format: the numbers beside the kit's scene (when there is one), the share card (a PnL), the classic card (the story card in 9:16) and the big-number poster. */
 export function planCard(kit: Kit, f: Format, spec: CardSpec, seed = 1, style: Partial<CardStyle> = {}): Layout[] {
   if (!f.text) return [];
   const tall = f.height / f.width > 1.3;
   const variants: Variant[] = [tall ? "story" : "card", "poster"];
   const st = { ...DEFAULT_STYLE, ...style };
   const share = spec.share ? planShare(kit, f, spec, seed, st) : null;
-  return [share, ...variants.map((v) => planOne(kit, f, spec, v, seed, st))].filter((l): l is Layout => l !== null);
+  const beside = st.scene ? planShare(kit, f, spec, seed, st, st.scene) : null;
+  return [beside, share, ...variants.map((v) => planOne(kit, f, spec, v, seed, st))].filter((l): l is Layout => l !== null);
 }
 
 export const contrastOf = (a: string, b: string) => contrast(a, b);

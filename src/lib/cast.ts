@@ -163,7 +163,7 @@ void main() { vec2 v = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Positio
 
 const FRAG = /* glsl */ `#version 300 es
 precision highp float;
-uniform sampler2D uShape, uSkin, uBack; uniform vec2 uSize; uniform vec3 uGround, uAccent, uExtra; uniform float uAt, uLight, uWide, uDeep, uRound, uBump; uniform int uLook;
+uniform sampler2D uShape, uSkin, uBack; uniform vec2 uSize; uniform vec3 uGround, uAccent, uExtra; uniform float uAt, uLight, uWide, uDeep, uRound, uBump, uFar; uniform int uLook;
 out vec4 color;
 const int SATIN = 2, HOLO = 3;
 const float PUFF = 0.11, SCALE = 0.62, WALL = -0.4;
@@ -233,7 +233,7 @@ vec3 look(vec2 px) {
   // The camera and the backdrop stand still; the object turns, so its side of the work is done in its own space.
   vec2 uv = (px - 0.5 * uSize) / uSize.y;
   mat3 back = transpose(turn);
-  vec3 eye = vec3(0.0, 0.0, 3.4), ray = normalize(vec3(uv * mix(0.45, 0.36, uWide), -1.0)), ro = back * eye, rd = back * ray;
+  vec3 eye = vec3(0.0, 0.0, 3.4), ray = normalize(vec3(uv * mix(0.45, 0.36, uWide) * uFar, -1.0)), ro = back * eye, rd = back * ray;
   vec3 lamp = normalize(vec3(mix(1.7, -0.78, uLight), 0.62, 0.62)), key = back * lamp;
   const vec2 e = vec2(0.004, 0.0);
   float t = march(ro, rd, 2.4, 3.9);
@@ -328,8 +328,8 @@ async function readLogo(src: string): Promise<{ field: Float32Array; wide: boole
   return { field: blur(field, FIELD, FIELD, Math.max(1, Math.min(3, Math.round(thick / 8)), Math.min(6, Math.round(Math.min(step, thick / 3) * 0.6)))), wide: wideOf(shape, n) };
 }
 
-/** The cast before a wall of the same surface, `size` pixels square, with the logo in the middle half. `draw(at)`: 0 turned the other way, 1 at rest. Throws when the logo has no shape or WebGL 2 is missing. */
-export async function openCast(logo: string, surface: CastSurface, palette: string[], size = 1600): Promise<Scene> {
+/** The cast before a wall of the same surface, `size` pixels square, with the logo in the middle half, or smaller by `far` before the same wall. `draw(at)`: 0 turned the other way, 1 at rest. Throws when the logo has no shape or WebGL 2 is missing. */
+export async function openCast(logo: string, surface: CastSurface, palette: string[], size = 1600, far = 1): Promise<Scene> {
   const [read, skin] = await Promise.all([readLogo(logo), picture(surface.src)]);
   if (!read) throw new Error("This logo has no outline to cast");
   const { field: shape, wide } = read;
@@ -386,6 +386,7 @@ export async function openCast(logo: string, surface: CastSurface, palette: stri
     const thick = -shape.reduce((a, b) => Math.min(a, b), 0);
     gl.uniform1f(at("uDeep"), Math.min(0.045, Math.max(0.01, thick * (wide ? 0.6 : 1))));
     gl.uniform1f(at("uWide"), wide ? 1 : 0);
+    gl.uniform1f(at("uFar"), far);
     gl.uniform1f(at("uBump"), BUMP[surface.look] / Math.max(steep, 1));
     gl.uniform1i(at("uLook"), LOOKS.indexOf(surface.look));
     gl.uniform1f(at("uRound"), Math.min(0.026, thick * 0.4));

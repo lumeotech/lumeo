@@ -8,7 +8,10 @@ import { manualWords, PNL_EXAMPLE, pnlSpec, type PnlWords } from "../src/lib/pnl
 import { NOT_ADVICE, NOT_CHECKED } from "../src/lib/pnl.ts";
 import { layoutToFrame } from "../src/lib/design/adapt.ts";
 import { checkFrame } from "../src/lib/design/checks.ts";
+import { cardExample } from "../src/lib/card-examples.ts";
 import { emptyDoc } from "../src/lib/design/model.ts";
+import { kitFromStored } from "../src/lib/design/kits.ts";
+import { STARTER_KITS } from "../src/lib/starter-kits.ts";
 
 const LIGHT: Kit = { ...SAMPLE_KIT, name: "Paper", colors: [{ role: "ground", value: "#F6F2EA" }, { role: "accent", value: "#E4572E" }, { role: "text", value: "#14110F" }] };
 const VERIFIED: PnlWords = {
@@ -145,4 +148,17 @@ test("the card's entrance (preview and video): the figure counts up and every la
   const end = frameOf(m, l);
   assert.deepEqual(end.layout, l, "the last frame draws the planned layout");
   assert.ok(end.frame.layers.every((q) => q.alpha === 1 && q.dx === 0 && q.dy === 0 && q.scale === 1 && q.wipe === 1), "every layer at rest");
+});
+
+test("with a scene, cards of numbers are laid out beside it, words on the plain ground, and pass every check", () => {
+  for (const kit of [SAMPLE_KIT, ...STARTER_KITS.map((k) => kitFromStored({ ...k, colors: [...k.colors], useExtra: true }))]) {
+    for (const type of ["recap", "milestone", "countdown", "partnership", "pnl"] as const) for (const id of ["post-16x9", "square", "story"]) {
+      const spec = cardExample(type, new Date("2026-12-12T12:00:00Z"), "#F4F1EA")!, l = planCard(kit, formatById(id)!, { ...spec, people: [] }, 1, { scene: "blob:scene" })[0];
+      assert.equal(l.variant, "scene", `${kit.name} ${type} ${id}`);
+      assert.ok(l.pass, `${kit.name} ${type} ${id}: ${l.checks.filter((c) => !c.pass).map((c) => c.detail)}`);
+      const pic = l.layers.find((x) => x.type === "image" && x.src === "blob:scene") as { rect: { x: number; y: number; h: number } };
+      for (const x of l.layers) if (x.type === "text") assert.ok(id === "story" ? x.block.box.y >= pic.rect.h : x.block.box.x + x.block.box.w <= pic.rect.x, `${kit.name} ${type} ${id}: "${x.block.lines[0].text}" lies on the picture`);
+    }
+  }
+  assert.ok(!planCard(SAMPLE_KIT, formatById("square")!, cardExample("recap")!).some((l) => l.variant === "scene"));
 });

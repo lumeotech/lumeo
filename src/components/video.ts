@@ -3,6 +3,7 @@
 import type { Layout } from "@/lib/layout";
 import { openCast, type CastSurface } from "@/lib/cast";
 import { openScene, type Scene } from "@/lib/finish";
+import { drawIntro, INTRO_SECONDS, introFar, introTurn } from "@/lib/intro";
 import { VIDEO_FPS, frameAt, sceneProgress, type Frame, type MotionPreset } from "@/lib/motion";
 import { STAGE, restAt } from "@/lib/motion3d";
 import { openShot } from "@/lib/shot";
@@ -61,9 +62,9 @@ export async function encode(canvas: HTMLCanvasElement, seconds: number, draw: (
 }
 
 /** A clip of the given seconds whose frame at t is at(t): a layout and its motion frame (a card's entrance, update 40). */
-export async function framesToVideo(l: Layout, logoSrc: string, bg: Background, seconds: number, at: (t: number) => { layout: Layout; frame: Frame }, onProgress?: (p: number) => void): Promise<VideoResult> {
+async function framesToVideo(l: Layout, logoSrc: string, bg: Background, seconds: number, at: (t: number) => { layout: Layout; frame: Frame }, onProgress?: (p: number) => void): Promise<VideoResult> {
   if (!canMakeVideo()) throw new Error("This browser cannot make videos. Try a recent Chrome, Edge or Safari.");
-  const assets = await loadAssets(l, logoSrc, bg);
+  const { assets, close } = await movingAssets(l, logoSrc, bg, seconds - 0.5);
   const canvas = document.createElement("canvas");
   const { width, height } = videoSize(l);
   canvas.width = width;
@@ -71,10 +72,11 @@ export async function framesToVideo(l: Layout, logoSrc: string, bg: Background, 
   const ctx = canvas.getContext("2d", { alpha: false })!;
   return encode(canvas, seconds, (t) => {
     const f = at(t);
+    assets.scene?.(t);
     ctx.setTransform(width / l.width, 0, 0, height / l.height, 0, 0);
     ctx.clearRect(0, 0, l.width, l.height);
     drawLayout(ctx, f.layout, assets, bg, f.frame);
-  }, onProgress);
+  }, onProgress).finally(close);
 }
 
 /** A card's entrance as a video, drawn frame by frame from the same anime.js timeline as its preview, then held 2 s. */
@@ -115,8 +117,8 @@ export async function movingAssets(l: Layout, logoSrc: string, bg: Background, e
 }
 
 /** The cast for a clip: at a quarter of the pixels on a machine that needs long for one frame, where a clip would take minutes. */
-async function castFor(logo: string, surface: CastSurface, palette: string[]) {
-  const full = await openCast(logo, surface, palette), probe = document.createElement("canvas").getContext("2d")!;
+async function castFor(logo: string, surface: CastSurface, palette: string[], far = 1) {
+  const full = await openCast(logo, surface, palette, 1600, far), probe = document.createElement("canvas").getContext("2d")!;
   full.draw(1);
   const start = performance.now();
   full.draw(0);
@@ -124,7 +126,23 @@ async function castFor(logo: string, surface: CastSurface, palette: string[]) {
   probe.getImageData(0, 0, 1, 1);
   if (performance.now() - start < 350) return full;
   full.close();
-  return openCast(logo, surface, palette, 800);
+  return openCast(logo, surface, palette, 800, far);
+}
+
+/** The logo intro (lib/intro.ts) as a file, at full HD. */
+export async function introToVideo(logo: string, surface: CastSurface, palette: string[], size: { w: number; h: number }, name: string | null, font: string, onProgress?: (p: number) => void): Promise<VideoResult> {
+  if (!canMakeVideo()) throw new Error("This browser cannot make videos. Try a recent Chrome, Edge or Safari.");
+  const canvas = document.createElement("canvas");
+  canvas.width = size.w;
+  canvas.height = size.h;
+  const ctx = canvas.getContext("2d", { alpha: false })!, cast = await castFor(logo, surface, palette, introFar(size));
+  ctx.imageSmoothingQuality = "high";
+  let turned = -1;
+  return encode(canvas, INTRO_SECONDS, (t) => {
+    const at = introTurn(t);
+    if (at !== turned) cast.draw((turned = at));
+    drawIntro(ctx, size.w, size.h, cast.canvas, t, name, font);
+  }, onProgress).finally(cast.close);
 }
 
 async function clip(l: Layout, assets: Assets, bg: Background, opts: VideoOptions): Promise<VideoResult> {

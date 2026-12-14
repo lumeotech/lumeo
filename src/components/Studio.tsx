@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import {
-  LuArrowLeft, LuBot, LuBox, LuCalendarDays, LuCheck, LuCpu, LuCircleHelp, LuClipboardCopy, LuContrast, LuCopy, LuDownload, LuEye, LuEyeOff, LuFileDown, LuFileUp, LuGithub, LuIdCard, LuImage, LuLanguages, LuLayers,
+  LuArrowLeft, LuBot, LuBox, LuClapperboard, LuCalendarDays, LuCheck, LuCpu, LuCircleHelp, LuClipboardCopy, LuContrast, LuCopy, LuDownload, LuEye, LuEyeOff, LuFileDown, LuFileUp, LuGithub, LuIdCard, LuImage, LuLanguages, LuLayers,
   LuLayoutTemplate, LuLink, LuListChecks, LuLoaderCircle, LuMessageSquareText, LuMonitorSmartphone, LuPalette, LuPenTool, LuPlus, LuRotateCcw, LuRows3, LuShieldCheck, LuShuffle, LuSparkles, LuTrash2,
   LuTriangleAlert, LuType, LuUpload, LuVideo, LuWaves, LuX,
 } from "react-icons/lu";
@@ -55,6 +55,7 @@ import LayoutSvg from "./LayoutSvg";
 import { layoutToBlob } from "./render";
 import { canMake3d, canMakeVideo, layoutToVideo, videoSize, type VideoDepth } from "./video";
 import MotionPreview from "./MotionPreview";
+import LogoIntro from "./studio/LogoIntro";
 import ScenePicker from "./studio/ScenePicker";
 import Motion3DPreview from "./Motion3DPreview";
 import ReceiptCard from "./ReceiptCard";
@@ -1016,6 +1017,9 @@ export default function Studio() {
                     {(() => { const job = SURFACES.find((s) => s.id === cast)?.job; return job && <> A GPU node made the surface, once for everyone, and never sees a logo: <Link href={`/compute/r/${job}`} className="text-orange-300 hover:underline">its receipt</Link>.</>; })()}
                   </p>
                 </Section>
+                <Section {...kitSection} id="intro" title="Logo intro" icon={LuClapperboard} note="3 seconds for any video">
+                  <LogoIntro kit={kit} back={shaderSrc} />
+                </Section>
                 <Section {...kitSection} id="shot" title="Product shot" icon={LuImage} note={shot?.name ?? "your app in your scene"}>
                   <p className="text-[11px] leading-relaxed text-muted-foreground">A screenshot of your app or site, standing in your brand&apos;s scene. In a video it slides in and turns.</p>
                   {shot && <img src={shot.src} alt="Your picture" className="max-h-36 w-full rounded-xl bg-black/30 object-contain ring-1 ring-white/10" />}
@@ -1166,7 +1170,7 @@ export default function Studio() {
             </Section>
 
             <Section {...kitSection} id="scene" title="Scene" icon={LuWaves} note={k.scene ? "this brand's own" : "pick your own"}>
-              <ScenePicker key={k.id} colors={colors} value={k.scene} onPick={(scene) => { setKit({ scene }); setSeed(1); setSelected(0); setJobState(null); }} />
+              <ScenePicker key={k.id} name={k.name} colors={colors} value={k.scene} onPick={(scene) => { setKit({ scene }); setSeed(1); setSelected(0); setJobState(null); }} />
             </Section>
 
             <Section {...kitSection} id="type" title="Typefaces" icon={LuType} note={<span className="truncate">{FONTS.find((f) => f.key === k.display)?.label}</span>}>

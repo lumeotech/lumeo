@@ -55,6 +55,7 @@ export function cardMotion(layout: Layout, opts: { autoplay: boolean; onUpdate?:
     if (x.type === "path" && (x.name === "Floor" || x.name === "Dot")) { tl.add(from(i, { alpha: 0 }), { alpha: [0, 1], duration: 900 }, 40); return; }
     if (x.type === "path" && x.name === "Row rule") { rules.push(from(i, { wipe: 0 })); return; }
     if ((x.type === "fill" || x.type === "image") && x.rect.w >= W - 1 && x.rect.h >= H - 1) return; // the card's ground or background picture stays put
+    if (x.type === "image" && (x.rect.w >= W - 1 || x.rect.h >= H - 1)) return; // so does the scene beside the words
     if (x.type === "gradient") return;
     const at = 260 + order++ * 70;
     if (x.type === "fill") {

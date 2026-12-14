@@ -1,11 +1,11 @@
-import { openShader, parseShader } from "./shader-scene.ts";
+import { readScene } from "./scene-link.ts";
+import { openShader } from "./shader-scene.ts";
 
 /**
  * A kit's scene as a moving background on the team's own website: lumeo.technology/scene in an iframe. This file becomes
  * /scene.js (scripts/scene-embed.mjs); it loads nothing else, sets no cookie and reports nothing.
  * The address: /scene?s=silk:27&c=0B0A0A-FF6B35-F4F1EA-D83791 (the scene, then the kit's colors in role order).
  */
-const q = new URLSearchParams(location.search), src = `shader:${q.get("s")}`, colors = (q.get("c") ?? "").split("-");
 const TURN = 26_000, FRAME = 1000 / 30;
 
 /** Milliseconds a frame really takes: reading one pixel back waits for the GPU. */
@@ -16,8 +16,9 @@ function cost(s: ReturnType<typeof openShader>) {
 }
 
 function start() {
-  if (!parseShader(src) || colors.length < 2 || colors.length > 4 || !colors.every((c) => /^[0-9a-f]{6}$/i.test(c))) return void (document.body.textContent = "This scene's address is not complete. Copy it again from Lumeo Studio.");
-  const palette = colors.map((c) => `#${c}`);
+  const link = readScene(location.search);
+  if (!link) return void (document.body.textContent = "This scene's address is not complete. Copy it again from Lumeo Studio.");
+  const { scene: src, colors: palette } = link;
   document.body.style.background = palette[0];
   const want = Math.min(1100, Math.max(innerWidth, innerHeight) * Math.min(devicePixelRatio, 2));
   let scene = openShader(src, palette, Math.round(want)), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
