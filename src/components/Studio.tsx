@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type
 import {
   LuArrowLeft, LuBot, LuBox, LuCalendarDays, LuCheck, LuCpu, LuCircleHelp, LuClipboardCopy, LuContrast, LuCopy, LuDownload, LuEye, LuEyeOff, LuFileDown, LuFileUp, LuGithub, LuIdCard, LuImage, LuLanguages, LuLayers,
   LuLayoutTemplate, LuLink, LuListChecks, LuLoaderCircle, LuMessageSquareText, LuMonitorSmartphone, LuPalette, LuPenTool, LuPlus, LuRotateCcw, LuRows3, LuShieldCheck, LuShuffle, LuSparkles, LuTrash2,
-  LuTriangleAlert, LuType, LuUpload, LuVideo, LuX,
+  LuTriangleAlert, LuType, LuUpload, LuVideo, LuWaves, LuX,
 } from "react-icons/lu";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,8 @@ import { editables } from "@/lib/edit";
 import { FORMATS, formatById, type Format } from "@/lib/formats";
 import { SCENES, SURFACES, sceneFor, surfaceSrc, type SceneId, type SurfaceId } from "@/lib/background";
 import { castImage } from "@/lib/cast";
+import { stillOf } from "@/lib/finish";
+import { openShot } from "@/lib/shot";
 import { EmptyPicture, FINISH, finishImage } from "@/lib/finish";
 import { SAMPLE_KIT, palette as paletteOf, type ColorRole, type FontKey, type Kit } from "@/lib/kit";
 import { BG_LABEL, BG_STYLES, VARIANT_LABEL, type Layout } from "@/lib/layout";
@@ -53,6 +55,7 @@ import LayoutSvg from "./LayoutSvg";
 import { layoutToBlob } from "./render";
 import { canMake3d, canMakeVideo, layoutToVideo, videoSize, type VideoDepth } from "./video";
 import MotionPreview from "./MotionPreview";
+import ScenePicker from "./studio/ScenePicker";
 import Motion3DPreview from "./Motion3DPreview";
 import ReceiptCard from "./ReceiptCard";
 import LinkKitForm from "./LinkKitForm";
@@ -252,6 +255,9 @@ export default function Studio() {
   const [scene, setScene] = useState<SceneId | SurfaceId | null>(null);
   /** The look the logo is cast in, or none. */
   const [cast, setCast] = useState<SurfaceId | null>(null);
+  /** The team's own screenshot or product photo, standing in the scene. It takes the place of the cast. */
+  const [shot, setShot] = useState<{ src: string; name: string } | null>(null);
+  const shotRef = useRef<HTMLInputElement>(null);
   const [jobState, setJobState] = useState<JobState | null>(null);
   const [editing, setEditing] = useState(false);
   const [edited, setEdited] = useState<Layout | null>(null);
@@ -394,6 +400,7 @@ export default function Studio() {
     logo: { src: k.logo.src, aspect: k.logo.aspect, ink: k.logo.ink },
     colors: k.colors.slice(0, k.useExtra ? 4 : 3).map((value, i) => ({ role: ROLES[i], value })),
     type: { display: k.display, text: k.body },
+    ...(k.scene ? { scene: k.scene } : {}),
   }), [k]);
   // Kits saved before the logo check read colors, ready-made kits and kits from a link or a file: read them once here.
   const { src: logoSrc, aspect: logoAspect, ink: logoInkRead } = k.logo;
@@ -450,18 +457,18 @@ export default function Studio() {
     const src = Object.keys(scenes).find((s) => l?.layers.some((x) => x.type === "image" && x.src === scenes[s]));
     return src ? { src, url: scenes[src] } : null;
   };
-  // The logo as a solid object in a GPU-made surface (lib/cast.ts). The poster shows it in place of the coin.
-  const castKey = cast && kit.logo.src ? [cast, colors, kit.logo.src, shaderSrc].join("|") : null;
+  // The logo as a solid object in a GPU-made surface (lib/cast.ts), or the product shot (lib/shot.ts). The poster shows it in place of the coin.
+  const castKey = shot ? [shot.src, colors, shaderSrc].join("|") : cast && kit.logo.src ? [cast, colors, kit.logo.src, shaderSrc].join("|") : null;
   const [casted, setCasted] = useState<{ key: string; url: string } | null>(null);
   useEffect(() => {
-    if (!castKey || !cast) return;
+    if (!castKey) return;
     let off = false, url: string | null = null;
-    castImage(kit.logo.src, { src: surfaceSrc(cast), look: cast, back: shaderSrc }, colors.split(",")).then(
+    (shot ? openShot({ shot: shot.src, back: shaderSrc }, colors.split(",")).then(stillOf) : castImage(kit.logo.src, { src: surfaceSrc(cast!), look: cast!, back: shaderSrc }, colors.split(","))).then(
       (b) => { if (!off) setCasted({ key: castKey, url: (url = URL.createObjectURL(b)) }); },
-      (e) => { if (off) return; setCast(null); toast.error("This logo could not be cast", { description: (e as Error).message }); },
+      (e) => { if (off) return; if (shot) setShot(null); else setCast(null); toast.error(shot ? "That picture could not be placed" : "This logo could not be cast", { description: (e as Error).message }); },
     );
     return () => { off = true; if (url) URL.revokeObjectURL(url); };
-  }, [castKey, cast, colors, kit.logo.src, shaderSrc]);
+  }, [castKey, cast, shot, colors, kit.logo.src, shaderSrc]);
   const castUrl = castKey && casted?.key === castKey ? casted.url : null;
   const layouts = useMemo(() => {
     if (format.text && !parsed.value) return [];
@@ -491,7 +498,7 @@ export default function Studio() {
   }, [view, kit, parsed.value, seed, proofText, proofQr, gpuScene, castUrl]);
   const batchItems = useMemo(() => (view === "batch" && format.text ? planBatch(batch, kit, format, seed, scenes) : []), [view, batch, kit, format, seed, scenes]);
 
-  const bg = useMemo(() => ({ imageUrl: done?.url ?? null, scene: done?.finish ? raw : null, palette: paletteOf(kit), seed, style, cast: cast && castUrl ? { url: castUrl, surface: { src: surfaceSrc(cast), look: cast, back: shaderSrc } } : null }), [done, raw, kit, seed, style, cast, castUrl, shaderSrc]);
+  const bg = useMemo(() => ({ imageUrl: done?.url ?? null, scene: done?.finish ? raw : null, palette: paletteOf(kit), seed, style, cast: castUrl ? { url: castUrl, surface: shot ? { shot: shot.src, back: shaderSrc } : { src: surfaceSrc(cast!), look: cast!, back: shaderSrc } } : null }), [done, raw, kit, seed, style, cast, shot, castUrl, shaderSrc]);
   /** In a clip the light moves over a ready scene too. */
   const movingBg = (l: Layout | undefined, b = bg) => { const r = readyOf(l); return r ? { ...b, imageUrl: r.url, scene: r.src } : b; };
   const clipBg = useMemo(() => movingBg(active), [active, bg, scenes]);
@@ -567,6 +574,14 @@ export default function Studio() {
     reader.readAsDataURL(file);
   }
 
+  function onShot(file: File | undefined) {
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 15_000_000) return void toast.error("Screenshot: a PNG, JPG or WebP under 15 MB.");
+    const reader = new FileReader();
+    reader.onload = () => { setShot({ src: String(reader.result), name: file.name }); setCast(null); setMineId(null); setSelected(0); setView((v) => (v === "batch" ? "one" : v)); };
+    reader.readAsDataURL(file);
+  }
+
   function onDrop(e: DragEvent) {
     e.preventDefault();
     setDragging(false);
@@ -583,8 +598,9 @@ export default function Studio() {
   /** A push becomes the words of an announcement. */
   function postPush(t: string) { setCardType("announcement"); setDoc({ text: t }); setSelected(0); }
   /** A kit from your link (update 39), saved from the review: it joins the library, then the first post is next. */
-  function saveLinkKit(kitToAdd: StoredKit, from?: { repo: RepoRead; text: string }) {
+  function saveLinkKit(kitToAdd: StoredKit, from?: { repo: RepoRead; text: string }, video?: boolean) {
     if (!addKit(kitToAdd)) return;
+    if (video) setExportOpts((o) => ({ ...o, type: "mp4" }));
     if (from) { setDoc({ text: from.text }); void repo.follow(from.repo); }
     setLinkRead(null);
     setNotice(null);
@@ -758,9 +774,9 @@ export default function Studio() {
   /** A receipt for one exported file: its SHA-256, its layout and checks, the kit's colors and the background's source. */
   async function receiptFor(l: Layout, file: string, blob: Blob, b = bg): Promise<Receipt> {
     let background: Receipt["background"] = { source: "drawn", style: b.style, seed: b.seed };
-    const surface = b.cast && l.layers.some((x) => x.type === "image" && x.src === b.cast?.url) ? SURFACES.find((x) => x.id === cast) : null;
+    const solid = !!b.cast && l.layers.some((x) => x.type === "image" && x.src === b.cast?.url), surface = solid && !shot ? SURFACES.find((x) => x.id === cast) : null;
     const ready = readyOf(l);
-    if (ready) background = { source: "drawn", style: ready.src, seed: b.seed };
+    if (ready || (solid && shot)) background = { source: "drawn", style: ready?.src ?? shaderSrc, seed: b.seed };
     else if (surface) {
       background = surface.job ? { source: "gpu", job: surface.job, sha256: null, model: "sd15", receipt: `${location.origin}/compute/r/${surface.job}`, finish: "cast" } : { source: "drawn", style: `cast-${surface.id}`, seed: 0 };
     } else if (b.imageUrl && raw) {
@@ -983,7 +999,7 @@ export default function Studio() {
                   <p className="text-[11px] leading-relaxed text-muted-foreground">Your logo as a solid object, lit in your kit&apos;s colors. In a video it turns.</p>
                   <div className="grid grid-cols-2 gap-1.5">
                     {SURFACES.map((s) => (
-                      <button key={s.id} type="button" aria-pressed={cast === s.id} onClick={() => { setCast(cast === s.id ? null : s.id); setMineId(null); setSelected(0); setView((v) => (v === "batch" ? "one" : v)); }}
+                      <button key={s.id} type="button" aria-pressed={cast === s.id} onClick={() => { setCast(cast === s.id ? null : s.id); setShot(null); setMineId(null); setSelected(0); setView((v) => (v === "batch" ? "one" : v)); }}
                         className={cn("group flex items-center gap-2 rounded-xl p-1.5 text-left text-[11px] font-medium ring-1 transition", cast === s.id ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "bg-white/[0.03] text-muted-foreground ring-white/10 hover:bg-white/[0.07] hover:text-foreground")}>
                         <span className="relative size-11 shrink-0 overflow-hidden rounded-lg">
                           <img src={`/surfaces/${s.id}-s.webp`} alt="" className="size-full object-cover" />
@@ -999,6 +1015,17 @@ export default function Studio() {
                     Your logo is cast here, in your browser. Casting sends it nowhere.
                     {(() => { const job = SURFACES.find((s) => s.id === cast)?.job; return job && <> A GPU node made the surface, once for everyone, and never sees a logo: <Link href={`/compute/r/${job}`} className="text-orange-300 hover:underline">its receipt</Link>.</>; })()}
                   </p>
+                </Section>
+                <Section {...kitSection} id="shot" title="Product shot" icon={LuImage} note={shot?.name ?? "your app in your scene"}>
+                  <p className="text-[11px] leading-relaxed text-muted-foreground">A screenshot of your app or site, standing in your brand&apos;s scene. In a video it slides in and turns.</p>
+                  {shot && <img src={shot.src} alt="Your picture" className="max-h-36 w-full rounded-xl bg-black/30 object-contain ring-1 ring-white/10" />}
+                  <div className="flex gap-1.5">
+                    <Button variant="secondary" className="h-9 rounded-full px-3.5 text-xs" onClick={() => shotRef.current?.click()}>{shot && !castUrl ? <LuLoaderCircle className="animate-spin" /> : <LuUpload />}{shot ? "Use another" : "Add a screenshot"}</Button>
+                    {shot && <Button variant="ghost" className="h-9 rounded-full px-3 text-xs text-muted-foreground" onClick={() => setShot(null)}>Remove</Button>}
+                  </div>
+                  <input ref={shotRef} type="file" accept="image/png,image/jpeg,image/webp" aria-label="Add a screenshot (PNG, JPG or WebP)" className="sr-only" onChange={(e) => { onShot(e.target.files?.[0]); e.target.value = ""; }} />
+                  {shot && (proofText || proofQr || !format.text) && <p className="text-[11px] leading-relaxed text-amber-300">{format.text ? "The shot shows on the Poster layout, which has no room for a proof line or code. Turn those off to see it." : "The shot shows on post formats."}</p>}
+                  <p className="text-[11px] leading-relaxed text-muted-foreground">It stays in this browser and is gone when you close the tab. Check it for private data before you post.</p>
                 </Section>
                 <Section {...kitSection} id="templates" title="Templates" icon={LuLayoutTemplate} note={[...mine, ...AD_TEMPLATES].find((t) => t.id === mineId)?.name ?? mine.length + AD_TEMPLATES.length + POST_TEMPLATES.length}>
                   {[{ list: mine, label: "My templates · your own layout for this sentence" }, { list: AD_TEMPLATES, label: "Ad templates · ribbons, two-tone type and your product shot, in your kit" }].map((g) => g.list.length > 0 && (
@@ -1136,6 +1163,10 @@ export default function Studio() {
                   <LuContrast className="size-3.5" />Signal palette (as a new kit)
                 </Button>
               </div>
+            </Section>
+
+            <Section {...kitSection} id="scene" title="Scene" icon={LuWaves} note={k.scene ? "this brand's own" : "new for each post"}>
+              <ScenePicker key={k.id} colors={colors} value={k.scene} onPick={(scene) => { setKit({ scene }); setSeed(1); setSelected(0); setJobState(null); }} />
             </Section>
 
             <Section {...kitSection} id="type" title="Typefaces" icon={LuType} note={<span className="truncate">{FONTS.find((f) => f.key === k.display)?.label}</span>}>

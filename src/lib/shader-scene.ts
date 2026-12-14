@@ -4,7 +4,7 @@ import type { Scene } from "./finish.ts";
 /**
  * Scenes drawn by code: smooth, polished shapes in the kit's own colors, lit like a product photo. Nothing is loaded and
  * no model is asked, so every brand has them at once, at full size. A scene's name is its address, "shader:silk:27", and
- * goes wherever a picture under /scenes goes (finish.ts opens both). Same name and kit: same picture.
+ * goes wherever a picture's address goes (finish.ts opens both). Same name and kit: same picture.
  */
 export const SHADER_LOOKS = ["orbit", "twist", "silk", "glass"] as const;
 export type ShaderLook = (typeof SHADER_LOOKS)[number];
@@ -12,8 +12,10 @@ export type ShaderLook = (typeof SHADER_LOOKS)[number];
 const TURNS: ShaderLook[] = ["silk", "twist", "glass", "orbit"];
 const ADDRESS = /^shader:(\w+):(\d{1,2})$/;
 
-/** The scene a kit's post number `turn` (from 0) stands on. */
-export function shaderScene(palette: string[], turn: number) {
+/** The scene a kit's post number `turn` (from 0) stands on. With its own scene a kit starts there and keeps to that look. */
+export function shaderScene(palette: string[], turn: number, own?: string | null) {
+  const mine = own ? parseShader(own) : null;
+  if (mine) return { look: mine.look, src: `shader:${mine.look}:${(Math.round(mine.seed * 100) + turn * 37) % 100}` };
   const brand = [...palette.join()].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0;
   const look = TURNS[(brand + turn) % TURNS.length], take = (brand % 83) + turn * 37;
   return { look, src: `shader:${look}:${take % 100}` };
@@ -148,9 +150,7 @@ void main() { vec2 v = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Positio
 const SIZE = 1600, STRIPS = 16;
 
 /** Opens a scene by its address. In a clip it moves and comes to rest on the still picture. Throws where WebGL 2 is missing. */
-export function openShader(src: string, palette: string[], size = SIZE): Scene {
-  const s = parseShader(src);
-  if (!s) throw new Error("No such scene");
+export function openShader(src: string, palette: string[], size = SIZE): Scene & { show: (src: string) => void } {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
   const gl = canvas.getContext("webgl2", { antialias: false, preserveDrawingBuffer: true });
@@ -172,16 +172,22 @@ export function openShader(src: string, palette: string[], size = SIZE): Scene {
     for (const [name, v] of Object.entries(colors)) gl.uniform3fv(at(name), v);
     gl.uniform2f(at("uSize"), size, size);
     gl.uniform1f(at("uLight"), light ? 1 : 0);
-    gl.uniform1f(at("uSeed"), s.seed);
-    gl.uniform1i(at("uLook"), SHADER_LOOKS.indexOf(s.look));
+    /** Another scene on the same canvas; the next draw shows it. */
+    const show = (next: string) => {
+      const s = parseShader(next);
+      if (!s) throw new Error("No such scene");
+      gl.uniform1f(at("uSeed"), s.seed);
+      gl.uniform1i(at("uLook"), SHADER_LOOKS.indexOf(s.look));
+    };
+    show(src);
     gl.viewport(0, 0, size, size);
     gl.enable(gl.SCISSOR_TEST);
     const uAt = at("uAt"), uAA = at("uAA");
     return {
-      canvas, close,
-      draw(v) {
+      canvas, close, show,
+      draw(v, fine = v >= 1) {
         gl.uniform1f(uAt, v);
-        gl.uniform1i(uAA, v < 1 ? 1 : 2); // a clip is smaller than the canvas, which smooths its edges already
+        gl.uniform1i(uAA, fine ? 2 : 1); // a clip is smaller than the canvas, which smooths its edges already
         // In strips, so a slow GPU never holds the screen long enough for the browser to drop it.
         for (let i = 0; i < STRIPS; i++) { const y = Math.floor((size / STRIPS) * i); gl.scissor(0, y, size, Math.ceil(size / STRIPS) + 1); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.flush(); }
       },

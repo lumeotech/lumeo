@@ -34,8 +34,8 @@ function pick(kit: Kit, seed: number): string {
 /**
  * One poster with its six checks, or null when the words do not fit at a readable size (nothing is cut or left out).
  * `material` is a picture for the field (a scene, or materials.ts); without it the field is the accent with a flat pattern. With `scene`
- * the picture gets half the poster and the coin is smaller. `cast` is a picture of the logo as a solid
- * object (cast.ts): it fills that half in place of the coin, and the logo file itself stands flat above the words.
+ * the picture gets half the poster and the coin is smaller. `cast` is a picture of a solid object, the
+ * logo (cast.ts) or a product (shot.ts): it fills that half in place of the coin, and the logo file itself stands flat above the words.
  */
 export function planPoster(kit: Kit, f: Format, p: Parsed, seed: number, material: string | null = null, scene = false, cast: string | null = null): Layout | null {
   const token = pick(kit, seed), kind = (parseInt(token.slice(2), 16) >>> 8) % 4, c = context(kit, { token }, f.id, 0), { width: W, height: H } = f;
@@ -69,6 +69,8 @@ export function planPoster(kit: Kit, f: Format, p: Parsed, seed: number, materia
   rect(c, plain, c.ground); // after the pattern, so the field keeps a clean edge
   if (kit.logo.src && cast) {
     const a = kit.logo.aspect, side = Math.min(W, H) * 0.12, w = a >= 1 ? Math.min(side * Math.sqrt(a), words.w * 0.5) : side * a, h = w / a, gap = kit.rules.logoClearSpace * h, wide = W / H > 1.2;
+    // On the tall formats the logo lies on the picture, so it brings its own piece of the ground, as large as its clear space.
+    if (!wide) c.out.push({ type: "fill", shape: "rect", rect: { x: safe.x - gap, y: safe.y - gap, w: w + gap * 2, h: h + gap * 2 }, color: c.ground, opacity: 1, radius: gap * 0.8 });
     c.out.push({ type: "logo", rect: { x: wide ? words.x : safe.x, y: safe.y, w, h } });
     if (wide) words = { ...words, y: words.y + h + gap, h: words.h - h - gap };
   } else if (kit.logo.src) coin(c, cx, cy, r, r * 0.17, r * 0.13, c.accent, kit.logo.ink?.length === 0 ? 1.64 : MARK); // a logo on its own plate fills the face
@@ -97,7 +99,7 @@ export function planPoster(kit: Kit, f: Format, p: Parsed, seed: number, materia
   const checks: Check[] = [
     whole ? logoCheck(kit, c.ground) : { name: "Logo integrity", pass: false, onFail: "discard", detail: `the logo is off its own ratio ${kit.logo.aspect.toFixed(2)}` },
     clearSpaceCheck(kit, blocks.map((b) => b.box), clear, null),
-    { name: "Color accuracy", pass: exact, onFail: "discard", detail: cast ? "ground and words use exact kit values; the object is lit in the kit's colors" : `ground, ${material ? "coin" : "color field"} and words use exact kit values; shading is mixed from them` },
+    { name: "Color accuracy", pass: exact, onFail: "discard", detail: cast ? "ground and words use exact kit values" : `ground, ${material ? "coin" : "color field"} and words use exact kit values; shading is mixed from them` },
     { name: "Text contrast", pass: ratio >= kit.rules.minTextContrast, onFail: "scrim", detail: `${ratio.toFixed(2)}:1 on the flat kit ground (kit minimum ${kit.rules.minTextContrast}:1)` },
     safeAreaCheck(safe, logo, text, null),
     { name: "Text limits", pass: n <= f.maxChars, onFail: "discard", detail: `headline ${n}/${f.maxChars} characters` },
@@ -111,7 +113,7 @@ export function planPoster(kit: Kit, f: Format, p: Parsed, seed: number, materia
  */
 export function planPosts(kit: Kit, f: Format, p: Parsed | null, seed: number, opts: { proof?: string | null; qr?: string | null; scene?: string | null; cast?: string | null } = {}): Layout[] {
   const ranked = rank(planLayouts(kit, f, p, seed, opts));
-  const picture = opts.scene ?? materialOf(kit, seed);
+  const picture = opts.scene ?? (kit.scene ? null : materialOf(kit, seed));
   const make = (half: boolean) => { const l = p && f.text && !opts.proof && !opts.qr ? planPoster(kit, f, p, seed, picture, half, opts.cast) : null; return l && withOwnRules(kit, l); };
   // The picture takes half the poster, and less of it when the words need more room.
   const first = make(!!picture), poster = !first?.pass && picture && !opts.cast ? make(false) : first;

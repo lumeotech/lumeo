@@ -19,7 +19,7 @@ export type BatchItem = { line: string; layout: Layout | null; reason: string | 
 const linesOf = (text: string) => text.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, BATCH_MAX);
 
 /** The scene a post stands on; each variation (the seed) shows the next one. */
-export const sceneOfPost = (kit: Kit, seed: number) => shaderScene(palette(kit), Math.max(0, seed - 1)).src;
+export const sceneOfPost = (kit: Kit, seed: number) => shaderScene(palette(kit), Math.max(0, seed - 1), kit.scene).src;
 export const batchScenes = (text: string, kit: Kit, seed: number) => linesOf(text).map((_, i) => sceneOfPost(kit, seed + i));
 
 /** One visual per line: the best passing layout for each sentence, in the current format and kit, on its scene when that is ready. */

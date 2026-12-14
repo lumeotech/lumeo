@@ -22,6 +22,7 @@ if (!["build", "deploy", "preview"].includes(task)) {
   process.exit(1);
 }
 run("node scripts/ocr-assets.mjs");
+run("node scripts/scene-embed.mjs");
 run("npx opennextjs-cloudflare build");
 // The installed app's service worker gets this build's version, so a deploy drops the old caches (update 25).
 run("node scripts/sw-version.mjs");

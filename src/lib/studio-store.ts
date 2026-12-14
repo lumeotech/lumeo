@@ -3,6 +3,7 @@ import { formatById, type FormatId } from "./formats.ts";
 import type { FontKey, LogoInk, OwnRules } from "./kit.ts";
 import { BG_STYLES, type BgStyle } from "./layout.ts";
 import { cleanOwnRules } from "./own-rules.ts";
+import { parseShader } from "./shader-scene.ts";
 
 /**
  * What the studio remembers in the browser: a list of brand kits (logo, colors, typefaces) and the working document
@@ -11,8 +12,8 @@ import { cleanOwnRules } from "./own-rules.ts";
  */
 
 export type StoredLogo = { src: string; aspect: number; name: string; ink?: LogoInk };
-/** `rules`: the team's own rules (update 40), left out when there are none. */
-export type StoredKit = { id: string; name: string; colors: string[]; useExtra: boolean; logo: StoredLogo; display: FontKey; body: FontKey; rules?: OwnRules };
+/** `rules`: the team's own rules (update 40), and `scene`: the kit's own scene. Each is left out when there is none. */
+export type StoredKit = { id: string; name: string; colors: string[]; useExtra: boolean; logo: StoredLogo; display: FontKey; body: FontKey; rules?: OwnRules; scene?: string };
 export type Doc = { text: string; formatId: FormatId; style: BgStyle };
 export type Store = { kits: StoredKit[]; activeId: string; doc: Doc };
 
@@ -48,6 +49,7 @@ export function cleanKit(v: unknown, fallbackLogo: StoredLogo): StoredKit | null
     display: isFont(k.display) ? k.display : "display",
     body: isFont(k.body) ? k.body : "text",
     ...(rules ? { rules } : {}),
+    ...(typeof k.scene === "string" && parseShader(k.scene) ? { scene: k.scene } : {}),
   };
 }
 
@@ -79,7 +81,7 @@ export function readStore(raw: string | null, legacy: string | null, defaults: {
 
 /** The library with this ready-made kit active: the copy already there when it is unchanged, else a new one. Full library: unchanged. */
 export function openStarter(s: Store, k: Pick<StoredKit, "name" | "colors" | "logo" | "display" | "body">): Store {
-  const have = s.kits.find((x) => x.name === k.name && x.logo.src === k.logo.src && x.display === k.display && x.body === k.body && !x.rules && x.useExtra && x.colors.join() === k.colors.join());
+  const have = s.kits.find((x) => x.name === k.name && x.logo.src === k.logo.src && x.display === k.display && x.body === k.body && !x.rules && !x.scene && x.useExtra && x.colors.join() === k.colors.join());
   if (have) return { ...s, activeId: have.id };
   if (s.kits.length >= MAX_KITS) return s;
   const kit: StoredKit = { id: newId(), name: k.name, colors: [...k.colors], useExtra: true, logo: { ...k.logo }, display: k.display, body: k.body };
@@ -87,7 +89,7 @@ export function openStarter(s: Store, k: Pick<StoredKit, "name" | "colors" | "lo
 }
 
 /** A kit as a file the person can keep or hand to a teammate. */
-export const kitFile = (k: StoredKit) => JSON.stringify({ lumeoKit: 1, name: k.name, colors: k.colors, useExtra: k.useExtra, logo: k.logo, display: k.display, body: k.body, ...(k.rules ? { rules: k.rules } : {}) }, null, 2);
+export const kitFile = (k: StoredKit) => JSON.stringify({ lumeoKit: 1, name: k.name, colors: k.colors, useExtra: k.useExtra, logo: k.logo, display: k.display, body: k.body, ...(k.rules ? { rules: k.rules } : {}), ...(k.scene ? { scene: k.scene } : {}) }, null, 2);
 
 export function parseKitFile(text: string, fallbackLogo: StoredLogo): StoredKit | null {
   try {

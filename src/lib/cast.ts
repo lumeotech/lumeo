@@ -1,5 +1,5 @@
 import { hexToRgb } from "./color.ts";
-import { lightField, type Scene } from "./finish.ts";
+import { lightField, stillOf, type Scene } from "./finish.ts";
 import { openShader } from "./shader-scene.ts";
 
 /**
@@ -399,14 +399,4 @@ export async function openCast(logo: string, surface: CastSurface, palette: stri
 }
 
 /** The cast at rest, as a file. */
-export async function castImage(logo: string, surface: CastSurface, palette: string[]): Promise<Blob> {
-  const cast = await openCast(logo, surface, palette);
-  try {
-    cast.draw(1);
-    const blob = await new Promise<Blob | null>((ok) => cast.canvas.toBlob(ok, "image/png"));
-    if (!blob) throw new Error("The cast could not be saved");
-    return blob;
-  } finally {
-    cast.close();
-  }
-}
+export const castImage = (logo: string, surface: CastSurface, palette: string[]) => openCast(logo, surface, palette).then(stillOf);

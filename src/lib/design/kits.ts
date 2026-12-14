@@ -12,7 +12,7 @@ const ROLES: ColorRole[] = ["ground", "accent", "text", "extra"];
 
 export type KitChoice = { id: string; name: string; kit: Kit; own: boolean };
 
-export function kitFromStored(k: Pick<StoredKit, "name" | "colors" | "useExtra" | "logo" | "display" | "body"> & { rules?: StoredKit["rules"] }): Kit {
+export function kitFromStored(k: Pick<StoredKit, "name" | "colors" | "useExtra" | "logo" | "display" | "body"> & { rules?: StoredKit["rules"]; scene?: string }): Kit {
   return {
     ...SAMPLE_KIT,
     rules: { ...SAMPLE_KIT.rules, ...(k.rules ? { own: k.rules } : {}) },
@@ -20,6 +20,7 @@ export function kitFromStored(k: Pick<StoredKit, "name" | "colors" | "useExtra" 
     logo: { src: k.logo.src, aspect: k.logo.aspect, ...(k.logo.ink ? { ink: k.logo.ink } : {}) },
     colors: k.colors.slice(0, k.useExtra ? 4 : 3).map((value, i) => ({ role: ROLES[i], value: value.toUpperCase() })),
     type: { display: k.display, text: k.body },
+    ...(k.scene ? { scene: k.scene } : {}),
   };
 }
 
@@ -39,7 +40,7 @@ export function kitChoices(raw: string | null): KitChoice[] {
 /** A kit in the studio's form, as .lumeo files and saved designs carry it. */
 export const storedFromKit = (kit: Kit, id?: string | null) => ({
   ...(id ? { id } : {}), name: kit.name, colors: [...kit.colors.map((c) => c.value), ...(kit.colors.length === 3 ? ["#7B3FE4"] : [])], useExtra: kit.colors.length === 4,
-  logo: { ...kit.logo, name: "logo" }, display: kit.type.display, body: kit.type.text, ...(kit.rules.own ? { rules: kit.rules.own } : {}),
+  logo: { ...kit.logo, name: "logo" }, display: kit.type.display, body: kit.type.text, ...(kit.rules.own ? { rules: kit.rules.own } : {}), ...(kit.scene ? { scene: kit.scene } : {}),
 });
 
 /** The kit a design belongs to: the library's own when it is still there, else the copy that came with the design. */

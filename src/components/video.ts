@@ -2,9 +2,10 @@
 
 import type { Layout } from "@/lib/layout";
 import { openCast, type CastSurface } from "@/lib/cast";
-import { openScene } from "@/lib/finish";
+import { openScene, type Scene } from "@/lib/finish";
 import { VIDEO_FPS, frameAt, sceneProgress, type Frame, type MotionPreset } from "@/lib/motion";
 import { STAGE, restAt } from "@/lib/motion3d";
+import { openShot } from "@/lib/shot";
 import { cardMotion, frameOf } from "./cards/motion";
 import { drawLayout, loadAssets, type Assets, type Background } from "./render";
 
@@ -93,18 +94,24 @@ export async function cardToVideo(l: Layout, logoSrc: string, bg: Background, on
  */
 export async function layoutToVideo(l: Layout, logoSrc: string, bg: Background, opts: VideoOptions): Promise<VideoResult> {
   if (!canMakeVideo()) throw new Error("This browser cannot make videos. Try a recent Chrome, Edge or Safari.");
-  const assets = await loadAssets(l, logoSrc, bg), cast = bg.cast && assets.images?.has(bg.cast.url) ? bg.cast : null, src = cast?.url ?? bg.imageUrl;
-  if (!src || !(cast || (bg.scene && (assets.bgImage || assets.images?.has(src))))) return clip(l, assets, bg, opts);
-  // The still picture gives way to the same scene drawn per frame, which ends on that picture.
-  const scene = cast ? await castFor(logoSrc, cast.surface, bg.palette) : await openScene(bg.scene!, bg.palette), end = opts.depth === "3d" ? restAt(opts.seconds) : opts.seconds - 0.5;
-  if (assets.bgImage && !cast) assets.bgImage = scene.canvas;
-  if (assets.images?.has(src)) assets.images.set(src, scene.canvas);
-  assets.scene = (t) => { const at = sceneProgress(t, end); scene.draw(at); return at < 1; };
+  const { assets, close } = await movingAssets(l, logoSrc, bg, opts.depth === "3d" ? restAt(opts.seconds) : opts.seconds - 0.5);
   try {
     return await clip(l, assets, bg, opts);
   } finally {
-    scene.close();
+    close();
   }
+}
+
+/** What a layout needs to be drawn at any time of its clip: its still picture gives way to the same scene drawn per frame, which comes to rest on that picture at `end`. */
+export async function movingAssets(l: Layout, logoSrc: string, bg: Background, end: number, size?: number): Promise<{ assets: Assets; close: () => void }> {
+  const assets = await loadAssets(l, logoSrc, bg), cast = bg.cast && assets.images?.has(bg.cast.url) ? bg.cast : null, src = cast?.url ?? bg.imageUrl;
+  if (!src || !(cast || (bg.scene && (assets.bgImage || assets.images?.has(src))))) return { assets, close: () => {} };
+  const made = cast?.surface;
+  const scene: Scene = !made ? await openScene(bg.scene!, bg.palette, size) : "shot" in made ? await openShot(made, bg.palette, size) : size ? await openCast(logoSrc, made, bg.palette, size) : await castFor(logoSrc, made, bg.palette);
+  if (assets.bgImage && !cast) assets.bgImage = scene.canvas;
+  if (assets.images?.has(src)) assets.images.set(src, scene.canvas);
+  assets.scene = (t) => { const at = sceneProgress(t, end); scene.draw(at); return at < 1; };
+  return { assets, close: scene.close };
 }
 
 /** The cast for a clip: at a quarter of the pixels on a machine that needs long for one frame, where a clip would take minutes. */

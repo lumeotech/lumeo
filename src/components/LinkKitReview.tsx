@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { LuCheck, LuLoaderCircle, LuTriangleAlert, LuUpload, LuX } from "react-icons/lu";
+import { LuCheck, LuLoaderCircle, LuPlay, LuTriangleAlert, LuUpload, LuX } from "react-icons/lu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { contrast, isHex } from "@/lib/color";
@@ -21,12 +21,14 @@ import { cn } from "@/lib/utils";
 import type { LinkKit, LinkLogo } from "@/server/link-kit";
 import { sceneOfPost } from "./BatchView";
 import LayoutSvg from "./LayoutSvg";
+import MotionPreview from "./MotionPreview";
 import { useScenes } from "./useScenes";
+import { canMakeVideo } from "./video";
 
 /**
  * The review screen of "a kit from your link" (update 39): the logo choices, the four color roles with where each
- * color came from and a contrast check, the faces, and first of all three posts drawn in the kit: on two of Lumeo's GPU
- * renders, and with the logo cast in chrome. Pixel colors are sampled here, on the
+ * color came from and a contrast check, the faces, and first of all the first posts drawn in the kit: moving, as a video,
+ * then as a still on its scene, with the logo cast in chrome, and as a square. Pixel colors are sampled here, on the
  * device. Saving hands one kit to the library; nothing about the site is kept anywhere else.
  */
 
@@ -98,7 +100,7 @@ export function sourceOf(hex: string, found: FoundColor[]) {
   return { text: f.from === "theme-color" ? "Exact, from theme-color" : f.from === "manifest" ? `Exact, from the ${f.label}` : `Exact, from CSS ${f.label}`, exact: true };
 }
 
-export default function LinkKitReview({ link, onClose, onSave }: { link: string; onClose: () => void; onSave: (kit: StoredKit, from?: { repo: RepoRead; text: string }) => void }) {
+export default function LinkKitReview({ link, onClose, onSave }: { link: string; onClose: () => void; onSave: (kit: StoredKit, from?: { repo: RepoRead; text: string }, video?: boolean) => void }) {
   const [phase, setPhase] = useState<"reading" | "error" | "review">("reading");
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<LinkKit | null>(null);
@@ -182,14 +184,17 @@ export default function LinkKitReview({ link, onClose, onSave }: { link: string;
   const posts = useMemo(() => {
     if (!kit) return [];
     const p = parseAnnouncement(line), best = (format: "post-16x9" | "square", seed: number, opts: Parameters<typeof planPosts>[4]) => planPosts(kit, formatById(format)!, p, seed, opts).find((l) => l.pass) ?? null;
+    const first = best("post-16x9", 1, { scene: scenes[picks[0]] });
     return [
-      { name: "Post", layout: best("post-16x9", 1, { scene: scenes[picks[0]] }) },
+      ...(scenes[picks[0]] && canMakeVideo() ? [{ name: "Video", layout: first }] : []),
+      { name: "Post", layout: first },
       ...(chrome ? [{ name: "Logo in chrome", layout: best("post-16x9", 1, { cast: chrome }) }] : []),
       { name: "Square", layout: best("square", 2, { scene: scenes[picks[1]] }) },
     ].flatMap((x) => (x.layout ? [{ name: x.name, layout: x.layout }] : []));
   }, [kit, line, scenes, picks, chrome]);
-  const [shown, setShown] = useState("Post");
-  const preview = (posts.find((x) => x.name === shown) ?? posts[0])?.layout ?? null;
+  const [shown, setShown] = useState("Video");
+  const now = posts.find((x) => x.name === shown) ?? posts[0], preview = now?.layout ?? null, moving = now?.name === "Video";
+  const movingBg = useMemo(() => ({ imageUrl: scenes[picks[0]] ?? null, scene: picks[0], palette: tones.split(","), seed: 1 }), [scenes, picks, tones]);
 
   const drawnBg = { imageUrl: null, palette: tones.split(","), seed: 1, style: "glow" as const };
   const found = data?.colors ?? [];
@@ -256,7 +261,7 @@ export default function LinkKitReview({ link, onClose, onSave }: { link: string;
                 <h3 id="lk-preview" className="text-sm font-semibold">Your first posts in this kit</h3>
                 <div className="relative grid aspect-video place-items-center overflow-hidden rounded-2xl bg-black/30 ring-1 ring-white/10">
                   {preview && stored ? (
-                    <div className={cn("absolute inset-0 m-auto", preview.width > preview.height ? "w-full" : "h-full")} style={{ aspectRatio: `${preview.width} / ${preview.height}` }}><LayoutSvg layout={preview} logoSrc={stored.logo.src} bg={drawnBg} label={`${shown} in the ${stored.name} kit`} /></div>
+                    <div className={cn("absolute inset-0 m-auto", preview.width > preview.height ? "w-full" : "h-full")} style={{ aspectRatio: `${preview.width} / ${preview.height}` }}>{moving ? <MotionPreview bare layout={preview} logoSrc={stored.logo.src} bg={movingBg} preset="rise" seconds={5} /> : <LayoutSvg layout={preview} logoSrc={stored.logo.src} bg={drawnBg} label={`${now.name} in the ${stored.name} kit`} />}</div>
                   ) : (
                     <div className="grid aspect-video place-items-center p-6 text-center text-xs text-muted-foreground">{logo ? "No layout passes all six checks with these colors yet. Try another text or background color." : "Pick or upload a logo to see the post."}</div>
                   )}
@@ -271,11 +276,11 @@ export default function LinkKitReview({ link, onClose, onSave }: { link: string;
                   </div>
                 )}
                 {stored && posts.length > 1 && (
-                  <div role="radiogroup" aria-label="Post to show" className="grid grid-cols-3 gap-2">
+                  <div role="radiogroup" aria-label="Post to show" className="grid grid-cols-4 gap-2">
                     {posts.map((x) => (
-                      <button key={x.name} type="button" role="radio" aria-checked={x.layout === preview} onClick={() => setShown(x.name)}
-                        className={cn("rounded-xl p-1.5 text-left ring-1 transition", x.layout === preview ? "bg-orange-400/10 ring-orange-400/60" : "bg-white/[0.03] ring-white/10 hover:ring-white/25")}>
-                        <span className="relative block aspect-video overflow-hidden rounded-lg bg-black/30"><span className={cn("absolute inset-0 m-auto block", x.layout.width > x.layout.height ? "w-full" : "h-full")} style={{ aspectRatio: `${x.layout.width} / ${x.layout.height}` }}><LayoutSvg layout={x.layout} logoSrc={stored.logo.src} bg={drawnBg} label="" /></span></span>
+                      <button key={x.name} type="button" role="radio" aria-checked={x === now} onClick={() => setShown(x.name)}
+                        className={cn("rounded-xl p-1.5 text-left ring-1 transition", x === now ? "bg-orange-400/10 ring-orange-400/60" : "bg-white/[0.03] ring-white/10 hover:ring-white/25")}>
+                        <span className="relative block aspect-video overflow-hidden rounded-lg bg-black/30"><span className={cn("absolute inset-0 m-auto block", x.layout.width > x.layout.height ? "w-full" : "h-full")} style={{ aspectRatio: `${x.layout.width} / ${x.layout.height}` }}><LayoutSvg layout={x.layout} logoSrc={stored.logo.src} bg={drawnBg} label="" /></span>{x.name === "Video" && <LuPlay aria-hidden="true" className="absolute inset-0 m-auto size-6 rounded-full bg-black/60 p-1.5 text-white" />}</span>
                         <span className="mt-1 block truncate px-0.5 text-[11px] text-muted-foreground">{x.name}</span>
                       </button>
                     ))}
@@ -288,12 +293,12 @@ export default function LinkKitReview({ link, onClose, onSave }: { link: string;
                   </p>
                 )}
                 <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <Button className="h-11 rounded-full px-6" disabled={!stored || !preview} onClick={() => stored && onSave({ ...stored, id: newId() }, data.repo && pushes.length ? { repo: data.repo, text: line } : undefined)}>
+                  <Button className="h-11 rounded-full px-6" disabled={!stored || !preview} onClick={() => stored && onSave({ ...stored, id: newId() }, data.repo && pushes.length ? { repo: data.repo, text: line } : undefined, moving)}>
                     <LuCheck aria-hidden="true" />Save to my kits
                   </Button>
                   <Button variant="ghost" className="h-11 rounded-full px-4 text-muted-foreground" onClick={onClose}>Cancel</Button>
                 </div>
-                <p className="text-[11px] text-muted-foreground">The kit joins your library in this browser and Studio switches to it. {pushes.length ? "Your push is already written in." : "Then write what happened."}</p>
+                <p className="text-[11px] text-muted-foreground">The kit joins your library in this browser and Studio switches to it. {pushes.length ? "Your push is already written in." : "Then write what happened."}{moving ? " It downloads as a video or a picture." : ""}</p>
               </section>
 
               {/* logo, name, voice */}

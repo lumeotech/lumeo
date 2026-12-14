@@ -83,13 +83,13 @@ export type Scene = {
   /** The picture in the kit's colors, as last drawn. */
   canvas: HTMLCanvasElement;
   /** Draws the scene with the light `at` of its way across (0 to 1). At 1 it is the still picture. */
-  draw: (at: number) => void;
+  draw: (at: number, fine?: boolean) => void;
   close: () => void;
 };
 
 /** The picture in the kit's colors, at its own shape and 1600 pixels on the short side. Throws EmptyPicture for a flat picture, and where WebGL 2 is missing. A scene drawn by code (shader-scene.ts) opens the same way. */
-export async function openScene(src: string, palette: string[]): Promise<Scene> {
-  if (parseShader(src)) return openShader(src, palette);
+export async function openScene(src: string, palette: string[], size?: number): Promise<Scene> {
+  if (parseShader(src)) return openShader(src, palette, size);
   const img = new Image();
   img.src = src;
   await img.decode();
@@ -137,13 +137,14 @@ export async function openScene(src: string, palette: string[]): Promise<Scene> 
   }
 }
 
-/** The still picture as a file. */
-export async function finishImage(src: string, palette: string[]): Promise<Blob> {
-  const scene = await openScene(src, palette);
+export const finishImage = (src: string, palette: string[]) => openScene(src, palette).then(stillOf);
+
+/** A scene's still picture as a file. Closes the scene. */
+export async function stillOf(scene: Scene): Promise<Blob> {
   try {
     scene.draw(1);
     const blob = await new Promise<Blob | null>((ok) => scene.canvas.toBlob(ok, "image/png"));
-    if (!blob) throw new Error("The finish could not be saved");
+    if (!blob) throw new Error("The picture could not be saved");
     return blob;
   } finally {
     scene.close();

@@ -27,3 +27,4 @@ npm-debug.log*
 /public/ocr/
 # scripts/ai-cost.mjs results
 ai-cost.json
+/public/scene.js

@@ -15,6 +15,8 @@ export type Kit = {
   colors: { role: ColorRole; value: string }[];
   type: { display: FontKey; text: FontKey };
   rules: { logoClearSpace: number; minTextContrast: number; own?: OwnRules };
+  /** The scene every post of this kit stands on (shader-scene.ts). Missing: each post gets the next one. */
+  scene?: string;
 };
 
 /**
