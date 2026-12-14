@@ -1,7 +1,7 @@
 import { blend, contrast, hexToRgb } from "./color.ts";
 import { FORMATS } from "./formats.ts";
 import { colorOf, palette, textPair, type FontKey, type Kit } from "./kit.ts";
-import { fit, measure, statFigure, wrap, type Check, type Rect } from "./layout.ts";
+import { fit, logoCheck, measure, statFigure, wrap, type Check, type Rect } from "./layout.ts";
 import { OWN_RULES, textRuleMisses } from "./own-rules.ts";
 import { parseAnnouncement } from "./parse.ts";
 
@@ -338,7 +338,8 @@ function checksFor(kit: Kit, c: Ctx & { ground: string; strong: string; worst: (
 
   // Logo: the kit's own file at its own aspect, never redrawn or stretched.
   const badLogo = ids.flatMap((id) => scenes[id].logos.filter((l) => l.role === "kit" && (l.src !== kit.logo.src || Math.abs(l.rect.w / l.rect.h - (kit.logo.aspect || 1)) > 0.01)).map(() => id));
-  out.push(badLogo.length ? fail("Logo", `the logo is changed on frame ${at(badLogo[0])}`, "discard") : { name: "Logo", pass: true, onFail: "discard", detail: `the kit's own file, at its own proportions, ${keyNote}` });
+  const shows = logoCheck(kit, c.ground);
+  out.push(badLogo.length ? fail("Logo", `the logo is changed on frame ${at(badLogo[0])}`, "discard") : !shows.pass ? fail("Logo", shows.detail, "discard") : { name: "Logo", pass: true, onFail: "discard", detail: `the kit's own file, at its own proportions, ${keyNote}` });
 
   // Clear space: no text inside the logo's clear space (and none over a partner tile).
   const clearMiss = ids.find((id) => scenes[id].logos.some((l) => {

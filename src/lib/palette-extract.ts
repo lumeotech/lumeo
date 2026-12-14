@@ -1,4 +1,6 @@
 import { contrast, hexToRgb, luminance, rgbToHex, type RGB } from "./color.ts";
+import type { LogoInk } from "./kit.ts";
+import { LOGO_MIN_CONTRAST } from "./layout.ts";
 
 /**
  * Colors from a logo, computed on the device (k-means over the logo's opaque pixels; the file never leaves the
@@ -36,12 +38,13 @@ export function dominantColors(pixels: Uint8ClampedArray, k = 5, iterations = 12
 
 const saturation = ([r, g, b]: RGB) => { const mx = Math.max(r, g, b) / 255, mn = Math.min(r, g, b) / 255; return mx === 0 ? 0 : (mx - mn) / mx; };
 
-export function suggestKit(colors: { hex: string; share?: number }[], minContrast = 4.5): string[] {
+/** `bare`: the logo has no plate of its own, so at least half of it has to show on the ground (as logoCheck asks). */
+export function suggestKit(colors: { hex: string; share?: number }[], minContrast = 4.5, bare = false): string[] {
   const rgb = colors.map((c) => ({ hex: c.hex, share: c.share ?? 1 / colors.length, c: hexToRgb(c.hex) }));
   const dark = rgb.filter((x) => luminance(x.c) < 0.06).sort((a, b) => luminance(a.c) - luminance(b.c))[0];
   // A logo that is dark all over would vanish on its own color: it stands on a light ground.
   const seen = rgb.filter((x) => contrast(x.hex, dark?.hex ?? "#0B0A0A") > 1.8).reduce((sum, x) => sum + x.share, 0);
-  const ground = seen < 0.15 ? "#F4F1EA" : dark?.hex ?? "#0B0A0A";
+  const ground = seen < (bare ? 0.5 : 0.15) ? "#F4F1EA" : dark?.hex ?? "#0B0A0A";
   const vivid = [...rgb].filter((x) => x.hex !== ground).sort((a, b) => saturation(b.c) - saturation(a.c))[0];
   const accent = vivid && saturation(vivid.c) > 0.25 ? vivid.hex : (vivid?.hex ?? "#FF6B35");
   const textOptions = ["#F4F1EA", "#FFFFFF", "#0B0A0A", ...rgb.map((x) => x.hex)];
@@ -50,8 +53,8 @@ export function suggestKit(colors: { hex: string; share?: number }[], minContras
 }
 
 /** suggestKit with the fourth color: the logo's second vivid color, or a lighter or darker shade of the accent. */
-export function logoKit(colors: { hex: string; share?: number }[], minContrast = 4.5): string[] {
-  const kit = suggestKit(colors, minContrast), at = hexToRgb(kit[1]);
+export function logoKit(colors: { hex: string; share?: number }[], minContrast = 4.5, bare = false): string[] {
+  const kit = suggestKit(colors, minContrast, bare), at = hexToRgb(kit[1]);
   const second = colors.filter((x) => saturation(hexToRgb(x.hex)) > 0.25 && Math.hypot(...hexToRgb(x.hex).map((v, i) => v - at[i])) > 90 && contrast(x.hex, kit[0]) > 1.5).sort((a, b) => saturation(hexToRgb(b.hex)) - saturation(hexToRgb(a.hex)))[0];
   const to = luminance(at) > 0.6 ? 0 : 255;
   return [...kit, second?.hex ?? rgbToHex(at.map((v) => Math.round(v + (to - v) * 0.4)) as RGB).toUpperCase()];
@@ -63,4 +66,22 @@ export function plateOf(px: Uint8ClampedArray, w: number, h: number): string | n
   const e = [at(w / 2, 2), at(w - 3, h / 2), at(w / 2, h - 3), at(2, h / 2)];
   if (e.some((p) => !(p[3] > 250) || Math.hypot(p[0] - e[0][0], p[1] - e[0][1], p[2] - e[0][2]) > 24)) return null;
   return rgbToHex([e[0][0], e[0][1], e[0][2]]);
+}
+
+/**
+ * The colors the logo check measures against the ground (logoCheck in layout.ts). A logo on its own plate (a filled
+ * square, squircle or disc with a mark that reads on it, like an app icon) has none: its mark never meets the ground.
+ */
+export function logoInk(px: Uint8ClampedArray, w: number, h: number): LogoInk {
+  let x0 = w, y0 = h, x1 = -1, y1 = -1, area = 0;
+  for (let i = 0; i < w * h; i++) {
+    if (px[i * 4 + 3] < 128) continue;
+    const x = i % w, y = Math.floor(i / w);
+    area++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }
+  const colors = dominantColors(px);
+  // A disc fills 79% of its box. Two colors this far apart cannot both be lost on one ground.
+  const filled = area / ((x1 - x0 + 1) * (y1 - y0 + 1)) >= 0.75;
+  if (filled && colors.some((a) => colors.some((b) => contrast(a.hex, b.hex) >= LOGO_MIN_CONTRAST ** 2))) return [];
+  return colors.map((c) => ({ hex: c.hex, share: Math.round(c.share * 1000) / 1000 }));
 }

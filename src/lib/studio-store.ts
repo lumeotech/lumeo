@@ -1,6 +1,6 @@
 import { isHex } from "./color.ts";
 import { formatById, type FormatId } from "./formats.ts";
-import type { FontKey, OwnRules } from "./kit.ts";
+import type { FontKey, LogoInk, OwnRules } from "./kit.ts";
 import { BG_STYLES, type BgStyle } from "./layout.ts";
 import { cleanOwnRules } from "./own-rules.ts";
 
@@ -10,7 +10,7 @@ import { cleanOwnRules } from "./own-rules.ts";
  * file (JSON, logo included) and a share link (no logo: only colors, typefaces, sentence and format).
  */
 
-export type StoredLogo = { src: string; aspect: number; name: string };
+export type StoredLogo = { src: string; aspect: number; name: string; ink?: LogoInk };
 /** `rules`: the team's own rules (update 40), left out when there are none. */
 export type StoredKit = { id: string; name: string; colors: string[]; useExtra: boolean; logo: StoredLogo; display: FontKey; body: FontKey; rules?: OwnRules };
 export type Doc = { text: string; formatId: FormatId; style: BgStyle };
@@ -29,18 +29,22 @@ export function validLogo(v: unknown): v is StoredLogo {
     && typeof l.aspect === "number" && l.aspect > 0.05 && l.aspect < 20 && typeof l.name === "string";
 }
 
+/** The logo's colors from storage or a file, or undefined when they are missing or malformed (the studio reads them again). */
+const cleanInk = (v: unknown): LogoInk | undefined =>
+  Array.isArray(v) && v.length <= 5 && v.every((c) => isHex(c?.hex) && typeof c.share === "number" && c.share > 0 && c.share <= 1) ? v.map((c) => ({ hex: c.hex.toUpperCase(), share: c.share })) : undefined;
+
 /** Checks and normalises a kit from storage or from an imported file. Returns null when it cannot be trusted. */
 export function cleanKit(v: unknown, fallbackLogo: StoredLogo): StoredKit | null {
   const k = v as Partial<StoredKit>;
   if (!k || typeof k !== "object") return null;
   if (!Array.isArray(k.colors) || k.colors.length < 3 || k.colors.length > 4 || !k.colors.every(isHex)) return null;
-  const rules = cleanOwnRules(k.rules);
+  const rules = cleanOwnRules(k.rules), ink = cleanInk(k.logo?.ink);
   return {
     id: typeof k.id === "string" && /^[\w-]{1,40}$/.test(k.id) ? k.id : newId(),
     name: typeof k.name === "string" && k.name.trim() ? k.name.trim().slice(0, 40) : "Untitled kit",
     colors: [...k.colors.map((c) => c.toUpperCase()), ...(k.colors.length === 3 ? ["#7B3FE4"] : [])],
     useExtra: k.useExtra === true,
-    logo: validLogo(k.logo) ? { src: k.logo.src, aspect: k.logo.aspect, name: k.logo.name.slice(0, 80) } : fallbackLogo,
+    logo: validLogo(k.logo) ? { src: k.logo.src, aspect: k.logo.aspect, name: k.logo.name.slice(0, 80), ...(ink ? { ink } : {}) } : fallbackLogo,
     display: isFont(k.display) ? k.display : "display",
     body: isFont(k.body) ? k.body : "text",
     ...(rules ? { rules } : {}),

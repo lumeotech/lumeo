@@ -2,7 +2,7 @@ import { coin, context, motif, rect, say } from "./chain-visuals.ts";
 import { contrast } from "./color.ts";
 import type { Format } from "./formats.ts";
 import { palette, type Kit } from "./kit.ts";
-import { clearSpaceCheck, planLayouts, safeAreaCheck, type Check, type Layout, type Rect, type TextBlock } from "./layout.ts";
+import { clearSpaceCheck, logoCheck, planLayouts, safeAreaCheck, type Check, type Layout, type Rect, type TextBlock } from "./layout.ts";
 import { materialOf } from "./materials.ts";
 import { withOwnRules } from "./own-rules.ts";
 import type { Parsed } from "./parse.ts";
@@ -95,7 +95,7 @@ export function planPoster(kit: Kit, f: Format, p: Parsed, seed: number, materia
   const whole = logos.every((l) => Math.abs(l.w / l.h / kit.logo.aspect - 1) < 0.01), exact = [c.ground, c.accent, c.text].every((v) => own.has(v.toUpperCase()));
   const ratio = contrast(c.text, c.ground), n = p.headline.length;
   const checks: Check[] = [
-    { name: "Logo integrity", pass: whole, onFail: "discard", detail: `kit file placed at its own ratio ${kit.logo.aspect.toFixed(2)}, not generated` },
+    whole ? logoCheck(kit, c.ground) : { name: "Logo integrity", pass: false, onFail: "discard", detail: `the logo is off its own ratio ${kit.logo.aspect.toFixed(2)}` },
     clearSpaceCheck(kit, blocks.map((b) => b.box), clear, null),
     { name: "Color accuracy", pass: exact, onFail: "discard", detail: cast ? "ground and words use exact kit values; the object is lit in the kit's colors" : `ground, ${material ? "coin" : "color field"} and words use exact kit values; shading is mixed from them` },
     { name: "Text contrast", pass: ratio >= kit.rules.minTextContrast, onFail: "scrim", detail: `${ratio.toFixed(2)}:1 on the flat kit ground (kit minimum ${kit.rules.minTextContrast}:1)` },

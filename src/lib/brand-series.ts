@@ -1,7 +1,7 @@
 import { blend, contrast, hexToRgb } from "./color.ts";
 import { FORMATS } from "./formats.ts";
 import { colorOf, palette, textPair, type FontKey, type Kit } from "./kit.ts";
-import { badgeWord, measure, wrap, type Check, type Rect } from "./layout.ts";
+import { badgeWord, logoCheck, measure, wrap, type Check, type Rect } from "./layout.ts";
 import { OWN_RULES, textRuleMisses } from "./own-rules.ts";
 import { FIGURE, parseAnnouncement } from "./parse.ts";
 import { balanced, BV_FORMATS, GLOW_ALPHA, updateItems, type BvFormatId, type BvLine, type BvLogo, type BvText } from "./brand-video.ts";
@@ -273,7 +273,8 @@ function checksFor(kit: Kit, scenes: Record<SceneId, SeriesScene>, tl: Timeline,
   const out: Check[] = [];
 
   const badLogo = SCENES.find((id) => scenes[id].logos.some((l) => l.src !== kit.logo.src || Math.abs(l.rect.w / l.rect.h - (kit.logo.aspect || 1)) > 0.01));
-  out.push(badLogo ? fail("Logo", `the logo is changed on frame ${key(badLogo)}`, "discard") : { name: "Logo", pass: true, onFail: "discard", detail: `the kit's own file, at its own proportions, ${note}` });
+  const shows = logoCheck(kit, c.ground);
+  out.push(badLogo ? fail("Logo", `the logo is changed on frame ${key(badLogo)}`, "discard") : !shows.pass ? fail("Logo", shows.detail, "discard") : { name: "Logo", pass: true, onFail: "discard", detail: `the kit's own file, at its own proportions, ${note}` });
 
   const clearMiss = SCENES.find((id) => scenes[id].logos.some((l) => {
     const pad = kit.rules.logoClearSpace * l.rect.h;

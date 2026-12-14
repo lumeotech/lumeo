@@ -29,7 +29,7 @@ import { POST_TEMPLATES } from "@/lib/templates";
 import { templateLayout, type MyTemplate } from "@/lib/my-templates";
 import { AD_TEMPLATES } from "@/lib/ad-templates";
 import { kept, loadTemplates, LOCAL_CHANGE } from "./account/local";
-import { dominantColors, logoKit } from "@/lib/palette-extract";
+import { dominantColors, logoInk, logoKit } from "@/lib/palette-extract";
 import { MAX_TEXT, parseAnnouncement, type Parsed } from "@/lib/parse";
 import { planPosts } from "@/lib/poster";
 import { features } from "@/lib/ranker";
@@ -83,6 +83,15 @@ const BrandVideoStudio = dynamic(() => import("./brand-video/BrandVideoStudio"),
 type Status = { mode: "live" | "mock"; renderer?: string; models: { id: string; nodesOnline: number }[] | null };
 type JobState = { status: string; imageUrl: string | null; provider?: "gpu-nodes" | "workers-ai"; model?: string; receipt?: string | null; explorer?: string | null; upscaling?: boolean; reason?: string };
 type View = "one" | "all" | "batch";
+
+/** A logo's pixels, drawn small on this device, for reading its colors. */
+function logoPixels(img: HTMLImageElement, aspect: number) {
+  const c = document.createElement("canvas");
+  c.width = Math.round(96 * Math.max(1, aspect)); c.height = Math.round(96 * Math.max(1, 1 / aspect));
+  const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  return ctx.getImageData(0, 0, c.width, c.height);
+}
 
 const ROLES: ColorRole[] = ["ground", "accent", "text", "extra"];
 const ROLE_LABEL: Record<ColorRole, string> = { ground: "Background", accent: "Accent", text: "Text", extra: "Extra" };
@@ -373,10 +382,24 @@ export default function Studio() {
     ...SAMPLE_KIT,
     rules: { ...SAMPLE_KIT.rules, own: k.rules },
     name: k.name,
-    logo: { src: k.logo.src, aspect: k.logo.aspect },
+    logo: { src: k.logo.src, aspect: k.logo.aspect, ink: k.logo.ink },
     colors: k.colors.slice(0, k.useExtra ? 4 : 3).map((value, i) => ({ role: ROLES[i], value })),
     type: { display: k.display, text: k.body },
   }), [k]);
+  // Kits saved before the logo check read colors, ready-made kits and kits from a link or a file: read them once here.
+  const { src: logoSrc, aspect: logoAspect, ink: logoInkRead } = k.logo;
+  useEffect(() => {
+    if (!ready || logoInkRead) return;
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const px = logoPixels(img, logoAspect), ink = logoInk(px.data, px.width, px.height);
+        setStore((s) => ({ ...s, kits: s.kits.map((x) => (x.logo.src === logoSrc && !x.logo.ink ? { ...x, logo: { ...x.logo, ink } } : x)) }));
+      } catch { /* unreadable: the check goes without */ }
+    };
+    img.src = logoSrc;
+    return () => { img.onload = null; };
+  }, [ready, logoSrc, logoAspect, logoInkRead]);
   const format = formatById(formatId)!;
   const kitContrast = contrast(k.colors[2], k.colors[0]);
 
@@ -506,20 +529,15 @@ export default function Studio() {
         openLeft("kit"); // the logo's own colors are offered there
         // Read the logo's colors on this device and offer them as a starting kit.
         try {
-          const c = document.createElement("canvas");
-          c.width = 96; c.height = Math.max(1, Math.round(96 / aspect));
-          const ctx = c.getContext("2d", { willReadFrequently: true });
-          if (ctx) {
-            ctx.drawImage(img, 0, 0, c.width, c.height);
-            const cs = dominantColors(ctx.getImageData(0, 0, c.width, c.height).data);
-            const own = cs.length ? logoKit(cs, SAMPLE_KIT.rules.minTextContrast) : null;
-            // Someone's own logo on the untouched sample kit: Lumeo's colors were never theirs, so the logo's take over.
-            if (own && k.colors.join() === SAMPLE.colors.join()) {
-              setKit({ colors: own, ...(k.name === SAMPLE.name ? { name: "My kit" } : {}) });
-              setLogoColors(null);
-              toast("Your kit now has your logo's colors", { action: { label: "Undo", onClick: () => setKit({ colors: SAMPLE.colors, name: k.name }) } });
-            } else setLogoColors(own);
-          }
+          const px = logoPixels(img, aspect), cs = dominantColors(px.data), ink = logoInk(px.data, px.width, px.height);
+          setKit({ logo: { src, aspect, name: file.name, ink } });
+          const own = cs.length ? logoKit(cs, SAMPLE_KIT.rules.minTextContrast, ink.length > 0) : null;
+          // Someone's own logo on the untouched sample kit: Lumeo's colors were never theirs, so the logo's take over.
+          if (own && k.colors.join() === SAMPLE.colors.join()) {
+            setKit({ colors: own, ...(k.name === SAMPLE.name ? { name: "My kit" } : {}) });
+            setLogoColors(null);
+            toast("Your kit now has your logo's colors", { action: { label: "Undo", onClick: () => setKit({ colors: SAMPLE.colors, name: k.name }) } });
+          } else setLogoColors(own);
         } catch { setLogoColors(null); }
       };
       img.src = src;
@@ -1267,7 +1285,7 @@ export default function Studio() {
                     </li>
                   ))}
                 </ul>
-                {!active.pass && <p className="text-[11px] text-muted-foreground">Only layouts that pass every check can be downloaded. Open the editor and use Auto-fix.</p>}
+                {!active.pass && <p className="text-[11px] text-muted-foreground">Only layouts that pass every check can be downloaded. {active.checks.find((c) => !c.pass)?.name === "Logo integrity" ? "Fix this one in the brand kit." : "Open the editor and use Auto-fix."}</p>}
               </>
             )}
             {view === "one" && !active && <p className="text-sm text-muted-foreground">The checks run as soon as a layout fits.</p>}

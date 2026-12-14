@@ -1,7 +1,7 @@
-import { blend, contrast, hexToRgb, type RGB } from "../color.ts";
+import { blend, contrast, hexToRgb, luminance, type RGB } from "../color.ts";
 import { formatById } from "../formats.ts";
 import type { Kit } from "../kit.ts";
-import { fxBounds, type Check, type ImageLayer, type Layer, type Layout, type Rect } from "../layout.ts";
+import { fxBounds, logoLost, lostLogo, type Check, type ImageLayer, type Layer, type Layout, type Rect } from "../layout.ts";
 import { OWN_RULES, ownRulesCheck, ruleMisses } from "../own-rules.ts";
 import { flattenFrame, inflate, qrColors } from "./flatten.ts";
 import {
@@ -66,17 +66,18 @@ function colorUnder(layers: Layer[], below: number, px: number, py: number, unkn
   return c;
 }
 
-/** The lowest contrast of `color` text over everything under its box (sampled on a grid, both unknown extremes). */
+/** What is under a layer's box, sampled on a grid: at each point, the color over black and over white where it is unknown. */
+function samplesUnder(l: Layout, index: number, box: Rect): [RGB, RGB][] {
+  return Array.from({ length: 28 }, (_, n) => {
+    const px = box.x + box.w * (0.04 + (0.92 * (n % 7)) / 6), py = box.y + box.h * (0.12 + (0.76 * Math.floor(n / 7)) / 3);
+    return [colorUnder(l.layers, index, px, py, [0, 0, 0]), colorUnder(l.layers, index, px, py, [255, 255, 255])];
+  });
+}
+
+/** The lowest contrast of `color` text over everything under its box (both unknown extremes). */
 export function worstContrastUnder(l: Layout, index: number, box: Rect, color: string): number {
-  let worst = Infinity;
   const fg = hexToRgb(color);
-  for (const unknown of [[0, 0, 0], [255, 255, 255]] as RGB[]) {
-    for (let i = 0; i < 7; i++) for (let j = 0; j < 4; j++) {
-      const px = box.x + box.w * (0.04 + (0.92 * i) / 6), py = box.y + box.h * (0.12 + (0.76 * j) / 3);
-      worst = Math.min(worst, contrast(fg, colorUnder(l.layers, index, px, py, unknown)));
-    }
-  }
-  return worst;
+  return Math.min(...samplesUnder(l, index, box).flat().map((under) => contrast(fg, under)));
 }
 
 /** A text's worst contrast: for a color sweep, the worst of every color in it (each part of the words must read). */
@@ -101,8 +102,11 @@ export function checkFrame(d: Doc, kit: Kit, frameId: string): FrameReport {
 
   // 1. Logo integrity: the kit file at the kit's own ratio.
   const bent = logos.filter((i) => Math.abs(rectOf(i).w / rectOf(i).h - kit.logo.aspect) > kit.logo.aspect * 0.01);
+  // Lost on what is under it: over a picture nobody can tell, so only a ground that hides it either way counts.
+  const under = logos.map((i) => ({ i, lost: samplesUnder(l, i, rectOf(i)).filter((s) => s.every((c) => logoLost(kit.logo.ink, c))) })).filter((x) => x.lost.length > 14);
   checks.push(bent.length
     ? fail("Logo integrity", "the logo is stretched off the kit's ratio", bent.map((i) => owners[i]!), "discard")
+    : under.length ? fail("Logo integrity", lostLogo(luminance(under[0].lost[0][0]) < 0.18), under.map((x) => owners[x.i]!), "discard")
     : pass("Logo integrity", logos.length ? `kit file at its own ratio ${kit.logo.aspect.toFixed(2)}, not redrawn` : "no logo in this frame (the kit file is the only logo allowed)", "discard"));
 
   // 2. Clear space: no text, picture, code or other logo inside a logo's clear space; no text over the proof QR.

@@ -1,6 +1,6 @@
-import { contrast, hexToRgb, luminance, worstContrastOnScrim } from "./color.ts";
+import { contrast, hexToRgb, luminance, worstContrastOnScrim, type RGB } from "./color.ts";
 import type { Format } from "./formats.ts";
-import { colorOf, textPair, type FontKey, type Kit } from "./kit.ts";
+import { colorOf, textPair, type FontKey, type Kit, type LogoInk } from "./kit.ts";
 import type { Parsed } from "./parse.ts";
 import { withOwnRules } from "./own-rules.ts";
 import { QUIET, qrFor } from "./qr.ts";
@@ -325,9 +325,9 @@ function logoRect(kit: Kit, f: Format, safe: Rect, align: "start" | "middle", sc
   return { x: align === "middle" ? safe.x + (safe.w - w) / 2 : safe.x, y: safe.y, w, h };
 }
 
-function checksFor(kit: Kit, f: Format, p: Parsed | null, safe: Rect, logo: Rect, clear: Rect, text: TextPlan | null, contrastInfo: { ratio: number; how: string } | null, qr: Rect | null = null, pieces: Rect[] | null = null): Check[] {
+function checksFor(kit: Kit, f: Format, p: Parsed | null, ground: string, safe: Rect, logo: Rect, clear: Rect, text: TextPlan | null, contrastInfo: { ratio: number; how: string } | null, qr: Rect | null = null, pieces: Rect[] | null = null): Check[] {
   const out: Check[] = [];
-  out.push({ name: "Logo integrity", pass: true, onFail: "discard", detail: `kit file placed at its own ratio ${kit.logo.aspect.toFixed(2)}, not generated` });
+  out.push(logoCheck(kit, ground));
   out.push(clearSpaceCheck(kit, pieces ?? (text ? [text.box] : []), clear, qr));
   out.push({ name: "Color accuracy", pass: true, onFail: "discard", detail: "flat brand areas use exact kit values" });
   if (contrastInfo) {
@@ -341,6 +341,24 @@ function checksFor(kit: Kit, f: Format, p: Parsed | null, safe: Rect, logo: Rect
   }
   return out;
 }
+
+/** Under this contrast a color of the logo is lost in what it stands on (#111111 on a dark navy is 1.1:1). */
+export const LOGO_MIN_CONTRAST = 1.5;
+
+/** True when most of the logo is lost on `ground`. Never for colors that were not read, or a logo on its own plate. */
+export function logoLost(ink: LogoInk | undefined, ground: RGB | string): boolean {
+  let lost = 0, all = 0;
+  for (const c of ink ?? []) { all += c.share; if (contrast(c.hex, ground) < LOGO_MIN_CONTRAST) lost += c.share; }
+  return lost > all / 2;
+}
+
+/** Logo integrity: the kit's own file, whole, in colors that show on the ground it stands on. Shared with the editor, the cards and the videos. */
+export function logoCheck(kit: Kit, ground: string): Check {
+  const lost = logoLost(kit.logo.ink, ground);
+  return { name: "Logo integrity", pass: !lost, onFail: "discard", detail: lost ? lostLogo(luminance(hexToRgb(ground)) < 0.18) : `kit file placed at its own ratio ${kit.logo.aspect.toFixed(2)}, not generated` };
+}
+export const lostLogo = (onDark: boolean) =>
+  `the logo is too close in color to what is behind it to be seen. Pick a ${onDark ? "lighter" : "darker"} background in the kit, or upload a ${onDark ? "light" : "dark"} version of the logo`;
 
 /**
  * Clear space: no text in the logo's clear space; with a proof QR, neither the code nor any text may touch it (a code
@@ -620,7 +638,7 @@ function planVariant(variant: TextVariant, kit: Kit, f: Format, p: Parsed, seed:
     for (const b of labels) out.push({ type: "text", block: b });
     for (const b of text.blocks) out.push({ type: "text", block: b });
 
-    const checks = checksFor(kit, f, words, safe, logo, clear, allText, contrastInfo, qrRect, labels.length ? [text.box, ...labels.map((b) => b.box)] : null);
+    const checks = checksFor(kit, f, words, ground, safe, logo, clear, allText, contrastInfo, qrRect, labels.length ? [text.box, ...labels.map((b) => b.box)] : null);
     const clearOk = checks.find((c) => c.name === "Clear space")!.pass;
     if (!clearOk && attempt === 0) continue;
     return finish({ variant, format: f.id, width: W, height: H, ground, usesBackground: true, layers: out, safe, logoClear: clear, checks }, seed);
@@ -662,7 +680,7 @@ function planMark(kit: Kit, f: Format, groundColor: string, seed: number): Layou
   const logo: Rect = { x: (W - w) / 2, y: (H - h) / 2, w, h };
   const clear = inset(logo, Math.min(kit.rules.logoClearSpace * h, (W - w) / 2, (H - h) / 2));
   const layers: Layer[] = [{ type: "fill", shape: "rect", rect: { x: 0, y: 0, w: W, h: H }, color: groundColor, opacity: 1, radius: 0 }, { type: "logo", rect: logo }];
-  const checks = checksFor(kit, f, null, safe, logo, clear, null, null);
+  const checks = checksFor(kit, f, null, groundColor, safe, logo, clear, null, null);
   return finish({ variant: "mark", format: f.id, width: W, height: H, ground: groundColor, usesBackground: false, layers, safe, logoClear: clear, checks }, seed);
 }
 

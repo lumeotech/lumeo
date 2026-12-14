@@ -1,7 +1,7 @@
-import { contrast } from "./color.ts";
+import { blend, contrast, hexToRgb, rgbToHex } from "./color.ts";
 import type { Format } from "./formats.ts";
 import type { Kit } from "./kit.ts";
-import { clearSpaceCheck, measure, qrLayerOf, safeAreaCheck, wrap, type Check, type Layer, type Layout, type Rect, type TextBlock } from "./layout.ts";
+import { clearSpaceCheck, logoCheck, measure, qrLayerOf, safeAreaCheck, wrap, type Check, type Layer, type Layout, type Rect, type TextBlock } from "./layout.ts";
 import { ownRulesCheck, ruleMisses } from "./own-rules.ts";
 import type { Parsed } from "./parse.ts";
 import { joinLines } from "./scripts.ts";
@@ -211,7 +211,10 @@ export function recheck(kit: Kit, f: Format, p: Parsed | null, planned: Layout, 
   const qr = visibleQr(edited);
   const allText = ed.filter((e) => e.kind === "headline" || e.kind === "support" || e.kind === "proof").map((e) => e.rect);
   const checks: Check[] = [];
-  checks.push({ name: "Logo integrity", pass: true, onFail: "discard", detail: `kit file at its own ratio ${kit.logo.aspect.toFixed(2)}, not generated` });
+  // The logo stands on the ground, or on the shapes under all of it (a light plate drawn behind a dark logo counts).
+  const behind = edited.layers.slice(0, Math.max(0, edited.layers.findIndex((x) => x.type === "logo")))
+    .reduce((g, x) => (x.type === "fill" && !x.hidden && logo && inside(logo, x.rect) ? rgbToHex(blend(hexToRgb(x.color), hexToRgb(g), x.opacity)) : g), edited.ground);
+  checks.push(logoCheck(kit, behind));
   const clearCheck = clearSpaceCheck(kit, texts.map((t) => t.rect), clear, qr);
   checks.push(clearCheck.pass && qr && allText.some((t) => overlaps(t, qr)) ? { ...clearCheck, pass: false, detail: "text covers the proof QR" } : clearCheck);
   checks.push({ name: "Color accuracy", pass: true, onFail: "discard", detail: "flat brand areas use exact kit values" });

@@ -1,7 +1,7 @@
 import { contrast, hexToRgb, luminance, worstContrastOnScrim } from "./color.ts";
 import type { Format } from "./formats.ts";
 import { colorOf, textPair, type FontKey, type Kit } from "./kit.ts";
-import { clearSpaceCheck, fit, measure, qrPlanFor, safeAreaCheck, type Check, type Layer, type Layout, type PathLayer, type Rect, type TextBlock, type Variant } from "./layout.ts";
+import { clearSpaceCheck, fit, logoCheck, measure, qrPlanFor, safeAreaCheck, type Check, type Layer, type Layout, type PathLayer, type Rect, type TextBlock, type Variant } from "./layout.ts";
 
 /**
  * Card types (updates 31–33): cards built around data and graphics, not only a headline. A card is described by a
@@ -441,7 +441,7 @@ function planOne(kit: Kit, f: Format, spec: CardSpec, variant: Variant, seed: nu
     const usesSignal = texts.some((t) => t.signal) || layers.some((l) => l.type === "path" && l.stroke && !kit.colors.some((k) => k.value.toUpperCase() === l.stroke!.toUpperCase()) && l.stroke !== text);
     const extras = [style.grain && "grain in the kit's text color", spec.partner && "the partner's logo as uploaded", style.art && "the 3D logo extruded from the kit file", spec.people?.some((p) => p.src) && "speaker photos as uploaded"].filter(Boolean).join("; ");
     const checks: Check[] = [
-      { name: "Logo integrity", pass: true, onFail: "discard", detail: `kit file placed at its own ratio ${kit.logo.aspect.toFixed(2)}, not generated` },
+      logoCheck(kit, ground),
       clearSpaceCheck(kit, textRects, clear, qrRect),
       { name: "Color accuracy", pass: true, onFail: "discard", detail: `brand areas use exact kit values${usesSignal ? "; gain and loss in signal green or red, tuned to pass contrast" : ""}${extras ? `; ${extras}` : ""}` },
       { name: "Text contrast", pass: worst >= kit.rules.minTextContrast, onFail: "scrim", detail: `${worst.toFixed(2)}:1 worst case over any pixel, on a ${Math.round(alpha * 100)}% kit-ground panel (kit minimum ${kit.rules.minTextContrast}:1)` },
@@ -644,7 +644,7 @@ function planShare(kit: Kit, f: Format, spec: CardSpec, seed: number, style: Car
     const contentRect = union([logo, blockRect, ...textRects]);
     const worst = Math.min(...texts.map((t) => contrast(t.color, onShape.get(t) ?? ground)));
     const checks: Check[] = [
-      { name: "Logo integrity", pass: true, onFail: "discard", detail: `kit file placed at its own ratio ${kit.logo.aspect.toFixed(2)}, not generated` },
+      logoCheck(kit, ground),
       clearSpaceCheck(kit, textRects, clear, qrRect),
       { name: "Color accuracy", pass: true, onFail: "discard", detail: `ground, towers and type use exact kit values${spec.heroSignal ? "; the figure block and gains or losses in signal green or red, tuned to pass contrast" : ""}${style.art ? "; the 3D logo extruded from the kit file" : ""}` },
       { name: "Text contrast", pass: worst >= kit.rules.minTextContrast, onFail: "scrim", detail: `${worst.toFixed(2)}:1 worst case, on the kit ground or the figure block (kit minimum ${kit.rules.minTextContrast}:1)` },

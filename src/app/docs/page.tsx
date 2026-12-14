@@ -174,7 +174,7 @@ export default function Docs() {
             <Section id="brand-lock" title="Brand lock checks" state="Preview">
               <p>Logo and text are placed from your kit, not generated, so most drift can't happen. Six checks catch what is left.</p>
               <DataTable head={["Check", "Rule", "On failure"]} rows={[
-                ["Logo integrity", "The logo is your own file, placed whole at its own proportions. Never generated, stretched or recolored.", "Result is discarded"],
+                ["Logo integrity", "The logo is your own file, placed whole at its own proportions. Never generated, stretched or recolored, and never lost on a background of nearly the same color.", "Result is discarded"],
                 ["Clear space", "Nothing enters the clear-space zone set in the kit.", "Layout is re-planned"],
                 ["Color accuracy", "Flat brand areas match kit values exactly.", "Result is discarded"],
                 ["Text contrast", "Text meets the kit's minimum contrast against what is behind it.", "A scrim is added or the result is discarded"],

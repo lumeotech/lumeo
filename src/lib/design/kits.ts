@@ -17,7 +17,7 @@ export function kitFromStored(k: Pick<StoredKit, "name" | "colors" | "useExtra" 
     ...SAMPLE_KIT,
     rules: { ...SAMPLE_KIT.rules, ...(k.rules ? { own: k.rules } : {}) },
     name: k.name,
-    logo: { src: k.logo.src, aspect: k.logo.aspect },
+    logo: { src: k.logo.src, aspect: k.logo.aspect, ...(k.logo.ink ? { ink: k.logo.ink } : {}) },
     colors: k.colors.slice(0, k.useExtra ? 4 : 3).map((value, i) => ({ role: ROLES[i], value: value.toUpperCase() })),
     type: { display: k.display, text: k.body },
   };

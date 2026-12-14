@@ -3,13 +3,15 @@ import { contrast, isHex } from "./color.ts";
 /** A brand kit, as in the docs ("Brand kit"): logo, up to four colors with roles, type and rules. */
 export type ColorRole = "ground" | "accent" | "text" | "extra";
 export type FontKey = "display" | "text" | "mono";
+/** A logo's main colors with their share of it, read from its pixels on upload. Empty: the logo brings its own plate. */
+export type LogoInk = { hex: string; share: number }[];
 
 export type Kit = {
   version: number;
   name: string;
   ticker: string;
   /** The logo stays in the browser (data: URL or a path under /public); it is never sent to a GPU worker. */
-  logo: { src: string; aspect: number };
+  logo: { src: string; aspect: number; /** Missing where the pixels were never read (kits saved earlier, the API). */ ink?: LogoInk };
   colors: { role: ColorRole; value: string }[];
   type: { display: FontKey; text: FontKey };
   rules: { logoClearSpace: number; minTextContrast: number; own?: OwnRules };
