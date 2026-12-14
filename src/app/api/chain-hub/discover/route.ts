@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { alarmTick, proveTick, watch } from "@/server/chain-hub/alarm";
 import { patient } from "@/server/chain-hub/patient";
+import { pushTick } from "@/server/chain-hub/push";
 import { discover, draftTick } from "@/server/chain-hub/service";
 import { rpcBatch } from "@/server/chain-hub/rpc";
 import { chainStore } from "@/server/chain-hub/store";
@@ -12,7 +13,8 @@ import { readyBot, telegram } from "@/server/telegram/alarm";
  * GET or POST /api/chain-hub/discover with "Authorization: Bearer <CRON_SECRET>": one tick of the Robinhood Chain Hub
  * (docs/chain-hub-plan.md). Without ?step: scan new pools and a sample of swaps, look pools up on DEX Screener, refresh
  * stale pages. With ?step=kit: read one project's website into its draft kit. With ?step=prove: look where contracts are live; with
- * ?step=alarm: Brand alarm's searches and messages (src/server/chain-hub/alarm.ts). Called by the Cron Trigger
+ * ?step=alarm: Brand alarm's searches and messages (src/server/chain-hub/alarm.ts); with ?step=push: new pushes on
+ * claimed pages (src/server/chain-hub/push.ts). Called by the Cron Trigger
  * (cloudflare/worker.ts), each step its own request. In next dev without CRON_SECRET it runs unauthenticated.
  */
 export const dynamic = "force-dynamic";
@@ -39,6 +41,7 @@ async function tick(req: NextRequest) {
       const bot = telegram(), name = bot && await readyBot(bot);
       return json({ bot: name, alarm: await alarmTick({ store, fetch: patient(fetch), telegram: bot }) });
     }
+    if (req.nextUrl.searchParams.get("step") === "push") return json({ push: await pushTick({ store, fetch, githubToken: process.env.GITHUB_TOKEN?.trim() || null, telegram: telegram() }) });
     // Brand alarm failing must not fail discovery: what it missed is searched by name later.
     const seen = async (tokens: Parameters<typeof watch>[1]) => { await watch(store, tokens, new Date()).catch((e) => console.error(`[brand-alarm] ${e instanceof Error ? e.message : String(e)}`)); };
     return json(await discover({ store, rpc: rpcBatch, fetch: patient(fetch), seen }));

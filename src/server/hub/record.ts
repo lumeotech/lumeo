@@ -56,17 +56,17 @@ export const GPU_PER_DAY = 4;
 const ENDED = ["verified", "failed", "disputed", "refunded"];
 const TIMEOUT = 6000;
 
-async function github(repo: string, what: "releases" | "commits", slug: string, now: string, d: RecordDeps): Promise<Ship[]> {
+export async function github(repo: string, what: "releases" | "commits", slug: string, now: string, d: Pick<RecordDeps, "fetch" | "githubToken">, limit = PER_REPO): Promise<Ship[]> {
   const headers: Record<string, string> = { accept: "application/vnd.github+json", "user-agent": "lumeo-build-record" };
   if (d.githubToken) headers.authorization = `Bearer ${d.githubToken}`;
   try {
-    const r = await d.fetch(`https://api.github.com/repos/${repo}/${what}?per_page=${PER_REPO}`, { headers, signal: AbortSignal.timeout(TIMEOUT) });
-    if (r.ok) return what === "releases" ? releasesFromApi(await r.json(), repo, slug, now) : commitsFromApi(await r.json(), repo, slug, now);
+    const r = await d.fetch(`https://api.github.com/repos/${repo}/${what}?per_page=${limit}`, { headers, signal: AbortSignal.timeout(TIMEOUT) });
+    if (r.ok) return what === "releases" ? releasesFromApi(await r.json(), repo, slug, now, limit) : commitsFromApi(await r.json(), repo, slug, now, limit);
     if (r.status === 404) return [];
   } catch { /* the feed below */ }
   try {
     const r = await d.fetch(`https://github.com/${repo}/${what}.atom`, { headers: { accept: "application/atom+xml", "user-agent": "lumeo-build-record" }, signal: AbortSignal.timeout(TIMEOUT) });
-    if (r.ok) { const xml = (await r.text()).slice(0, 400_000); return what === "releases" ? releasesFromAtom(xml, repo, slug, now) : commitsFromAtom(xml, repo, slug, now); }
+    if (r.ok) { const xml = (await r.text()).slice(0, 400_000); return what === "releases" ? releasesFromAtom(xml, repo, slug, now, limit) : commitsFromAtom(xml, repo, slug, now, limit); }
   } catch { /* nothing this time */ }
   return [];
 }

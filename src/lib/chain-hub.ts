@@ -10,6 +10,7 @@ import { cleanContent, cleanDomain, type HubKit, type HubLink } from "./hub.ts";
 import type { FontKey } from "./kit.ts";
 import { isUiIcon, proposeKit, type FoundColor, type FoundFonts } from "./link-kit.ts";
 import { POOL_MANAGER, TOPIC, USDG, WETH } from "./pnl.ts";
+import { repoOf } from "./repo-posts.ts";
 
 /** Uniswap v3 factory on Robinhood Chain, read from a WETH/USDG pool's factory(). */
 export const V3_FACTORY = "0x1f7d7550b1b028f7571e69a784071f0205fd2efa";
@@ -39,7 +40,7 @@ export type DraftLogo = { src: string; label: string; aspect: number | null };
 export type Draft =
   | { ok: true; source: string; readAt: string; name: string; description: string | null; headings: string[]; logos: DraftLogo[]; colors: FoundColor[]; fonts: FoundFonts | null; notes: string[]; reader?: number }
   | { ok: false; readAt: string; error: string };
-export type ClaimMethod = "dns" | "meta" | "x" | "wallet";
+export type ClaimMethod = "dns" | "meta" | "x" | "wallet" | "github";
 export type Claim = { method: ClaimMethod; subject: string; at: string };
 export type TeamPage = { name: string; tagline: string; kit: HubKit; links: HubLink[] };
 export type ProjectStatus = "listed" | "below" | "removed";
@@ -242,6 +243,10 @@ export function oembedProves(raw: unknown, handle: string, code: string): boolea
   return !!author && author === handle.toLowerCase() && typeof j.html === "string" && j.html.includes(code);
 }
 
+/** The repo a claimed page follows: the one it was claimed through, else the first one among the team's links. */
+export const pageRepo = (p: Pick<ChainProject, "claim" | "team">): string | null =>
+  p.claim ? (p.claim.method === "github" ? p.claim.subject : p.team?.links.map((l) => (/github\.com\//i.test(l.url) ? repoOf(l.url) : null)).find(Boolean) ?? null) : null;
+
 /** Checks what a team sends for its page: the Hub's own checks on name, tagline, kit and links. */
 export function cleanTeam(raw: unknown): TeamPage | string {
   const c = cleanContent({ ...((raw ?? {}) as Raw), posts: [], record: null, remix: false });
@@ -258,7 +263,7 @@ export function projectMeta(p: Pick<ChainProject, "name" | "symbol" | "claim" | 
 }
 
 export function claimLabel(c: Claim): string {
-  return c.method === "dns" ? `a DNS record on ${c.subject}` : c.method === "meta" ? `a tag on ${c.subject}` : c.method === "x" ? `a post from @${c.subject}` : `the wallet ${c.subject.slice(0, 6)}…${c.subject.slice(-4)}`;
+  return c.method === "dns" ? `a DNS record on ${c.subject}` : c.method === "meta" ? `a tag on ${c.subject}` : c.method === "x" ? `a post from @${c.subject}` : c.method === "github" ? `a file in github.com/${c.subject}` : `the wallet ${c.subject.slice(0, 6)}…${c.subject.slice(-4)}`;
 }
 
 /** What anyone may read: everything but the key hash. */

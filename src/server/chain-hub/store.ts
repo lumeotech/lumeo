@@ -1,7 +1,7 @@
 import "server-only";
 import { neon } from "@neondatabase/serverless";
 import type { Alike, Live, Why } from "@/lib/brand-alarm";
-import { DRAFT_READER, listColors, type ListItem } from "@/lib/chain-hub";
+import { DRAFT_READER, listColors, pageRepo, type ListItem } from "@/lib/chain-hub";
 import { PROVE_TOKENS, type FoundAlike } from "./alarm";
 import type { ChainStore, PoolRow, StoredProject, Takedown } from "./service";
 
@@ -75,6 +75,7 @@ function devStore(): ChainStore {
       .sort((a, b) => (b.market?.liquidityUsd ?? 0) - (a.market?.liquidityUsd ?? 0)).slice(0, limit).map(item),
     tokensOfX: async (x) => [...(await devMem()).projects.values()].filter((p) => p.status !== "removed" && p.links.x === x).map((p) => p.token),
     tokensOfSymbol: async (y) => [...(await devMem()).projects.values()].filter((p) => p.status !== "removed" && p.symbol.toUpperCase() === y).map((p) => p.token),
+    pushPages: async () => { const m = await devMem(); return [...m.projects.values()].flatMap((p) => { const repo = p.status === "removed" ? null : pageRepo(p); return repo ? [{ token: p.token, name: p.team?.name ?? p.name, repo, chat: m.alarms.get(p.token)?.chat ?? null }] : []; }); },
     addTakedown: async (t) => { (await devMem()).takedowns.push(clone(t)); },
     brands: async () => [...(await devMem()).projects.values()].map((p) => ({ token: p.token, names: [p.name, p.team?.name ?? ""].filter(Boolean), symbol: p.symbol, links: p.links, removed: p.status === "removed" })),
     addAlikes: async (rows) => { const m = (await devMem()).alikes; for (const r of rows) { const k = `${r.brand} ${r.token}`, had = m.get(k); if (!had) m.set(k, { ...r }); else if (r.why.length > had.why.length) had.why = r.why; } },
@@ -235,6 +236,11 @@ export function chainStore(): ChainStore | null {
     },
     async told(b, ts) { await ready; await sql`update lumeo_chain_alikes set told = true where brand = ${b} and token = any(${ts})`; },
     async dropAlikes(t) { await ready; await sql.transaction([sql`delete from lumeo_chain_alikes where brand = ${t} or token = ${t}`, sql`delete from lumeo_chain_alarms where token = ${t}`]); },
+    async pushPages() {
+      await ready;
+      const rows = await sql`select p.token, coalesce(p.data->'team'->>'name', p.data->>'name') as name, p.data->'claim' as claim, p.data->'team'->'links' as links, a.chat from lumeo_chain_projects p left join lumeo_chain_alarms a on a.token = p.token where p.claimed and p.status <> 'removed' order by p.token`;
+      return rows.flatMap((r) => { const repo = pageRepo({ claim: r.claim as StoredProject["claim"], team: r.links ? { links: r.links } as StoredProject["team"] : null }); return repo ? [{ token: String(r.token), name: String(r.name), repo, chat: (r.chat as string) ?? null }] : []; });
+    },
     async addTakedown(t) { await ready; await sql`insert into lumeo_chain_takedowns (id, token, reason, contact, created_at) values (${t.id}, ${t.token}, ${t.reason}, ${t.contact}, ${t.createdAt})`; },
   };
 }

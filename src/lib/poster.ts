@@ -111,6 +111,8 @@ export function planPoster(kit: Kit, f: Format, p: Parsed, seed: number, materia
  */
 export function planPosts(kit: Kit, f: Format, p: Parsed | null, seed: number, opts: { proof?: string | null; qr?: string | null; scene?: string | null; cast?: string | null } = {}): Layout[] {
   const ranked = rank(planLayouts(kit, f, p, seed, opts));
-  const made = p && f.text && !opts.proof && !opts.qr ? planPoster(kit, f, p, seed, opts.scene ?? materialOf(kit, seed), !!opts.scene, opts.cast) : null, poster = made && withOwnRules(kit, made);
+  const make = (scene?: string | null) => { const l = p && f.text && !opts.proof && !opts.qr ? planPoster(kit, f, p, seed, scene ?? materialOf(kit, seed), !!scene, opts.cast) : null; return l && withOwnRules(kit, l); };
+  // A scene takes half the poster. Words too long for the other half still fit a poster without it.
+  const first = make(opts.scene), poster = !first?.pass && opts.scene && !opts.cast ? make() : first;
   return poster?.pass ? [poster, ...ranked] : ranked;
 }

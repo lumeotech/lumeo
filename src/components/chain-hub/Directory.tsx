@@ -39,7 +39,7 @@ const UNIT: Record<Sort, string> = { volume: "24h volume", liquidity: "liquidity
 const STEPS = [
   { title: "Lumeo finds it", text: `A project is listed once its pool holds $${full(BAR.liquidityUsd)}, sees ${BAR.trades24h} trades in a day, is a day old, and has a website or X account on DEX Screener.` },
   { title: "Its own site fills the kit", text: "Logo, colors and fonts are read from the project's website and labeled with where each one was found. Figures link to their source." },
-  { title: "The team takes over", text: "A DNS record, an X post or the launch wallet proves the brand is yours. Then you set the kit, lock it and run the page." },
+  { title: "The team takes over", text: "A DNS record, an X post, a GitHub repo or the launch wallet proves the brand is yours. Then you set the kit, lock it and run the page." },
 ];
 
 /** The hero's pixel field. Every cell is a color one of the listed projects uses on its own site. */

@@ -97,7 +97,7 @@ export function judgeToken(p: { symbol: string; website: string | null; claim: C
   const { website: w, site } = p;
   const claimed = { verdict: "claimed" as const, why: p.claim ? `Its team proved it through ${claimLabel(p.claim)}.` : "" };
   if (p.claim?.method === "dns" || p.claim?.method === "meta") return claimed;
-  if (p.claim?.method === "x" && site.state !== "other") return claimed;
+  if ((p.claim?.method === "x" || p.claim?.method === "github") && site.state !== "other") return claimed;
   if (site.state === "names") return { verdict: "named", why: `The token lists ${w}, and the home page of ${w} shows this contract.` };
   if (site.state === "other") return { verdict: "other", why: `It lists ${w}, but ${w} shows a different ${p.symbol} contract: ${short(site.other!)}.` };
   return {

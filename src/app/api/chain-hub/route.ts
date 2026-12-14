@@ -10,7 +10,7 @@ import { telegram } from "@/server/telegram/alarm";
 
 /**
  * GET /api/chain-hub — the directory: listed Robinhood Chain projects, deepest pool first.
- * POST /api/chain-hub — claim a page (domain, X post or wallet), edit it with its owner key, switch its Brand
+ * POST /api/chain-hub — claim a page (domain, X post, wallet or GitHub repo), edit it with its owner key, switch its Brand
  * alarm, or take it down (docs/chain-hub-plan.md). Rate-limited per address; the wallet proof reads the signed-in wallet from the session.
  */
 export const maxDuration = 30;
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return json({ error: "Send this from lumeo.technology." }, 403);
   const raw = await req.text();
   if (raw.length > MAX_BODY) return json({ error: "Too large: use an SVG logo or a smaller PNG." }, 413);
-  let b: { action?: string; token?: string; key?: string; method?: string; post?: string; content?: unknown; reason?: string; contact?: string; off?: unknown };
+  let b: { action?: string; token?: string; key?: string; method?: string; post?: string; repo?: string; content?: unknown; reason?: string; contact?: string; off?: unknown };
   try { b = JSON.parse(raw); } catch { return json({ error: "body must be JSON" }, 400); }
   const action = b.action;
   if (action !== "claim" && action !== "update" && action !== "takedown" && action !== "alarm") return json({ error: "action: claim, update, alarm or takedown" }, 400);
@@ -44,10 +44,10 @@ export async function POST(req: NextRequest) {
   try {
     const wallet = b.method === "wallet" ? (await withSession(req))?.session?.wallet ?? null : null;
     const deps = { store, rpc: rpcBatch, fetch, wallet };
-    const r = action === "claim" ? await claim({ token, key, method: String(b.method ?? ""), post: b.post }, deps)
+    const r = action === "claim" ? await claim({ token, key, method: String(b.method ?? ""), post: b.post, repo: b.repo }, deps)
       : action === "update" ? await update({ token, key, content: b.content }, deps)
       : action === "alarm" ? await alarm({ token, key, off: b.off === true }, { store, telegram: telegram() })
-      : await takedown({ token, key, method: b.method, post: b.post, reason: b.reason, contact: b.contact }, { ...deps, newId: () => crypto.randomUUID() });
+      : await takedown({ token, key, method: b.method, post: b.post, repo: b.repo, reason: b.reason, contact: b.contact }, { ...deps, newId: () => crypto.randomUUID() });
     return r.ok ? json(r) : json({ error: r.error }, r.status);
   } catch {
     return json({ error: "Storage or the chain is not reachable right now. Try again in a minute." }, 503);

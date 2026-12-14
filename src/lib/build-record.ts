@@ -61,17 +61,17 @@ export function sourceLabel(s: Pick<Ship, "kind" | "repo" | "ref">): string {
 type Raw = Record<string, unknown>;
 
 /** GitHub's REST answers: /repos/{repo}/releases and /repos/{repo}/commits. Drafts are left out. */
-export function releasesFromApi(json: unknown, repo: string, slug: string, now: string): Ship[] {
+export function releasesFromApi(json: unknown, repo: string, slug: string, now: string, limit = PER_REPO): Ship[] {
   if (!Array.isArray(json)) return [];
-  return (json as Raw[]).filter((r) => r && r.draft !== true && typeof r.tag_name === "string" && typeof r.html_url === "string").slice(0, PER_REPO).map((r) => {
+  return (json as Raw[]).filter((r) => r && r.draft !== true && typeof r.tag_name === "string" && typeof r.html_url === "string").slice(0, limit).map((r) => {
     const tag = String(r.tag_name).slice(0, 60);
     const name = typeof r.name === "string" && r.name.trim() ? firstLine(r.name).slice(0, 100) : tag;
     return { id: shipId(slug, "release", `${repo}@${tag}`), slug, kind: "release" as const, repo, ref: tag, title: name, url: String(r.html_url), at: iso(r.published_at ?? r.created_at, now) };
   });
 }
-export function commitsFromApi(json: unknown, repo: string, slug: string, now: string): Ship[] {
+export function commitsFromApi(json: unknown, repo: string, slug: string, now: string, limit = PER_REPO): Ship[] {
   if (!Array.isArray(json)) return [];
-  return (json as Raw[]).filter((c) => c && typeof c.sha === "string" && /^[0-9a-f]{40}$/.test(c.sha as string)).slice(0, PER_REPO).map((c) => {
+  return (json as Raw[]).filter((c) => c && typeof c.sha === "string" && /^[0-9a-f]{40}$/.test(c.sha as string)).slice(0, limit).map((c) => {
     const commit = (c.commit ?? {}) as Raw;
     const sha = String(c.sha);
     return { id: shipId(slug, "commit", sha), slug, kind: "commit" as const, repo, ref: sha, title: firstLine(String(commit.message ?? "")).slice(0, 120) || sha.slice(0, 7), url: `https://github.com/${repo}/commit/${sha}`, at: iso((commit.committer as Raw)?.date ?? (commit.author as Raw)?.date, now) };
@@ -91,19 +91,19 @@ function atomEntries(xml: string) {
   });
 }
 /** GitHub's public Atom feeds (github.com/{repo}/releases.atom, /commits.atom): used when the API's hourly limit is reached. */
-export function releasesFromAtom(xml: string, repo: string, slug: string, now: string): Ship[] {
+export function releasesFromAtom(xml: string, repo: string, slug: string, now: string, limit = PER_REPO): Ship[] {
   return atomEntries(xml).flatMap((e) => {
     const tag = decodeURIComponent(e.href.match(/\/releases\/tag\/([^"?#]+)$/)?.[1] ?? "").slice(0, 60);
     if (!tag || !e.href.startsWith(`https://github.com/${repo}/`)) return [];
     return [{ id: shipId(slug, "release", `${repo}@${tag}`), slug, kind: "release" as const, repo, ref: tag, title: firstLine(e.title).slice(0, 100) || tag, url: e.href, at: iso(e.updated, now) }];
-  }).slice(0, PER_REPO);
+  }).slice(0, limit);
 }
-export function commitsFromAtom(xml: string, repo: string, slug: string, now: string): Ship[] {
+export function commitsFromAtom(xml: string, repo: string, slug: string, now: string, limit = PER_REPO): Ship[] {
   return atomEntries(xml).flatMap((e) => {
     const sha = e.id.match(/Commit\/([0-9a-f]{40})$/)?.[1];
     if (!sha) return [];
     return [{ id: shipId(slug, "commit", sha), slug, kind: "commit" as const, repo, ref: sha, title: firstLine(e.title).slice(0, 120) || sha.slice(0, 7), url: `https://github.com/${repo}/commit/${sha}`, at: iso(e.updated, now) }];
-  }).slice(0, PER_REPO);
+  }).slice(0, limit);
 }
 
 export function contractShip(slug: string, address: string, now: string): Ship {

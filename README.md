@@ -25,6 +25,7 @@ Built with Next.js (App Router, TypeScript) and deployed on Cloudflare Workers w
 | `POST /api/mcp` | Remote MCP server for Claude, ChatGPT and other clients (see the [MCP docs](https://lumeo.technology/docs#mcp)) |
 | `POST /api/generate` | Team only: files a GPU background job, or serves a cached verified one; Workers AI only as the labelled fallback; mock without either |
 | `GET /api/generate/{id}` | One short read of a job from the job store; names the retry of a failed job |
+| `GET /api/github?repo=owner/name` | A public repo's newest releases and commits as post sentences; `GITHUB_TOKEN` is optional |
 | `GET /api/compute/output?u=` | Same-origin pass-through of a GpuNode output image (allowlisted URLs only) |
 | `GET /api/compute/status` | Mode, renderer order, image models, nodes online, Lumeo's jobs |
 | `POST /api/compute/webhook` | Signed GpuNode job webhook (HMAC-SHA256, 5 min tolerance); settles the job in the store |

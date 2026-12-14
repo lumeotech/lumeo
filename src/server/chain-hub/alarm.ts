@@ -100,7 +100,7 @@ export async function proveTick(d: ProveDeps & { now?: () => Date }): Promise<nu
   const onSite = (html: string) => { const all = pageNames(html).contracts; return all.length > MAX_NAMED ? "many" : all; };
   const inBio = (html: string) => { const x = readXProfile(html); return x && pageNames(x.bio ?? "").contracts; };
   const liveOf = async (token: string, links: ProjectLinks, claim: Claim | null): Promise<Live> => {
-    if (claim && claim.method !== "wallet") return { on: claim.method === "x" ? `@${claim.subject}` : claim.subject, looked: [], unread: false };
+    if (claim && claim.method !== "wallet" && claim.method !== "github") return { on: claim.method === "x" ? `@${claim.subject}` : claim.subject, looked: [], unread: false };
     const host = links.website && !isSharedSite(links.website) ? new URL(links.website).hostname : null;
     const spots = (await Promise.all([
       ...(host ? [contracts(`https://${host}/`, onSite).then((got) => ({ at: cleanDomain(host) ?? host, got }))] : []),

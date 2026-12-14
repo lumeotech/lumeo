@@ -4,7 +4,7 @@ import { LinkError } from "@/lib/safe-fetch";
 import { readLink } from "@/server/link-kit";
 
 /**
- * POST /api/kit/from-link {link} → kit candidates read from a website or an X profile (update 39): ranked logos as
+ * POST /api/kit/from-link {link} → kit candidates read from a website, an X profile or a GitHub repo (update 39): ranked logos as
  * data: URLs, exact colors with where each came from, fonts mapped to Lumeo's faces, name and a tone hint.
  * Rate limited per client; the link and the answer are not stored or logged.
  */
@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
   try { body = await req.json(); } catch { return json({ error: "body must be JSON" }, 400); }
   if (typeof body.link !== "string") return json({ error: "link must be text" }, 400);
   try {
-    return json(await readLink(body.link));
+    return json(await readLink(body.link, { githubToken: process.env.GITHUB_TOKEN?.trim() || null }));
   } catch (e) {
     if (e instanceof LinkError) return json({ error: e.message }, e.status);
     return json({ error: "Could not read that link right now." }, 502);

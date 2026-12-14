@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { LuCheck, LuCopy, LuDownload, LuGlobe, LuLoaderCircle, LuTrash2, LuUpload, LuWallet, LuX } from "react-icons/lu";
-import { FaXTwitter } from "react-icons/fa6";
+import { FaGithub, FaXTwitter } from "react-icons/fa6";
 import { findWallets, signInWith, walletHint, type SignInStep } from "@/components/account/wallet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { claimCode, claimDomain, claimMetaTag, claimPostText, claimRecord, type ChainProject } from "@/lib/chain-hub";
 import { hashKey, MAX_LINKS, MAX_LOGO, newOwnerKey, txtName, type HubKit, type HubLink } from "@/lib/hub";
 import type { FontKey } from "@/lib/kit";
+import { CLAIM_FILE, newClaimFileUrl, repoOf } from "@/lib/repo-posts";
 import { cn } from "@/lib/utils";
 
 const KEYS = "lumeo.chainhub.keys";
@@ -49,7 +50,7 @@ function Head({ title, sub, onClose }: { title: string; sub: string; onClose: ()
   );
 }
 
-type Method = "domain" | "x" | "wallet";
+type Method = "domain" | "x" | "github" | "wallet";
 
 /**
  * Claim (or, with mode "remove", take down) a page: this browser makes an owner key, the team proves the brand is
@@ -64,6 +65,16 @@ export function ClaimPanel({ project: p, mode = "claim", onClose, onClaimed, onR
   const [key, setKey] = useState("");
   const [hash, setHash] = useState("");
   const [post, setPost] = useState("");
+  const [repo, setRepo] = useState("");
+  /** The repo's default branch, once GitHub named it: the link that makes the file needs it. */
+  const [branch, setBranch] = useState<string | null>(null);
+  const repoName = repoOf(repo);
+  useEffect(() => {
+    setBranch(null);
+    if (!repoName) return;
+    const ac = new AbortController(), t = setTimeout(() => void fetch(`/api/github?repo=${encodeURIComponent(repoName)}`, { signal: ac.signal }).then((r) => (r.ok ? r.json() : null)).then((j) => setBranch((j as { branch?: string } | null)?.branch ?? null), () => {}), 500);
+    return () => { clearTimeout(t); ac.abort(); };
+  }, [repoName]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState<{ name: string; step: SignInStep } | null>(null);
@@ -84,7 +95,7 @@ export function ClaimPanel({ project: p, mode = "claim", onClose, onClaimed, onR
         attempt.current = new AbortController();
         await signInWith(ws[0], attempt.current.signal, (step) => setAsking({ name: ws[0].name, step }));
       }
-      const j = await send({ action: mode === "claim" ? "claim" : "takedown", token: p.token, key, method, post });
+      const j = await send({ action: mode === "claim" ? "claim" : "takedown", token: p.token, key, method, post, repo });
       if (mode === "claim") { saveKey(p.token, key); onClaimed?.(j.project as ChainProject, key); } else { saveKey(p.token, null); onRemoved?.(); }
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); setAsking(null); }
   };
@@ -110,9 +121,10 @@ export function ClaimPanel({ project: p, mode = "claim", onClose, onClaimed, onR
         <div role="tablist" aria-label="Proof" className="flex flex-wrap gap-2">
           <button type="button" role="tab" aria-selected={method === "domain"} disabled={!domain} onClick={() => setMethod("domain")} className={cn(tab(method === "domain"), !domain && "opacity-40")}><LuGlobe className="size-4" />Website{domain ? ` (${domain})` : ""}</button>
           <button type="button" role="tab" aria-selected={method === "x"} disabled={!p.links.x} onClick={() => setMethod("x")} className={cn(tab(method === "x"), !p.links.x && "opacity-40")}><FaXTwitter className="size-3.5" />X post{p.links.x ? ` (@${p.links.x})` : ""}</button>
+          <button type="button" role="tab" aria-selected={method === "github"} disabled={!domain} onClick={() => setMethod("github")} className={cn(tab(method === "github"), !domain && "opacity-40")}><FaGithub className="size-4" />GitHub repo</button>
           <button type="button" role="tab" aria-selected={method === "wallet"} onClick={() => setMethod("wallet")} className={tab(method === "wallet")}><LuWallet className="size-4" />Wallet</button>
         </div>
-        {(!domain || !p.links.x) && <p className="text-xs text-muted-foreground">Website and X proofs use the links the team listed on DEX Screener{!domain && !p.links.x ? "; there are none" : ""}.</p>}
+        {(!domain || !p.links.x) && <p className="text-xs text-muted-foreground">Website, X and GitHub proofs use the links the team listed on DEX Screener{!domain && !p.links.x ? "; there are none" : ""}.</p>}
         {method === "domain" && domain && hash && (
           <div className="space-y-2 text-sm">
             <p>Add this TXT record at <code className="font-mono text-orange-200">{txtName(domain)}</code>:</p>
@@ -129,6 +141,15 @@ export function ClaimPanel({ project: p, mode = "claim", onClose, onClaimed, onR
             <label className="block space-y-1.5 pt-2"><span className="text-sm font-medium">Link to the post</span><Input value={post} onChange={(e) => setPost(e.target.value)} placeholder={`https://x.com/${p.links.x}/status/…`} spellCheck={false} /></label>
           </div>
         )}
+        {method === "github" && domain && hash && (
+          <div className="space-y-2 text-sm">
+            <label className="block space-y-1.5"><span className="text-sm font-medium">Your repo</span><Input value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="github.com/you/repo" spellCheck={false} autoCapitalize="off" /></label>
+            <p className="pt-2">Commit a file named <code className="font-mono text-orange-200">{CLAIM_FILE}</code> with this line to the repo&apos;s default branch:</p>
+            <CopyLine value={claimRecord(p.token, hash)} label="Copy the claim line" />
+            {repoName && branch && <a href={newClaimFileUrl(repoName, branch, claimRecord(p.token, hash))} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-full bg-card px-4 text-sm ring-1 ring-white/10 hover:ring-white/25"><FaGithub className="size-4" />Make the file on GitHub</a>}
+            <p className="text-muted-foreground">The repo must be public, and https://{domain}/ has to link to its GitHub account. After that, every push updates the post on this page.</p>
+          </div>
+        )}
         {method === "wallet" && (
           <p className="text-sm text-muted-foreground">Sign one message with {p.launch ? <>the wallet that launched the token on Pons (<code className="font-mono text-foreground">{p.launch.wallet.slice(0, 6)}…{p.launch.wallet.slice(-4)}</code>)</> : "the wallet the token's owner() names"}{p.launch ? ", or the token's owner()" : ""}. It is a sign-in message only: no transaction, no approval.</p>
         )}
@@ -136,7 +157,7 @@ export function ClaimPanel({ project: p, mode = "claim", onClose, onClaimed, onR
       <p role="status" className="text-sm empty:hidden">{asking && asking.step !== "check" ? walletHint(asking) : ""}</p>
       {error && <p role="alert" className="rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-200 ring-1 ring-red-400/25">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button className="h-10 rounded-lg px-4" disabled={busy || !hash || (method === "x" && !post.trim())} onClick={() => void go()} variant={mode === "remove" ? "destructive" : "default"}>
+        <Button className="h-10 rounded-lg px-4" disabled={busy || !hash || (method === "x" && !post.trim()) || (method === "github" && !repoName)} onClick={() => void go()} variant={mode === "remove" ? "destructive" : "default"}>
           {busy ? <LuLoaderCircle className="animate-spin" /> : method === "wallet" ? <LuWallet /> : <LuCheck />}
           {mode === "claim" ? (method === "wallet" ? "Sign in and claim" : "Check and claim") : (method === "wallet" ? "Sign in and remove" : "Check and remove")}
         </Button>
@@ -174,7 +195,7 @@ export function TakedownPanel({ project: p, ownerKey, onClose, onRemoved }: { pr
         <div className="grid gap-6 md:grid-cols-2">
           <div className="space-y-3">
             <p className="text-sm font-medium">I run {name}</p>
-            <p className="text-sm text-muted-foreground">Prove it with your website, X account or launch wallet, the same way as a claim.</p>
+            <p className="text-sm text-muted-foreground">Prove it with your website, X account, GitHub repo or launch wallet, the same way as a claim.</p>
             <Button variant="secondary" className="h-10 rounded-lg px-4" onClick={() => setProve(true)}>Prove it and remove now</Button>
           </div>
           <div className="space-y-3">

@@ -4,13 +4,15 @@
  * to the visitor's browser, which samples pixel colors and saves only the kit the visitor keeps.
  */
 import { proposeKit, readColors, readFonts, readManifest, readPage, readXProfile, toneHint, xHandleOf, type FoundColor, type FoundFonts, type LogoRef } from "../lib/link-kit.ts";
+import { repoOf, type RepoRead } from "../lib/repo-posts.ts";
 import { LinkError, safeFetch, type Resolve } from "../lib/safe-fetch.ts";
+import { readRepo } from "./github.ts";
 
-export type Deps = { fetchImpl?: typeof fetch; resolve?: Resolve };
+export type Deps = { fetchImpl?: typeof fetch; resolve?: Resolve; githubToken?: string | null };
 
 export type LinkLogo = { src: string; label: string; aspect: number | null };
 export type LinkKit = {
-  kind: "site" | "x";
+  kind: "site" | "x" | "repo";
   source: string;
   name: string;
   description: string | null;
@@ -22,6 +24,8 @@ export type LinkKit = {
   proposal: ReturnType<typeof proposeKit>;
   /** Plain words about what could not be read. */
   notes: string[];
+  /** For a GitHub link: the repo, with its newest changes as posts. */
+  repo?: RepoRead;
 };
 
 export const LIMITS = { pageBytes: 1_500_000, cssBytes: 400_000, manifestBytes: 100_000, imageBytes: 600_000, stylesheets: 3, images: 6, pageMs: 8000, assetMs: 6000 };
@@ -131,13 +135,33 @@ async function readX(handle: string, deps: Deps): Promise<LinkKit> {
   };
 }
 
-/** A website link or an X handle (@name, x.com/name) into kit candidates. Throws LinkError with a message for the visitor. */
+/** A GitHub repo: the look of the website it names, or of its owner's picture, and posts from its newest changes. */
+async function readGithub(name: string, deps: Deps): Promise<LinkKit> {
+  const { readme: _r, ...repo } = await readRepo(name, { fetch: deps.fetchImpl ?? fetch, githubToken: deps.githubToken });
+  const source = `github.com/${repo.repo}`;
+  if (repo.homepage && !/(^|\.)github\.com$/i.test(new URL(repo.homepage).hostname)) {
+    try {
+      const site = await readSite(repo.homepage, deps);
+      if (site.logos.length) return { ...site, kind: "repo", source, notes: [`Logo, colors and fonts come from ${site.source}, the website the repo names.`, ...site.notes], repo };
+    } catch { /* the owner's picture below */ }
+  }
+  const picture = await image(`https://github.com/${repo.repo.split("/")[0]}.png?size=400`, "GitHub picture", deps, new Map());
+  return {
+    kind: "repo", source, name: repo.name, description: repo.description, headings: [], tone: null, logos: picture ? [picture] : [], colors: [], fonts: null, proposal: proposeKit([]),
+    notes: ["The logo is the account's picture on GitHub, and the colors come from it. Add your website to the repo's About box, or upload your logo, for the exact ones."], repo,
+  };
+}
+
+/** A website link, an X handle (@name, x.com/name) or a GitHub repo into kit candidates. Throws LinkError with a message for the visitor. */
 export async function readLink(input: string, deps: Deps = {}): Promise<LinkKit> {
   const s = input.trim().slice(0, 500);
-  if (!s) throw new LinkError("Paste your website, like example.com, or your X handle, like @name.");
+  if (!s) throw new LinkError("Paste your website, like example.com, your X handle, like @name, or your GitHub repo.");
   const handle = xHandleOf(s);
   if (handle) return readX(handle, deps);
   if (/^@/.test(s)) throw new LinkError("An X handle has 1 to 15 letters, numbers or underscores.");
   if (/^[A-Za-z0-9_]{1,15}$/.test(s)) throw new LinkError(`Add the domain (like ${s.toLowerCase()}.com), or an @ for an X handle.`);
+  const repo = repoOf(s);
+  if (repo) return readGithub(repo, deps);
+  if (/^(https?:\/\/)?(www\.)?github\.com(\/|$)/i.test(s)) throw new LinkError("Add the repo's name to the link, like github.com/you/repo.");
   return readSite(s, deps);
 }

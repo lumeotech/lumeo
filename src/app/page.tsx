@@ -84,7 +84,7 @@ export default function Home() {
       <section className="mx-auto max-w-3xl px-4 pt-32 text-center sm:px-6">
         <Reveal>
           <h2 className="font-heading text-4xl leading-[0.98] font-extrabold tracking-[-0.035em] sm:text-6xl">Start with <span className="text-sunset-live">your logo.</span></h2>
-          <p className="mx-auto mt-4 max-w-xl text-lg text-muted-foreground">Or paste your site or X handle, and Lumeo reads your logo, colors and fonts into a kit.</p>
+          <p className="mx-auto mt-4 max-w-xl text-lg text-muted-foreground">Or paste your site, X handle or GitHub repo, and Lumeo reads your logo, colors and fonts into a kit.</p>
           <div className="mx-auto mt-8 flex max-w-md flex-col gap-3">
             <LinkKitForm />
             <Button size="lg" className="group/button h-12 rounded-full text-base" asChild>

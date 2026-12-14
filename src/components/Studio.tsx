@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import {
-  LuArrowLeft, LuBot, LuBox, LuCalendarDays, LuCheck, LuCpu, LuCircleHelp, LuClipboardCopy, LuContrast, LuCopy, LuDownload, LuEye, LuEyeOff, LuFileDown, LuFileUp, LuIdCard, LuImage, LuLanguages, LuLayers,
+  LuArrowLeft, LuBot, LuBox, LuCalendarDays, LuCheck, LuCpu, LuCircleHelp, LuClipboardCopy, LuContrast, LuCopy, LuDownload, LuEye, LuEyeOff, LuFileDown, LuFileUp, LuGithub, LuIdCard, LuImage, LuLanguages, LuLayers,
   LuLayoutTemplate, LuLink, LuListChecks, LuLoaderCircle, LuMessageSquareText, LuMonitorSmartphone, LuPalette, LuPenTool, LuPlus, LuRotateCcw, LuRows3, LuShieldCheck, LuShuffle, LuSparkles, LuTrash2,
   LuTriangleAlert, LuType, LuUpload, LuVideo, LuX,
 } from "react-icons/lu";
@@ -59,6 +59,10 @@ import LinkKitForm from "./LinkKitForm";
 import LinkKitReview from "./LinkKitReview";
 import RenderBadge from "./RenderBadge";
 import AgentPanel from "./AgentPanel";
+import FirstPost from "./studio/FirstPost";
+import RepoPanel from "./studio/RepoPanel";
+import { useRepo } from "./studio/useRepo";
+import type { RepoRead } from "@/lib/repo-posts";
 import { MOTION_LABEL, MOTION_PRESETS, VIDEO_SECONDS, type MotionPreset, type VideoSeconds } from "@/lib/motion";
 import OwnRulesForm from "./OwnRulesForm";
 import BrandSheet from "./BrandSheet";
@@ -230,6 +234,7 @@ function StageTool({ label, on, onClick, disabled, iconOnly, children }: { label
 
 export default function Studio() {
   const [ready, setReady] = useState(false);
+  const repo = useRepo((t) => postPush(t));
   const [store, setStore] = useState<Store>(DEFAULT_STORE);
   const [status, setStatus] = useState<Status | null>(null);
   const [view, setView] = useState<View>("one");
@@ -575,13 +580,16 @@ export default function Studio() {
     setLogoColors(null);
     return true;
   }
+  /** A push becomes the words of an announcement. */
+  function postPush(t: string) { setCardType("announcement"); setDoc({ text: t }); setSelected(0); }
   /** A kit from your link (update 39), saved from the review: it joins the library, then the first post is next. */
-  function saveLinkKit(kitToAdd: StoredKit) {
+  function saveLinkKit(kitToAdd: StoredKit, from?: { repo: RepoRead; text: string }) {
     if (!addKit(kitToAdd)) return;
+    if (from) { setDoc({ text: from.text }); void repo.follow(from.repo); }
     setLinkRead(null);
     setNotice(null);
     setCardType("announcement");
-    toast.success(`Saved the ${kitToAdd.name} kit`, { description: "Every layout below is drawn in it. Write what happened, then download." });
+    toast.success(`Saved the ${kitToAdd.name} kit`, { description: from ? `Your push is written in. New ones to ${from.repo.repo} show up here while Studio is open.` : "Every layout below is drawn in it. Write what happened, then download." });
     focusSentence();
   }
   const newKit = () => addKit({ ...SAMPLE, id: newId(), name: `Brand ${store.kits.length + 1}` });
@@ -852,12 +860,8 @@ export default function Studio() {
     setCardType("announcement");
     focusSentence();
   };
-  const guide = [
-    { label: "Start with your logo", note: "Upload an SVG or PNG, or paste your link: Lumeo reads your site's logo, colors and fonts.", done: ownLogo, action: "Upload logo", onClick: () => fileRef.current?.click(), link: true },
-    { label: "Write what happened", note: "One sentence, like “v2 is live”. Lumeo lays it out in your brand.", done: text !== DEFAULT_DOC.text && !!parsed.value, action: "Write it", onClick: toSentence },
-    { label: "Download a checked post", note: "Only layouts that pass the six brand checks can be downloaded.", done: exported },
-  ];
-  const guideDone = guide.filter((g) => g.done).length;
+  const wrote = text !== DEFAULT_DOC.text && !!parsed.value;
+  const guideDone = [ownLogo, wrote, exported].filter(Boolean).length;
   const announcing = cardType === "announcement";
   const kitPicker = {
     items: kitItems, activeId: k.id, onImport: (f: File) => void importKits(f), onExport: exportLibrary,
@@ -908,27 +912,9 @@ export default function Studio() {
             <LuCircleHelp className="size-4" aria-hidden /><span className="max-md:sr-only">{ownLogo ? "Guide" : "New here?"}</span>
           </PopoverTrigger>
           {/* On the first visit it opens by itself, so it leaves the focus where it was. */}
-          <PopoverContent align="end" sideOffset={10} onOpenAutoFocus={(e) => { if (firstRun.current) { firstRun.current = false; e.preventDefault(); } }} className="st-touch w-[min(24rem,calc(100vw-1.5rem))] gap-3 rounded-2xl p-4">
-            <div className="flex items-start gap-2">
-              <div className="min-w-0 flex-1">
-                <p className="font-heading text-base font-bold tracking-tight">Make your first post in your own brand</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Set your logo once and every post after it matches. It all runs in this browser. Your logo stays on this device unless you sign in or publish a Hub.</p>
-              </div>
-              <button type="button" onClick={closeWelcome} aria-label="Close the getting started guide" className="-mt-1 -mr-1 grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-white/[0.06] hover:text-foreground"><LuX className="size-4" /></button>
-            </div>
-            <ol className="space-y-3">
-              {guide.map((g, i) => (
-                <li key={g.label} className="flex items-start gap-3">
-                  <span className={cn("grid size-6 shrink-0 place-items-center rounded-full font-mono text-[11px]", g.done ? "bg-emerald-400 text-[#0b0a0a]" : "bg-orange-400/15 text-orange-300")}>{g.done ? <LuCheck className="size-3.5" aria-label="Done" /> : i + 1}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium">{g.label}</span>
-                    {!g.done && <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{g.note}</span>}
-                    {g.onClick && !g.done && <Button size="sm" variant={i === 0 ? "default" : "secondary"} className="mt-2 h-8 rounded-full px-3 text-xs" onClick={g.onClick}>{g.action}</Button>}
-                    {"link" in g && !g.done && <LinkKitForm size="sm" onRead={(l) => { closeWelcome(); setLinkRead(l); }} className="mt-2" />}
-                  </span>
-                </li>
-              ))}
-            </ol>
+          <PopoverContent align="end" sideOffset={10} collisionPadding={12} onOpenAutoFocus={(e) => { if (firstRun.current) { firstRun.current = false; e.preventDefault(); } }} className="st-touch relative w-[min(26rem,calc(100vw-1.5rem))] gap-0 overflow-hidden overflow-y-auto overscroll-contain rounded-2xl p-0 max-h-(--radix-popover-content-available-height)">
+            <FirstPost brand={ownLogo} words={wrote} exported={exported} onUpload={() => fileRef.current?.click()} onRead={(l) => { closeWelcome(); setLinkRead(l); }} onWrite={toSentence}
+              onGithub={() => { closeWelcome(); setCardType("announcement"); openLeft("github"); window.setTimeout(() => document.getElementById("st-github")?.scrollIntoView({ block: "center" }), 80); }} onClose={closeWelcome} />
           </PopoverContent>
         </Popover>
         <KitSwitcher {...kitPicker} align="end" className="hidden w-40 lg:flex xl:w-48" />
@@ -987,6 +973,9 @@ export default function Studio() {
                     ))}
                   </Section>
                 )}
+                <Section {...kitSection} id="github" title="GitHub" icon={LuGithub} note={repo.data ? (repo.fresh.length ? `${repo.fresh.length} new` : repo.data.repo) : "post from a push"}>
+                  <RepoPanel repo={repo} text={text} onUse={postPush} format={format} ai={aiOn} />
+                </Section>
                 <Section {...kitSection} id="agent" title="Agent" icon={LuBot} note="from a chain event">
                   <AgentPanel onUse={(t, source) => { setChain({ text: t, source }); setDoc({ text: t }); }} format={format} ai={aiOn} />
                 </Section>
@@ -1082,7 +1071,7 @@ export default function Studio() {
                 </p>
               )}
               <div className="space-y-1.5">
-                <p className="text-[11px] text-muted-foreground">Or build a kit from your website or X handle</p>
+                <p className="text-[11px] text-muted-foreground">Or build a kit from your website, X or GitHub</p>
                 <LinkKitForm size="sm" onRead={setLinkRead} />
               </div>
               <div className="space-y-1.5">

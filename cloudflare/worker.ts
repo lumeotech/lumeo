@@ -64,5 +64,6 @@ export default {
     await call(env, ctx, "/api/chain-hub/discover?step=kit", "chain-hub kit");
     await call(env, ctx, "/api/chain-hub/discover?step=prove", "brand alarm proof");
     await call(env, ctx, "/api/chain-hub/discover?step=alarm", "brand alarm");
+    await call(env, ctx, "/api/chain-hub/discover?step=push", "github pushes");
   },
 };

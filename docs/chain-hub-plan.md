@@ -86,6 +86,7 @@ binds the key:
 | Website DNS | TXT at `_lumeo.<domain>` = `lumeo-claim=<token>;key=<sha256>`, on the domain listed on DEX Screener |
 | Website file | `<meta name="lumeo-claim" content="lumeo-claim=<token>;key=<sha256>">` on `https://<domain>/` |
 | X post | A post from the listed X account containing `lumeo-claim:<first 24 hex of the sha256>`, read through X's public oEmbed |
+| GitHub repo | `lumeo-claim.txt` in the root of a public repo's default branch, holding `lumeo-claim=<token>;key=<sha256>`. The listed website's home page has to link to that repo's account and to no other GitHub account |
 | Wallet | Signed in with the existing wallet sign-in (SIWE) as the Pons launch wallet or the token's `owner()` |
 
 Once a page is claimed:
@@ -94,6 +95,11 @@ Once a page is claimed:
 - the kit is locked, so discovery never rewrites it;
 - a lost key is replaced by repeating the same proof (same method and subject);
 - a different proof cannot take over the page.
+
+A claimed page follows a repo: the one it was claimed through, else the first GitHub repo among the team's links. Every
+five minutes `?step=push` (`src/server/chain-hub/push.ts`) reads its releases and commits. The example post then says
+the newest change, and a team with Telegram connected gets new ones as drafts. Merges, tests, docs and version bumps are
+left out, and nothing is posted for the team. The first reading of a repo sends no message.
 
 ## Takedown
 

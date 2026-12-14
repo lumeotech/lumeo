@@ -11,16 +11,19 @@ import type { SeenToken } from "../../lib/brand-alarm.ts";
 import { decodeAbiString } from "../../lib/chart.ts";
 import { hashKey, OWNER_KEY } from "../../lib/hub.ts";
 import { POOL_MANAGER } from "../../lib/pnl.ts";
+import { CLAIM_FILE, claimFileUrl, githubOwners, repoOf } from "../../lib/repo-posts.ts";
+import { safeFetch, type Resolve } from "../../lib/safe-fetch.ts";
 import { recordProof } from "../hub/service.ts";
 import { alarmLink, type Telegram } from "../telegram/alarm.ts";
 import { seenOf, type AlarmStore } from "./alarm.ts";
+import type { PushStore } from "./push.ts";
 
 export type StoredProject = ChainProject & { keyHash: string | null };
 /** A project without its kits: the logo files in them make up most of a row. */
 export type SlimProject = Omit<StoredProject, "draft" | "team">;
 export type PoolRow = { pool: string; token: string | null; launch: Launch | null; foundAt: string; checkedAt: string | null };
 export type Takedown = { id: string; token: string; reason: string; contact: string; createdAt: string };
-export type ChainStore = AlarmStore & {
+export type ChainStore = AlarmStore & PushStore & {
   getState(k: string): Promise<string | null>;
   setState(k: string, v: string): Promise<void>;
   /** New pools are added; a known pool only gains a token or launch it lacked. */
@@ -229,10 +232,11 @@ export async function draftTick(d: Pick<Deps, "store" | "now"> & { readLink: (li
 
 export type Result = { ok: true; project: ChainProject } | { ok: false; status: number; error: string };
 const fail = (status: number, error: string) => ({ ok: false as const, status, error });
-export type ProofInput = { method: string; post?: string };
+export type ProofInput = { method: string; post?: string; repo?: string };
 export type ProofDeps = Deps & {
   /** The wallet signed in on this request (SIWE session), or null. */
   wallet: string | null;
+  resolve?: Resolve;
 };
 
 /** The token's owner() (null when it has none, renounced it, or the call fails). */
@@ -271,10 +275,24 @@ async function prove(p: StoredProject, keyHash: string, input: ProofInput, d: Pr
     if ((await ownerOf(d, p.token)) === w) return { method: "wallet", subject: w };
     return { status: 403, error: "This wallet did not launch the token on Pons and is not its owner()." };
   }
-  return { status: 400, error: "method: domain, x or wallet" };
+  if (input.method === "github") {
+    const site = claimDomain(p.links), repo = repoOf(String(input.repo ?? ""))?.toLowerCase();
+    if (!site) return { status: 400, error: "The project lists no website on DEX Screener, so nothing ties a repo to it. Use X or the wallet." };
+    if (!repo) return { status: 400, error: "Paste the repo, like github.com/you/repo." };
+    // The website says which GitHub account is the team's, and the file says this person can push there.
+    const page = await safeFetch(`https://${site}/`, { maxBytes: 1_500_000, timeoutMs: 8000, accept: "text/html", fetchImpl: d.fetch, resolve: d.resolve }).catch(() => null);
+    if (!page || page.status < 200 || page.status >= 300) return { status: 502, error: `https://${site}/ did not answer, so Lumeo could not see which GitHub account it links to. Try again in a minute.` };
+    const owners = githubOwners(new TextDecoder().decode(page.bytes)), owner = repo.split("/")[0];
+    if (!owners.includes(owner)) return { status: 403, error: `https://${site}/ does not link to github.com/${owner}. Add the link to your home page, or use another proof.` };
+    if (owners.length > 1) return { status: 403, error: `https://${site}/ links to more than one GitHub account (${owners.slice(0, 3).join(", ")}), so it does not say which one is the team's. Use another proof.` };
+    const file = await d.fetch(claimFileUrl(repo), { signal: AbortSignal.timeout(6000) }).then((r) => (r.ok ? r.text() : null), () => null);
+    return file?.slice(0, 2000).includes(claimRecord(p.token, keyHash)) ? { method: "github", subject: repo }
+      : { status: 403, error: `${CLAIM_FILE} with your claim line is not in github.com/${repo} yet. Commit it to the default branch. GitHub can take up to five minutes to show a new file.` };
+  }
+  return { status: 400, error: "method: domain, x, wallet or github" };
 }
 
-const sameProof = (c: Claim, m: ClaimMethod, subject: string) => c.subject === subject && (c.method === m || (c.method !== "x" && c.method !== "wallet" && (m === "dns" || m === "meta")));
+const sameProof = (c: Claim, m: ClaimMethod, subject: string) => c.subject === subject && (c.method === m || ((c.method === "dns" || c.method === "meta") && (m === "dns" || m === "meta")));
 
 async function opened(token: string, d: Pick<Deps, "store">): Promise<StoredProject | ReturnType<typeof fail>> {
   const t = token.toLowerCase();
@@ -336,7 +354,7 @@ const tombstone = (p: StoredProject, now: string): StoredProject => ({
  * good. Without either, the request is kept for the Lumeo team to review and nothing changes.
  */
 export async function takedown(
-  input: { token: string; key?: string; method?: string; post?: string; reason?: string; contact?: string },
+  input: { token: string; key?: string; method?: string; post?: string; repo?: string; reason?: string; contact?: string },
   d: ProofDeps & { newId: () => string },
 ): Promise<{ ok: true; removed: boolean } | { ok: false; status: number; error: string }> {
   const p = await opened(input.token, d);
@@ -350,7 +368,7 @@ export async function takedown(
   }
   if (input.method) {
     if (!OWNER_KEY.test(key)) return fail(400, "the owner key is missing or damaged");
-    const proof = await prove(p, await hashKey(key), { method: input.method, post: input.post }, d);
+    const proof = await prove(p, await hashKey(key), { method: input.method, post: input.post, repo: input.repo }, d);
     if ("error" in proof) return fail(proof.status, proof.error);
     if (p.claim && !sameProof(p.claim, proof.method, proof.subject)) return fail(409, "This page is claimed through another proof. Its team can remove it, or send a request for review.");
     await d.store.saveProjects([tombstone(p, now)]);

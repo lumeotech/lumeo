@@ -17,6 +17,7 @@ import { formatById } from "@/lib/formats";
 import type { HubKit } from "@/lib/hub";
 import { palette, type Kit } from "@/lib/kit";
 import type { Layout } from "@/lib/layout";
+import { shortLine, type RepoPost } from "@/lib/repo-posts";
 import { cn } from "@/lib/utils";
 import BrandAlarm from "./BrandAlarm";
 import { ClaimPanel, savedKey, TakedownPanel, TeamEditor } from "./Claim";
@@ -98,6 +99,7 @@ export default function ProjectView({ token }: { token: string }) {
   const [panel, setPanel] = useState<"claim" | "remove" | "edit" | null>(null);
   const [key, setKey] = useState<string | null>(null);
   const [removed, setRemoved] = useState(false);
+  const [pushed, setPushed] = useState<RepoPost | null>(null);
   const { shown, busy } = useShownKit(p);
   const stats = useStats(token);
 
@@ -107,16 +109,18 @@ export default function ProjectView({ token }: { token: string }) {
     if (window.location.hash === "#remove") setPanel("remove");
     fetch(`/api/chain-hub/${token}`, { cache: "no-store" }).then(async (r) => {
       const j = await r.json().catch(() => ({}));
-      if (r.ok && j.project) { setNames({ alikes: (j.alikes as Alike[] | undefined) ?? [], live: (j.live as Live | undefined) ?? null }); setP(j.project as ChainProject); } else setError(j.error ?? "This page could not be read.");
+      if (r.ok && j.project) { setNames({ alikes: (j.alikes as Alike[] | undefined) ?? [], live: (j.live as Live | undefined) ?? null }); setPushed(((j.pushes as RepoPost[] | undefined) ?? []).map((x) => ({ ...x, text: shortLine(x.text, j.project.team?.name ?? j.project.name) })).find((x) => x.text.length <= 60) ?? null); setP(j.project as ChainProject); } else setError(j.error ?? "This page could not be read.");
     }).catch(() => setError("This page could not be read. Check your connection."));
   }, [token]);
 
   const kitObj: Kit | null = useMemo(() => (shown ? kitFromStored(shown.kit) : null), [shown]);
-  const line = p ? (p.team?.tagline ? { text: p.team.tagline, from: "the team's tagline" } : exampleLine(p)) : null;
+  // The newest change in the team's repo first: the page then says what the project shipped last.
+  const line = p ? (pushed ? { text: pushed.text, from: `the newest change in ${pushed.url.split("/").slice(2, 5).join("/")}` } : p.team?.tagline ? { text: p.team.tagline, from: "the team's tagline" } : exampleLine(p)) : null;
+  const words = line?.text;
   const visuals = useMemo(() => (p && shown ? chainVisuals(kitFromStored(shown.kit), {
     token: p.token, name: p.team?.name ?? p.name, symbol: p.symbol, site: p.links.website ? new URL(p.links.website).hostname.replace(/^www\./, "") : null,
-    line: p.team?.tagline || exampleLine(p).text, market: p.market, plate: shown.plate,
-  }) : []), [p, shown]);
+    line: words!, market: p.market, plate: shown.plate,
+  }) : []), [p, shown, words]);
   const statsLayout = useMemo(() => {
     if (!kitObj || !stats.state || "error" in stats.state) return null;
     try { return planCard(kitObj, formatById("post-16x9")!, stats.state.spec, 7)[0] ?? null; } catch { return null; }
@@ -191,7 +195,7 @@ export default function ProjectView({ token }: { token: string }) {
           {shown && visuals.length > 0 && (
             <section aria-labelledby="examples">
               <h2 id="examples" className={h2}>{unclaimed ? "Example visuals" : "Visuals in the kit"}</h2>
-              <p className="mt-1 mb-4 max-w-xl text-sm text-muted-foreground">{visuals.length === 5 ? "Five" : "Four"} places to post, drawn in this kit by Lumeo. The post&apos;s words are {line!.from}{line!.from === "the token's name" ? "" : ", as written"}.{unclaimed ? ` ${name} did not post them.` : ""}</p>
+              <p className="mt-1 mb-4 max-w-xl text-sm text-muted-foreground">{visuals.length === 5 ? "Five" : "Four"} places to post, drawn in this kit by Lumeo. The post&apos;s words are {line!.from}{pushed || line!.from === "the token's name" ? "" : ", as written"}.{unclaimed ? ` ${name} did not post them.` : ""}</p>
               <Visuals visuals={visuals} name={name} logoSrc={shown.kit.logo.src} unclaimed={unclaimed} />
             </section>
           )}
@@ -291,7 +295,7 @@ export default function ProjectView({ token }: { token: string }) {
           </section>
           <section aria-labelledby="run" className="rounded-xl bg-white/[0.05] p-5">
             <h2 id="run" className="font-heading text-lg leading-tight font-extrabold tracking-tight">{unclaimed ? `Do you run ${name}?` : "Something wrong?"}</h2>
-            <p className="mt-2 text-sm text-muted-foreground">{unclaimed ? "Prove it with a DNS record, a post from your X account, or the wallet that launched the token. Then you set the kit, lock it and decide what this page shows." : "The team controls this page. To remove it, use the team's proof or owner key."}</p>
+            <p className="mt-2 text-sm text-muted-foreground">{unclaimed ? "Prove it with a DNS record, a post from your X account, a file in your GitHub repo, or the wallet that launched the token. Then you set the kit, lock it and decide what this page shows." : "The team controls this page. To remove it, use the team's proof or owner key."}</p>
             {unclaimed && <Button className="mt-4 h-10 w-full rounded-lg" onClick={openTop("claim")}>Claim this brand</Button>}
             <Button variant="ghost" className="mt-2 h-10 w-full rounded-lg text-muted-foreground" onClick={openTop("remove")}><LuTrash2 />Ask to remove this page</Button>
           </section>

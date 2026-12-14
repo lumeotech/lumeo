@@ -148,6 +148,7 @@ function memStore() {
     setAlarm: async (b, chat) => { chats.set(b, chat); for (const a of alikes.values()) if (a.brand === b) a.told = true; },
     toRing: async () => [...chats].flatMap(([token, chat]) => { const l = [...alikes.values()].filter((a) => a.brand === token && !a.told); return chat && l.length ? [{ token, name: projects.get(token)!.name, chat, live: lives.get(token) ?? null, alikes: l }] : []; }),
     told: async (b, ts) => { for (const t of ts) alikes.get(`${b} ${t}`)!.told = true; },
+    pushPages: async () => [],
     dropAlikes: async (t) => { chats.delete(t); for (const [k, a] of alikes) if (a.brand === t || a.token === t) alikes.delete(k); },
   };
   return { store, state, pools, projects, takedowns, alikes, chats };

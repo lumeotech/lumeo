@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { isToken, isTokenizedAsset, publicProject } from "@/lib/chain-hub";
+import { isToken, isTokenizedAsset, pageRepo, publicProject } from "@/lib/chain-hub";
+import { pushesOf } from "@/server/chain-hub/push";
 import { chainStore } from "@/server/chain-hub/store";
 
 /** GET /api/chain-hub/<token> — a Robinhood Chain project page's data and the tokens that use its name and where each contract is live, public and read-only (never its key hash or its alarm's address). */
@@ -14,7 +15,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ token: string 
   try {
     const [p, alikes, live] = await Promise.all([store.project(token), store.alikesOf(token, 50).catch(() => []), store.brandLive(token).catch(() => null)]);
     if (!p || p.status === "removed" || isTokenizedAsset(p.name, p.links)) return none();
-    return NextResponse.json({ project: publicProject(p), alikes, live }, { headers: { "cache-control": "public, max-age=15, s-maxage=15, stale-while-revalidate=120" } });
+    return NextResponse.json({ project: publicProject(p), alikes, live, pushes: await pushesOf(store, token, pageRepo(p)).catch(() => []) }, { headers: { "cache-control": "public, max-age=15, s-maxage=15, stale-while-revalidate=120" } });
   } catch {
     return NextResponse.json({ error: "Storage is not reachable right now." }, { status: 503 });
   }

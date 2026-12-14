@@ -16,6 +16,7 @@ import { castImage } from "@/lib/cast";
 import { surfaceSrc } from "@/lib/background";
 import { planPosts } from "@/lib/poster";
 import { newId, type StoredKit } from "@/lib/studio-store";
+import { shortLine, type RepoRead } from "@/lib/repo-posts";
 import { cn } from "@/lib/utils";
 import type { LinkKit, LinkLogo } from "@/server/link-kit";
 import { sceneOfPost } from "./BatchView";
@@ -97,7 +98,7 @@ export function sourceOf(hex: string, found: FoundColor[]) {
   return { text: f.from === "theme-color" ? "Exact, from theme-color" : f.from === "manifest" ? `Exact, from the ${f.label}` : `Exact, from CSS ${f.label}`, exact: true };
 }
 
-export default function LinkKitReview({ link, onClose, onSave }: { link: string; onClose: () => void; onSave: (kit: StoredKit) => void }) {
+export default function LinkKitReview({ link, onClose, onSave }: { link: string; onClose: () => void; onSave: (kit: StoredKit, from?: { repo: RepoRead; text: string }) => void }) {
   const [phase, setPhase] = useState<"reading" | "error" | "review">("reading");
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<LinkKit | null>(null);
@@ -158,10 +159,14 @@ export default function LinkKitReview({ link, onClose, onSave }: { link: string;
   } : null), [logo, name, colors, useExtra, display, body, data?.source]);
   const kit = useMemo(() => (stored ? kitFromStored(stored) : null), [stored]);
   const health = useMemo(() => (kit ? kitHealth(kit) : null), [kit]);
+  const [push, setPush] = useState(0);
+  // Only pushes with words that fit a post in this kit: a long name in the code can be wider than the headline.
+  const pushes = useMemo(() => (kit ? (data?.repo?.posts ?? []).filter((p) => planPosts(kit, formatById("post-16x9")!, parseAnnouncement(p.text), 1, {}).some((l) => l.pass)).slice(0, 4) : []), [kit, data]);
   const line = useMemo(() => {
+    if (pushes.length) return (pushes[push] ?? pushes[0]).text;
     const h = data?.headings.find((x) => x.length >= 6 && x.length <= 60);
     try { return h ? (parseAnnouncement(h), h) : FALLBACK_LINE; } catch { return FALLBACK_LINE; }
-  }, [data]);
+  }, [data, pushes, push]);
   // Three first posts, each as Studio makes it: on the scene for the line, with the logo cast in chrome, and as a square.
   const tones = colors.slice(0, useExtra ? 4 : 3).map((c) => c.toUpperCase()).join();
   const picks = useMemo(() => (kit ? [1, 2].map((seed) => sceneOfPost(kit, line, seed)?.src ?? "") : ["", ""]), [kit, line]);
@@ -256,6 +261,15 @@ export default function LinkKitReview({ link, onClose, onSave }: { link: string;
                     <div className="grid aspect-video place-items-center p-6 text-center text-xs text-muted-foreground">{logo ? "No layout passes all six checks with these colors yet. Try another text or background color." : "Pick or upload a logo to see the post."}</div>
                   )}
                 </div>
+                {pushes.length > 0 && (
+                  <div role="radiogroup" aria-label="Push to post about" className="divide-y divide-white/[0.07] rounded-xl bg-white/[0.04] text-sm">
+                    {pushes.map((p, i) => (
+                      <button key={p.id} type="button" role="radio" aria-checked={p.text === line} onClick={() => setPush(i)} className={cn("flex min-h-11 w-full items-center gap-2.5 px-3 py-2 text-left leading-snug transition", p.text === line ? "font-medium" : "text-muted-foreground hover:text-foreground")}>
+                        <LuCheck aria-hidden="true" className={cn("size-4 shrink-0 text-orange-300", p.text !== line && "invisible")} /><span className="line-clamp-2">{shortLine(p.text, data.repo!.name)}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {stored && posts.length > 1 && (
                   <div role="radiogroup" aria-label="Post to show" className="grid grid-cols-3 gap-2">
                     {posts.map((x) => (
@@ -274,12 +288,12 @@ export default function LinkKitReview({ link, onClose, onSave }: { link: string;
                   </p>
                 )}
                 <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <Button className="h-11 rounded-full px-6" disabled={!stored || !preview} onClick={() => stored && onSave({ ...stored, id: newId() })}>
+                  <Button className="h-11 rounded-full px-6" disabled={!stored || !preview} onClick={() => stored && onSave({ ...stored, id: newId() }, data.repo && pushes.length ? { repo: data.repo, text: line } : undefined)}>
                     <LuCheck aria-hidden="true" />Save to my kits
                   </Button>
                   <Button variant="ghost" className="h-11 rounded-full px-4 text-muted-foreground" onClick={onClose}>Cancel</Button>
                 </div>
-                <p className="text-[11px] text-muted-foreground">The kit joins your library in this browser and Studio switches to it. Then write what happened.</p>
+                <p className="text-[11px] text-muted-foreground">The kit joins your library in this browser and Studio switches to it. {pushes.length ? "Your push is already written in." : "Then write what happened."}</p>
               </section>
 
               {/* logo, name, voice */}
@@ -309,7 +323,7 @@ export default function LinkKitReview({ link, onClose, onSave }: { link: string;
                 </div>
                 {(data.tone || data.description) && (
                   <div className="space-y-1 rounded-2xl bg-white/[0.03] p-3 ring-1 ring-white/10">
-                    <p className="text-xs font-semibold">How {data.kind === "x" ? "the profile" : "the site"} talks</p>
+                    <p className="text-xs font-semibold">How {data.kind === "x" ? "the profile" : data.kind === "repo" ? "the project" : "the site"} talks</p>
                     {data.tone && <p className="text-xs text-foreground/90">{data.tone}</p>}
                     {data.description && <p className="text-xs leading-snug text-muted-foreground">“{data.description}”</p>}
                   </div>
@@ -343,7 +357,7 @@ export default function LinkKitReview({ link, onClose, onSave }: { link: string;
                 </div>
                 {chips.length > 0 && (
                   <div>
-                    <p className="text-[11px] text-muted-foreground">Found on {data.kind === "x" ? "the profile" : "the site"}: solid ring = exact, dashed = sampled from pixels. Click one to set the {ROLE_ROWS.find((r) => r.i === role)!.label.toLowerCase()}.</p>
+                    <p className="text-[11px] text-muted-foreground">Found on {data.kind === "x" ? "the profile" : data.kind === "repo" ? "the project" : "the site"}: solid ring = exact, dashed = sampled from pixels. Click one to set the {ROLE_ROWS.find((r) => r.i === role)!.label.toLowerCase()}.</p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {chips.map((c) => (
                         <button key={c.hex} type="button" onClick={() => { setColor(role, c.hex); if (role === 3) setUseExtra(true); }} title={`${c.hex}, ${sourceOf(c.hex, found).text}`} aria-label={`Use ${c.hex} (${c.from === "pixels" ? "sampled" : "exact"})`}
