@@ -1,5 +1,6 @@
 "use client";
 
+import type { CastSurface } from "@/lib/cast";
 import type { FontKey } from "@/lib/kit";
 import { mockBackground, qrModule, type BgStyle, type Fx, type GradientLayer, type Layer, type Layout } from "@/lib/layout";
 import { qrFor, qrRuns } from "@/lib/qr";
@@ -11,7 +12,7 @@ import { loadScriptFonts } from "./script-fonts";
 export const FONT_VAR: Record<FontKey, string> = { display: "--font-display", text: "--font-text", mono: "--font-jetbrains" };
 
 /** `scene` is the GPU picture as it came, when imageUrl is that picture in the kit's colors: a video moves light across it. `cast` is the picture of the cast logo and the surface it is made of: a video turns it. */
-export type Background = { imageUrl: string | null; palette: string[]; seed: number; style?: BgStyle; scene?: string | null; cast?: { url: string; surface: string } | null };
+export type Background = { imageUrl: string | null; palette: string[]; seed: number; style?: BgStyle; scene?: string | null; cast?: { url: string; surface: CastSurface } | null };
 
 /** Background layers for a layout: the generated image, or (mock mode) a seeded scene from the palette. */
 export function backgroundLayers(l: Layout, bg: Background): Layer[] | "image" {

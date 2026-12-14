@@ -84,26 +84,30 @@ export function sceneJob(scene: SceneId, model: ImageModel, seed: number): Image
 }
 
 /**
- * Surfaces: what Cast (lib/cast.ts) makes a logo of. Each is rendered once, always with the same seed, and kept under
- * /public/surfaces, since a surface fits any logo and any colors. `job` is the job that rendered it.
+ * Surfaces: what Cast (lib/cast.ts) makes a logo of. Each is a look and the picture behind it: smooth folds that a
+ * mirror reflects, that a liquid ripples with, and that the backdrop is laid in. A picture fits any logo and any colors,
+ * so it is rendered once, always with the same seed, and kept under /public/surfaces. `job` is the job that rendered it.
  */
+const FOLDS = { file: "folds", prompt: "glossy satin fabric, soft wide folds", seed: 1, job: null };
+const SWIRLS = { file: "swirls", prompt: "poured cream, smooth concentric swirls", seed: 1, job: null };
+const RINGS = { file: "rings", prompt: "melted wax, soft round drips", seed: 1, job: null };
+type Surface = { id: string; name: string; file: string; prompt: string; seed: number; job: `0x${string}` | null };
 export const SURFACES = [
-  { id: "foil", name: "Foil", prompt: "crumpled metal foil, sharp creases", seed: 1, job: null },
-  { id: "crackle", name: "Crackle", prompt: "cracked glacier ice, deep fractures", seed: 2, job: null },
-  { id: "lava", name: "Lava", prompt: "cooled lava rock, flowing ropes of basalt", seed: 1, job: null },
-  { id: "marble", name: "Marble", prompt: "polished marble, branching veins", seed: 1, job: null },
-  { id: "beads", name: "Beads", prompt: "liquid mercury surface, ripples", seed: 1, job: null },
-  { id: "silk", name: "Silk", prompt: "folded silk fabric, deep pleats", seed: 1, job: null },
-] as const satisfies readonly { id: string; name: string; prompt: string; seed: number; job: `0x${string}` | null }[];
+  { id: "chrome", name: "Chrome", ...FOLDS },
+  { id: "liquid", name: "Liquid", ...SWIRLS },
+  { id: "satin", name: "Satin", ...FOLDS },
+  { id: "holo", name: "Holo", ...RINGS },
+] as const satisfies readonly Surface[];
 export type SurfaceId = (typeof SURFACES)[number]["id"];
-export const surfaceSrc = (id: SurfaceId) => `/surfaces/${id}.webp`;
+const surface = (id: SurfaceId): Surface => SURFACES.find((s) => s.id === id)!;
+export const surfaceSrc = (id: SurfaceId) => `/surfaces/${surface(id).file}.webp`;
 
 export function surfaceJob(id: SurfaceId, model: ImageModel): ImageJobParams {
-  const side = MODEL_LIMITS[model].maxSide, s = SURFACES.find((x) => x.id === id)!;
+  const side = MODEL_LIMITS[model].maxSide, s = surface(id);
   return {
     model, width: side, height: side, steps: MODEL_LIMITS[model].steps, guidance: 7, seed: s.seed,
-    prompt: `${s.prompt}, seamless surface texture filling the whole frame, macro, seen straight from above, black and white photography, raking side light, deep shadows, high contrast, sharp focus, 8k`,
-    negative: `${NEGATIVE}, collage, buildings, birds, object, bowl, table, horizon, sky, perspective`,
+    prompt: `${s.prompt}, seamless smooth surface filling the whole frame, macro, seen straight from above, black and white photography, soft side light, smooth gradients, clean, minimal, sharp focus, 8k`,
+    negative: `${NEGATIVE}, collage, buildings, birds, object, bowl, table, horizon, sky, perspective, rough, cracks, dirt`,
   };
 }
 

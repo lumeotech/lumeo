@@ -38,6 +38,27 @@ export function outlineField(mask: Uint8Array, n: number): Float32Array {
   return Float32Array.from(mask, (m, i) => (m ? 0.5 - Math.sqrt(into[i]) : Math.sqrt(out[i]) - 0.5) / n);
 }
 
+/**
+ * How far the shape puffs up at each point when it is filled like a balloon, squared, in field widths. The film over the
+ * outline solves Poisson's equation (a straight bar gets a half circle), from a coarse grid to the full one. `field` is
+ * the distance to the outline, n × n, n a power of two.
+ */
+export function puffField(field: Float32Array, n: number): Float32Array {
+  let film = new Float32Array(0);
+  for (let m = Math.min(64, n); m <= n; m *= 2) {
+    const k = n / m, next = new Float32Array(m * m), inside = new Uint8Array(m * m);
+    for (let y = 1; y < m - 1; y++) for (let x = 1; x < m - 1; x++) {
+      const i = y * m + x;
+      inside[i] = field[(y * k + (k >> 1)) * n + x * k + (k >> 1)] < 0 ? 1 : 0;
+      if (inside[i] && film.length) next[i] = film[(y >> 1) * (m / 2) + (x >> 1)];
+    }
+    const load = 2 / (m * m), over = 2 / (1 + Math.PI / (m * 0.4));
+    for (let pass = film.length ? 60 : 200; pass--; ) for (let i = m; i < m * m - m; i++) if (inside[i]) next[i] += over * ((next[i - 1] + next[i + 1] + next[i - m] + next[i + m] + load) / 4 - next[i]);
+    film = next;
+  }
+  return film;
+}
+
 const gap = (p: ArrayLike<number>, i: number, c: readonly number[]) => Math.abs(p[i] - c[0]) + Math.abs(p[i + 1] - c[1]) + Math.abs(p[i + 2] - c[2]);
 
 /**
@@ -79,42 +100,78 @@ export function boxOf(mask: Uint8Array, n: number) {
   return { cx: (x0 + x1 + 1) / 2, cy: (y0 + y1 + 1) / 2, side: Math.max(x1 - x0, y1 - y0) + 1 };
 }
 
+/** Three box blurs of radius r, close to a Gaussian. */
+export function blur(field: Float32Array, w: number, h: number, r: number): Float32Array {
+  let from = Float32Array.from(field), to = new Float32Array(w * h);
+  const pass = (count: number, along: number, lines: number, across: number) => {
+    for (let l = 0; l < lines; l++) {
+      const at = (i: number) => from[l * across + Math.min(count - 1, Math.max(0, i)) * along];
+      let sum = 0;
+      for (let i = -r; i <= r; i++) sum += at(i);
+      for (let i = 0; i < count; i++) { to[l * across + i * along] = sum / (2 * r + 1); sum += at(i + r + 1) - at(i - r); }
+    }
+    [from, to] = [to, from];
+  };
+  for (let k = 0; k < 3; k++) { pass(w, 1, h, w); pass(h, w, w, 1); }
+  return from;
+}
+
+/**
+ * A surface as heights from 0 to 1, without the grain of its picture: what is smaller than about 2% of its width goes. `steep` is its typical slope per picture width, so every surface can be given the same relief.
+ */
+export function relief(field: Float32Array, w: number, h: number): { height: Float32Array; steep: number } {
+  const from = blur(field, w, h, Math.max(1, Math.round(w / 150)));
+  const sorted = Float32Array.from(from).sort(), lo = sorted[Math.floor(sorted.length * 0.01)], hi = sorted[Math.floor(sorted.length * 0.99)], span = Math.max(hi - lo, 1e-4);
+  const height = from.map((v) => Math.max(0, Math.min(1, (v - lo) / span)));
+  let sum = 0;
+  for (let i = 0; i < height.length - w - 1; i++) sum += (height[i + 1] - height[i]) ** 2 + (height[i + w] - height[i]) ** 2;
+  return { height, steep: Math.sqrt(sum / height.length) * w };
+}
+
+/** How a surface takes light. Chrome and liquid are mirrors, liquid with deeper folds; their order is the shader's. */
+export const LOOKS = ["chrome", "liquid", "satin", "holo"] as const;
+export type CastSurface = { src: string; look: (typeof LOOKS)[number] };
+const BUMP: Record<CastSurface["look"], number> = { chrome: 0.012, liquid: 0.09, satin: 0.2, holo: 0.06 };
+
 const VERT = `#version 300 es
 void main() { vec2 v = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(v * 2.0 - 1.0, 0.0, 1.0); }`;
 
 const FRAG = /* glsl */ `#version 300 es
 precision highp float;
-uniform sampler2D uShape, uSkin; uniform vec2 uSize; uniform vec3 uGround, uAccent, uExtra; uniform float uAt, uLight, uDeep, uRound;
+uniform sampler2D uShape, uSkin; uniform vec2 uSize; uniform vec3 uGround, uAccent, uExtra; uniform float uAt, uLight, uDeep, uRound, uBump; uniform int uLook;
 out vec4 color;
-const float BUMP = 0.019, SCALE = 0.62, WALL = -0.4;
+const int SATIN = 2, HOLO = 3;
+const float PUFF = 0.11, SCALE = 0.62, WALL = -0.4;
 mat3 turn;
-float shape(vec2 p) {
+/** At a point of the logo: the distance to its outline, and how far it puffs up there. */
+vec2 shape(vec2 p) {
   vec2 q = vec2(p.x, -p.y) + 0.5, n = vec2(${FIELD}.0);
   // Cubic, so the edge has no steps when the light runs along it.
   vec2 u = q * n - 0.5, f = fract(u); u -= f;
   vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, w3 = f * f * f / 6.0, w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0, w2 = 1.0 - w0 - w1 - w3;
   vec2 g0 = w0 + w1, g1 = w2 + w3, a = (u - 0.5 + w1 / g0) / n, b = (u + 1.5 + w3 / g1) / n;
-  float d = g0.y * (g0.x * texture(uShape, a).r + g1.x * texture(uShape, vec2(b.x, a.y)).r) + g1.y * (g0.x * texture(uShape, vec2(a.x, b.y)).r + g1.x * texture(uShape, b).r);
+  vec2 d = g0.y * (g0.x * texture(uShape, a).rg + g1.x * texture(uShape, vec2(b.x, a.y)).rg) + g1.y * (g0.x * texture(uShape, vec2(a.x, b.y)).rg + g1.x * texture(uShape, b).rg);
   vec2 o = max(abs(p) - 0.5, 0.0);
-  return d + length(o);
+  return vec2(d.x + length(o), sqrt(max(d.y, 0.0)));
 }
 float solid(vec3 p) {
-  vec2 w = vec2(shape(p.xy) + uRound, abs(p.z) - uDeep + uRound);
+  vec2 s = shape(p.xy), w = vec2(s.x + uRound, abs(p.z) - uDeep - PUFF * (1.0 - exp(-s.y / PUFF)) + uRound);
   return min(max(w.x, w.y), 0.0) + length(max(w, 0.0)) - uRound;
 }
 float skin(vec2 q) { return texture(uSkin, q).r; }
+float fold(vec2 q) { return texture(uSkin, q).g; }
 /** The surface wrapped around the object: each side takes it from its own direction. */
 float wrap(vec3 p, vec3 n) {
   vec3 w = pow(abs(n), vec3(8.0)); w /= w.x + w.y + w.z;
   return w.z * skin(p.xy * SCALE + 0.5) + w.x * skin(p.zy * SCALE + 0.31) + w.y * skin(p.xz * SCALE + 0.73);
 }
 vec3 normalAt(vec3 p) {
-  vec2 e = vec2(0.0016, -0.0016);
+  vec2 e = vec2(0.004, -0.004);
   return normalize(e.xyy * solid(p + e.xyy) + e.yyx * solid(p + e.yyx) + e.yxy * solid(p + e.yxy) + e.xxx * solid(p + e.xxx));
 }
 float march(vec3 o, vec3 d, float from, float to) {
   float t = from;
-  for (int i = 0; i < 90; i++) { float s = solid(o + d * t); if (s < 0.0005) return t; t += s * 0.9; if (t > to) break; }
+  for (int i = 0; i < 150; i++) { float s = solid(o + d * t); if (s < 0.0005) return t; t += s * 0.6; if (t > to) break; }
   return -1.0;
 }
 /** A studio around the object: one long softbox above, a narrow one at the side, a dim floor. */
@@ -125,36 +182,62 @@ float studio(vec3 d, vec3 key) {
 /** How much of the lamp reaches a point, with a soft edge. */
 float reach(vec3 o, vec3 d, float to) {
   float lit = 1.0, t = 0.01;
-  for (int i = 0; i < 48; i++) { float s = solid(o + d * t); if (s < 0.0006) return 0.0; lit = min(lit, 11.0 * s / t); t += clamp(s, 0.008, 0.12); if (t > to) break; }
+  for (int i = 0; i < 48; i++) { float s = solid(o + d * t); if (s < 0.0006) return 0.0; lit = min(lit, 7.0 * s / t); t += clamp(s, 0.008, 0.12); if (t > to) break; }
   return smoothstep(0.0, 1.0, lit);
 }
+/** What a mirror sees: the GPU picture, bent around the object, with the studio's lamps in front of it. */
+float world(vec3 d, vec3 lamp) {
+  vec2 at = d.xy / (2.0 * sqrt(d.x * d.x + d.y * d.y + (d.z + 1.0) * (d.z + 1.0)) + 0.001);
+  return smoothstep(0.15, 0.85, fold(at * 0.8 + vec2(0.5 + uLight * 0.14, 0.5))) * 0.75 + studio(d, lamp) * 0.75;
+}
+/** Dark to light through the kit: its ground, its accent (turning to the fourth color on one side), white. */
+vec3 tone(float v, float side) {
+  vec3 mid = mix(uAccent, uExtra, side);
+  // The dark end is the kit's ground, or a deep shade of the color when the ground is light.
+  vec3 deep = mix(uGround * 0.35 + mid * 0.05, mid * mid * 0.22, smoothstep(0.1, 0.5, dot(uGround, vec3(0.2126, 0.7152, 0.0722))));
+  return v < 0.5 ? mix(deep, mid, smoothstep(0.0, 0.5, v)) : mix(mid, vec3(1.0), smoothstep(0.5, 1.15, v));
+}
+/** The backdrop: the kit's ground as a smooth sheet with the picture's widest folds in it. */
+vec3 backdrop(vec2 q, vec3 ray, vec3 lamp, float lit) {
+  const vec2 e = vec2(0.012, 0.0);
+  vec2 w = q * 0.4 + 0.5;
+  vec3 b = normalize(vec3(-vec2(fold(w + e.xy) - fold(w - e.xy), fold(w + e.yx) - fold(w - e.yx)) / (2.0 * e.x) * mix(0.13, 0.06, smoothstep(0.1, 0.5, dot(uGround, vec3(0.2126, 0.7152, 0.0722)))), 1.0));
+  float diff = max(dot(b, lamp), 0.0) / 0.62, away = length(q - lamp.xy * 0.5);
+  return uGround * (0.2 + 0.95 * diff * mix(0.1, 1.0, lit)) * mix(1.25, 0.5, smoothstep(0.1, 1.5, away)) + mix(uGround, uAccent, 0.3) * (0.02 + 0.1 * studio(reflect(ray, b), lamp) * lit);
+}
 vec3 look(vec2 px) {
-  // The camera and the wall stand still; the object turns, so its side of the work is done in its own space.
+  // The camera and the backdrop stand still; the object turns, so its side of the work is done in its own space.
   vec2 uv = (px - 0.5 * uSize) / uSize.y;
   mat3 back = transpose(turn);
   vec3 eye = vec3(0.0, 0.0, 3.4), ray = normalize(vec3(uv * 0.45, -1.0)), ro = back * eye, rd = back * ray;
   vec3 lamp = normalize(vec3(mix(1.7, -0.78, uLight), 0.62, 0.62)), key = back * lamp;
-  const vec2 e = vec2(0.0035, 0.0);
+  const vec2 e = vec2(0.004, 0.0);
   float t = march(ro, rd, 2.4, 3.9);
   vec3 c;
   if (t < 0.0) {
     vec3 q = eye + ray * ((WALL - eye.z) / ray.z);
-    vec2 w = q.xy * 0.5 + 0.5; // one picture covers the whole wall
-    float h = skin(w), lit = reach(back * q, key, 2.2);
-    vec3 b = normalize(vec3(-vec2(skin(w + e.xy) - skin(w - e.xy), skin(w + e.yx) - skin(w - e.yx)) / (2.0 * e.x) * 0.02, 1.0));
-    float diff = max(dot(b, lamp), 0.0) / 0.62, away = length(q.xy - lamp.xy * 0.5);
-    float v = (0.16 + 0.84 * diff * mix(0.12, 1.0, lit)) * mix(0.6, 1.0, smoothstep(0.0, 0.5, h)) * mix(1.1, 0.55, smoothstep(0.2, 1.5, away));
-    float gloss = studio(reflect(ray, b), lamp) * lit;
-    c = (uGround * 1.2 + vec3(0.004)) * v + mix(uGround, uAccent, 0.12) * gloss * 0.2;
+    c = backdrop(q.xy, ray, lamp, reach(back * q, key, 2.2));
   } else {
     vec3 p = ro + rd * t, n = normalAt(p);
     // The picture's light and dark are the surface's height.
     float h = wrap(p, n);
     vec3 g = (vec3(wrap(p + e.xyy, n), wrap(p + e.yxy, n), wrap(p + e.yyx, n)) - vec3(wrap(p - e.xyy, n), wrap(p - e.yxy, n), wrap(p - e.yyx, n))) / (2.0 * e.x);
-    vec3 b = normalize(n - (g - n * dot(g, n)) * BUMP * mix(0.45, 1.0, abs(n.z)));
-    float lit = reach(p + n * 0.006, key, 0.8), near = clamp(0.3 + 0.7 * solid(p + n * 0.07) / 0.07, 0.0, 1.0), pit = mix(0.35, 1.0, smoothstep(0.02, 0.55, h));
-    float diff = max(dot(b, key), 0.0) * lit, spec = studio(turn * reflect(rd, b), lamp) * mix(0.35, 1.0, lit), fill = max(dot(turn * mix(n, b, 0.6), normalize(vec3(0.9, -0.1, 0.25))), 0.0);
-    c = (uAccent * (0.1 + 0.95 * diff) + mix(uAccent, vec3(1.0), 0.5) * spec * 0.8 + uExtra * fill * 0.4) * pit * near;
+    vec3 b = normalize(n - (g - n * dot(g, n)) * uBump * mix(0.5, 1.0, abs(n.z)));
+    vec3 vb = turn * b, r = turn * reflect(rd, b);
+    float lit = reach(p + n * 0.01, key, 0.8), near = clamp(0.35 + 0.65 * solid(p + n * 0.07) / 0.07, 0.0, 1.0);
+    float diff = max(dot(b, key), 0.0) * lit, edge = pow(1.0 - max(dot(b, -rd), 0.0), 4.0), side = smoothstep(0.1, 0.9, vb.x);
+    if (uLook == SATIN) {
+      float soft = smoothstep(0.35, 1.0, dot(r, lamp));
+      c = (mix(uAccent, uExtra, side * 0.85) * (0.14 + 0.85 * diff + side * 0.3) + mix(uAccent, vec3(1.0), 0.4) * soft * 0.35 * mix(0.3, 1.0, lit) + mix(uAccent, vec3(1.0), 0.5) * edge * 0.25) * near;
+    } else if (uLook == HOLO) {
+      float m = dot(b, -rd) * 1.7 + h * 0.5 + p.y * 0.9 - p.x * 0.5 + uLight * 0.6, x = 0.5 + 0.5 * cos(6.2832 * m), y = 0.5 + 0.5 * cos(6.2832 * (m + 0.36));
+      vec3 film = mix(mix(uAccent, uExtra, x), vec3(1.0), y * y * 0.6);
+      c = film * (0.22 + 0.5 * diff + 0.45 * world(r, lamp)) * near + studio(r, lamp) * 0.4 + film * edge * 0.6;
+    } else {
+      // Chrome and liquid: only what they reflect.
+      float v = world(r, lamp);
+      c = tone(v * mix(0.75, 1.0, lit) * 0.95, side) * mix(0.55, 1.0, near) + vec3(1.0) * edge * 0.25;
+    }
   }
   return pow(c / (1.0 + 0.22 * c), vec3(1.0 / 2.2));
 }
@@ -185,23 +268,29 @@ async function readLogo(src: string): Promise<Float32Array | null> {
   if (!shape) return null;
   const fine = outlineField(shape, n), box = boxOf(shape, n), zoom = box.side / (n * FILL);
   const read = (x: number, y: number) => fine[Math.min(n - 1, Math.max(0, y)) * n + Math.min(n - 1, Math.max(0, x))];
-  return Float32Array.from({ length: FIELD * FIELD }, (_, i) => {
+  const field = Float32Array.from({ length: FIELD * FIELD }, (_, i) => {
     const x = box.cx + ((i % FIELD) + 0.5 - FIELD / 2) * 2 * zoom - 0.5, y = box.cy + (((i / FIELD) | 0) + 0.5 - FIELD / 2) * 2 * zoom - 0.5, a = Math.floor(x), b = Math.floor(y), u = x - a, v = y - b;
     return ((read(a, b) * (1 - u) + read(a + 1, b) * u) * (1 - v) + (read(a, b + 1) * (1 - u) + read(a + 1, b + 1) * u) * v) / zoom;
   });
+  // The outline was read pixel by pixel; without this its steps show as stripes down the sides.
+  // A thin mark gets less of it, or its letters would melt together.
+  const thick = -field.reduce((a, b) => Math.min(a, b), 0) * FIELD;
+  return blur(field, FIELD, FIELD, Math.max(1, Math.min(3, Math.round(thick / 8))));
 }
 
 /** The cast before a wall of the same surface, `size` pixels square, with the logo in the middle half. `draw(at)`: 0 turned the other way, 1 at rest. Throws when the logo has no shape or WebGL 2 is missing. */
-export async function openCast(logo: string, surface: string, palette: string[], size = 1600): Promise<Scene> {
-  const [shape, skin] = await Promise.all([readLogo(logo), picture(surface)]);
+export async function openCast(logo: string, surface: CastSurface, palette: string[], size = 1600): Promise<Scene> {
+  const [shape, skin] = await Promise.all([readLogo(logo), picture(surface.src)]);
   if (!shape) throw new Error("This logo has no outline to cast");
   const w = skin.naturalWidth, h = skin.naturalHeight, cut = document.createElement("canvas");
   cut.width = w; cut.height = h;
   const ctx = cut.getContext("2d", { willReadFrequently: true })!;
   ctx.drawImage(skin, 0, 0);
-  const raw = lightField(ctx.getImageData(0, 0, w, h).data), px = (x: number, y: number) => raw[Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))];
-  // A light blur: the grain of the picture is not part of the surface.
-  const height = raw.map((v, i) => { const x = i % w, y = (i / w) | 0; return v * 0.25 + (px(x - 1, y) + px(x + 1, y) + px(x, y - 1) + px(x, y + 1)) * 0.125 + (px(x - 1, y - 1) + px(x + 1, y - 1) + px(x - 1, y + 1) + px(x + 1, y + 1)) * 0.0625; });
+  const { height, steep } = relief(lightField(ctx.getImageData(0, 0, w, h).data), w, h), wide = blur(height, w, h, Math.round(w / 90));
+  // Two channels: the surface, and its widest folds for the backdrop.
+  const skins = Float32Array.from({ length: w * h * 2 }, (_, i) => (i % 2 ? wide : height)[i >> 1]);
+
+  const puff = blur(puffField(shape, FIELD), FIELD, FIELD, 2), shapes = Float32Array.from({ length: FIELD * FIELD * 2 }, (_, i) => (i % 2 ? puff : shape)[i >> 1]);
 
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
@@ -220,10 +309,10 @@ export async function openCast(logo: string, surface: string, palette: string[],
     gl.useProgram(program);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     const at = (name: string) => gl.getUniformLocation(program, name);
-    for (const [unit, name, tw, th, values, edge] of [[0, "uShape", FIELD, FIELD, shape, gl.CLAMP_TO_EDGE], [1, "uSkin", w, h, height, gl.MIRRORED_REPEAT]] as const) {
+    for (const [unit, name, tw, th, values, edge, kind, parts] of [[0, "uShape", FIELD, FIELD, shapes, gl.CLAMP_TO_EDGE, gl.getExtension("OES_texture_float_linear") ? gl.RG32F : gl.RG16F, gl.RG], [1, "uSkin", w, h, skins, gl.MIRRORED_REPEAT, gl.RG16F, gl.RG]] as const) {
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, tw, th, 0, gl.RED, gl.FLOAT, values);
+      gl.texImage2D(gl.TEXTURE_2D, 0, kind, tw, th, 0, parts, gl.FLOAT, values);
       for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, edge], [gl.TEXTURE_WRAP_T, edge]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
       gl.uniform1i(at(name), unit);
     }
@@ -234,8 +323,10 @@ export async function openCast(logo: string, surface: string, palette: string[],
     gl.uniform3f(at("uExtra"), ...light(palette[3] ?? palette[1] ?? palette[0]));
     // A thin mark gets less depth and a tighter edge, so a wordmark stays readable.
     const thick = -shape.reduce((a, b) => Math.min(a, b), 0);
-    gl.uniform1f(at("uDeep"), Math.min(0.085, Math.max(0.025, thick * 2)));
-    gl.uniform1f(at("uRound"), Math.min(0.02, thick * 0.4));
+    gl.uniform1f(at("uDeep"), Math.min(0.045, Math.max(0.02, thick)));
+    gl.uniform1f(at("uBump"), BUMP[surface.look] / Math.max(steep, 1));
+    gl.uniform1i(at("uLook"), LOOKS.indexOf(surface.look));
+    gl.uniform1f(at("uRound"), Math.min(0.026, thick * 0.4));
     gl.viewport(0, 0, size, size);
     const uAt = at("uAt"), uLight = at("uLight");
     return { canvas, close, draw: (v) => { gl.uniform1f(uAt, v); gl.uniform1f(uLight, v); gl.drawArrays(gl.TRIANGLES, 0, 3); } };
@@ -246,7 +337,7 @@ export async function openCast(logo: string, surface: string, palette: string[],
 }
 
 /** The cast at rest, as a file. */
-export async function castImage(logo: string, surface: string, palette: string[]): Promise<Blob> {
+export async function castImage(logo: string, surface: CastSurface, palette: string[]): Promise<Blob> {
   const cast = await openCast(logo, surface, palette);
   try {
     cast.draw(1);

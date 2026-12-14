@@ -232,7 +232,7 @@ export default function Studio() {
   const [access, setAccess] = useState("");
   /** The GPU scene picked by hand; null leaves it to the sentence. */
   const [scene, setScene] = useState<SceneId | SurfaceId | null>(null);
-  /** The surface the logo is cast in, or none. */
+  /** The look the logo is cast in, or none. */
   const [cast, setCast] = useState<SurfaceId | null>(null);
   const [jobState, setJobState] = useState<JobState | null>(null);
   const [editing, setEditing] = useState(false);
@@ -414,7 +414,7 @@ export default function Studio() {
   useEffect(() => {
     if (!castKey || !cast) return;
     let off = false, url: string | null = null;
-    castImage(kit.logo.src, surfaceSrc(cast), colors.split(",")).then(
+    castImage(kit.logo.src, { src: surfaceSrc(cast), look: cast }, colors.split(",")).then(
       (b) => { if (!off) setCasted({ key: castKey, url: (url = URL.createObjectURL(b)) }); },
       (e) => { if (off) return; setCast(null); toast.error("This logo could not be cast", { description: (e as Error).message }); },
     );
@@ -449,7 +449,7 @@ export default function Studio() {
   }, [view, kit, parsed.value, seed, proofText, proofQr, gpuScene, castUrl]);
   const batchItems = useMemo(() => (view === "batch" && format.text ? planBatch(batch, kit, format, seed) : []), [view, batch, kit, format, seed]);
 
-  const bg = useMemo(() => ({ imageUrl: done?.url ?? null, scene: done?.finish ? raw : null, palette: paletteOf(kit), seed, style, cast: cast && castUrl ? { url: castUrl, surface: surfaceSrc(cast) } : null }), [done, raw, kit, seed, style, cast, castUrl]);
+  const bg = useMemo(() => ({ imageUrl: done?.url ?? null, scene: done?.finish ? raw : null, palette: paletteOf(kit), seed, style, cast: cast && castUrl ? { url: castUrl, surface: { src: surfaceSrc(cast), look: cast } } : null }), [done, raw, kit, seed, style, cast, castUrl]);
   // Live when GPU nodes are configured, or when only the labelled Workers AI fallback is.
   const live = status?.mode === "live" || (!!status?.renderer && status.renderer !== "mock");
   const isVideo = exportOpts.type === "mp4";
@@ -941,12 +941,12 @@ export default function Studio() {
                 </Section>
                 <Section {...kitSection} id="cast" title="Cast" icon={LuBox} note={SURFACES.find((s) => s.id === cast)?.name ?? "your logo in 3D"}>
                   <p className="text-[11px] leading-relaxed text-muted-foreground">Your logo as a solid object, lit in your kit&apos;s colors. In a video it turns.</p>
-                  <div className="grid grid-cols-3 gap-1.5">
+                  <div className="grid grid-cols-2 gap-1.5">
                     {SURFACES.map((s) => (
                       <button key={s.id} type="button" aria-pressed={cast === s.id} onClick={() => { setCast(cast === s.id ? null : s.id); setMineId(null); setSelected(0); setView((v) => (v === "batch" ? "one" : v)); }}
                         className={cn("group flex items-center gap-2 rounded-xl p-1.5 text-left text-[11px] font-medium ring-1 transition", cast === s.id ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "bg-white/[0.03] text-muted-foreground ring-white/10 hover:bg-white/[0.07] hover:text-foreground")}>
-                        <span className="relative size-8 shrink-0 overflow-hidden rounded-lg">
-                          <img src={surfaceSrc(s.id).replace(".webp", "-s.webp")} alt="" className="size-full object-cover" />
+                        <span className="relative size-11 shrink-0 overflow-hidden rounded-lg">
+                          <img src={`/surfaces/${s.id}-s.webp`} alt="" className="size-full object-cover" />
                           {cast === s.id && !castUrl && <span className="absolute inset-0 grid place-items-center bg-black/60"><LuLoaderCircle className="size-3.5 animate-spin" aria-label="Casting" /></span>}
                         </span>
                         {s.name}

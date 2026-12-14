@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { SURFACES, surfaceJob, surfaceSrc } from "../src/lib/background.ts";
-import { boxOf, logoShape, outlineField } from "../src/lib/cast.ts";
+import { blur, boxOf, logoShape, outlineField, puffField, relief } from "../src/lib/cast.ts";
 import { FORMATS, formatById } from "../src/lib/formats.ts";
 import { palette } from "../src/lib/kit.ts";
 import { introLength, schedule } from "../src/lib/motion.ts";
@@ -41,7 +41,7 @@ test("a surface job says nothing of a brand, is the same every time, and its pic
     const j = surfaceJob(s.id, "sd15");
     assert.deepEqual(j, surfaceJob(s.id, "sd15"));
     assert.ok(j.width === 768 && j.height === 768 && j.steps <= 30 && j.prompt.length < 1000 && j.negative.length < 500);
-    assert.ok(existsSync(`public${surfaceSrc(s.id)}`) && existsSync(`public${surfaceSrc(s.id).replace(".webp", "-s.webp")}`), s.id);
+    assert.ok(existsSync(`public${surfaceSrc(s.id)}`) && existsSync(`public/surfaces/${s.id}-s.webp`), s.id);
   }
 });
 
@@ -61,4 +61,21 @@ test("in a clip the cast is there from the first frame and the words come in", (
   const l = planPosts(SAMPLE_KIT, formatById("post-16x9")!, parseAnnouncement("Orbit 2.0 is live"), 3, { cast: "blob:cast" })[0], plan = schedule(l);
   l.layers.forEach((x, i) => { if (x.type === "image" || x.type === "fill") assert.ok(plan[i].start < 0); });
   assert.ok(introLength(l) < 3);
+});
+
+test("a filled shape puffs up like a balloon: a bar to a half circle, nothing outside it", () => {
+  const n = 128, bar = Uint8Array.from({ length: n * n }, (_, i) => { const x = i % n, y = (i / n) | 0; return x >= 54 && x < 74 && y > 6 && y < 122 ? 1 : 0; });
+  const puff = puffField(outlineField(bar, n), n), row = 64 * n;
+  assert.ok(Math.abs(Math.sqrt(puff[row + 64]) - 10 / n) < 0.008, String(Math.sqrt(puff[row + 64]) * n));
+  assert.ok(puff[row + 56] < puff[row + 64] * 0.6 && puff[row + 56] > 0);
+  assert.equal(puff[row + 40], 0);
+});
+
+test("a surface loses its grain, keeps its folds and fills 0 to 1", () => {
+  const n = 300, fold = (i: number) => 0.5 + 0.2 * Math.sin(((i % n) / n) * Math.PI * 4), noisy = Float32Array.from({ length: n * n }, (_, i) => fold(i) + ((i % 2) - 0.5) * 0.1);
+  const smooth = blur(noisy, n, n, 2);
+  assert.ok(smooth.every((v, i) => i % n < 8 || i % n > n - 9 || Math.abs(v - fold(i)) < 0.02));
+  const { height, steep } = relief(noisy, n, n);
+  assert.ok(Math.min(...height.subarray(0, n)) < 0.05 && Math.max(...height.subarray(0, n)) > 0.95);
+  assert.ok(steep > 3 && steep < 6, String(steep));
 });
