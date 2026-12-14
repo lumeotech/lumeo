@@ -9,7 +9,7 @@ const [, , pw, pics, base = "http://localhost:3131"] = process.argv, out = path.
 const { chromium } = createRequire(path.join(pw, "x.js"))("playwright-core");
 const sharp = createRequire(path.resolve(import.meta.dirname, "../../package.json"))("sharp");
 const TAKES = [
-  ["wave", null, "Staking is live: lock once, earn every block"], ["peaks", "Midnight", "We passed 10,000 builders"], ["agate", "Paper", "Verified builds are here"],
+  ["wave", null, "Studio is open: type one line, get the post"], ["peaks", "Midnight", "We passed 10,000 builders"], ["agate", "Paper", "Verified builds are here"],
   ["canyon", "Neon", "Partner week starts Monday"], ["dunes", "Forest", "Community call on Friday"], ["stairs", "Lime", "The roadmap is out"],
 ];
 const id = "0x" + "0".repeat(64), browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--use-angle=d3d11", "--enable-gpu"] });
