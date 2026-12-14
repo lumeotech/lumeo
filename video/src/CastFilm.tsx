@@ -67,3 +67,24 @@ export const CastFilm: React.FC = () => {
     </AbsoluteFill>
   );
 };
+
+/** The short follow-up: three logo files dropped into the live Studio, each in its own colors. One video for a quote post. */
+const OWN = 78, OWN_END = OWN * 3;
+export const CAST_COLORS_FRAMES = (OWN_END + 84) * 2;
+
+export const CastColors: React.FC = () => {
+  const f = useCurrentFrame() / 2;
+  return (
+    <AbsoluteFill style={{ background: C.ink, overflow: "hidden" }}>
+      {[0, 1, 2].map((i) => (
+        <Sequence key={i} from={i * OWN * 2} durationInFrames={OWN * 2} layout="none">
+          <OffthreadVideo src={staticFile(`cast/own-${i + 1}.mp4`)} muted trimBefore={i ? 34 : 54} playbackRate={1.3} style={full} />
+        </Sequence>
+      ))}
+      {f >= OWN_END && <Card f={f - OWN_END} world={0} />}
+      <PixelWipe f={f} at={OWN_END} stops={SUNSET_STOPS} from="c" />
+      <Audio src={staticFile("audio/lumeo-alarm-demo.wav")} trimBefore={38 * 60 - CAST_COLORS_FRAMES} volume={(t) => 0.85 * Math.min(1, t / 20)} />
+      {[OWN - 8, OWN * 2 - 8, OWN_END - 14].map((at) => <Sequence key={at} from={at * 2} layout="none"><Audio src={staticFile("v2/sfx/whoosh.wav")} volume={0.3} /></Sequence>)}
+    </AbsoluteFill>
+  );
+};

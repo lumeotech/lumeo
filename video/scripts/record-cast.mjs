@@ -1,6 +1,7 @@
 // The material for the Cast film (src/CastFilm.tsx).
 // node scripts/record-cast.mjs <playwright dir> turns          one logo turning in each look, from lib/cast.ts with a closer, wider camera
 // node scripts/record-cast.mjs <playwright dir> clips [base]   six brands' videos, as Studio itself exports them
+// node scripts/record-cast.mjs <playwright dir> own [base]     three logo files uploaded to the untouched sample kit, for CastColors
 import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -50,7 +51,13 @@ if (what === "turns") {
     ["lumeo", null, "Chrome", "Cast is live: your logo in 3D"], ["forest", "Forest", "Liquid", "Community call on Friday"], ["neon", "Neon", "Holo", "Partner week starts Monday"],
     ["paper", "Paper", "Satin", "Verified builds are here"], ["signal", "Signal", "Chrome", "We passed 10,000 builders"], ["lime", "Lime", "Liquid", "The roadmap is out"],
   ];
-  for (const [id, kit, look, text] of TAKES) {
+  const svg = (name) => ({ name: `${name}.svg`, mimeType: "image/svg+xml", buffer: fs.readFileSync(path.join(root, `public/kits/${name}.svg`)) });
+  const word = () => createRequire(path.join(root, "package.json"))("sharp")(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="820" height="220"><text x="20" y="150" font-family="Arial Black" font-size="120" font-weight="900" fill="#111">northwind</text></svg>`)).trim().png().toBuffer();
+  const OWN = [
+    ["own-1", null, "Chrome", "Drop in your logo", svg("signal")], ["own-2", null, "Holo", "It brings its own colors", svg("candy")],
+    ["own-3", null, "Satin", "Wordmarks work too", { name: "northwind.png", mimeType: "image/png", buffer: await word() }],
+  ];
+  for (const [id, kit, look, text, logo] of what === "own" ? OWN : TAKES) {
     const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true })).newPage();
     page.setDefaultTimeout(60_000);
     page.on("pageerror", (e) => console.log("[page]", e.message));
@@ -60,6 +67,11 @@ if (what === "turns") {
     if (kit) {
       await page.getByRole("button", { name: /^Brand kit/ }).last().click();
       await page.getByRole("button", { name: `Add the ${kit} kit` }).click();
+      await page.waitForTimeout(1000);
+    }
+    if (logo) {
+      await page.locator('input[aria-label^="Upload a logo"]').setInputFiles(logo);
+      await page.getByText("Your kit now has your logo's colors").waitFor();
       await page.waitForTimeout(1000);
     }
     await page.getByRole("button", { name: /^Cast/ }).first().click();
