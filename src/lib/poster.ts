@@ -64,14 +64,14 @@ export function planPoster(kit: Kit, f: Format, p: Parsed, seed: number, materia
     // The object is the middle half of its picture, which is laid larger than the field so that the object fills it.
     const s = Math.max(field.w, field.h, Math.min(field.w, field.h) * 1.5);
     c.out.push({ type: "image", rect: { x: field.x + field.w / 2 - s / 2, y: field.y + field.h / 2 - s / 2, w: s, h: s }, src: cast, radius: 0, opacity: 1 });
-  } else if (material) c.out.push({ type: "image", rect: field, src: material, radius: 0, opacity: 1 });
+  } else if (material) c.out.push({ type: "image", rect: { x: field.x - 2, y: field.y - 2, w: field.w + 4, h: field.h + 4 }, src: material, radius: 0, opacity: 1 }); // 2 px under the plain part, so no hairline shows between them
   else { rect(c, field, c.accent); motif(c, field, c.accent, kind); }
   rect(c, plain, c.ground); // after the pattern, so the field keeps a clean edge
   if (kit.logo.src && cast) {
     const a = kit.logo.aspect, side = Math.min(W, H) * 0.12, w = a >= 1 ? Math.min(side * Math.sqrt(a), words.w * 0.5) : side * a, h = w / a, gap = kit.rules.logoClearSpace * h, wide = W / H > 1.2;
     c.out.push({ type: "logo", rect: { x: wide ? words.x : safe.x, y: safe.y, w, h } });
     if (wide) words = { ...words, y: words.y + h + gap, h: words.h - h - gap };
-  } else if (kit.logo.src) coin(c, cx, cy, r, r * 0.17, r * 0.13, c.accent, MARK);
+  } else if (kit.logo.src) coin(c, cx, cy, r, r * 0.17, r * 0.13, c.accent, kit.logo.ink?.length === 0 ? 1.64 : MARK); // a logo on its own plate fills the face
 
   const align = isRtl(`${p.headline} ${p.support ?? ""}`) ? "end" as const : "start" as const, blocks: TextBlock[] = [];
   const write = (role: "headline" | "support", text: string, box: Rect, o: Parameters<typeof say>[3]) => {

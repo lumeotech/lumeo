@@ -6,6 +6,8 @@ import { Textarea } from "@/components/ui/textarea";
 import type { Format } from "@/lib/formats";
 import type { Kit } from "@/lib/kit";
 import type { Layout } from "@/lib/layout";
+import { readyScene } from "@/lib/background";
+import { materialOf } from "@/lib/materials";
 import { parseAnnouncement } from "@/lib/parse";
 import { planPosts } from "@/lib/poster";
 import { cn } from "@/lib/utils";
@@ -15,11 +17,17 @@ import type { Background } from "./render";
 export const BATCH_MAX = 12;
 export type BatchItem = { line: string; layout: Layout | null; reason: string | null };
 
-/** One visual per line: the best passing layout for each sentence, in the current format and kit. */
-export function planBatch(text: string, kit: Kit, format: Format, seed: number): BatchItem[] {
-  return text.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, BATCH_MAX).map((line, i) => {
+const linesOf = (text: string) => text.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, BATCH_MAX);
+
+/** The ready scene a kit's post starts with; none for a kit that has its own material. */
+export const sceneOfPost = (kit: Kit, text: string, seed: number) => (materialOf(kit, seed) ? null : readyScene(text, seed));
+export const batchScenes = (text: string, kit: Kit, seed: number) => linesOf(text).flatMap((line, i) => sceneOfPost(kit, line, seed + i)?.src ?? []);
+
+/** One visual per line: the best passing layout for each sentence, in the current format and kit, on its scene when that is ready. */
+export function planBatch(text: string, kit: Kit, format: Format, seed: number, scenes: Record<string, string>): BatchItem[] {
+  return linesOf(text).map((line, i) => {
     try {
-      const ls = planPosts(kit, format, parseAnnouncement(line), seed + i);
+      const ls = planPosts(kit, format, parseAnnouncement(line), seed + i, { scene: scenes[sceneOfPost(kit, line, seed + i)?.src ?? ""] });
       const best = ls.find((l) => l.pass) ?? null;
       return { line, layout: best, reason: best ? null : ls[0]?.checks.find((c) => !c.pass)?.detail ?? "no layout fits" };
     } catch (e) {
@@ -28,16 +36,17 @@ export function planBatch(text: string, kit: Kit, format: Format, seed: number):
   });
 }
 
-export default function BatchView({ value, onChange, kit, format, seed, bg, guides }: {
+export default function BatchView({ value, onChange, kit, format, seed, scenes, bg, guides }: {
   value: string;
   onChange: (v: string) => void;
   kit: Kit;
   format: Format;
   seed: number;
+  scenes: Record<string, string>;
   bg: Background;
   guides: boolean;
 }) {
-  const items = useMemo(() => planBatch(value, kit, format, seed), [value, kit, format, seed]);
+  const items = useMemo(() => planBatch(value, kit, format, seed, scenes), [value, kit, format, seed, scenes]);
   const lines = value.split(/\r?\n/).filter((x) => x.trim()).length;
   const tall = format.width / format.height < 1;
   return (

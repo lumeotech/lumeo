@@ -44,7 +44,8 @@ import CaptionPanel from "./CaptionPanel";
 import StudioLanguages from "./StudioLanguages";
 import XPreview from "./XPreview";
 import { cn } from "@/lib/utils";
-import BatchView, { planBatch } from "./BatchView";
+import BatchView, { batchScenes, planBatch, sceneOfPost } from "./BatchView";
+import { useScenes } from "./useScenes";
 import { WEEK_HANDOFF_KEY, type WeekHandoff } from "@/lib/design/week-handoff";
 import { readStudioPrefill } from "@/lib/use-cases";
 import { copyPng, saveBlob, slug, zipBlobs } from "./export";
@@ -433,7 +434,17 @@ export default function Studio() {
   }, [raw, finishKey, colors]);
   const done = finished?.key === finishKey ? finished : null;
   // It stands behind the poster's coin, and fills the background of the other layouts.
-  const gpu = !!raw, gpuScene = done?.url ?? null;
+  const gpu = !!raw;
+  // Until a scene is rendered for this post, the poster stands on one of Lumeo's own node renders, in the kit's colors.
+  const firstScene = raw || !format.text ? null : sceneOfPost(kit, text, seed);
+  const sceneSrcs = useMemo(() => (view === "batch" ? batchScenes(batch, kit, seed) : firstScene ? [firstScene.src] : []), [view, batch, kit, seed, firstScene?.src]);
+  const scenes = useScenes(sceneSrcs, colors);
+  const gpuScene = done?.url ?? (firstScene && scenes[firstScene.src]) ?? null;
+  /** The ready scene a layout stands on, if it does. */
+  const readyOf = (l: Layout | undefined) => {
+    const src = Object.keys(scenes).find((s) => l?.layers.some((x) => x.type === "image" && x.src === scenes[s]));
+    return src ? { src, url: scenes[src], job: SCENES.find((s) => src === `/scenes/${s.id}.webp`)!.job } : null;
+  };
   // The logo as a solid object in a GPU-made surface (lib/cast.ts). The poster shows it in place of the coin.
   const castKey = cast && kit.logo.src ? [cast, colors, kit.logo.src].join("|") : null;
   const [casted, setCasted] = useState<{ key: string; url: string } | null>(null);
@@ -473,9 +484,12 @@ export default function Studio() {
       return { f, layout: ls[0] ?? null };
     });
   }, [view, kit, parsed.value, seed, proofText, proofQr, gpuScene, castUrl]);
-  const batchItems = useMemo(() => (view === "batch" && format.text ? planBatch(batch, kit, format, seed) : []), [view, batch, kit, format, seed]);
+  const batchItems = useMemo(() => (view === "batch" && format.text ? planBatch(batch, kit, format, seed, scenes) : []), [view, batch, kit, format, seed, scenes]);
 
   const bg = useMemo(() => ({ imageUrl: done?.url ?? null, scene: done?.finish ? raw : null, palette: paletteOf(kit), seed, style, cast: cast && castUrl ? { url: castUrl, surface: { src: surfaceSrc(cast), look: cast } } : null }), [done, raw, kit, seed, style, cast, castUrl]);
+  /** In a clip the light moves over a ready scene too. */
+  const movingBg = (l: Layout | undefined, b = bg) => { const r = readyOf(l); return r ? { ...b, imageUrl: r.url, scene: r.src } : b; };
+  const clipBg = useMemo(() => movingBg(active), [active, bg, scenes]);
   // Live when GPU nodes are configured, or when only the labelled Workers AI fallback is.
   const live = status?.mode === "live" || (!!status?.renderer && status.renderer !== "mock");
   const isVideo = exportOpts.type === "mp4";
@@ -730,14 +744,16 @@ export default function Studio() {
   /** One file in the chosen type: an image, or a short video (with progress shown on the given toast). */
   async function renderFile(l: Layout, b = bg, progress?: (p: number) => void): Promise<{ blob: Blob; ext: string }> {
     if (!isVideo) return { blob: await render(l, b), ext };
-    return layoutToVideo(l, kit.logo.src, b, { preset: motion.preset, seconds: motion.seconds, depth: depth3d ? "3d" : "flat", onProgress: progress });
+    return layoutToVideo(l, kit.logo.src, movingBg(l, b), { preset: motion.preset, seconds: motion.seconds, depth: depth3d ? "3d" : "flat", onProgress: progress });
   }
 
   /** A receipt for one exported file: its SHA-256, its layout and checks, the kit's colors and the background's source. */
   async function receiptFor(l: Layout, file: string, blob: Blob, b = bg): Promise<Receipt> {
     let background: Receipt["background"] = { source: "drawn", style: b.style, seed: b.seed };
     const surface = b.cast && l.layers.some((x) => x.type === "image" && x.src === b.cast?.url) ? SURFACES.find((x) => x.id === cast) : null;
-    if (surface) {
+    const ready = readyOf(l);
+    if (ready) background = { source: "gpu", job: ready.job, sha256: null, model: "sd15", receipt: `${location.origin}/compute/r/${ready.job}`, finish: FINISH };
+    else if (surface) {
       background = surface.job ? { source: "gpu", job: surface.job, sha256: null, model: "sd15", receipt: `${location.origin}/compute/r/${surface.job}`, finish: "cast" } : { source: "drawn", style: `cast-${surface.id}`, seed: 0 };
     } else if (b.imageUrl && raw) {
       // The hash is of the picture the node returned, so it can be compared with the job's public record.
@@ -1237,6 +1253,11 @@ export default function Studio() {
                     </div>
                   </Preview>
                 )}
+                {readyOf(active) && (
+                  <p className="max-lg:order-3 shrink-0 px-4 pb-2 text-center text-[11px] text-muted-foreground max-lg:bg-background max-lg:py-2">
+                    Scene rendered on a GPU node, set in your kit&apos;s colors. <a href={`/compute/r/${readyOf(active)!.job}`} target="_blank" rel="noopener" className="text-emerald-300 underline underline-offset-4">Open the receipt</a>
+                  </p>
+                )}
                 {jobState?.imageUrl && (
                   <p className="max-lg:order-3 shrink-0 px-4 pb-2 text-center text-[11px] text-muted-foreground max-lg:bg-background max-lg:py-2">
                     {jobState.provider === "workers-ai" ? `Background rendered on Workers AI, the fallback${jobState.reason ? `: ${jobState.reason}` : ""}.` : jobState.status === "verified" ? "Background rendered on GPU nodes, verified." : "Background rendered on GPU nodes, verification running."}{done?.finish ? " Set in your kit's colors." : ""}
@@ -1277,7 +1298,7 @@ export default function Studio() {
                   ))}
                 </div>
               ) : format.text ? (
-                <BatchView value={batch} onChange={setBatch} kit={kit} format={format} seed={seed} bg={bg} guides={guides} />
+                <BatchView value={batch} onChange={setBatch} kit={kit} format={format} seed={seed} scenes={scenes} bg={bg} guides={guides} />
               ) : (
                 <p className="mx-auto max-w-sm py-16 text-center text-sm text-muted-foreground">Batch needs a format with text. Pick another format in the top bar.</p>
               )}
@@ -1336,8 +1357,8 @@ export default function Studio() {
                   {depthOk && <Segmented label="Depth" value={motion.depth} options={[["flat", "Flat"], ["3d", "3D"]] as const} onChange={(depth) => setMotion((m) => ({ ...m, depth }))} />}
                 </div>
                 {view === "one" && active && (depth3d
-                  ? <Motion3DPreview layout={active} logoSrc={kit.logo.src} bg={bg} preset={motion.preset} seconds={motion.seconds} />
-                  : <MotionPreview layout={active} logoSrc={kit.logo.src} bg={bg} preset={motion.preset} seconds={motion.seconds} />)}
+                  ? <Motion3DPreview layout={active} logoSrc={kit.logo.src} bg={clipBg} preset={motion.preset} seconds={motion.seconds} />
+                  : <MotionPreview layout={active} logoSrc={kit.logo.src} bg={clipBg} preset={motion.preset} seconds={motion.seconds} />)}
                 <p className="text-[11px] leading-relaxed text-muted-foreground">{depth3d
                   ? "Made in your browser, frame by frame: the visual as a card on a 16:9 stage in your kit's colors. It lands flat, and the last seconds are the checked layout."
                   : castUrl && active?.variant === "poster" ? "Made in your browser, frame by frame. In the file the cast logo turns under the light and comes to rest." : "Made in your browser, frame by frame. After the intro, every frame is the checked layout."}</p>

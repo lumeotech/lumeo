@@ -7,7 +7,7 @@ import { proposeKit, svgAspect, type FoundColor } from "@/lib/link-kit";
 /** The kit a page shows: the team's, as locked; else the draft, finished here from what the reader found (as the Studio's review does). */
 export type ShownKit = { kit: HubKit; found: FoundColor[] | null; plate: string | null };
 
-const NO_LOGO: Logo = { src: "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==", label: "", aspect: 1, pixels: [], plate: null };
+const NO_LOGO: Logo = { src: "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==", label: "", aspect: 1, pixels: [], plate: null, own: false };
 
 function finish(name: string, found: FoundColor[], logo: Logo, source: string, faces: Pick<HubKit, "display" | "body">): ShownKit {
   const prop = proposeKit(found);

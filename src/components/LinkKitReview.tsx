@@ -9,23 +9,27 @@ import { kitFromStored } from "@/lib/design/kits";
 import { formatById } from "@/lib/formats";
 import { healthiestColors, kitHealth } from "@/lib/kit-library";
 import type { FontKey } from "@/lib/kit";
-import { planLayouts } from "@/lib/layout";
 import { proposeKit, type FoundColor } from "@/lib/link-kit";
-import { dominantColors, plateOf } from "@/lib/palette-extract";
+import { dominantColors, logoInk, plateOf } from "@/lib/palette-extract";
 import { parseAnnouncement } from "@/lib/parse";
-import { rank } from "@/lib/ranker";
+import { castImage } from "@/lib/cast";
+import { surfaceSrc } from "@/lib/background";
+import { planPosts } from "@/lib/poster";
 import { newId, type StoredKit } from "@/lib/studio-store";
 import { cn } from "@/lib/utils";
 import type { LinkKit, LinkLogo } from "@/server/link-kit";
+import { sceneOfPost } from "./BatchView";
 import LayoutSvg from "./LayoutSvg";
+import { useScenes } from "./useScenes";
 
 /**
  * The review screen of "a kit from your link" (update 39): the logo choices, the four color roles with where each
- * color came from and a contrast check, the faces, and a post drawn in the kit. Pixel colors are sampled here, on the
+ * color came from and a contrast check, the faces, and first of all three posts drawn in the kit: on two of Lumeo's GPU
+ * renders, and with the logo cast in chrome. Pixel colors are sampled here, on the
  * device. Saving hands one kit to the library; nothing about the site is kept anywhere else.
  */
 
-export type Logo = { src: string; label: string; aspect: number; pixels: FoundColor[]; plate: string | null };
+export type Logo = { src: string; label: string; aspect: number; pixels: FoundColor[]; plate: string | null; /** It brings its own plate, like an app icon. */ own: boolean };
 const ROLE_ROWS: { i: number; label: string; note: string }[] = [
   { i: 0, label: "Background", note: "The ground of every post" },
   { i: 2, label: "Text", note: "Headlines and lines" },
@@ -80,7 +84,7 @@ export async function prepare(l: Pick<LinkLogo, "src" | "label" | "aspect">): Pr
     const px = ctx.getImageData(0, 0, c.width, c.height).data;
     const pixels = dominantColors(px)
       .map((d): FoundColor => ({ hex: d.hex, from: "pixels", label: `${l.label}, pixels`, weight: Math.round(d.share * 40), hint: null }));
-    return { src, label: l.label, aspect, pixels, plate: plateOf(px, c.width, c.height) };
+    return { src, label: l.label, aspect, pixels, plate: plateOf(px, c.width, c.height), own: logoInk(px, c.width, c.height).length === 0 };
   } catch {
     return null;
   }
@@ -150,7 +154,7 @@ export default function LinkKitReview({ link, onClose, onSave }: { link: string;
   const logo = logos[logoIdx] ?? null;
   const stored = useMemo((): StoredKit | null => (logo ? {
     id: "", name: name.trim().slice(0, 40) || "My brand", colors: colors.map((c) => c.toUpperCase()), useExtra,
-    logo: { src: tinted(logo.src, colors[2]), aspect: logo.aspect, name: `${data?.source ?? "site"} ${logo.label.toLowerCase()}`.slice(0, 80) }, display, body,
+    logo: { src: tinted(logo.src, colors[2]), aspect: logo.aspect, name: `${data?.source ?? "site"} ${logo.label.toLowerCase()}`.slice(0, 80), ...(logo.own ? { ink: [] } : {}) }, display, body,
   } : null), [logo, name, colors, useExtra, display, body, data?.source]);
   const kit = useMemo(() => (stored ? kitFromStored(stored) : null), [stored]);
   const health = useMemo(() => (kit ? kitHealth(kit) : null), [kit]);
@@ -158,12 +162,31 @@ export default function LinkKitReview({ link, onClose, onSave }: { link: string;
     const h = data?.headings.find((x) => x.length >= 6 && x.length <= 60);
     try { return h ? (parseAnnouncement(h), h) : FALLBACK_LINE; } catch { return FALLBACK_LINE; }
   }, [data]);
-  const preview = useMemo(() => {
-    if (!kit) return null;
-    const f = formatById("post-16x9")!;
-    return rank(planLayouts(kit, f, parseAnnouncement(line), 1)).find((l) => l.pass) ?? null;
-  }, [kit, line]);
+  // Three first posts, each as Studio makes it: on the scene for the line, with the logo cast in chrome, and as a square.
+  const tones = colors.slice(0, useExtra ? 4 : 3).map((c) => c.toUpperCase()).join();
+  const picks = useMemo(() => (kit ? [1, 2].map((seed) => sceneOfPost(kit, line, seed)?.src ?? "") : ["", ""]), [kit, line]);
+  const scenes = useScenes(useMemo(() => picks.filter(Boolean), [picks]), tones);
+  const [chrome, setChrome] = useState<string | null>(null);
+  const castLogo = stored?.logo.src;
+  useEffect(() => {
+    let off = false, url: string | null = null;
+    setChrome(null);
+    if (castLogo) castImage(castLogo, { src: surfaceSrc("chrome"), look: "chrome" }, tones.split(",")).then((x) => { if (!off) setChrome((url = URL.createObjectURL(x))); }, () => {});
+    return () => { off = true; if (url) URL.revokeObjectURL(url); };
+  }, [castLogo, tones]);
+  const posts = useMemo(() => {
+    if (!kit) return [];
+    const p = parseAnnouncement(line), best = (format: "post-16x9" | "square", seed: number, opts: Parameters<typeof planPosts>[4]) => planPosts(kit, formatById(format)!, p, seed, opts).find((l) => l.pass) ?? null;
+    return [
+      { name: "Post", layout: best("post-16x9", 1, { scene: scenes[picks[0]] }) },
+      ...(chrome ? [{ name: "Logo in chrome", layout: best("post-16x9", 1, { cast: chrome }) }] : []),
+      { name: "Square", layout: best("square", 2, { scene: scenes[picks[1]] }) },
+    ].flatMap((x) => (x.layout ? [{ name: x.name, layout: x.layout }] : []));
+  }, [kit, line, scenes, picks, chrome]);
+  const [shown, setShown] = useState("Post");
+  const preview = (posts.find((x) => x.name === shown) ?? posts[0])?.layout ?? null;
 
+  const drawnBg = { imageUrl: null, palette: tones.split(","), seed: 1, style: "glow" as const };
   const found = data?.colors ?? [];
   const chips = useMemo(() => {
     const seen = new Set<string>();
@@ -187,7 +210,7 @@ export default function LinkKitReview({ link, onClose, onSave }: { link: string;
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 p-3 backdrop-blur-sm sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-labelledby="link-kit-title" className="relative mx-auto max-w-6xl rounded-3xl bg-card shadow-2xl ring-1 ring-white/10">
+      <div role="dialog" aria-modal="true" aria-labelledby="link-kit-title" className="relative mx-auto max-w-7xl rounded-3xl bg-card shadow-2xl ring-1 ring-white/10">
         <button type="button" onClick={onClose} aria-label="Close the kit review" className="absolute top-4 right-4 grid size-10 place-items-center rounded-full text-muted-foreground transition hover:bg-white/[0.06] hover:text-foreground"><LuX className="size-4" /></button>
 
         {phase === "reading" && (
@@ -222,7 +245,43 @@ export default function LinkKitReview({ link, onClose, onSave }: { link: string;
               </ul>
             )}
 
-            <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.15fr)]">
+            <div className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,1fr)]">
+              {/* the first post */}
+              <section aria-labelledby="lk-preview" className="space-y-3 md:max-lg:col-span-2">
+                <h3 id="lk-preview" className="text-sm font-semibold">Your first posts in this kit</h3>
+                <div className="relative grid aspect-video place-items-center overflow-hidden rounded-2xl bg-black/30 ring-1 ring-white/10">
+                  {preview && stored ? (
+                    <div className={cn("absolute inset-0 m-auto", preview.width > preview.height ? "w-full" : "h-full")} style={{ aspectRatio: `${preview.width} / ${preview.height}` }}><LayoutSvg layout={preview} logoSrc={stored.logo.src} bg={drawnBg} label={`${shown} in the ${stored.name} kit`} /></div>
+                  ) : (
+                    <div className="grid aspect-video place-items-center p-6 text-center text-xs text-muted-foreground">{logo ? "No layout passes all six checks with these colors yet. Try another text or background color." : "Pick or upload a logo to see the post."}</div>
+                  )}
+                </div>
+                {stored && posts.length > 1 && (
+                  <div role="radiogroup" aria-label="Post to show" className="grid grid-cols-3 gap-2">
+                    {posts.map((x) => (
+                      <button key={x.name} type="button" role="radio" aria-checked={x.layout === preview} onClick={() => setShown(x.name)}
+                        className={cn("rounded-xl p-1.5 text-left ring-1 transition", x.layout === preview ? "bg-orange-400/10 ring-orange-400/60" : "bg-white/[0.03] ring-white/10 hover:ring-white/25")}>
+                        <span className="relative block aspect-video overflow-hidden rounded-lg bg-black/30"><span className={cn("absolute inset-0 m-auto block", x.layout.width > x.layout.height ? "w-full" : "h-full")} style={{ aspectRatio: `${x.layout.width} / ${x.layout.height}` }}><LayoutSvg layout={x.layout} logoSrc={stored.logo.src} bg={drawnBg} label="" /></span></span>
+                        <span className="mt-1 block truncate px-0.5 text-[11px] text-muted-foreground">{x.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {health && (
+                  <p className={cn("flex items-start gap-1.5 text-xs leading-snug", health.passed === health.total ? "text-emerald-300" : "text-amber-300")}>
+                    {health.passed === health.total ? <LuCheck aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" /> : <LuTriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />}
+                    {health.passed === health.total ? `Passes the six brand checks in all ${health.total} X formats.` : `Passes the six checks in ${health.passed} of ${health.total} X formats. ${health.failures[0].format}: ${health.failures[0].check}.`}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <Button className="h-11 rounded-full px-6" disabled={!stored || !preview} onClick={() => stored && onSave({ ...stored, id: newId() })}>
+                    <LuCheck aria-hidden="true" />Save to my kits
+                  </Button>
+                  <Button variant="ghost" className="h-11 rounded-full px-4 text-muted-foreground" onClick={onClose}>Cancel</Button>
+                </div>
+                <p className="text-[11px] text-muted-foreground">The kit joins your library in this browser and Studio switches to it. Then write what happened.</p>
+              </section>
+
               {/* logo, name, voice */}
               <section aria-labelledby="lk-logo" className="space-y-3">
                 <h3 id="lk-logo" className="text-sm font-semibold">Logo</h3>
@@ -317,30 +376,6 @@ export default function LinkKitReview({ link, onClose, onSave }: { link: string;
                 ))}
               </section>
 
-              {/* the first post */}
-              <section aria-labelledby="lk-preview" className="space-y-3">
-                <h3 id="lk-preview" className="text-sm font-semibold">Your first post in this kit</h3>
-                <div className="overflow-hidden rounded-2xl ring-1 ring-white/10">
-                  {preview && stored ? (
-                    <LayoutSvg layout={preview} logoSrc={stored.logo.src} bg={{ imageUrl: null, palette: colors.slice(0, useExtra ? 4 : 3), seed: 1, style: "glow" }} label={`A 16:9 post in the ${stored.name} kit`} />
-                  ) : (
-                    <div className="grid aspect-video place-items-center p-6 text-center text-xs text-muted-foreground">{logo ? "No layout passes all six checks with these colors yet. Try another text or background color." : "Pick or upload a logo to see the post."}</div>
-                  )}
-                </div>
-                {health && (
-                  <p className={cn("flex items-start gap-1.5 text-xs leading-snug", health.passed === health.total ? "text-emerald-300" : "text-amber-300")}>
-                    {health.passed === health.total ? <LuCheck aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" /> : <LuTriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />}
-                    {health.passed === health.total ? `Passes the six brand checks in all ${health.total} X formats.` : `Passes the six checks in ${health.passed} of ${health.total} X formats. ${health.failures[0].format}: ${health.failures[0].check}.`}
-                  </p>
-                )}
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <Button className="h-11 rounded-full px-6" disabled={!stored || !preview} onClick={() => stored && onSave({ ...stored, id: newId() })}>
-                    <LuCheck aria-hidden="true" />Save to my kits
-                  </Button>
-                  <Button variant="ghost" className="h-11 rounded-full px-4 text-muted-foreground" onClick={onClose}>Cancel</Button>
-                </div>
-                <p className="text-[11px] text-muted-foreground">The kit joins your library in this browser and Studio switches to it. Then write what happened.</p>
-              </section>
             </div>
           </div>
         )}

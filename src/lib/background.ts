@@ -59,14 +59,15 @@ export function backgroundJob(palette: string[], f: Pick<Format, "width" | "heig
 /**
  * Scenes: the pictures Studio asks a GPU node for, each with the kind of news it suits. They are asked for in black and
  * white under hard light, because finish.ts turns light and dark into the kit's own colors: one picture fits any brand.
+ * `job` is a render of it that Lumeo keeps under /public/scenes, so every kit starts with one, at once and for free.
  */
 export const SCENES = [
-  { id: "peaks", name: "Peaks", prompt: "layered mountain ridges in mist, sharp peaks, telephoto", suits: /milestone|reach|passed|crossed|record|holders|users|growth|grew|all[- ]time|top \d|\d%/i },
-  { id: "canyon", name: "Canyon", prompt: "slot canyon, smooth flowing sandstone walls, light beam", suits: /partner|collab|integrat|bridge|join|together|welcome|\bwith\b/i },
-  { id: "stairs", name: "Stairs", prompt: "spiral staircase seen from below, curved concrete architecture", suits: /roadmap|upgrade|update|version|\bv\d|phase|step|next|build/i },
-  { id: "agate", name: "Agate", prompt: "cut agate slice, concentric bands, macro", suits: /audit|secur|verif|lock|proof|safe|protect|brand/i },
-  { id: "dunes", name: "Dunes", prompt: "sand dunes from above, many sharp knife edge ridges", suits: /community|event|season|soon|thank|\bgm\b|recap/i },
-  { id: "wave", name: "Wave", prompt: "giant ocean wave breaking, curling crest, spray", suits: /launch|live|release|ship|open|start|new/i },
+  { id: "peaks", name: "Peaks", prompt: "layered mountain ridges in mist, sharp peaks, telephoto", suits: /milestone|reach|passed|crossed|record|holders|users|growth|grew|all[- ]time|top \d|\d%/i, job: "0xce08c709d1bb224d09152d9e56e97a4efc4673d15230d68b93807b2aa0ab685f" },
+  { id: "canyon", name: "Canyon", prompt: "slot canyon, smooth flowing sandstone walls, light beam", suits: /partner|collab|integrat|bridge|join|together|welcome|\bwith\b/i, job: "0x0d08fad8fdb776b16bae149cb843e036245ac93b2e74dfcccd616d7d7f074250" },
+  { id: "stairs", name: "Stairs", prompt: "spiral staircase seen from below, curved concrete architecture", suits: /roadmap|upgrade|update|version|\bv\d|phase|step|next|build/i, job: "0x23df70a5f71eca95ed63baefd60dac1f26c91cdfdac232011bf4aeaebe871742" },
+  { id: "agate", name: "Agate", prompt: "cut agate slice, concentric bands, macro", suits: /audit|secur|verif|lock|proof|safe|protect|brand/i, job: "0xca7c4241b3acea3b4a6832c3f1ddce4c6d72344e8a1c261b3b8438314dd23c0a" },
+  { id: "dunes", name: "Dunes", prompt: "sand dunes from above, many sharp knife edge ridges", suits: /community|event|season|soon|thank|\bgm\b|recap/i, job: "0x17ceca0faf74e0a3682898ae96762055dbd7c029d95a475ab78ee2c27534c9d8" },
+  { id: "wave", name: "Wave", prompt: "giant ocean wave breaking, curling crest, spray", suits: /launch|live|release|ship|open|start|new/i, job: "0xf80821e193409a05306a558085832519f067f52f4b8e19799bc3e0e2b49de436" },
 ] as const;
 export type SceneId = (typeof SCENES)[number]["id"];
 const LIGHT = "black and white photography, dramatic side light, deep black shadows, high contrast, minimal, sharp focus, 8k";
@@ -75,6 +76,16 @@ const LIGHT = "black and white photography, dramatic side light, deep black shad
 export function sceneFor(text: string): SceneId {
   const hits = SCENES.map((s) => ({ id: s.id, at: text.search(s.suits) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at);
   return hits[0]?.id ?? "wave";
+}
+
+/**
+ * The kept render a post starts with: the one for its sentence, then each variation (the seed) the next one. Every
+ * seventh has none and shows the poster's flat pattern.
+ */
+export function readyScene(text: string, seed: number) {
+  const n = SCENES.length, turn = (((seed - 1) % (n + 1)) + n + 1) % (n + 1);
+  const s = turn < n ? SCENES[(SCENES.findIndex((x) => x.id === sceneFor(text)) + turn) % n] : null;
+  return s && { id: s.id, src: `/scenes/${s.id}.webp`, job: s.job };
 }
 
 /** One scene as a job: a square, so it fills a poster's field and covers every format. The sentence and the kit stay out of it. */
