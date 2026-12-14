@@ -1,25 +1,28 @@
-// Redraws /public/materials (see src/lib/materials.ts) after a ready-made kit's logo or colors change.
-// Start `npm run dev`, then: node scripts/draw-materials.mjs <folder with playwright-core installed> [http://localhost:3000]
-import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+// Redraws /public/materials (see src/lib/materials.ts) after a ready-made kit's colors or the scenes' shader change.
+// node scripts/draw-materials.mjs <folder with playwright-core installed>
 import { createRequire } from "node:module";
+import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { build } from "esbuild";
 import sharp from "sharp";
+import { KITS, TAKES } from "../src/lib/materials.ts";
+import { shaderScene } from "../src/lib/shader-scene.ts";
 
-const [dir, base = "http://localhost:3000"] = process.argv.slice(2);
+const [dir] = process.argv.slice(2);
 if (!dir) throw new Error("Give the folder that has playwright-core");
-const { chromium } = createRequire(resolve(dir, "package.json"))("playwright-core"), page = "src/app/draw-materials";
-mkdirSync(page, { recursive: true });
-copyFileSync("scripts/materials-page.tsx", `${page}/page.tsx`);
-const browser = await chromium.launch({ channel: "msedge", args: ["--ignore-gpu-blocklist"] });
+const { chromium } = createRequire(resolve(dir, "package.json"))("playwright-core");
+const { outputFiles } = await build({ entryPoints: ["src/lib/shader-scene.ts"], bundle: true, write: false, format: "iife", globalName: "lumeo", platform: "browser" });
+const browser = await chromium.launch({ channel: "chrome", args: ["--ignore-gpu-blocklist", "--use-angle=d3d11"] });
 try {
   const p = await browser.newPage();
-  await p.goto(`${base}/draw-materials`, { timeout: 180_000 });
-  await p.waitForSelector("main[data-ready='1']", { state: "attached", timeout: 180_000 });
-  const pics = await p.evaluate(() => [...document.querySelectorAll("main img")].map((i) => [i.id, i.src]));
-  for (const [id, src] of pics) writeFileSync(`public/materials/${id}.webp`, await sharp(Buffer.from(src.split(",")[1], "base64")).webp({ quality: 72 }).toBuffer());
-  console.log(`${pics.length} pictures drawn`);
+  await p.addScriptTag({ content: outputFiles[0].text });
+  for (const k of KITS) for (let n = 1; n <= TAKES; n++) {
+    // The same picture Studio draws for this take, so the poster does not change when the drawn one arrives.
+    const colors = k.colors.split(","), { src } = shaderScene(colors, (n - 2 + TAKES) % TAKES);
+    const png = await p.evaluate(([s, c]) => { const x = globalThis.lumeo.openShader(s, c); x.draw(1); const u = x.canvas.toDataURL("image/png"); x.close(); return u; }, [src, colors]);
+    writeFileSync(`public/materials/${k.id}-${n}.webp`, await sharp(Buffer.from(png.split(",")[1], "base64")).resize(960).webp({ quality: 74 }).toBuffer());
+  }
+  console.log(`${KITS.length * TAKES} pictures drawn`);
 } finally {
   await browser.close();
-  rmSync(page, { recursive: true, force: true });
-  rmSync(".next/dev/types/app/draw-materials", { recursive: true, force: true }); // left behind, it fails the next build
 }

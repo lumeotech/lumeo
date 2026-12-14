@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { finishImage } from "@/lib/finish";
 
 /**
- * Lumeo's ready scenes (background.ts, readyScene) in a kit's colors, made one at a time in the browser: the picture's
- * address under /scenes to the address of the finished one. A scene that is not ready yet, or cannot be made here (no
+ * Lumeo's ready scenes (sceneOfPost: drawn by code, or kept GPU renders) in a kit's colors, made one at a time in the
+ * browser: the scene's address to the address of the finished picture. A scene that is not ready yet, or cannot be made here (no
  * WebGL 2), is missing, and the poster uses its flat pattern. After a color change the last picture stays until the new
  * one is ready.
  */

@@ -33,8 +33,8 @@ function pick(kit: Kit, seed: number): string {
 
 /**
  * One poster with its six checks, or null when the words do not fit at a readable size (nothing is cut or left out).
- * `material` is a picture for the field (materials.ts); without it the field is the accent with a flat pattern. A GPU
- * `scene` is worth seeing whole, so it gets half the poster and a smaller coin. `cast` is a picture of the logo as a solid
+ * `material` is a picture for the field (a scene, or materials.ts); without it the field is the accent with a flat pattern. With `scene`
+ * the picture gets half the poster and the coin is smaller. `cast` is a picture of the logo as a solid
  * object (cast.ts): it fills that half in place of the coin, and the logo file itself stands flat above the words.
  */
 export function planPoster(kit: Kit, f: Format, p: Parsed, seed: number, material: string | null = null, scene = false, cast: string | null = null): Layout | null {
@@ -106,13 +106,14 @@ export function planPoster(kit: Kit, f: Format, p: Parsed, seed: number, materia
 }
 
 /**
- * The layouts Studio and the home page offer for a post, best first: the poster when it passes, with the given cast or GPU scene
- * or the kit's material when there is one, then the engine's layouts as ranked. A poster has no place for a proof line or code.
+ * The layouts Studio and the home page offer for a post, best first: the poster when it passes, with the given cast or scene
+ * or the kit's ready picture when there is one, then the engine's layouts as ranked. A poster has no place for a proof line or code.
  */
 export function planPosts(kit: Kit, f: Format, p: Parsed | null, seed: number, opts: { proof?: string | null; qr?: string | null; scene?: string | null; cast?: string | null } = {}): Layout[] {
   const ranked = rank(planLayouts(kit, f, p, seed, opts));
-  const make = (scene?: string | null) => { const l = p && f.text && !opts.proof && !opts.qr ? planPoster(kit, f, p, seed, scene ?? materialOf(kit, seed), !!scene, opts.cast) : null; return l && withOwnRules(kit, l); };
-  // A scene takes half the poster. Words too long for the other half still fit a poster without it.
-  const first = make(opts.scene), poster = !first?.pass && opts.scene && !opts.cast ? make() : first;
+  const picture = opts.scene ?? materialOf(kit, seed);
+  const make = (half: boolean) => { const l = p && f.text && !opts.proof && !opts.qr ? planPoster(kit, f, p, seed, picture, half, opts.cast) : null; return l && withOwnRules(kit, l); };
+  // The picture takes half the poster, and less of it when the words need more room.
+  const first = make(!!picture), poster = !first?.pass && picture && !opts.cast ? make(false) : first;
   return poster?.pass ? [poster, ...ranked] : ranked;
 }

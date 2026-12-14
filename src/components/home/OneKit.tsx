@@ -74,7 +74,7 @@ export default function OneKit() {
           <div key={`${c.title} stage`} className={cn("max-lg:mt-6 lg:sticky lg:top-20 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:flex lg:h-[calc(100svh-6rem)] lg:flex-col lg:justify-center lg:transition-[opacity,visibility] lg:duration-300", i !== current && "lg:invisible lg:opacity-0")}>
             <div className="rounded-2xl bg-[#100e0d] p-4 ring-1 ring-white/10 sm:p-5">
               {c.stage(near)}
-              <p className="mt-4 text-xs text-muted-foreground">Drawn live by the Lumeo engine. Each material is made from the kit&apos;s own logo and colors.</p>
+              <p className="mt-4 text-xs text-muted-foreground">Drawn live by the Lumeo engine. Each scene is drawn by code in the kit&apos;s own colors.</p>
             </div>
           </div>,
         ])}

@@ -1,5 +1,6 @@
 import { hexToRgb } from "./color.ts";
 import { lightField, type Scene } from "./finish.ts";
+import { openShader } from "./shader-scene.ts";
 
 /**
  * Cast: the kit's logo as a solid object, in a surface a GPU node rendered. The surface is a black and white picture that
@@ -153,7 +154,8 @@ export function relief(field: Float32Array, w: number, h: number): { height: Flo
 
 /** How a surface takes light. Chrome and liquid are mirrors, liquid with deeper folds; their order is the shader's. */
 export const LOOKS = ["chrome", "liquid", "satin", "holo"] as const;
-export type CastSurface = { src: string; look: (typeof LOOKS)[number] };
+/** `back`: the scene drawn by code (shader-scene.ts) that the object floats before and mirrors. */
+export type CastSurface = { src: string; look: (typeof LOOKS)[number]; back: string };
 const BUMP: Record<CastSurface["look"], number> = { chrome: 0.012, liquid: 0.09, satin: 0.2, holo: 0.06 };
 
 const VERT = `#version 300 es
@@ -161,7 +163,7 @@ void main() { vec2 v = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Positio
 
 const FRAG = /* glsl */ `#version 300 es
 precision highp float;
-uniform sampler2D uShape, uSkin; uniform vec2 uSize; uniform vec3 uGround, uAccent, uExtra; uniform float uAt, uLight, uWide, uDeep, uRound, uBump; uniform int uLook;
+uniform sampler2D uShape, uSkin, uBack; uniform vec2 uSize; uniform vec3 uGround, uAccent, uExtra; uniform float uAt, uLight, uWide, uDeep, uRound, uBump; uniform int uLook;
 out vec4 color;
 const int SATIN = 2, HOLO = 3;
 const float PUFF = 0.11, SCALE = 0.62, WALL = -0.4;
@@ -220,13 +222,12 @@ vec3 tone(float v, float side) {
   vec3 deep = mix(uGround * 0.35 + mid * 0.05, mid * mid * 0.22, smoothstep(0.1, 0.5, dot(uGround, vec3(0.2126, 0.7152, 0.0722))));
   return v < 0.5 ? mix(deep, mid, smoothstep(0.0, 0.5, v)) : mix(mid, vec3(1.0), smoothstep(0.5, 1.15, v));
 }
-/** The backdrop: the kit's ground as a smooth sheet with the picture's widest folds in it. */
-vec3 backdrop(vec2 q, vec3 ray, vec3 lamp, float lit) {
-  const vec2 e = vec2(0.012, 0.0);
-  vec2 w = q * 0.4 + 0.5;
-  vec3 b = normalize(vec3(-vec2(fold(w + e.xy) - fold(w - e.xy), fold(w + e.yx) - fold(w - e.yx)) / (2.0 * e.x) * mix(0.13, 0.06, smoothstep(0.1, 0.5, dot(uGround, vec3(0.2126, 0.7152, 0.0722)))), 1.0));
-  float diff = max(dot(b, lamp), 0.0) / 0.62, away = length(q - lamp.xy * 0.5);
-  return uGround * (0.2 + 0.95 * diff * mix(0.1, 1.0, lit)) * mix(1.25, 0.5, smoothstep(0.1, 1.5, away)) + mix(uGround, uAccent, 0.3) * (0.02 + 0.1 * studio(reflect(ray, b), lamp) * lit);
+/** The scene behind, as a lens close to the object sees it: out of focus, dimmed, and darker where the object's shadow falls. */
+vec3 backdrop(vec2 uv, float lit) {
+  vec3 c = vec3(0.0);
+  // Nine looks at a small version of it, in a ring, or the blur would show its pixels.
+  for (int i = 0; i < 9; i++) { float a = float(i) * 0.698; c += pow(textureLod(uBack, uv + 0.5 + (i == 8 ? 0.0 : 0.007) * vec2(cos(a), sin(a)), 3.0).rgb, vec3(2.2)); }
+  return c / 9.0 * mix(0.08, 0.42, lit) * mix(1.0, 0.7, smoothstep(0.2, 0.75, length(uv)));
 }
 vec3 look(vec2 px) {
   // The camera and the backdrop stand still; the object turns, so its side of the work is done in its own space.
@@ -239,7 +240,7 @@ vec3 look(vec2 px) {
   vec3 c;
   if (t < 0.0) {
     vec3 q = eye + ray * ((WALL - eye.z) / ray.z);
-    c = backdrop(q.xy, ray, lamp, reach(back * q, key, 2.2));
+    c = backdrop(uv, reach(back * q, key, 2.2));
   } else {
     vec3 p = ro + rd * t, n = normalAt(p);
     // The picture's light and dark are the surface's height.
@@ -259,7 +260,9 @@ vec3 look(vec2 px) {
     } else {
       // Chrome and liquid: only what they reflect.
       float v = world(r, lamp);
-      c = tone(v * mix(0.75, 1.0, lit) * 0.95, side) * mix(0.55, 1.0, near) + vec3(1.0) * edge * 0.25;
+      vec3 steel = tone(v * mix(0.75, 1.0, lit) * 0.95, side);
+      // More silver than color, so it parts from the scene it stands before.
+      c = mix(steel, vec3(dot(steel, vec3(0.2126, 0.7152, 0.0722))) * 1.35, 0.45) * 1.15 * mix(0.55, 1.0, near) + vec3(1.0) * edge * 0.35;
     }
   }
   return pow(c / (1.0 + 0.22 * c), vec3(1.0 / 2.2));
@@ -338,6 +341,8 @@ export async function openCast(logo: string, surface: CastSurface, palette: stri
   // Two channels: the surface, and its widest folds for the backdrop.
   const skins = Float32Array.from({ length: w * h * 2 }, (_, i) => (i % 2 ? folds : height)[i >> 1]);
 
+  const back = openShader(surface.back, palette, size);
+  back.draw(1);
   const puff = blur(puffField(shape, FIELD), FIELD, FIELD, 2), shapes = Float32Array.from({ length: FIELD * FIELD * 2 }, (_, i) => (i % 2 ? puff : shape)[i >> 1]);
 
   const canvas = document.createElement("canvas");
@@ -364,6 +369,14 @@ export async function openCast(logo: string, surface: CastSurface, palette: stri
       for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, edge], [gl.TEXTURE_WRAP_T, edge]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
       gl.uniform1i(at(name), unit);
     }
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, back.canvas);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    gl.uniform1i(at("uBack"), 2);
+    back.close();
     gl.uniform2f(at("uSize"), size, size);
     const light = (hex: string) => hexToRgb(hex).map((v) => (v / 255) ** 2.2) as [number, number, number];
     gl.uniform3f(at("uGround"), ...light(palette[0]));

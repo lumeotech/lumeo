@@ -169,16 +169,16 @@ export default function LinkKitReview({ link, onClose, onSave }: { link: string;
   }, [data, pushes, push]);
   // Three first posts, each as Studio makes it: on the scene for the line, with the logo cast in chrome, and as a square.
   const tones = colors.slice(0, useExtra ? 4 : 3).map((c) => c.toUpperCase()).join();
-  const picks = useMemo(() => (kit ? [1, 2].map((seed) => sceneOfPost(kit, line, seed)?.src ?? "") : ["", ""]), [kit, line]);
-  const scenes = useScenes(useMemo(() => picks.filter(Boolean), [picks]), tones);
+  const picks = useMemo(() => (kit ? [1, 2, 3].map((seed) => sceneOfPost(kit, seed)) : []), [kit]);
+  const scenes = useScenes(useMemo(() => picks.slice(0, 2), [picks]), tones);
   const [chrome, setChrome] = useState<string | null>(null);
   const castLogo = stored?.logo.src;
   useEffect(() => {
     let off = false, url: string | null = null;
     setChrome(null);
-    if (castLogo) castImage(castLogo, { src: surfaceSrc("chrome"), look: "chrome" }, tones.split(",")).then((x) => { if (!off) setChrome((url = URL.createObjectURL(x))); }, () => {});
+    if (castLogo && picks[2]) castImage(castLogo, { src: surfaceSrc("chrome"), look: "chrome", back: picks[2] }, tones.split(",")).then((x) => { if (!off) setChrome((url = URL.createObjectURL(x))); }, () => {});
     return () => { off = true; if (url) URL.revokeObjectURL(url); };
-  }, [castLogo, tones]);
+  }, [castLogo, tones, picks[2]]);
   const posts = useMemo(() => {
     if (!kit) return [];
     const p = parseAnnouncement(line), best = (format: "post-16x9" | "square", seed: number, opts: Parameters<typeof planPosts>[4]) => planPosts(kit, formatById(format)!, p, seed, opts).find((l) => l.pass) ?? null;

@@ -86,7 +86,7 @@ test("Studio's plans: the poster leads on the kit's material, steps aside for a 
   for (const f of FORMATS) if (f.text) {
     const [l] = planPosts(kit, f, p, 3);
     assert.equal(l.variant, "poster", f.id);
-    assert.ok(l.pass && l.layers.some((x) => x.type === "image" && x.src === "/materials/midnight-1.webp"));
+    assert.ok(l.pass && l.layers.some((x) => x.type === "image" && x.src === materialOf(kit, 3)));
   }
   const f = formatById("post-16x9")!, flat = planPosts({ ...kit, logo: { ...kit.logo, src: "/own.svg" } }, f, p, 3)[0];
   assert.ok(flat.variant === "poster" && !flat.layers.some((x) => x.type === "image"));

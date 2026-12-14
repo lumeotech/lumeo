@@ -440,28 +440,28 @@ export default function Studio() {
   const done = finished?.key === finishKey ? finished : null;
   // It stands behind the poster's coin, and fills the background of the other layouts.
   const gpu = !!raw;
-  // Until a scene is rendered for this post, the poster stands on one of Lumeo's own node renders, in the kit's colors.
-  const firstScene = raw || !format.text ? null : sceneOfPost(kit, text, seed);
-  const sceneSrcs = useMemo(() => (view === "batch" ? batchScenes(batch, kit, seed) : firstScene ? [firstScene.src] : []), [view, batch, kit, seed, firstScene?.src]);
+  // Until a scene is rendered for this post, the poster stands on one Lumeo draws itself, in the kit's colors.
+  const shaderSrc = sceneOfPost(kit, seed), firstScene = raw || !format.text ? null : shaderSrc;
+  const sceneSrcs = useMemo(() => (view === "batch" ? batchScenes(batch, kit, seed) : firstScene ? [firstScene] : []), [view, batch, kit, seed, firstScene]);
   const scenes = useScenes(sceneSrcs, colors);
-  const gpuScene = done?.url ?? (firstScene && scenes[firstScene.src]) ?? null;
+  const gpuScene = done?.url ?? (firstScene && scenes[firstScene]) ?? null;
   /** The ready scene a layout stands on, if it does. */
   const readyOf = (l: Layout | undefined) => {
     const src = Object.keys(scenes).find((s) => l?.layers.some((x) => x.type === "image" && x.src === scenes[s]));
-    return src ? { src, url: scenes[src], job: SCENES.find((s) => src === `/scenes/${s.id}.webp`)!.job } : null;
+    return src ? { src, url: scenes[src] } : null;
   };
   // The logo as a solid object in a GPU-made surface (lib/cast.ts). The poster shows it in place of the coin.
-  const castKey = cast && kit.logo.src ? [cast, colors, kit.logo.src].join("|") : null;
+  const castKey = cast && kit.logo.src ? [cast, colors, kit.logo.src, shaderSrc].join("|") : null;
   const [casted, setCasted] = useState<{ key: string; url: string } | null>(null);
   useEffect(() => {
     if (!castKey || !cast) return;
     let off = false, url: string | null = null;
-    castImage(kit.logo.src, { src: surfaceSrc(cast), look: cast }, colors.split(",")).then(
+    castImage(kit.logo.src, { src: surfaceSrc(cast), look: cast, back: shaderSrc }, colors.split(",")).then(
       (b) => { if (!off) setCasted({ key: castKey, url: (url = URL.createObjectURL(b)) }); },
       (e) => { if (off) return; setCast(null); toast.error("This logo could not be cast", { description: (e as Error).message }); },
     );
     return () => { off = true; if (url) URL.revokeObjectURL(url); };
-  }, [castKey, cast, colors, kit.logo.src]);
+  }, [castKey, cast, colors, kit.logo.src, shaderSrc]);
   const castUrl = castKey && casted?.key === castKey ? casted.url : null;
   const layouts = useMemo(() => {
     if (format.text && !parsed.value) return [];
@@ -491,7 +491,7 @@ export default function Studio() {
   }, [view, kit, parsed.value, seed, proofText, proofQr, gpuScene, castUrl]);
   const batchItems = useMemo(() => (view === "batch" && format.text ? planBatch(batch, kit, format, seed, scenes) : []), [view, batch, kit, format, seed, scenes]);
 
-  const bg = useMemo(() => ({ imageUrl: done?.url ?? null, scene: done?.finish ? raw : null, palette: paletteOf(kit), seed, style, cast: cast && castUrl ? { url: castUrl, surface: { src: surfaceSrc(cast), look: cast } } : null }), [done, raw, kit, seed, style, cast, castUrl]);
+  const bg = useMemo(() => ({ imageUrl: done?.url ?? null, scene: done?.finish ? raw : null, palette: paletteOf(kit), seed, style, cast: cast && castUrl ? { url: castUrl, surface: { src: surfaceSrc(cast), look: cast, back: shaderSrc } } : null }), [done, raw, kit, seed, style, cast, castUrl, shaderSrc]);
   /** In a clip the light moves over a ready scene too. */
   const movingBg = (l: Layout | undefined, b = bg) => { const r = readyOf(l); return r ? { ...b, imageUrl: r.url, scene: r.src } : b; };
   const clipBg = useMemo(() => movingBg(active), [active, bg, scenes]);
@@ -760,7 +760,7 @@ export default function Studio() {
     let background: Receipt["background"] = { source: "drawn", style: b.style, seed: b.seed };
     const surface = b.cast && l.layers.some((x) => x.type === "image" && x.src === b.cast?.url) ? SURFACES.find((x) => x.id === cast) : null;
     const ready = readyOf(l);
-    if (ready) background = { source: "gpu", job: ready.job, sha256: null, model: "sd15", receipt: `${location.origin}/compute/r/${ready.job}`, finish: FINISH };
+    if (ready) background = { source: "drawn", style: ready.src, seed: b.seed };
     else if (surface) {
       background = surface.job ? { source: "gpu", job: surface.job, sha256: null, model: "sd15", receipt: `${location.origin}/compute/r/${surface.job}`, finish: "cast" } : { source: "drawn", style: `cast-${surface.id}`, seed: 0 };
     } else if (b.imageUrl && raw) {
@@ -1241,11 +1241,6 @@ export default function Studio() {
                       <LayoutSvg layout={active} logoSrc={kit.logo.src} bg={bg} showGuides={guides} label={`${format.name} layout, ${VARIANT_LABEL[active.variant]}`} />
                     </div>
                   </Preview>
-                )}
-                {readyOf(active) && (
-                  <p className="max-lg:order-3 shrink-0 px-4 pb-2 text-center text-[11px] text-muted-foreground max-lg:bg-background max-lg:py-2">
-                    Scene rendered on a GPU node, set in your kit&apos;s colors. <a href={`/compute/r/${readyOf(active)!.job}`} target="_blank" rel="noopener" className="text-emerald-300 underline underline-offset-4">Open the receipt</a>
-                  </p>
                 )}
                 {jobState?.imageUrl && (
                   <p className="max-lg:order-3 shrink-0 px-4 pb-2 text-center text-[11px] text-muted-foreground max-lg:bg-background max-lg:py-2">

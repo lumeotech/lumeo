@@ -1,4 +1,5 @@
 import { hexToRgb, luminance, type RGB } from "./color.ts";
+import { openShader, parseShader } from "./shader-scene.ts";
 
 /**
  * Puts a GPU picture in the kit's colors. A model reads color names, not hex, so its orange is never quite the kit's. A
@@ -86,8 +87,9 @@ export type Scene = {
   close: () => void;
 };
 
-/** The picture in the kit's colors, at its own shape and 1600 pixels on the short side. Throws EmptyPicture for a flat picture, and where WebGL 2 is missing. */
+/** The picture in the kit's colors, at its own shape and 1600 pixels on the short side. Throws EmptyPicture for a flat picture, and where WebGL 2 is missing. A scene drawn by code (shader-scene.ts) opens the same way. */
 export async function openScene(src: string, palette: string[]): Promise<Scene> {
+  if (parseShader(src)) return openShader(src, palette);
   const img = new Image();
   img.src = src;
   await img.decode();
