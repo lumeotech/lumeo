@@ -4,7 +4,7 @@ import { acceptDraft } from "./brand-series.ts";
 import { acceptAlt, acceptCaptions, CaptionSchema, plainAlt, visualText, type CaptionAnswer } from "./caption.ts";
 import { formatById } from "./formats.ts";
 import { AiError } from "./openrouter.ts";
-import { acceptTranslations, isLang, langName, MAX_LANGS, TranslateSchema, type LangId, type TranslateAnswer } from "./translate.ts";
+import { acceptParts, acceptTranslations, hasWords, heldIn, isLang, langName, MAX_LANGS, MAX_PART, MAX_PARTS, PartsSchema, TranslateSchema, type LangId, type PartsAnswer, type TranslateAnswer } from "./translate.ts";
 
 /**
  * What Lumeo asks the model and what it keeps of the answer, with the model call passed in. The server runs these with
@@ -17,7 +17,7 @@ export type Answer = { status: number; body: unknown };
 const json = (body: unknown, status = 200): Answer => ({ status, body });
 
 /** One request body of /api/ai/brief answered: directions, captions, translations or video slots. */
-export async function briefAnswer(ask: Ask, body: { kind?: unknown; idea?: unknown; format?: unknown; brand?: unknown; headline?: unknown; support?: unknown; proof?: unknown; langs?: unknown }): Promise<Answer> {
+export async function briefAnswer(ask: Ask, body: { kind?: unknown; idea?: unknown; format?: unknown; brand?: unknown; headline?: unknown; support?: unknown; proof?: unknown; langs?: unknown; parts?: unknown; names?: unknown }): Promise<Answer> {
   if (body.kind === "caption") return caption(ask, body);
   if (body.kind === "translate") return translation(ask, body);
   if (body.kind === "slots") return slots(ask, body);
@@ -58,15 +58,35 @@ async function caption(ask: Ask, body: { format?: unknown; brand?: unknown; head
   }
 }
 
-async function translation(ask: Ask, body: { format?: unknown; brand?: unknown; headline?: unknown; support?: unknown; langs?: unknown }) {
+const isTexts = (v: unknown, max: number, len: number): v is string[] => Array.isArray(v) && v.length <= max && v.every((x) => typeof x === "string" && x.trim().length > 0 && x.length <= len);
+
+/** A card's translations: its texts in order, checked one by one (update 24's rules, with names, dates and tickers held). */
+async function cardTranslation(ask: Ask, body: { parts?: unknown; names?: unknown }, langs: LangId[], brand: string | null) {
+  const parts = body.parts, names = body.names ?? [];
+  if (!isTexts(parts, MAX_PARTS, MAX_PART) || !isTexts(names, 4, 40) || !parts.length || !parts.every((p) => hasWords(p, names))) {
+    return json({ error: `parts must be 1 to ${MAX_PARTS} texts with words in them, each at most ${MAX_PART} characters, and names at most four.` }, 400);
+  }
+  try {
+    const kept = acceptParts(parts, names, langs, (await translateParts(ask, { parts, names, langs, brand })).translations);
+    const missing = langs.filter((l) => !kept.some((k) => k.lang === l));
+    if (!kept.length) return json({ error: "No translation kept the figures, dates and names exactly. Try again, or type them.", missing }, 422);
+    return json({ translations: kept, missing });
+  } catch (e) {
+    if (e instanceof AiError) return json({ error: e.message }, e.status);
+    return json({ error: "The AI service is unavailable right now." }, 502);
+  }
+}
+
+async function translation(ask: Ask, body: { format?: unknown; brand?: unknown; headline?: unknown; support?: unknown; langs?: unknown; parts?: unknown; names?: unknown }) {
   const format = formatById(String(body.format ?? ""));
   const brand = typeof body.brand === "string" ? body.brand.trim().slice(0, 40) || null : null;
+  const langs = (Array.isArray(body.langs) ? body.langs : []).filter(isLang).filter((l, i, a) => a.indexOf(l) === i) as LangId[];
+  if (!langs.length || langs.length > MAX_LANGS) return json({ error: `Pick one to ${MAX_LANGS} languages.` }, 400);
+  if (body.parts !== undefined) return cardTranslation(ask, body, langs, brand);
   if (typeof body.headline !== "string" || (body.support != null && typeof body.support !== "string")) return json({ error: "headline (and support) must be text" }, 400);
   const v = visualText(body.headline, (body.support as string | null | undefined) ?? null);
   if (v.headline.length < 2 || v.headline.length > 120 || (v.support?.length ?? 0) > 200) return json({ error: "The visual's words must be 2 to 120 characters, plus an optional supporting line." }, 400);
   if (!format || !format.text) return json({ error: "Pick a format with text." }, 400);
-  const langs = (Array.isArray(body.langs) ? body.langs : []).filter(isLang).filter((l, i, a) => a.indexOf(l) === i) as LangId[];
-  if (!langs.length || langs.length > MAX_LANGS) return json({ error: `Pick one to ${MAX_LANGS} languages.` }, 400);
   const source = { headline: v.headline, support: v.support };
   try {
     const out = await translate(ask, { ...source, langs: langs.map((id) => ({ id, name: langName(id) })), maxChars: format.maxChars, brand });
@@ -245,6 +265,7 @@ const TRANSLATE_SYSTEM = [
   "- Natural, plain marketing copy a native speaker would print, not a word-for-word rendering. Same meaning, same tone.",
   "- Copy every number, version, date, time, amount, percentage, ticker, product name, brand name and URL exactly as written, character for character. Never add a number or drop one.",
   "- Keep figures in Western digits (0-9) with the original's separators and signs, also in Arabic, Hindi, Thai, Chinese and Japanese: never Eastern Arabic or Devanagari digits, never full-width digits.",
+  "- A month on its own is a word, never a number: where the language would write it with a digit (11月), keep its English name.",
   "- Write each language in its own script (Japanese in kana and kanji, Chinese in simplified characters, Korean in Hangul, Hindi in Devanagari, Thai in Thai, Arabic in Arabic); keep Latin names and versions such as v2 as they are.",
   "- Keep it as short as the original or shorter: the headline must fit the character limit given; text on an image must stay readable.",
   "- No emoji, no hashtags, no exclamation marks that the original does not have.",
@@ -261,4 +282,17 @@ async function translate(ask: Ask, input: TranslateInput): Promise<TranslateAnsw
     input.brand ? `Brand name (never translated): ${input.brand}` : null,
   ].filter(Boolean).join("\n");
   return ask<TranslateAnswer>(TRANSLATE_SYSTEM, user, TranslateSchema);
+}
+
+/** A card's words: several short texts, with what must not change named one by one. Same rules as a post. */
+async function translateParts(ask: Ask, input: { parts: string[]; names: string[]; langs: LangId[]; brand: string | null }): Promise<PartsAnswer> {
+  const held = [...new Set(input.parts.flatMap((p) => heldIn(p, input.names)))];
+  const user = [
+    `The visual is a card. Its words, as separate texts: ${JSON.stringify(input.parts)}`,
+    `Translate into: ${input.langs.map((id) => `${langName(id)} (${id})`).join(", ")}.`,
+    "Return every text of the list for each language, in the same order. Several are labels in narrow boxes: use the shortest natural words, about as long as the original.",
+    held.length ? `Copy these exactly as written, in the same text, never translated and with no letters added to them: ${JSON.stringify(held)}` : null,
+    input.brand ? `Brand name (never translated): ${input.brand}` : null,
+  ].filter(Boolean).join("\n");
+  return ask<PartsAnswer>(TRANSLATE_SYSTEM, user, PartsSchema);
 }

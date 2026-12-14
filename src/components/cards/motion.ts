@@ -1,6 +1,7 @@
 import { createTimeline, stagger } from "animejs";
 import type { Layout } from "@/lib/layout";
 import type { Frame, LayerPose } from "@/lib/motion";
+import { drawnText } from "../../lib/scripts.ts";
 
 /** A figure as its sign, number and suffix ("+1,275.5 USDT" → "+", 1275.5, " USDT"), or null when it is not one. */
 export function figureParts(s: string): { sign: string; value: number; decimals: number; group: boolean; prefix: string; suffix: string } | null {
@@ -119,7 +120,7 @@ export function playCard(svg: SVGSVGElement, layout: Layout): () => void {
       el.style.clipPath = p.wipe < 1 ? `inset(-50% ${(1 - p.wipe) * 100}% -50% 0)` : "";
     });
     // Write to the text node React made, not textContent, so React keeps owning it.
-    if (m.figure && node) node.nodeValue = m.figure.text();
+    if (m.figure && node) node.nodeValue = drawnText(m.figure.text());
   };
   const m = cardMotion(layout, { autoplay: true, onUpdate: apply });
   if (m.figure) node = els[m.figure.i]?.querySelector("tspan")?.firstChild ?? null;

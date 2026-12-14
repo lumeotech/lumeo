@@ -13,7 +13,8 @@ import { allowAi } from "@/server/holders/access";
  *
  * POST /api/ai/brief {kind: "translate", headline, support?, langs, format, brand?} → the visual's words in each
  * language asked for (update 24). One AI call; a translation that changes, drops or adds a figure, or does not fit the
- * format's headline limit, is dropped and its language listed in `missing`.
+ * format's headline limit, is dropped and its language listed in `missing`. A card sends {parts, names} in place of the
+ * headline: its short texts in order, and the project names that must come back as they are.
  *
  * POST /api/ai/brief {kind: "slots", idea, brand?} → the slots of one brand video series video (update 49b). A row is
  * kept only when its value is in the sentence character for character; a slot that brings in a new figure is emptied.

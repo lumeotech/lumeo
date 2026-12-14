@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { LuCheck, LuClipboardCopy, LuDownload, LuPenTool, LuPlay, LuVideo, LuX } from "react-icons/lu";
 import { toast } from "sonner";
+import { cardIn, cardParts, LANGUAGE_CARDS } from "@/lib/card-languages";
 import { cardWords, CARD_LABEL, DEFAULT_STYLE, planCard, type CardSpec, type CardStyle, type CardType } from "@/lib/cards";
 import { BG_LABEL, BG_STYLES, type BgStyle } from "@/lib/layout";
 import { materialOf, onMaterial } from "@/lib/materials";
@@ -10,16 +11,18 @@ import { colorOf, textPair } from "@/lib/kit";
 import { formatById, type FormatId } from "@/lib/formats";
 import { palette as paletteOf, type Kit } from "@/lib/kit";
 import type { Layout } from "@/lib/layout";
-import { makeReceipt, type Receipt } from "@/lib/receipt";
+import { makeReceipt, receiptJson, type Receipt } from "@/lib/receipt";
 import type { StoredKit } from "@/lib/studio-store";
+import { langName, type LangId } from "@/lib/translate";
 import { cn } from "@/lib/utils";
-import { copyPng, saveBlob, slug } from "../export";
+import { copyPng, saveBlob, slug, zipBlobs } from "../export";
 import LayoutSvg from "../LayoutSvg";
 import CaptionPanel from "../CaptionPanel";
 import ReceiptCard from "../ReceiptCard";
 import { layoutToBlob, type Background } from "../render";
 import AnimatedLayout from "./AnimatedLayout";
 import CardForm from "./CardForm";
+import CardLanguages, { type CardRows } from "./CardLanguages";
 import { ActionBar, Preview, SIDE, SIDE_BODY, SIDE_FOOT, SPLIT, STAGE, STAGE_BAR, STAGE_CHECKS, Strip } from "../studio/Shell";
 import { kept } from "../account/local";
 
@@ -34,6 +37,8 @@ export function openCardInDesign(h: CardHandoff) {
 
 const CARD_FORMATS: { id: FormatId; label: string }[] = [{ id: "post-16x9", label: "16:9 post" }, { id: "square", label: "Square" }, { id: "story", label: "9:16 story" }];
 
+const NO_ROWS: CardRows = {};
+
 /**
  * Studio for card types (update 31): the card's inputs on the right, its chosen layout on the stage with the others
  * (classic or story, and the big-number poster) as a strip under it, each held to the six checks, exported as a PNG with a receipt, or opened in Design.
@@ -45,7 +50,10 @@ export default function CardStudio({ type, kit, stored, bg, startTyped }: { type
   const [play, setPlay] = useState(0);
   /** Progress of a video being drawn, 0 to 1; null when none is. */
   const [rec, setRec] = useState<number | null>(null);
-  const [receipts, setReceipts] = useState<Receipt[] | null>(null);
+  const [receipts, setReceipts] = useState<{ items: Receipt[]; zip: string | null } | null>(null);
+  /** Translations, kept with the words they translate: other words, other translations. `lang` is the one on the stage. */
+  const [saved, setSaved] = useState<{ key: string; rows: CardRows }>({ key: "", rows: {} });
+  const [lang, setLang] = useState<LangId | null>(null);
   const [look, setLook] = useState<Omit<CardStyle, "art"> & { logo3d: boolean }>({ ...DEFAULT_STYLE, logo3d: false });
   /** "material": the kit's ready picture (lib/materials.ts), for the kits that have one. */
   const [scene, setScene] = useState<BgStyle | "material">("material");
@@ -62,17 +70,42 @@ export default function CardStudio({ type, kit, stored, bg, startTyped }: { type
   const material = bg.imageUrl ? null : materialOf(kit, bg.seed), shown = scene === "material" && !material ? bg.style ?? "glow" : scene;
   bg = { ...bg, style: shown === "material" ? bg.style : shown };
   const format = formatById(formatId)!;
-  const layouts = useMemo(() => (spec ? planCard(kit, format, spec, bg.seed, style).map((l) => onMaterial(l, shown === "material" ? material : null)) : []), [kit, format, spec, bg.seed, style, shown, material]);
-  const sel = layouts[Math.min(selected, Math.max(0, layouts.length - 1))] ?? null;
+  const dress = useCallback((l: Layout) => onMaterial(l, shown === "material" ? material : null), [shown, material]);
+  const translates = LANGUAGE_CARDS.includes(type), wordsKey = useMemo(() => (spec && translates ? cardParts(spec).map((p) => p.text).join("\n") : ""), [spec, translates]);
+  const rows = saved.key === wordsKey ? saved.rows : NO_ROWS;
+  // The card on the stage: the original, or the picked language while its words can be used.
+  const inLang = useMemo(() => { const s = spec && lang && rows[lang] ? cardIn(spec, rows[lang], lang) : null; return s && !("error" in s) ? s : null; }, [spec, lang, rows]);
+  const card = inLang ?? spec, shownLang = inLang ? lang : null;
+  const plan = useCallback((s: CardSpec | null) => (s ? planCard(kit, format, s, bg.seed, style).map(dress) : []), [kit, format, bg.seed, style, dress]);
+  const originals = useMemo(() => plan(spec), [plan, spec]);
+  const layouts = useMemo(() => (inLang ? plan(inLang) : originals), [plan, inLang, originals]);
+  const at = (ls: Layout[]) => ls[Math.min(selected, Math.max(0, ls.length - 1))] ?? null;
+  const sel = at(layouts), original = at(originals);
   const label = (l: Layout) => (l.variant === "poster" ? "Big number" : l.variant === "share" ? "Share card" : l.variant[0].toUpperCase() + l.variant.slice(1));
-  const name = (l: Layout) => `${slug(stored.name)}-${type}-${l.format}-${l.variant}.png`;
+  const name = (l: Layout) => `${slug(stored.name)}-${type}-${l.format}-${l.variant}${shownLang ? `-${shownLang}` : ""}.png`;
+  const receiptOf = async (file: string, blob: Blob, l: Layout) => kept(l, "card")(await makeReceipt({ file, blob, layout: l, kit: { name: stored.name, colors: paletteOf(kit), logoSrc: kit.logo.src || null }, background: { source: "drawn", style: shown, seed: bg.seed } }));
 
   async function download(l: Layout) {
     try {
       const blob = await layoutToBlob(l, kit.logo.src, bg, { type: "png", scale: 1 });
       saveBlob(blob, name(l));
-      setReceipts([kept(l, "card")(await makeReceipt({ file: name(l), blob, layout: l, kit: { name: stored.name, colors: paletteOf(kit), logoSrc: kit.logo.src || null }, background: { source: "drawn", style: shown, seed: bg.seed } }))]);
+      setReceipts({ items: [await receiptOf(name(l), blob, l)], zip: null });
       toast.success("Downloaded", { description: `${l.width} × ${l.height} PNG, with its receipt below` });
+    } catch (e) { toast.error((e as Error).message); }
+  }
+  /** The original and every passing language, with their receipts, as one ZIP. */
+  async function downloadLanguages(items: { name: string; layout: Layout }[]) {
+    try {
+      const files = [], list: Receipt[] = [];
+      for (const it of items) {
+        const file = `${slug(stored.name)}-${type}-${it.name}.png`, blob = await layoutToBlob(it.layout, kit.logo.src, bg, { type: "png", scale: 1 });
+        files.push({ name: file, blob });
+        list.push(await receiptOf(file, blob, it.layout));
+      }
+      const zip = `${slug(stored.name)}-${type}-languages-${format.id}.zip`;
+      saveBlob(await zipBlobs([...files, { name: "receipts.json", blob: new Blob([receiptJson(list)], { type: "application/json" }) }]), zip);
+      setReceipts({ items: list, zip });
+      toast.success(`Downloaded ${files.length} images as one ZIP`);
     } catch (e) { toast.error((e as Error).message); }
   }
   /** The card's entrance (the same motion as the preview) as an MP4, or WebM where the browser cannot encode H.264. */
@@ -114,7 +147,7 @@ export default function CardStudio({ type, kit, stored, bg, startTyped }: { type
           <>
             <Preview ratio={sel.width / sel.height}>
               <div className="overflow-hidden rounded-lg shadow-[0_24px_80px_-30px_rgba(0,0,0,0.9)] ring-1 ring-white/15">
-                <AnimatedLayout key={sel.id} play={play} layout={sel} logoSrc={kit.logo.src} bg={bg} label={`${CARD_LABEL[type]} card, ${format.name}, ${label(sel)}`} />
+                <AnimatedLayout key={`${sel.id}-${shownLang}`} play={play} layout={sel} logoSrc={kit.logo.src} bg={bg} label={`${CARD_LABEL[type]} card, ${format.name}, ${label(sel)}${shownLang ? `, ${langName(shownLang)}` : ""}`} />
               </div>
             </Preview>
             <Strip label="Card layouts" items={layouts.map((l, i) => ({
@@ -162,17 +195,21 @@ export default function CardStudio({ type, kit, stored, bg, startTyped }: { type
             ))}
           </div>
         </div>
-        {spec && sel && <CaptionPanel className="rounded-none border-t border-white/10 bg-transparent px-0 pt-4 pb-0 ring-0" {...cardWords(spec)} formatId={formatId} formatName={format.name} brand={stored.id === "kit_sample" ? null : stored.name} pass={sel.pass} />}
+        {translates && spec && original && (
+          <CardLanguages kit={kit} format={format} spec={spec} original={original} seed={bg.seed} style={style} dress={dress} bg={bg} brand={stored.id === "kit_sample" ? null : stored.name}
+            rows={rows} onRows={(change) => setSaved((s) => ({ key: wordsKey, rows: change(s.key === wordsKey ? s.rows : {}) }))} shown={shownLang} onShow={setLang} onDownload={downloadLanguages} />
+        )}
+        {card && sel && <CaptionPanel className="rounded-none border-t border-white/10 bg-transparent px-0 pt-4 pb-0 ring-0" {...cardWords(card)} formatId={formatId} formatName={format.name} brand={stored.id === "kit_sample" ? null : stored.name} pass={sel.pass} />}
         </div>
         <div className={SIDE_FOOT} role="group" aria-label="Export">
-          {receipts && <ReceiptCard items={receipts} zip={null} />}
+          {receipts && <ReceiptCard {...receipts} />}
           <ActionBar {...(sel && { passed: sel.checks.filter((c) => c.pass).length, total: sel.checks.length })}>
             <button type="button" disabled={!sel?.pass} onClick={() => sel && void download(sel)} className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-white text-sm font-medium text-black transition hover:bg-white/90 disabled:opacity-40 lg:h-10"><LuDownload className="size-4" />Download PNG</button>
           </ActionBar>
           <button type="button" disabled={!sel?.pass || rec !== null} onClick={() => sel && void video(sel)} aria-live="polite" className="flex h-8 w-full items-center justify-center gap-1.5 rounded-full text-xs ring-1 ring-white/15 transition hover:bg-white/[0.06] disabled:opacity-40"><LuVideo className="size-3.5" aria-hidden />{rec === null ? "Download video" : `Drawing the video… ${Math.round(rec * 100)}%`}</button>
           <div className="grid grid-cols-2 gap-1.5">
             <button type="button" disabled={!sel?.pass} onClick={() => sel && void copy(sel)} className="flex h-8 items-center justify-center gap-1.5 rounded-full text-xs ring-1 ring-white/15 transition hover:bg-white/[0.06] disabled:opacity-40"><LuClipboardCopy className="size-3.5" />Copy</button>
-            <button type="button" disabled={!sel} onClick={() => sel && openCardInDesign({ kit: stored, layout: sel, name: `${CARD_LABEL[type]} · ${spec?.hero ?? ""}`.slice(0, 48) })} className="flex h-8 items-center justify-center gap-1.5 rounded-full text-xs ring-1 ring-white/15 transition hover:bg-white/[0.06] disabled:opacity-40"><LuPenTool className="size-3.5" />Open in Design</button>
+            <button type="button" disabled={!sel} onClick={() => sel && openCardInDesign({ kit: stored, layout: sel, name: `${CARD_LABEL[type]} · ${card?.hero ?? ""}`.slice(0, 48) })} className="flex h-8 items-center justify-center gap-1.5 rounded-full text-xs ring-1 ring-white/15 transition hover:bg-white/[0.06] disabled:opacity-40"><LuPenTool className="size-3.5" />Open in Design</button>
           </div>
         </div>
       </aside>

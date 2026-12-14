@@ -5,7 +5,7 @@ import type { FontKey } from "@/lib/kit";
 import { mockBackground, qrModule, type BgStyle, type Fx, type GradientLayer, type Layer, type Layout } from "@/lib/layout";
 import { qrFor, qrRuns } from "@/lib/qr";
 import type { Frame, LayerPose } from "@/lib/motion";
-import { isRtl, trackingFor, withScriptFallback } from "@/lib/scripts";
+import { drawnText, isRtl, trackingFor, withScriptFallback } from "@/lib/scripts";
 import { loadScriptFonts } from "./script-fonts";
 
 /** CSS variable that holds each kit font (set by next/font in the root layout). */
@@ -265,10 +265,10 @@ export function drawLayout(ctx: CanvasRenderingContext2D, l: Layout, a: Assets, 
       b.lines.forEach((line, j) => {
         ctx.direction = isRtl(line.text) ? "rtl" : "ltr";
         if ("letterSpacing" in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${trackingFor(line.text, b.letterSpacing) * b.size}px`;
-        const w = ctx.measureText(line.text).width;
+        const text = drawnText(line.text), w = ctx.measureText(text).width;
         const x = flushRight ? b.box.x + b.box.w : line.x;
         const x0 = b.anchor === "middle" ? x - w / 2 : flushRight ? x - w : x;
-        posed(frame?.lines[i]?.[j], x0 + w / 2, line.y - b.size * 0.35, [x0 - b.size * 0.1, w + b.size * 0.2], () => ctx.fillText(line.text, x, line.y));
+        posed(frame?.lines[i]?.[j], x0 + w / 2, line.y - b.size * 0.35, [x0 - b.size * 0.1, w + b.size * 0.2], () => ctx.fillText(text, x, line.y));
       });
       ctx.restore();
     }

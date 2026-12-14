@@ -2,7 +2,8 @@ import { contrast, hexToRgb, luminance, worstContrastOnScrim } from "./color.ts"
 import type { Format } from "./formats.ts";
 import { colorOf, textPair, type FontKey, type Kit } from "./kit.ts";
 import { NOT_CHECKED } from "./pnl.ts";
-import { clearSpaceCheck, fit, logoCheck, measure, qrPlanFor, safeAreaCheck, type Check, type Layer, type Layout, type PathLayer, type Rect, type TextBlock, type Variant } from "./layout.ts";
+import { clearSpaceCheck, fit, logoCheck, measure, qrPlanFor, safeAreaCheck, translatePath, type Check, type Layer, type Layout, type PathLayer, type Rect, type TextBlock, type Variant } from "./layout.ts";
+import { isRtl, scriptsOf } from "./scripts.ts";
 
 /**
  * Card types (updates 31–33): cards built around data and graphics, not only a headline. A card is described by a
@@ -44,6 +45,8 @@ export type CardSpec = {
   /** The proof line ("Checked on …" with a QR, "Not checked onchain …" without one, or empty for a date). */
   proof: { line: string; qr: string | null };
   disclaimer?: string | null;
+  /** The Self-reported badge and its line in the card's language; drawn for a NOT_CHECKED proof line, English when not set. */
+  badge?: { label: string; line: string } | null;
   /**
    * The share card (update 40), drawn the way exchanges share a trade: the pair and its side, the figure on a solid
    * signal block, then label and value rows. Set for a PnL.
@@ -110,11 +113,14 @@ export const pathLayer = (name: string, d: string, rect: Rect, o: Partial<Omit<P
 type Ctx = { kit: Kit; f: Format; u: number; text: string; ground: string; accent: string | null; alpha: number };
 type Placed = { layers: Layer[]; rect: Rect; texts: TextBlock[] };
 
+/** Line height of a title: these scripts stack marks above and below their letters, which a tight line would push into the kicker. */
+const titleLead = (s: string) => (scriptsOf(s).some((x) => x === "arabic" || x === "devanagari" || x === "thai" || x === "vietnamese") ? 1.4 : 1);
+
 function textAt(c: Ctx, s: string, box: Rect, o: { size: number; min: number; font: FontKey; weight: number; ls?: number; lines?: number; anchor?: "start" | "middle"; color?: string; role?: TextBlock["role"]; signal?: Signal | null; valign?: "top" | "bottom" }): TextBlock | null {
-  const ls = o.ls ?? 0;
-  const got = fit(s, box, { start: o.size, min: o.min, maxLines: o.lines ?? 1, lh: o.role === "headline" ? 1.0 : 1.2, font: o.font, ls });
+  const ls = o.ls ?? 0, title = o.role === "headline", lead = title ? titleLead(s) : 1.2, base = title ? 0.8 + (lead - 1) * 0.6 : 0.95;
+  const got = fit(s, box, { start: o.size, min: o.min, maxLines: o.lines ?? 1, lh: lead, font: o.font, ls });
   if (!got) return null;
-  const size = got.size, h = got.lines.length * size * (o.role === "headline" ? 1.0 : 1.2);
+  const size = got.size, h = got.lines.length * size * lead;
   const anchor = o.anchor ?? "start";
   const x = anchor === "middle" ? box.x + box.w / 2 : box.x;
   const top = o.valign === "bottom" ? box.y + box.h - h : box.y;
@@ -122,7 +128,7 @@ function textAt(c: Ctx, s: string, box: Rect, o: { size: number; min: number; fo
   const color = (o.signal && signalColor(c.kit, o.signal, c.alpha)) || o.color || c.text;
   return {
     role: o.role ?? "support", font: o.font, weight: o.weight, size, letterSpacing: ls, color, anchor, ...(o.signal && color !== c.text ? { signal: o.signal } : {}),
-    lines: got.lines.map((t, i) => ({ text: t, x, y: top + size * (o.role === "headline" ? i + 0.8 : i * 1.2 + 0.95) })),
+    lines: got.lines.map((t, i) => ({ text: t, x, y: top + size * (i * lead + base) })),
     box: { x: anchor === "middle" ? x - w / 2 : x, y: top, w, h },
   };
 }
@@ -151,19 +157,32 @@ function chartLayers(c: Ctx, ch: Chart, r: Rect): Layer[] {
   ];
 }
 
-/** Stat tiles in one row (or two rows of two on narrow cards): small label over a value. */
+const labelText = (t: Tile) => `${t.label}${t.typed ? " *" : ""}`.toUpperCase();
+const tileLabel = (c: Ctx, scale: number) => Math.max(12, c.u * 2.5 * scale);
+/** The size all labels share in columns of width `w`: the smallest any of them needs, so one long label doesn't stand out. */
+function sharedLabel(c: Ctx, tiles: Tile[], w: number, scale: number): number | null {
+  const size = tileLabel(c, scale);
+  const sizes = tiles.map((t) => textAt(c, labelText(t), { x: 0, y: 0, w, h: size * 1.2 }, { size, min: 12, font: c.kit.type.text, weight: 600, ls: 0.1 })?.size);
+  return sizes.some((x) => !x) ? null : Math.min(...(sizes as number[]));
+}
+const tileWidth = (c: Ctx, cols: number, w: number) => (w - c.u * 2.2 * (cols - 1)) / cols;
+/** One row of tiles; two rows of two where the card is narrow or four long labels side by side would be too small to read. */
+function tileCols(c: Ctx, tiles: Tile[], w: number, scale: number): number {
+  const n = tiles.length;
+  return n > 3 && (w / c.u < 70 || (sharedLabel(c, tiles, tileWidth(c, n, w), scale) ?? 0) < c.u * 1.3) ? 2 : n;
+}
+
+/** Stat tiles in one row (or two rows of two): small label over a value. */
 function tilesIn(c: Ctx, tiles: Tile[], area: Rect, scale: number): Placed | null {
   if (!tiles.length) return { layers: [], rect: { ...area, h: 0 }, texts: [] };
-  const cols = area.w / c.u < 70 && tiles.length > 3 ? 2 : tiles.length;
+  const cols = tileCols(c, tiles, area.w, scale);
   const rows = Math.ceil(tiles.length / cols), gap = c.u * 2.2;
-  const w = (area.w - gap * (cols - 1)) / cols;
-  const labelSize = Math.max(12, c.u * 2.5 * scale), valueSize = c.u * 5.2 * scale;
+  const w = tileWidth(c, cols, area.w);
+  const labelSize = tileLabel(c, scale), valueSize = c.u * 5.2 * scale;
   const tileH = labelSize * 1.2 + c.u * 0.9 + valueSize * 1.05;
   const layers: Layer[] = [], texts: TextBlock[] = [];
-  // All labels share one size: the smallest any of them needs, so one long label doesn't stand out.
-  const labelText = (t: Tile) => `${t.label}${t.typed ? " *" : ""}`.toUpperCase();
-  let shared = labelSize;
-  for (const t of tiles) { const b = textAt(c, labelText(t), { x: 0, y: 0, w, h: labelSize * 1.2 }, { size: labelSize, min: 12, font: c.kit.type.text, weight: 600, ls: 0.1 }); if (!b) return null; shared = Math.min(shared, b.size); }
+  const shared = sharedLabel(c, tiles, w, scale);
+  if (!shared) return null;
   for (let i = 0; i < tiles.length; i++) {
     const t = tiles[i], col = i % cols, row = Math.floor(i / cols);
     const x = area.x + col * (w + gap), y = area.y + row * (tileH + gap);
@@ -203,20 +222,21 @@ const union = (rs: Rect[]): Rect => {
 const round = (r: Rect): Rect => ({ x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) });
 const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-/** A fill and a text color for an opaque shape (ticker, badge, avatar initials) whose text passes the kit's minimum. */
 /**
  * The proof line of a card whose figures were typed: a solid "Self-reported" pill, then the words. Always on the card,
  * in the kit's text color with the ground on it, so it cannot be missed next to cards read from the chain.
  */
-function selfReported(c: Ctx, x: number, bottom: number, w: number, size: number): { pill: Layer; words: [TextBlock, TextBlock] } | null {
-  const h = size * SELF_H, label = "SELF-REPORTED", pillW = measure(label, size, c.kit.type.text, 0.06) * 1.04 + h;
+function selfReported(c: Ctx, x: number, bottom: number, w: number, size: number, badge?: CardSpec["badge"]): { pill: Layer; words: [TextBlock, TextBlock] } | null {
+  const said = badge?.line ?? NOT_CHECKED;
+  const h = size * SELF_H, label = badge?.label.toUpperCase() ?? "SELF-REPORTED", pillW = measure(label, size, c.kit.type.text, 0.06) * 1.04 + h;
   const name = textAt(c, label, { x, y: bottom - h + (h - size * 1.2) / 2, w: pillW, h: size * 1.2 }, { size, min: size, anchor: "middle", font: c.kit.type.text, weight: 800, ls: 0.06, color: c.ground, role: "proof" });
   const at = x + pillW + c.u * 1.2, line = (s: string, min: number) => textAt(c, s, { x: at, y: bottom - h + (h - size * 1.2) / 2, w: x + w - at, h: size * 1.2 }, { size, min, font: c.kit.type.text, weight: 500, role: "proof" });
-  const words = line(NOT_CHECKED, size * 0.9) ?? line(NOT_CHECKED.split(":")[0], size * 0.8);
+  const words = line(said, size * 0.9) ?? line(said.split(/\s?[:：]/)[0], size * 0.8);
   return name && words ? { pill: { type: "fill", shape: "rect", rect: { x, y: bottom - h, w: pillW, h }, color: c.text, opacity: 1, radius: h / 2 }, words: [name, words] } : null;
 }
 const SELF_H = 1.9;
 
+/** A fill and a text color for an opaque shape (ticker, badge, avatar initials) whose text passes the kit's minimum. */
 function opaquePair(c: Ctx): { fill: string; ink: string } | null {
   for (const fill of [c.accent, c.text].filter(Boolean) as string[]) {
     const ink = [c.ground, c.text].filter((x) => x !== fill).sort((a, b) => contrast(b, fill) - contrast(a, fill))[0];
@@ -310,8 +330,8 @@ function planOne(kit: Kit, f: Format, spec: CardSpec, variant: Variant, seed: nu
     const xSize = lh * 0.62, xW = spec.partner ? measure("×", xSize, kit.type.display, 0) : 0;
     const groupW = spec.partner ? lw + cs + u + xW + u * 1.6 + pw : lw;
     const gx = centered ? inner.x + (inner.w - groupW) / 2 : inner.x;
-    const logo: Rect = { x: gx, y: logoTop, w: lw, h: lh };
-    const clear: Rect = { x: logo.x - cs, y: logo.y - cs, w: lw + 2 * cs, h: lh + 2 * cs };
+    let logo: Rect = { x: gx, y: logoTop, w: lw, h: lh };
+    let clear: Rect = { x: logo.x - cs, y: logo.y - cs, w: lw + 2 * cs, h: lh + 2 * cs };
     layers.push({ type: "logo", rect: logo });
     let partnerRect: Rect | null = null;
     if (spec.partner) {
@@ -347,7 +367,7 @@ function planOne(kit: Kit, f: Format, spec: CardSpec, variant: Variant, seed: nu
     const heroK = spec.rows?.length ? 0.68 : (spec.heroLines ?? 1) > 1 ? 0.62 : 1;
     const heroStart = u * (centered ? (tall ? 24 : wide ? 20 : 22) : tall ? 20 : wide ? 16 : 17) * scale * heroK;
     const heroLines = centered ? 2 : spec.heroLines ?? 1;
-    const hero = textAt(c, spec.hero, { x: inner.x, y, w: colW, h: heroStart * (heroLines > 1 ? 2.05 : 1.05) }, { size: heroStart, min: Math.min(heroStart, u * 7 * scale), font: kit.type.display, weight: 800, ls: -0.035, lines: heroLines, anchor, role: "headline", signal: spec.heroSignal ?? null });
+    const hero = textAt(c, spec.hero, { x: inner.x, y, w: colW, h: heroStart * titleLead(spec.hero) * (heroLines > 1 ? 2.05 : 1.05) }, { size: heroStart, min: Math.min(heroStart, u * 7 * scale), font: kit.type.display, weight: 800, ls: -0.035, lines: heroLines, anchor, role: "headline", signal: spec.heroSignal ?? null });
     if (!add(hero)) continue;
     y = hero!.box.y + hero!.box.h + u * 1.6;
     if (spec.sub) {
@@ -392,8 +412,7 @@ function planOne(kit: Kit, f: Format, spec: CardSpec, variant: Variant, seed: nu
     const lines = ([[spec.footer, Math.max(12, u * 2.6 * Math.max(scale, 0.85)), 600, "support"], [spec.proof.line, Math.max(12, u * 2.4 * Math.max(scale, 0.85)), 500, "proof"], [spec.disclaimer, small, 500, "proof"]] as const)
       .filter(([s]) => !!s) as unknown as [string, number, number, TextBlock["role"]][];
     const linesH = lines.reduce((h, [s, size]) => h + size * (s === NOT_CHECKED ? SELF_H : 1.2) + u * 0.7, 0);
-    const tileCols = spec.tiles?.length ? (leftW / u < 70 && spec.tiles.length > 3 ? 2 : spec.tiles.length) : 0;
-    const tileRows = tileCols ? Math.ceil(spec.tiles!.length / tileCols) : 0;
+    const tileRows = spec.tiles?.length ? Math.ceil(spec.tiles.length / tileCols(c, spec.tiles, leftW, scale)) : 0;
     const tilesH = tileRows ? tileRows * (Math.max(12, u * 2.5 * scale) * 1.2 + u * 0.9 + u * 5.2 * scale * 1.05) + (tileRows - 1) * u * 2.2 : 0;
     const zoneH = Math.max(qr && !side ? qrSide : 0, tilesH + (tilesH ? u * 2.6 : 0) + linesH);
     const zoneTop = inner.y + inner.h - zoneH;
@@ -402,7 +421,7 @@ function planOne(kit: Kit, f: Format, spec: CardSpec, variant: Variant, seed: nu
     let fits = true;
     for (const [s, size, weight, role] of [...lines].reverse()) {
       if (s === NOT_CHECKED) {
-        const own = selfReported(c, inner.x, by, leftW, size);
+        const own = selfReported(c, inner.x, by, leftW, size, spec.badge);
         if (!own) { fits = false; break; }
         layers.push(own.pill);
         add(own.words[0], text); add(own.words[1]);
@@ -420,7 +439,7 @@ function planOne(kit: Kit, f: Format, spec: CardSpec, variant: Variant, seed: nu
       if (!t) continue;
       layers.push(...t.layers); texts.push(...t.texts);
     }
-    const qrRect: Rect | null = qr ? { x: Math.floor(inner.x + inner.w - qrSide), y: Math.floor(inner.y + inner.h - qrSide), w: qrSide, h: qrSide } : null;
+    let qrRect: Rect | null = qr ? { x: Math.floor(inner.x + inner.w - qrSide), y: Math.floor(inner.y + inner.h - qrSide), w: qrSide, h: qrSide } : null;
     const sideEnd = qrRect ? qrRect.y - u * 3 : inner.y + inner.h - u * 2;
     const sideCol = (w: number): Rect => ({ x: inner.x + inner.w * (1 - w), y: sideTop, w: inner.w * w, h: sideEnd - sideTop });
 
@@ -455,6 +474,23 @@ function planOne(kit: Kit, f: Format, spec: CardSpec, variant: Variant, seed: nu
       }
     } else if (y > midEnd + u * 2.4) continue;
     if (qr && qrRect) layers.push({ type: "qr", rect: qrRect, data: qr.data, dark: qr.dark, light: qr.light });
+
+    // Arabic reads right to left, so the whole card does: every piece moves to its mirrored place in the panel, and
+    // words sit flush right. Pictures, bars and figures keep their own direction.
+    if (isRtl([spec.kicker, spec.hero, spec.sub, spec.footer].join(" "))) {
+      const flip = (r: Rect): Rect => ({ ...r, x: 2 * panel.x + panel.w - r.x - r.w });
+      layers.forEach((x, i) => {
+        if (x.type === "text" || x.type === "background" || x.rect.w >= W) return;
+        const rect = flip(x.rect);
+        layers[i] = x.type === "path" ? { ...x, rect, d: translatePath(x.d, rect.x - x.rect.x, 0) } : { ...x, rect };
+      });
+      for (const b of texts) {
+        b.box = flip(b.box);
+        if (b.anchor === "start") b.dir = "rtl";
+        b.lines = b.lines.map((ln) => ({ ...ln, x: b.anchor === "middle" ? b.box.x + b.box.w / 2 : b.box.x + b.box.w - measure(ln.text, b.size, b.font, b.letterSpacing) }));
+      }
+      logo = flip(logo); clear = flip(clear); qrRect = qrRect && flip(qrRect);
+    }
 
     // The six checks, as for every visual.
     const textRects = texts.map((t) => t.box);
@@ -689,7 +725,7 @@ function planShare(kit: Kit, f: Format, spec: CardSpec, seed: number, style: Car
 
 /** What a card says, as a headline and a line under it: for its alt text and captions. */
 export function cardWords(spec: CardSpec): { headline: string; support: string | null } {
-  const rest = [spec.sub, ...(spec.share?.rows ?? spec.tiles ?? []).map((t) => `${t.label} ${t.value}`), ...(spec.rows ?? []).map((r) => `${r.rank}. ${r.who} ${r.value}`), ...(spec.people ?? []).map((p) => p.name), spec.footer, spec.proof.line === NOT_CHECKED ? "Self-reported, not checked onchain" : spec.proof.qr && "With a QR code to the proof page"].filter(Boolean).join(", ");
+  const rest = [spec.sub, ...(spec.share?.rows ?? spec.tiles ?? []).map((t) => `${t.label} ${t.value}`), ...(spec.rows ?? []).map((r) => `${r.rank}. ${r.who} ${r.value}`), ...(spec.people ?? []).map((p) => p.name), spec.footer, spec.proof.line === NOT_CHECKED ? (spec.badge ? `${spec.badge.label}, ${spec.badge.line}` : "Self-reported, not checked onchain") : spec.proof.qr && "With a QR code to the proof page"].filter(Boolean).join(", ");
   return { headline: `${spec.kicker}: ${spec.hero}`, support: rest || null };
 }
 

@@ -174,9 +174,17 @@ export function joinLines(lines: string[]): string {
 
 type BlockLike = { anchor: "start" | "middle"; dir?: "rtl"; box: { x: number; w: number }; letterSpacing: number; lines: { text: string; x: number; y: number }[] };
 
+const LTR_WORD = String.raw`[+\-−$€£@#]?[\p{Script=Latin}\d](?:[^\s\p{Script=Arabic}]*[\p{Script=Latin}\d%])?`;
+const LTR_RUN = new RegExp(`${LTR_WORD}(?: ${LTR_WORD})*`, "gu");
 /**
- * How an SVG <text> draws a block. An Arabic line is wrapped in a right-to-left embedding (RLE … PDF), so its words,
- * figures and Latin names read in the right order in any SVG viewer, whatever direction the viewer assumes; a block
+ * A line as it is handed to the browser to draw. An Arabic line is wrapped in a right-to-left embedding (RLE … PDF), so
+ * it reads in the right order whatever direction the viewer assumes, and each figure, date or Latin name in it is
+ * isolated (LRI … PDI): without that "12 Dec" is drawn as "Dec 12" and "+18.2%" with its sign on the wrong side.
+ */
+export const drawnText = (text: string) => (isRtl(text) ? `\u202b${text.replace(LTR_RUN, "\u2066$&\u2069")}\u202c` : text);
+
+/**
+ * How an SVG <text> draws a block: its lines as drawnText writes them; a block
  * of a right-to-left composition is anchored at its box's right edge.
  */
 export function svgText(b: BlockLike): { anchor: "start" | "middle" | "end"; letterSpacing: number; lines: { text: string; x: number; y: number }[] } {
@@ -184,7 +192,7 @@ export function svgText(b: BlockLike): { anchor: "start" | "middle" | "end"; let
   return {
     anchor: b.anchor === "middle" ? "middle" : flushRight ? "end" : "start",
     letterSpacing: trackingFor(b.lines.map((ln) => ln.text).join(" "), b.letterSpacing),
-    lines: b.lines.map((ln) => ({ x: flushRight ? b.box.x + b.box.w : ln.x, y: ln.y, text: isRtl(ln.text) ? `\u202b${ln.text}\u202c` : ln.text })),
+    lines: b.lines.map((ln) => ({ x: flushRight ? b.box.x + b.box.w : ln.x, y: ln.y, text: drawnText(ln.text) })),
   };
 }
 

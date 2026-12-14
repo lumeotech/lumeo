@@ -6,7 +6,7 @@ import { aiPost } from "@/lib/byok";
 import { LANGS, langName, langRtl, MAX_LANGS, translationProblem, type LangId, type Words } from "@/lib/translate";
 import { cn } from "@/lib/utils";
 
-const field = "h-7 w-full max-md:h-11 min-w-0 rounded-md bg-white/[0.05] px-2 text-[11px] ring-1 ring-white/10 outline-none focus:ring-orange-400/50";
+export const field = "h-7 w-full max-md:h-11 min-w-0 rounded-md bg-white/[0.05] px-2 text-[11px] ring-1 ring-white/10 outline-none focus:ring-orange-400/50";
 
 export type LangRows = Partial<Record<LangId, Words>>;
 
@@ -16,6 +16,21 @@ export const rowOf = (rows: LangRows, source: Words, l: LangId): Words => rows[l
 /** The languages whose words pass the guard: figures exact, within the limit, in the language's own script. */
 export const readyLangs = (langs: LangId[], rows: LangRows, source: Words, maxChars: number) =>
   langs.filter((l) => rowOf(rows, source, l).headline.trim() && !translationProblem(source, rowOf(rows, source, l), maxChars, l));
+
+/** The languages to pick from, at most MAX_LANGS at a time. */
+export function LangChips({ langs, onLangs }: { langs: LangId[]; onLangs: (l: LangId[]) => void }) {
+  const toggle = (l: LangId) => onLangs(langs.includes(l) ? langs.filter((x) => x !== l) : langs.length < MAX_LANGS ? [...langs, l] : langs);
+  return (
+    <div className="flex flex-wrap gap-1">
+      {LANGS.map((l) => (
+        <button key={l.id} type="button" onClick={() => toggle(l.id)} aria-pressed={langs.includes(l.id)}
+          className={cn("h-6 rounded-full px-2 text-[11px] max-md:h-10 max-md:px-3 max-md:text-xs ring-1 transition", langs.includes(l.id) ? "bg-orange-500/15 text-orange-100 ring-orange-400/40" : "text-muted-foreground ring-white/10 hover:text-foreground")}>
+          {l.name}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /**
  * The language picker, "Translate with AI" and one editable row per language (updates 24 and 34), shared by Design's
@@ -32,7 +47,6 @@ export default function LanguageRows({ source, maxChars, format, brand, ai, lang
   const [error, setError] = useState<string | null>(null);
   useEffect(() => setError(null), [resetKey]);
 
-  const toggle = (l: LangId) => onLangs(langs.includes(l) ? langs.filter((x) => x !== l) : langs.length < MAX_LANGS ? [...langs, l] : langs);
   const set = (l: LangId, patch: Partial<Words>) => onRows((r) => ({ ...r, [l]: { ...rowOf(r, source, l), ...patch } }));
 
   async function translateAll() {
@@ -48,14 +62,7 @@ export default function LanguageRows({ source, maxChars, format, brand, ai, lang
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-1">
-        {LANGS.map((l) => (
-          <button key={l.id} type="button" onClick={() => toggle(l.id)} aria-pressed={langs.includes(l.id)}
-            className={cn("h-6 rounded-full px-2 text-[11px] max-md:h-10 max-md:px-3 max-md:text-xs ring-1 transition", langs.includes(l.id) ? "bg-orange-500/15 text-orange-100 ring-orange-400/40" : "text-muted-foreground ring-white/10 hover:text-foreground")}>
-            {l.name}
-          </button>
-        ))}
-      </div>
+      <LangChips langs={langs} onLangs={onLangs} />
       <button type="button" onClick={translateAll} disabled={!ai || busy || !langs.length}
         className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md bg-white/[0.06] text-xs font-medium ring-1 ring-white/10 transition hover:bg-white/[0.1] disabled:opacity-40">
         {busy ? <LuLoaderCircle className="size-3.5 animate-spin" /> : <LuSparkles className="size-3.5" />}{ai === false ? "AI off here: type the words" : `Translate into ${langs.length} language${langs.length === 1 ? "" : "s"} with AI`}
