@@ -43,6 +43,8 @@ export function schedule(l: Layout): { start: number; lines: number[] | null }[]
   const coin = coinAt(l);
   const out = l.layers.map((x, i) => {
     if (coin >= 0 && x.type !== "text") return { start: i < coin ? -ENTER : 0.1, lines: null };
+    // A poster without a coin has a cast logo, which moves by itself (lib/cast.ts).
+    if (l.variant === "poster" && !l.usesBackground && (x.type === "image" || x.type === "fill")) return { start: -ENTER, lines: null };
     if (x.type === "fill" || x.type === "gradient" || x.type === "image") return { start: 0.05, lines: null };
     if (x.type === "path") return { start: 0.3, lines: null };
     if (x.type === "logo") return { start: 0.25, lines: null };

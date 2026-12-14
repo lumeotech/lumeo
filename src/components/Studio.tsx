@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import {
-  LuArrowLeft, LuBot, LuCalendarDays, LuCheck, LuCircleHelp, LuClipboardCopy, LuContrast, LuCopy, LuDownload, LuEye, LuEyeOff, LuFileDown, LuFileUp, LuIdCard, LuImage, LuKeyRound, LuLanguages, LuLayers,
+  LuArrowLeft, LuBot, LuBox, LuCalendarDays, LuCheck, LuCircleHelp, LuClipboardCopy, LuContrast, LuCopy, LuDownload, LuEye, LuEyeOff, LuFileDown, LuFileUp, LuIdCard, LuImage, LuKeyRound, LuLanguages, LuLayers,
   LuLayoutTemplate, LuLink, LuListChecks, LuLoaderCircle, LuMessageSquareText, LuMonitorSmartphone, LuPalette, LuPenTool, LuPlus, LuRotateCcw, LuRows3, LuShieldCheck, LuShuffle, LuSparkles, LuTrash2,
   LuTriangleAlert, LuType, LuUpload, LuVideo, LuX,
 } from "react-icons/lu";
@@ -20,7 +20,8 @@ import { aiPost, aiReady } from "@/lib/byok";
 import { contrast, isHex } from "@/lib/color";
 import { editables } from "@/lib/edit";
 import { FORMATS, formatById, type Format } from "@/lib/formats";
-import { SCENES, sceneFor, type SceneId } from "@/lib/background";
+import { SCENES, SURFACES, sceneFor, surfaceSrc, type SceneId, type SurfaceId } from "@/lib/background";
+import { castImage } from "@/lib/cast";
 import { EmptyPicture, FINISH, finishImage } from "@/lib/finish";
 import { SAMPLE_KIT, palette as paletteOf, type ColorRole, type FontKey, type Kit } from "@/lib/kit";
 import { BG_LABEL, BG_STYLES, VARIANT_LABEL, type Layout } from "@/lib/layout";
@@ -230,7 +231,9 @@ export default function Studio() {
   const [dragging, setDragging] = useState(false);
   const [access, setAccess] = useState("");
   /** The GPU scene picked by hand; null leaves it to the sentence. */
-  const [scene, setScene] = useState<SceneId | null>(null);
+  const [scene, setScene] = useState<SceneId | SurfaceId | null>(null);
+  /** The surface the logo is cast in, or none. */
+  const [cast, setCast] = useState<SurfaceId | null>(null);
   const [jobState, setJobState] = useState<JobState | null>(null);
   const [editing, setEditing] = useState(false);
   const [edited, setEdited] = useState<Layout | null>(null);
@@ -405,16 +408,29 @@ export default function Studio() {
   const done = finished?.key === finishKey ? finished : null;
   // It stands behind the poster's coin, and fills the background of the other layouts.
   const gpu = !!raw, gpuScene = done?.url ?? null;
+  // The logo as a solid object in a GPU-made surface (lib/cast.ts). The poster shows it in place of the coin.
+  const castKey = cast && kit.logo.src ? [cast, colors, kit.logo.src].join("|") : null;
+  const [casted, setCasted] = useState<{ key: string; url: string } | null>(null);
+  useEffect(() => {
+    if (!castKey || !cast) return;
+    let off = false, url: string | null = null;
+    castImage(kit.logo.src, surfaceSrc(cast), colors.split(",")).then(
+      (b) => { if (!off) setCasted({ key: castKey, url: (url = URL.createObjectURL(b)) }); },
+      (e) => { if (off) return; setCast(null); toast.error("This logo could not be cast", { description: (e as Error).message }); },
+    );
+    return () => { off = true; if (url) URL.revokeObjectURL(url); };
+  }, [castKey, cast, colors, kit.logo.src]);
+  const castUrl = castKey && casted?.key === castKey ? casted.url : null;
   const layouts = useMemo(() => {
     if (format.text && !parsed.value) return [];
-    const planned = planPosts(kit, format, format.text ? parsed.value : null, seed, { proof: proofText, qr: proofQr, scene: gpuScene });
+    const planned = planPosts(kit, format, format.text ? parsed.value : null, seed, { proof: proofText, qr: proofQr, scene: gpuScene, cast: castUrl });
     const t = mineId && format.text && !proofText ? [...mine, ...AD_TEMPLATES].find((x) => x.id === mineId) : null;
     const own = t ? templateLayout(t, kit, text, format.id) : null;
     return own ? [own, ...planned] : planned;
-  }, [kit, format, parsed.value, seed, proofText, proofQr, mineId, mine, text, gpuScene]);
+  }, [kit, format, parsed.value, seed, proofText, proofQr, mineId, mine, text, gpuScene, castUrl]);
   const sel = layouts[Math.min(selected, Math.max(0, layouts.length - 1))];
-  // Leaving the plan (new kit, format, sentence, variation or GPU scene) ends an edit.
-  useEffect(() => { setEditing(false); setEdited(null); }, [sel?.id, view, gpuScene]);
+  // Leaving the plan (new kit, format, sentence, variation, GPU scene or cast) ends an edit.
+  useEffect(() => { setEditing(false); setEdited(null); }, [sel?.id, view, gpuScene, castUrl]);
   const active = edited ?? sel;
   // After an AI direction is applied, select the layout variant the art director asked for.
   useEffect(() => {
@@ -427,13 +443,13 @@ export default function Studio() {
   const allFormats = useMemo(() => {
     if (view !== "all") return [];
     return FORMATS.map((f) => {
-      const ls = f.text && !parsed.value ? [] : planPosts(kit, f, f.text ? parsed.value : null, seed, { proof: proofText, qr: proofQr, scene: gpuScene });
+      const ls = f.text && !parsed.value ? [] : planPosts(kit, f, f.text ? parsed.value : null, seed, { proof: proofText, qr: proofQr, scene: gpuScene, cast: castUrl });
       return { f, layout: ls[0] ?? null };
     });
-  }, [view, kit, parsed.value, seed, proofText, proofQr, gpuScene]);
+  }, [view, kit, parsed.value, seed, proofText, proofQr, gpuScene, castUrl]);
   const batchItems = useMemo(() => (view === "batch" && format.text ? planBatch(batch, kit, format, seed) : []), [view, batch, kit, format, seed]);
 
-  const bg = useMemo(() => ({ imageUrl: done?.url ?? null, scene: done?.finish ? raw : null, palette: paletteOf(kit), seed, style }), [done, raw, kit, seed, style]);
+  const bg = useMemo(() => ({ imageUrl: done?.url ?? null, scene: done?.finish ? raw : null, palette: paletteOf(kit), seed, style, cast: cast && castUrl ? { url: castUrl, surface: surfaceSrc(cast) } : null }), [done, raw, kit, seed, style, cast, castUrl]);
   // Live when GPU nodes are configured, or when only the labelled Workers AI fallback is.
   const live = status?.mode === "live" || (!!status?.renderer && status.renderer !== "mock");
   const isVideo = exportOpts.type === "mp4";
@@ -685,7 +701,10 @@ export default function Studio() {
   /** A receipt for one exported file: its SHA-256, its layout and checks, the kit's colors and the background's source. */
   async function receiptFor(l: Layout, file: string, blob: Blob, b = bg): Promise<Receipt> {
     let background: Receipt["background"] = { source: "drawn", style: b.style, seed: b.seed };
-    if (b.imageUrl && raw) {
+    const surface = b.cast && l.layers.some((x) => x.type === "image" && x.src === b.cast?.url) ? SURFACES.find((x) => x.id === cast) : null;
+    if (surface) {
+      background = surface.job ? { source: "gpu", job: surface.job, sha256: null, model: "sd15", receipt: `${location.origin}/compute/r/${surface.job}`, finish: "cast" } : { source: "drawn", style: `cast-${surface.id}`, seed: 0 };
+    } else if (b.imageUrl && raw) {
       // The hash is of the picture the node returned, so it can be compared with the job's public record.
       let h: string | null = null;
       try { h = await sha256Hex(await (await fetch(raw)).blob()); } catch { /* the hash stays empty */ }
@@ -920,6 +939,27 @@ export default function Studio() {
                 <Section {...kitSection} id="agent" title="Agent" icon={LuBot} note="from a chain event">
                   <AgentPanel onUse={(t, source) => { setChain({ text: t, source }); setDoc({ text: t }); }} format={format} ai={aiOn} />
                 </Section>
+                <Section {...kitSection} id="cast" title="Cast" icon={LuBox} note={SURFACES.find((s) => s.id === cast)?.name ?? "your logo in 3D"}>
+                  <p className="text-[11px] leading-relaxed text-muted-foreground">Your logo as a solid object, lit in your kit&apos;s colors. In a video it turns.</p>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {SURFACES.map((s) => (
+                      <button key={s.id} type="button" aria-pressed={cast === s.id} onClick={() => { setCast(cast === s.id ? null : s.id); setMineId(null); setSelected(0); setView((v) => (v === "batch" ? "one" : v)); }}
+                        className={cn("group flex items-center gap-2 rounded-xl p-1.5 text-left text-[11px] font-medium ring-1 transition", cast === s.id ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "bg-white/[0.03] text-muted-foreground ring-white/10 hover:bg-white/[0.07] hover:text-foreground")}>
+                        <span className="relative size-8 shrink-0 overflow-hidden rounded-lg">
+                          <img src={surfaceSrc(s.id).replace(".webp", "-s.webp")} alt="" className="size-full object-cover" />
+                          {cast === s.id && !castUrl && <span className="absolute inset-0 grid place-items-center bg-black/60"><LuLoaderCircle className="size-3.5 animate-spin" aria-label="Casting" /></span>}
+                        </span>
+                        {s.name}
+                      </button>
+                    ))}
+                  </div>
+                  {cast && (!kit.logo.src ? <p className="text-[11px] leading-relaxed text-amber-300">Add a logo to this kit first.</p>
+                    : (proofText || proofQr || !format.text) && <p className="text-[11px] leading-relaxed text-amber-300">{format.text ? "Cast shows on the Poster layout, which has no room for a proof line or code. Turn those off to see it." : "Cast shows on post formats."}</p>)}
+                  <p className="text-[11px] leading-relaxed text-muted-foreground">
+                    Your logo is cast here, in your browser, and goes nowhere.
+                    {(() => { const job = SURFACES.find((s) => s.id === cast)?.job; return job && <> A GPU node made the surface, once for everyone, and never sees a logo: <Link href={`/compute/r/${job}`} className="text-orange-300 hover:underline">its receipt</Link>.</>; })()}
+                  </p>
+                </Section>
                 <Section {...kitSection} id="templates" title="Templates" icon={LuLayoutTemplate} note={[...mine, ...AD_TEMPLATES].find((t) => t.id === mineId)?.name ?? mine.length + AD_TEMPLATES.length + POST_TEMPLATES.length}>
                   {[{ list: mine, label: "My templates · your own layout for this sentence" }, { list: AD_TEMPLATES, label: "Ad templates · ribbons, two-tone type and your product shot, in your kit" }].map((g) => g.list.length > 0 && (
                     <div key={g.label} className="space-y-1.5">
@@ -1126,7 +1166,7 @@ export default function Studio() {
                       <p className="text-[11px] leading-relaxed text-muted-foreground">GPU-rendered scenes are open to the team for now. With the code, &quot;New variation&quot; renders one on GPU nodes, in black and white; Lumeo sets it in your kit&apos;s colors.</p>
                       {access.trim() && (
                         <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Scene">
-                          {[{ id: null, name: `Auto: ${SCENES.find((s) => s.id === sceneFor(text))!.name}` }, ...SCENES].map((s) => (
+                          {[{ id: null, name: `Auto: ${SCENES.find((s) => s.id === sceneFor(text))!.name}` }, ...SCENES, ...SURFACES].map((s) => (
                             <button key={s.name} type="button" role="radio" aria-checked={scene === s.id} onClick={() => setScene(s.id)}
                               className={cn("rounded-full px-3 py-1 text-xs ring-1 transition", scene === s.id ? "bg-orange-400/15 text-orange-200 ring-orange-400/40" : "text-muted-foreground ring-white/10 hover:bg-white/[0.06] hover:text-foreground")}>
                               {s.name}
@@ -1257,7 +1297,7 @@ export default function Studio() {
                   : <MotionPreview layout={active} logoSrc={kit.logo.src} bg={bg} preset={motion.preset} seconds={motion.seconds} />)}
                 <p className="text-[11px] leading-relaxed text-muted-foreground">{depth3d
                   ? "Made in your browser, frame by frame: the visual as a card on a 16:9 stage in your kit's colors. It lands flat, and the last seconds are the checked layout."
-                  : "Made in your browser, frame by frame. After the intro, every frame is the checked layout."}</p>
+                  : castUrl && active?.variant === "poster" ? "Made in your browser, frame by frame. In the file the cast logo turns under the light and comes to rest." : "Made in your browser, frame by frame. After the intro, every frame is the checked layout."}</p>
               </div>
             )}
             {view === "one" && active && format.text && parsed.value && (

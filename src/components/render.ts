@@ -10,8 +10,8 @@ import { loadScriptFonts } from "./script-fonts";
 /** CSS variable that holds each kit font (set by next/font in the root layout). */
 export const FONT_VAR: Record<FontKey, string> = { display: "--font-display", text: "--font-text", mono: "--font-jetbrains" };
 
-/** `scene` is the GPU picture as it came, when imageUrl is that picture in the kit's colors: a video moves light across it. */
-export type Background = { imageUrl: string | null; palette: string[]; seed: number; style?: BgStyle; scene?: string | null };
+/** `scene` is the GPU picture as it came, when imageUrl is that picture in the kit's colors: a video moves light across it. `cast` is the picture of the cast logo and the surface it is made of: a video turns it. */
+export type Background = { imageUrl: string | null; palette: string[]; seed: number; style?: BgStyle; scene?: string | null; cast?: { url: string; surface: string } | null };
 
 /** Background layers for a layout: the generated image, or (mock mode) a seeded scene from the palette. */
 export function backgroundLayers(l: Layout, bg: Background): Layer[] | "image" {

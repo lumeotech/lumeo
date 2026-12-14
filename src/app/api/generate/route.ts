@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { SCENES, WORKERS_AI_MODEL, sceneFor, sceneJob, type ImageModel } from "@/lib/background";
+import { SCENES, SURFACES, WORKERS_AI_MODEL, sceneFor, sceneJob, surfaceJob, type ImageModel } from "@/lib/background";
 import { FORMATS, formatById } from "@/lib/formats";
 import { GpuNodeError, gpunodeConfig } from "@/lib/gpunode";
 import { parseAnnouncement, type Parsed } from "@/lib/parse";
@@ -16,7 +16,7 @@ import { jobDeps } from "@/server/compute/store";
  * are not configured or cannot take the job (an empty Compute Pass, the network down) does Workers AI render it, and
  * that answer says so (provider "workers-ai", fallback true). The studio also asks for the fallback itself
  * (fallback: true) when a GPU job has not answered in time, as in a network outage. SD 1.5 unless SDXL is asked for:
- * it is what the network's online nodes run today. Lumeo picks a scene that suits the sentence, unless one is asked for;
+ * it is what the network's online nodes run today. Lumeo picks a scene that suits the sentence, unless one (or a surface) is asked for;
  * only that scene, its size and the seed leave the server: the colors, the logo and the headline stay with Lumeo. With neither, this runs in mock mode and renders nothing.
  */
 export const maxDuration = 15;
@@ -52,7 +52,8 @@ export async function POST(req: NextRequest) {
   // A token logo is the mark on a solid kit color: nothing for a GPU to do.
   if (!format.text) return json({ mode, id: null, status: "none", parsed, seed, job: null });
 
-  const params = sceneJob(SCENES.find((s) => s.id === body.scene)?.id ?? sceneFor(String(body.text ?? "")), model, seed);
+  const surface = SURFACES.find((s) => s.id === body.scene);
+  const params = surface ? surfaceJob(surface.id, model) : sceneJob(SCENES.find((s) => s.id === body.scene)?.id ?? sceneFor(String(body.text ?? "")), model, seed);
   const job = {
     model: params.model, width: params.width, height: params.height, steps: params.steps, seed: params.seed, prompt: params.prompt,
   };
