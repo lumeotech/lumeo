@@ -97,6 +97,26 @@ See the board: https://lumeo.technology/points
 CA: (paste)
 ```
 
+## 6. GPU backup for Pixel share (`6-gpu-backup.mp4`)
+
+Post it only after a2947de is live: the reply links /compute, which shows the GPU jobs from that deploy on. The video is a local run of the real code with a stand-in Telegram; the wallpaper in it is a real picture a GPU node drew for Lumeo.
+
+```
+Asked the bot for a wallpaper at 3am and every holder was asleep?
+
+It used to answer with a link to make it yourself. Now, if nobody picks the job up in 4 minutes, a GPU node draws it and the group gets the file with a receipt anyone can open.
+
+Logo intros still need a holder's browser.
+```
+
+Reply:
+
+```
+What GPU nodes are drawing right now: https://lumeo.technology/compute
+
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
 ## When
 
 20:00-23:00 WIB, two to three hours apart, so one or two a day. Suggested order: Pixel share first (people can try

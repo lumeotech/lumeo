@@ -283,4 +283,67 @@ const PBoard: React.FC<{ f: number }> = ({ f }) => (
 const Points = film(P_SAID + 54, [P_WAYS, P_BOARD, P_SAID], [...WAYS.map((_, i): Cue => ["tick", P_WAYS + 30 + i * 8, 0.45]), ["tick", P_BOARD + 42, 0.4]],
   OpenPoints, ({ f }) => (f < P_BOARD ? <PWays f={f} /> : f < P_SAID ? <PBoard f={f} /> : <Said f={f - P_SAID} src="shader:silk:22" a="Help run Lumeo." b="It all counts." />));
 
-export const FILMS = { Pixels, Watch, Taste, Telegram, Points };
+
+/* ---------- 6. Pixel share backup: a GPU node draws what no holder took ---------- */
+
+const OpenBackup: Opening = ({ f }) => {
+  const left = Math.max(0, 240 - Math.round(io(f, 6, 54) * 240)), digits = `${Math.floor(left / 60)}${String(left % 60).padStart(2, "0")}`;
+  return (
+    <AbsoluteFill style={{ background: "#10122B", overflow: "hidden" }}>
+      <At x={90} y={110}><Type size={150} color={C.cream}>No holder free?</Type><Type size={150} color={C.amber}>It still gets drawn.</Type></At>
+      <div style={{ position: "absolute", left: 100, top: 560, display: "flex", gap: 22, alignItems: "center" }}>
+        {[...digits].map((d, i) => (
+          <React.Fragment key={i}>
+            {i === 1 && <span style={{ fontFamily: MONO, fontSize: 200, color: C.cream, opacity: 0.6 }}>:</span>}
+            <span style={{ width: 210, height: 290, borderRadius: 26, background: left === 0 ? C.ember : "#22264F", color: C.cream, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: MONO, fontWeight: 500, fontSize: 230, boxShadow: "inset 0 -145px 0 rgba(0,0,0,.18), 0 30px 50px -20px rgba(0,0,0,.6)" }}>{d}</span>
+          </React.Fragment>
+        ))}
+      </div>
+      <Coin f={f} x={1620} y={790} size={220} lean={-0.4} glow="rgba(255,140,60,.3)" />
+    </AbsoluteFill>
+  );
+};
+
+const B_ASK = 62, B_NODE = B_ASK + 104, B_BACK = B_NODE + 96, B_SAID = B_BACK + 116;
+const WAITING = <>Queued: <b>Desktop wallpaper</b> in the Lumeo sample kit. A holder&apos;s browser draws it and the file comes here as a reply.<br />Nobody is drawing right now. If no holder picks it up in 4 minutes, a GPU node draws it instead.</>;
+const BAsk: React.FC<{ f: number }> = ({ f }) => {
+  const t = f - B_ASK, left = Math.max(0, 240 - Math.round(io(t, 44, 92) * 240));
+  return (
+    <AbsoluteFill><Grid />
+      <Head f={f} at={B_ASK + 4} a="Nobody is" b="drawing tonight." />
+      <Stand f={f} at={B_ASK - 4} x={300} y={230} w={820} h={760} turn={-4 + t / 20}>
+        <Chat f={f} msgs={[{ at: B_ASK - 6, who: "Maya", text: "anyone around to make the call wallpaper?" }, { at: B_ASK + 14, who: "Dev", text: "/wall" }, { at: B_ASK + 32, who: BOT, text: WAITING }]} />
+      </Stand>
+      {t > 40 && <Chip f={f} at={B_ASK + 42} x={1460} y={560} dark>{`${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} to wait`}</Chip>}
+    </AbsoluteFill>
+  );
+};
+const BNode: React.FC<{ f: number }> = ({ f }) => {
+  const t = f - B_NODE;
+  return (
+    <AbsoluteFill><Grid />
+      <Head f={f} at={B_NODE + 2} a="A GPU node" b="takes the job." />
+      <Stand f={f} at={B_NODE - 6} x={260} y={300} w={1400} h={330} turn={4 - t / 24}>
+        <div style={{ background: "#0B0A0A", borderRadius: 34, padding: "48px 0 48px 56px", boxShadow: shadow, overflow: "hidden" }}><Img src={A("backup-drawing.png")} style={{ display: "block", width: 1500, WebkitMaskImage: "linear-gradient(90deg, #000 78%, transparent)" }} /></div>
+      </Stand>
+      <Chip f={f} at={B_NODE + 30} x={960} y={860}>Filed the moment the 4 minutes ran out</Chip>
+    </AbsoluteFill>
+  );
+};
+const RECEIPT = "Desktop wallpaper in Lumeo's colors, 768 × 448. No holder's browser was free, so a GPU node drew it. Receipt: lumeo.technology/compute/r/0x59d3ee…";
+const BBack: React.FC<{ f: number }> = ({ f }) => {
+  const t = f - B_BACK;
+  return (
+    <AbsoluteFill><Grid />
+      <Head f={f} at={B_BACK + 2} a="The file lands," b="with its receipt." />
+      <Stand f={f} at={B_BACK - 6} x={150} y={220} w={760} h={800} turn={6 - t / 24}>
+        <Chat f={f} w={760} h={800} msgs={[{ at: B_BACK - 10, who: "Dev", text: "/wall" }, { at: B_BACK + 8, who: BOT, img: "backup-wall.png", ratio: 768 / 448, text: RECEIPT }, { at: B_BACK + 52, who: "Maya", text: "oh nice, that works" }]} />
+      </Stand>
+      <Stand f={f} at={B_BACK + 20} x={1060} y={290} w={700} h={680} turn={-7 + t / 26}><div style={{ background: "#0B0A0A", borderRadius: 34, padding: "40px 38px", boxShadow: shadow }}><Img src={A("backup-drawn.png")} style={{ display: "block", width: "100%" }} /></div></Stand>
+    </AbsoluteFill>
+  );
+};
+const Backup = film(B_SAID + 54, [B_ASK, B_NODE, B_BACK, B_SAID], [["tick", B_ASK + 14, 0.4], ["tick", B_ASK + 32, 0.4], ["tick", B_NODE + 30, 0.4], ["boom", B_BACK + 8, 0.4], ["tick", B_BACK + 52, 0.4]],
+  OpenBackup, ({ f }) => (f < B_NODE ? <BAsk f={f} /> : f < B_BACK ? <BNode f={f} /> : f < B_SAID ? <BBack f={f} /> : <Said f={f - B_SAID} src="shader:silk:48" a="Nobody online?" b="Still drawn." />));
+
+export const FILMS = { Pixels, Watch, Taste, Telegram, Points, Backup };
