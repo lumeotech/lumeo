@@ -85,18 +85,24 @@ test("radar: a tick reads the launches, checks the oldest first and finds the co
   const item = (n: number, symbol: string, art: string, deployer: string, twitter?: string) => ({ address: "0x" + String(n).repeat(40), name: symbol, symbol, artwork: art, deployer: "0x" + deployer.repeat(40), createdAt: 1797340000 + n * 60, socials: { twitter } });
   const fake = (async (u: string | URL | Request) => {
     const url = String(u);
-    if (url === PONS_LAUNCHES) return Response.json({ items: [item(3, "LEPO", "https://img.test/a.png", "b"), item(2, "LEPO", "https://img.test/a.png", "a", "https://x.com/lepo"), item(1, "MOON", "https://img.test/b.png", "c")] });
+    if (url === PONS_LAUNCHES) return Response.json({ items: [item(3, "LEPO", "https://img.test/a.png", "b"), item(2, "LEPO", "https://img.test/a.png", "a", "https://x.com/lepo"), item(1, "MOON", "https://img.test/b.png", "c"), item(4, "OWN", "https://img.test/b.png", "e", "https://x.com/own")] });
     if (url.startsWith("https://wsrv.nl/")) return new Response(new URL(url).searchParams.get("url")!.endsWith("a.png") ? new Blob([new Uint8Array(logo)]) : new Blob([new Uint8Array(other)]), { headers: { "content-type": "image/png" } });
+    if (url.startsWith("https://x.com/own")) return new Response(`<meta property="og:title" content="Own (@own) / X"><meta property="og:description" content="CA: 0x${"4".repeat(40)}">`, { headers: { "content-type": "text/html" } });
     if (url.startsWith("https://x.com/lepo")) return new Response(`<meta property="og:title" content="Lepo (@lepo) / X"><meta property="og:description" content="just vibes">`, { headers: { "content-type": "text/html" } });
     return new Response("no", { status: 404 });
   }) as typeof fetch;
-  const chain = { brands: async () => [], brandLive: async () => null };
+  const pages: string[] = [], chain = { brands: async () => [], brandLive: async () => null, saveProjects: async (ps: { token: string }[]) => { pages.push(...ps.map((p) => p.token)); } };
   const r = await radarTick({ store, chain, fetch: fake, resolve: async () => ["93.184.216.34"], now: () => new Date("2026-12-15T12:00:00Z") });
-  assert.deepEqual(r, { added: 3, marks: 0, checked: 3 });
+  assert.deepEqual(r, { added: 4, marks: 0, checked: 3, opened: 0 });
+  assert.deepEqual(pages, [], "no Official launch, no Hub page");
   const v = (n: number) => store.rows.get("0x" + String(n).repeat(40))!.verdict!;
   assert.equal(v(2).call, "unclear");
   assert.match(v(2).text, /@lepo has not posted this contract/);
   assert.equal(v(3).call, "copycat", "same logo as the earlier LEPO, from another wallet");
   assert.equal(v(3).twin, "0x" + "2".repeat(40));
   assert.equal(v(1).call, "unclear");
+  // The next call checks the newest one: its X bio shows its contract, so it gets a Hub page to claim.
+  assert.deepEqual(await radarTick({ store, chain, fetch: fake, resolve: async () => ["93.184.216.34"], now: () => new Date("2026-12-15T12:05:00Z") }), { added: 0, marks: 0, checked: 1, opened: 1 });
+  assert.equal(v(4).call, "official");
+  assert.deepEqual(pages, ["0x" + "4".repeat(40)]);
 });

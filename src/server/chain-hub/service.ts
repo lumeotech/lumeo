@@ -38,7 +38,7 @@ export type ChainStore = AlarmStore & PushStore & {
   saveFigures(ps: SlimProject[]): Promise<void>;
   /** Listed or below-bar projects last looked up before `before`, oldest first. */
   stale(before: Date, limit: number): Promise<SlimProject[]>;
-  /** An unclaimed listed project with no draft kit yet; else one whose last read failed before `retryBefore`, or was made by an older reader. */
+  /** An unclaimed project (listed, or below the bar like a page the radar opened) with no draft kit yet; else one whose last read failed before `retryBefore`, or was made by an older reader. */
   needsDraft(retryBefore: Date): Promise<StoredProject | null>;
   /** The first logo of a project's kit, without reading the rest of it; null when it has none. */
   logo(token: string): Promise<{ name: string; links: StoredProject["links"]; src: string } | null>;

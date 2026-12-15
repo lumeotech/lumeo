@@ -8,6 +8,7 @@ import type { Live } from "../../lib/brand-alarm.ts";
 import { readXProfile } from "../../lib/link-kit.ts";
 import { dhash, distance, grayOfPng, hostOf, SAME_LOGO, readPonsLaunch, verdictOf, type Evidence, type Launch } from "../../lib/radar.ts";
 import { safeFetch, type Resolve } from "../../lib/safe-fetch.ts";
+import type { StoredProject } from "../chain-hub/service.ts";
 import type { RadarStore } from "./store.ts";
 
 export const PONS_LAUNCHES = "https://ponsfamily.com/api/launches?sort=newest";
@@ -25,14 +26,20 @@ const tiny = (u: string) => `https://wsrv.nl/?url=${encodeURIComponent(u)}&w=9&h
 
 export type RadarDeps = {
   store: RadarStore;
-  chain: { brands(): Promise<(Brand & { removed: boolean })[]>; brandLive(token: string): Promise<Live | null> };
+  chain: { brands(): Promise<(Brand & { removed: boolean })[]>; brandLive(token: string): Promise<Live | null>; saveProjects(ps: StoredProject[]): Promise<void> };
   fetch: typeof fetch;
   resolve?: Resolve;
   now?: () => Date;
 };
 const td = new TextDecoder();
 
-export async function radarTick(d: RadarDeps): Promise<{ added: number; marks: number; checked: number }> {
+/** A Hub page for an Official launch: below the activity bar (so not in the directory) until DEX Screener shows it clears it. */
+export const hubPage = (l: Launch, now: Date): StoredProject => ({
+  token: l.token, status: "below", name: l.name, symbol: l.symbol, market: null, links: { website: l.site, x: l.x }, launch: null,
+  draft: null, claim: null, team: null, keyHash: null, belowSince: now.toISOString(), createdAt: now.toISOString(), updatedAt: now.toISOString(),
+});
+
+export async function radarTick(d: RadarDeps): Promise<{ added: number; marks: number; checked: number; opened: number }> {
   const now = d.now?.() ?? new Date(), seen = new Map<string, Promise<string[]>>();
   const page = (url: string) => safeFetch(url, { maxBytes: 1_500_000, timeoutMs: 8000, accept: "text/html,application/xhtml+xml", fetchImpl: d.fetch, resolve: d.resolve, seen })
     .then((r) => (r.status >= 200 && r.status < 300 ? td.decode(r.bytes) : r.status === 404 ? "" : null), () => null);
@@ -48,7 +55,7 @@ export async function radarTick(d: RadarDeps): Promise<{ added: number; marks: n
   const items = ((await r.json()) as { items?: unknown[] }).items ?? [];
   const added = await d.store.add(items.map(readPonsLaunch).filter((l): l is Launch => !!l));
 
-  const brands = (await d.chain.brands()).filter((b) => !b.removed);
+  const hub = await d.chain.brands(), brands = hub.filter((b) => !b.removed);
   const handles = [...new Set(brands.map((b) => b.links.x?.toLowerCase()).filter((h): h is string => !!h))];
   let marks = 0;
   for (const h of await d.store.marksDue(handles, MARKS)) {
@@ -59,7 +66,7 @@ export async function radarTick(d: RadarDeps): Promise<{ added: number; marks: n
   }
 
   const known = await d.store.marks();
-  let checked = 0;
+  let checked = 0, opened = 0;
   for (const l of await d.store.due(CHECKS)) {
     const host = hostOf(l.site);
     const [logo, xHtml, siteHtml] = await Promise.all([hashOf(l.logo), l.x ? page(`https://x.com/${l.x}`) : null, host ? page(`https://${host}/`) : null]);
@@ -80,8 +87,11 @@ export async function radarTick(d: RadarDeps): Promise<{ added: number; marks: n
       const live = await d.chain.brandLive(b.token);
       if (live?.on) { e.brand = { token: b.token, name: b.names[0] ?? b.symbol, liveOn: live.on }; break; }
     }
-    await d.store.checked(l.token, verdictOf(l, e), now);
+    const v = verdictOf(l, e);
+    await d.store.checked(l.token, v, now);
     checked++;
+    // The team showed its contract, so the page is theirs to claim on day one. A page taken down stays down.
+    if (v.call === "official" && !hub.some((b) => b.token === l.token)) { await d.chain.saveProjects([hubPage(l, now)]); opened++; }
   }
-  return { added, marks, checked };
+  return { added, marks, checked, opened };
 }

@@ -4,6 +4,7 @@ import { LuRadar } from "react-icons/lu";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import RefreshEvery from "@/components/RefreshEvery";
 import { short } from "@/lib/brand-check";
+import { projectPath } from "@/lib/chain-hub";
 import { CALL_LABEL, type Call, type Checked } from "@/lib/radar";
 import { radarStore } from "@/server/radar/store";
 
@@ -43,6 +44,7 @@ function Row({ l }: { l: Checked }) {
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
           <a className="font-mono underline-offset-2 hover:text-foreground hover:underline" href={`https://ponsfamily.com/launchpad/${l.token}`} rel="noopener noreferrer" target="_blank">{short(l.token)}</a>
           {l.x && <a className="underline-offset-2 hover:text-foreground hover:underline" href={`https://x.com/${l.x}`} rel="noopener noreferrer nofollow" target="_blank">Lists @{l.x}</a>}
+          {v.call === "official" && <Link className="font-medium text-emerald-200 underline-offset-2 hover:underline" href={projectPath(l.token)}>Its Hub page</Link>}
           {v.handle && v.handle !== l.x && <a className="underline-offset-2 hover:text-foreground hover:underline" href={`https://x.com/${v.handle}`} rel="noopener noreferrer nofollow" target="_blank">See @{v.handle}</a>}
         </p>
       </div>
@@ -95,7 +97,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
 
         <p className="max-w-2xl text-xs text-muted-foreground">
           A flag is not proof. A team can post its contract after launch, and Lumeo reads only the bio of the X account and the home page of the site a launch lists.
-          Every brand on the <Link className="underline underline-offset-2 hover:text-foreground" href="/hub/robinhood">Official Hub</Link> is compared with each launch, by name and by its X profile picture. If you run one, claim its page so Lumeo knows which contract is yours.
+          An Official launch gets its page on the <Link className="underline underline-offset-2 hover:text-foreground" href="/hub/robinhood">Official Hub</Link> right away, for the team to claim; it joins the directory once it clears the activity bar. Every brand on the Hub is compared with each new launch, by name and by its X profile picture.
         </p>
       </main>
       <SiteFooter />

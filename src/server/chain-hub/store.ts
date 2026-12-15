@@ -68,7 +68,7 @@ function devStore(): ChainStore {
       .filter((p) => p.status !== "removed" && Date.parse(p.updatedAt) < before.getTime())
       .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt)).slice(0, limit).map(clone),
     needsDraft: async (retry) => clone([...(await devMem()).projects.values()]
-      .filter((p) => p.status === "listed" && !p.claim && (!p.draft || (p.draft.ok ? (p.draft.reader ?? 1) < DRAFT_READER : Date.parse(p.draft.readAt) < retry.getTime())))
+      .filter((p) => (p.status === "listed" || p.status === "below") && !p.claim && (!p.draft || (p.draft.ok ? (p.draft.reader ?? 1) < DRAFT_READER : Date.parse(p.draft.readAt) < retry.getTime())))
       .sort((a, b) => Number(!!a.draft) - Number(!!b.draft) || (b.market?.liquidityUsd ?? 0) - (a.market?.liquidityUsd ?? 0))[0] ?? null),
     logo: async (t) => { const p = (await devMem()).projects.get(t), src = p?.team?.kit.logo.src ?? (p?.draft?.ok ? p.draft.logos[0]?.src : undefined); return p && p.status !== "removed" && src ? { name: p.name, links: p.links, src } : null; },
     listed: async (limit) => [...(await devMem()).projects.values()].filter((p) => p.status === "listed")
@@ -161,7 +161,7 @@ export function chainStore(): ChainStore | null {
     },
     async needsDraft(retry) {
       await ready;
-      return row((await sql`select * from lumeo_chain_projects where status = 'listed' and not claimed and (draft_at is null or (draft_ok = false and draft_at < ${retry.toISOString()})
+      return row((await sql`select * from lumeo_chain_projects where status in ('listed', 'below') and not claimed and (draft_at is null or (draft_ok = false and draft_at < ${retry.toISOString()})
         or (draft_ok and coalesce((data->'draft'->>'reader')::int, 1) < ${DRAFT_READER})) order by (draft_at is null) desc, liquidity desc limit 1`)[0]);
     },
     async logo(t) {
