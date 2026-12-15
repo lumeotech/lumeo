@@ -65,7 +65,8 @@ export default {
     await call(env, ctx, "/api/chain-hub/discover?step=prove", "brand alarm proof");
     await call(env, ctx, "/api/chain-hub/discover?step=alarm", "brand alarm");
     await call(env, ctx, "/api/chain-hub/discover?step=push", "github pushes");
-    await call(env, ctx, "/api/chain-hub/discover?step=radar", "copycat radar");
+    // Three calls, each its own invocation with its own 50 subrequests (see src/server/radar/service.ts).
+    for (let i = 1; i <= 3; i++) await call(env, ctx, "/api/chain-hub/discover?step=radar", `copycat radar ${i}`);
     await call(env, ctx, "/api/pixels/tick", "pixel share");
     await call(env, ctx, "/api/telegram/week", "monday message");
   },

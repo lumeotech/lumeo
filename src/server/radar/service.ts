@@ -11,8 +11,12 @@ import { safeFetch, type Resolve } from "../../lib/safe-fetch.ts";
 import type { RadarStore } from "./store.ts";
 
 export const PONS_LAUNCHES = "https://ponsfamily.com/api/launches?sort=newest";
-/** Pons sees about 40 launches in half an hour; a tick every 5 minutes checks this many (48 in half an hour), oldest first. */
-export const CHECKS = 8, MARKS = 4;
+/**
+ * One call checks this many launches, oldest first: each costs about 9 subrequests (pages, DNS, logo fingerprints, the
+ * database), and a Worker invocation may make 50. The cron calls it three times every 5 minutes: 108 an hour, while
+ * Pons sees about 80 launches an hour.
+ */
+export const CHECKS = 3, MARKS = 1;
 /** How many earlier logos a launch is compared with: about two days of Pons launches. */
 const TWIN_WINDOW = 4000;
 // shortcut: a public image proxy turns any logo (WebP, JPEG, PNG, GIF) into a 9 x 8 PNG, since the Worker has no image
