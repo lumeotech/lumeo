@@ -184,7 +184,9 @@ export async function discover(d: Deps): Promise<TickResult> {
     if (BASE_ASSETS.has(token)) continue;
     const cur = known.get(token);
     if (cur?.status === "removed") continue;
-    const problem = barProblem(r.market, r.links, now, r.token.name);
+    // DEX Screener often lists no socials for a new token: keep the links the page already had (from the radar, say).
+    const links = cur ? { website: r.links.website ?? cur.links.website, x: r.links.x ?? cur.links.x } : r.links;
+    const problem = barProblem(r.market, links, now, r.token.name);
     if (!cur) {
       if (problem) continue;
       added++;
@@ -192,7 +194,7 @@ export async function discover(d: Deps): Promise<TickResult> {
       continue;
     }
     fresher.push({
-      ...cur, market: r.market, links: r.links, launch: cur.launch ?? launchOfToken.get(token) ?? null,
+      ...cur, market: r.market, links, launch: cur.launch ?? launchOfToken.get(token) ?? null,
       status: problem ? "below" : "listed", belowSince: problem ? cur.belowSince ?? now.toISOString() : null, updatedAt: now.toISOString(),
     });
   }

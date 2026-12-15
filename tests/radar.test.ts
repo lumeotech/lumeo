@@ -91,7 +91,8 @@ test("radar: a tick reads the launches, checks the oldest first and finds the co
     if (url.startsWith("https://x.com/lepo")) return new Response(`<meta property="og:title" content="Lepo (@lepo) / X"><meta property="og:description" content="just vibes">`, { headers: { "content-type": "text/html" } });
     return new Response("no", { status: 404 });
   }) as typeof fetch;
-  const pages: string[] = [], chain = { brands: async () => [], brandLive: async () => null, saveProjects: async (ps: { token: string }[]) => { pages.push(...ps.map((p) => p.token)); } };
+  const pages: string[] = [], chain = { brands: async () => [], brandLive: async () => null, saveProjects: async (ps: { token: string }[]) => { pages.push(...ps.map((p) => p.token)); },
+    projects: async () => [], saveFigures: async () => {} };
   const r = await radarTick({ store, chain, fetch: fake, resolve: async () => ["93.184.216.34"], now: () => new Date("2026-12-15T12:00:00Z") });
   assert.deepEqual(r, { added: 4, marks: 0, checked: 3, opened: 0 });
   assert.deepEqual(pages, [], "no Official launch, no Hub page");
@@ -107,5 +108,10 @@ test("radar: a tick reads the launches, checks the oldest first and finds the co
   assert.deepEqual(pages, ["0x" + "4".repeat(40)]);
   // A page that exists is not opened twice.
   const hubNow = { ...chain, brands: async () => pages.map((token) => ({ token, names: ["Own"], symbol: "OWN", links: { website: null, x: "own" }, removed: false })) };
+  // A page whose links were wiped gets the launch's X account back.
+  const fixed: unknown[] = [], wiped = { ...chain, brands: async () => [{ token: pages[0], names: ["Own"], symbol: "OWN", links: { website: null, x: null }, removed: false }],
+    projects: async (ts: string[]) => ts.map((token) => ({ token, links: { website: null, x: null } })), saveFigures: async (ps: unknown[]) => { fixed.push(...ps); } };
+  await radarTick({ store, chain: wiped as never, fetch: fake, resolve: async () => ["93.184.216.34"], now: () => new Date("2026-12-15T12:08:00Z") });
+  assert.deepEqual(fixed, [{ token: pages[0], links: { website: null, x: "own" } }]);
   assert.equal((await radarTick({ store, chain: hubNow, fetch: fake, resolve: async () => ["93.184.216.34"], now: () => new Date("2026-12-15T12:10:00Z") })).opened, 0);
 });

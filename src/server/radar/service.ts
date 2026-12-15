@@ -8,7 +8,7 @@ import type { Live } from "../../lib/brand-alarm.ts";
 import { readXProfile } from "../../lib/link-kit.ts";
 import { dhash, distance, grayOfPng, hostOf, SAME_LOGO, readPonsLaunch, verdictOf, type Evidence, type Launch } from "../../lib/radar.ts";
 import { safeFetch, type Resolve } from "../../lib/safe-fetch.ts";
-import type { StoredProject } from "../chain-hub/service.ts";
+import type { SlimProject, StoredProject } from "../chain-hub/service.ts";
 import type { RadarStore } from "./store.ts";
 
 export const PONS_LAUNCHES = "https://ponsfamily.com/api/launches?sort=newest";
@@ -26,7 +26,8 @@ const tiny = (u: string) => `https://wsrv.nl/?url=${encodeURIComponent(u)}&w=9&h
 
 export type RadarDeps = {
   store: RadarStore;
-  chain: { brands(): Promise<(Brand & { removed: boolean })[]>; brandLive(token: string): Promise<Live | null>; saveProjects(ps: StoredProject[]): Promise<void> };
+  chain: { brands(): Promise<(Brand & { removed: boolean })[]>; brandLive(token: string): Promise<Live | null>; saveProjects(ps: StoredProject[]): Promise<void>;
+    projects(tokens: string[]): Promise<SlimProject[]>; saveFigures(ps: SlimProject[]): Promise<void> };
   fetch: typeof fetch;
   resolve?: Resolve;
   now?: () => Date;
@@ -93,7 +94,11 @@ export async function radarTick(d: RadarDeps): Promise<{ added: number; marks: n
   }
   // The team showed its contract, so the page is theirs to claim on day one: this call's Official launches and any
   // earlier one still without a page. A page taken down is in the Hub as removed, so it stays down.
-  const missing = (await d.store.recent(20, ["official"])).filter((l) => !hub.some((b) => b.token === l.token));
+  const official = await d.store.recent(20, ["official"]);
+  const missing = official.filter((l) => !hub.some((b) => b.token === l.token));
   if (missing.length) await d.chain.saveProjects(missing.map((l) => hubPage(l, now)));
+  // A page whose links a DEX Screener refresh wiped gets back the X account and site the launch lists.
+  const bare = new Map(official.filter((l) => (l.x || l.site) && hub.some((b) => b.token === l.token && !b.removed && !b.links.website && !b.links.x)).map((l) => [l.token, l]));
+  if (bare.size) await d.chain.saveFigures((await d.chain.projects([...bare.keys()])).map((p) => ({ ...p, links: { website: bare.get(p.token)!.site, x: bare.get(p.token)!.x } })));
   return { added, marks, checked, opened: missing.length };
 }
