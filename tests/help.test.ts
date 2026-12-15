@@ -1,0 +1,132 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Answer } from "../src/lib/brand-check.ts";
+import { readThumb, thumbsAgree, THUMB, writeThumb, type PixelInput } from "../src/lib/pixels.ts";
+import { PIXELS_A_DAY, TASTE_A_DAY } from "../src/lib/points.ts";
+import { pairKey, tasteScore } from "../src/lib/taste.ts";
+import { watchKey, type WatchRow } from "../src/lib/watch.ts";
+import { parseAsk as askOf } from "../src/lib/brand-check.ts";
+import { claim, finish, queue, tick, type JobRow, type PixelDeps, type PixelStore } from "../src/server/pixels/service.ts";
+import { judge, nextPair, type TasteStore } from "../src/server/taste/service.ts";
+import { decide, report, type WatchStore } from "../src/server/watch/service.ts";
+
+const A = "0x" + "a".repeat(40), B = "0x" + "b".repeat(40);
+
+function points() {
+  const m = new Map<string, { wallet: string; n: number; at: number }>();
+  return {
+    m,
+    add: async (ref: string, wallet: string, n: number) => { if (!m.has(ref)) m.set(ref, { wallet, n, at: Date.now() }); },
+    take: async (ref: string) => { m.delete(ref); },
+    since: async (wallet: string) => [...m.values()].filter((p) => p.wallet === wallet).length,
+    of: (wallet: string) => [...m.values()].filter((p) => p.wallet === wallet).reduce((s, p) => s + p.n, 0),
+  };
+}
+
+test("thumbnails: a round trip, small GPU differences agree, a different picture does not", () => {
+  const a = new Uint8Array(THUMB * THUMB * 3).map((_, i) => (i * 7) % 256), near = a.map((v) => Math.min(255, v + 6)), far = a.map((v) => 255 - v);
+  const s = writeThumb(a);
+  assert.match(s, /^[A-Za-z0-9_-]{256}$/);
+  assert.deepEqual(readThumb(s), a);
+  assert.equal(readThumb("short"), null);
+  assert.ok(thumbsAgree(a, near));
+  assert.ok(!thumbsAgree(a, far));
+  assert.ok(!thumbsAgree(a, a.slice(3)));
+});
+
+test("taste: holders only, one vote a pair, points stop after the daily cap, pairs not judged come next", async () => {
+  const votes: { wallet: string; pair: string }[] = [];
+  const store: TasteStore = {
+    sample: async () => ["c_d1", "d2", "d3", "d4"],
+    judged: async (w, ps) => new Set(votes.filter((v) => v.wallet === w && ps.includes(v.pair)).map((v) => v.pair)),
+    visible: async (ids) => ids.filter((i) => i !== "gone").length,
+    put: async (wallet, a, b) => (votes.some((v) => v.wallet === wallet && v.pair === pairKey(a, b)) ? false : (votes.push({ wallet, pair: pairKey(a, b) }), true)),
+    votesSince: async (w) => votes.filter((v) => v.wallet === w).length,
+  };
+  const p = points(), d = { store, access: async (w: string) => w === A, award: p.add };
+  assert.deepEqual(await judge(B, "d1", "d2", d), { ok: false, status: 403, error: "Taste votes are for holders: 1,000,000 $LUMEO in the signed-in wallet." });
+  assert.equal((await judge(A, "d1", "d1", d)).ok, false);
+  assert.equal((await judge(A, "d1", "gone", d) as { status: number }).status, 404);
+  assert.deepEqual(await judge(A, "c_d1", "d2", d), { ok: true, counted: true, points: 1 });
+  assert.deepEqual(await judge(A, "d2", "c_d1", d), { ok: true, counted: false, points: 0 });
+  assert.deepEqual(await nextPair(A, store), ["d3", "d4"]);
+  for (let i = 0; i < TASTE_A_DAY + 2; i++) votes.push({ wallet: A, pair: `x${i}` });
+  assert.deepEqual(await judge(A, "d3", "d4", d), { ok: true, counted: true, points: 0 });
+  assert.equal(p.of(A), 1);
+  assert.ok(tasteScore(40, 50) > tasteScore(2, 2));
+});
+
+test("brand watch: the brand's own is clean, a copycat waits, the second reporter is told, caught pays the first once", async () => {
+  const rows = new Map<string, WatchRow>();
+  const store: WatchStore = {
+    byKey: async (k) => [...rows.values()].find((r) => r.key === k) ?? null,
+    add: async (r) => ([...rows.values()].some((x) => x.key === r.key) ? false : (rows.set(r.id, r), true)),
+    since: async (w) => [...rows.values()].filter((r) => r.wallet === w).length,
+    list: async (s) => [...rows.values()].filter((r) => r.status === s),
+    mine: async (w) => [...rows.values()].filter((r) => r.wallet === w),
+    decide: async (id, s) => { const r = rows.get(id); if (!r) return null; r.status = s; return r; },
+  };
+  const answer = (tone: Answer["tone"]): Answer => ({ ask: { kind: "x", handle: "x" }, tone, title: tone === "good" ? "This is Orbit's own" : "Nothing proves this is Orbit's", detail: "d", tokens: [], checkedAt: "" });
+  const p = points();
+  let id = 0;
+  const d = { store, check: async (q: string) => answer(q.includes("real") ? "good" : "unsure"), award: p.add, id: () => `r${++id}` };
+  assert.equal((await report(A, "@orbit_real", d) as { state: string }).state, "clean");
+  const first = await report(A, "https://x.com/Orbit_Airdrop", d);
+  assert.ok(first.ok && first.state === "open" && first.row?.key === "x:orbit_airdrop");
+  const again = await report(B, "@orbit_airdrop", d);
+  assert.ok(again.ok && again.state === "known" && again.row?.wallet === A);
+  assert.equal((await report(A, "not a thing at all", d)).ok, false);
+  assert.equal((await decide("r1", "maybe", d)).ok, false);
+  await decide("r1", "caught", d);
+  await decide("r1", "caught", d);
+  assert.equal(p.of(A), 50);
+  assert.equal(p.of(B), 0);
+  assert.equal(watchKey(askOf("0x" + "C".repeat(40)) as never), `token:0x${"c".repeat(40)}`);
+});
+
+function pixelStore() {
+  const m = new Map<string, JobRow>();
+  let t = 0;
+  const store: PixelStore = {
+    add: async (j) => { m.set(j.id, { ...j, status: "queued", wallet: null, thumb: null, at: String(++t).padStart(4, "0") }); },
+    claim: async (w) => { const j = [...m.values()].find((x) => x.status === "queued" && (!x.checkOf || m.get(x.checkOf)?.wallet !== w)); if (!j) return null; j.status = "running"; j.wallet = w; return { ...j }; },
+    get: async (id) => (m.get(id) ? { ...m.get(id)! } : null),
+    finish: async (id, w, thumb) => { const j = m.get(id); if (!j || j.wallet !== w || j.status !== "running") return null; j.status = "done"; j.thumb = thumb; return { ...j }; },
+    setStatus: async (ids, s) => { for (const id of ids) m.get(id)!.status = s; },
+    forget: async (id) => { const j = m.get(id)!; j.chat = null; },
+    expire: async () => [...m.values()].filter((j) => j.status === "queued").map((j) => (j.status = "failed", { ...j })),
+    doneSince: async () => 0,
+    status: async () => ({ queued: [...m.values()].filter((j) => j.status === "queued").length, sharers: 0, doneToday: 0 }),
+  };
+  return { m, store };
+}
+
+test("pixel share: a holder draws a job, the chat gets the file, a second holder checks it, a mismatch takes the points back", async () => {
+  const { m, store } = pixelStore(), p = points(), sent: string[] = [], said: string[] = [];
+  let id = 0;
+  const d: PixelDeps = { store, access: async (w) => w !== "0xnone", points: p, send: async (j, _f, caption) => (sent.push(`${j.chat}:${caption}`), true), say: async (j, h) => said.push(`${j.chat}:${h}`), id: () => `j${++id}`, random: () => 0 };
+  const input: PixelInput = { kind: "scene", scene: "shader:orbit:3", colors: ["#101010", "#ff7a00"], name: "Orbit", logo: null };
+  assert.deepEqual(await queue("scene", input, "-100", 5, d), { queued: 1, sharers: 0, doneToday: 0 });
+  assert.equal((await claim("0xnone", d)).ok, false);
+  const got = await claim(A, d);
+  assert.ok(got.ok && got.job?.id === "j1" && !got.job.check);
+  const t = writeThumb(new Uint8Array(192).fill(90)), other = writeThumb(new Uint8Array(192).fill(200));
+  assert.equal((await finish(B, "j1", t, new Blob(["x"]), d)).ok, false);
+  assert.deepEqual(await finish(A, "j1", t, new Blob(["x"]), d), { ok: true, points: 5 });
+  assert.match(sent[0], /^-100:Scene, square in Orbit's scene, drawn by a holder's browser \(0xaaaa…aaaa\)/);
+  assert.equal(m.get("j1")!.chat, null);
+  assert.ok(m.get("j2")?.checkOf === "j1");
+  assert.equal((await claim(A, d) as { job: unknown }).job, null);
+  assert.equal((await claim(B, d) as { job: { check: boolean } }).job.check, true);
+  assert.deepEqual(await finish(B, "j2", other, new Blob(["x"]), d), { ok: true, points: 0, agreed: false });
+  assert.equal(m.get("j1")!.status, "disputed");
+  assert.equal(p.of(A), 0);
+  for (let i = 0; i < PIXELS_A_DAY; i++) p.m.set(`old${i}`, { wallet: B, n: 5, at: 0 });
+  await queue("desktop", input, "-200", null, d);
+  await claim(B, d);
+  assert.equal((await finish(B, "j3", t, new Blob(["x"]), d) as { points: number }).points, 0);
+  await queue("phone", input, "-300", null, d);
+  assert.equal(await tick(d), 2); // the phone job and the check of the desktop one, which has no chat to tell
+  assert.deepEqual(said.map((x) => x.split(":")[0]), ["-300"]);
+  assert.match(said[0], /No holder's browser was free/);
+});

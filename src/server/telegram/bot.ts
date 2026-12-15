@@ -3,7 +3,10 @@
  * without them; the webhook route wires the real ones.
  */
 import { kitFromStored } from "../../lib/design/kits.ts";
-import { SAMPLE_KIT } from "../../lib/kit.ts";
+import { palette, SAMPLE_KIT } from "../../lib/kit.ts";
+import { PIXEL_LABEL, type PixelInput, type PixelKind } from "../../lib/pixels.ts";
+import type { Standing } from "../../lib/points.ts";
+import { shaderScene } from "../../lib/shader-scene.ts";
 import { esc, helpReply, parseAsk, textReply, txReply, type Reply } from "../../lib/telegram.ts";
 import type { HubStore } from "../hub/service.ts";
 
@@ -14,6 +17,11 @@ export type BotDeps = {
   events: (tx: string) => Promise<{ sentence: string; mustRead: string }[]>;
   send: (method: "sendMessage", payload: Record<string, unknown>) => Promise<void>;
   allow?: (chat: string) => boolean;
+  /** Puts a drawing in the Pixel share queue; says how many jobs wait and how many holders draw. */
+  pixels?: (kind: PixelKind, input: PixelInput, chat: string, replyTo: number | null) => Promise<{ queued: number; sharers: number }>;
+  /** The brand check, as one paragraph of text. */
+  check?: (q: string) => Promise<string>;
+  top?: () => Promise<Standing[]>;
 };
 type Update = { message?: { chat?: { id?: number | string }; text?: string; message_id?: number } };
 
@@ -35,6 +43,15 @@ export async function handleUpdate(update: unknown, d: BotDeps): Promise<Reply |
     const kitName = hub ? `${hub.name}'s kit` : SAMPLE_NAME;
     const hubSlug = hub?.slug ?? null;
     if (ask.kind === "help") reply = helpReply(kitName);
+    else if (ask.kind === "pixels") reply = await pixelsReply(ask.what, kit, hub?.name ?? "Lumeo", kitName, chat, m.message_id ?? null, d);
+    else if (ask.kind === "check") {
+      let text: string | null = null;
+      try { text = d.check ? await d.check(ask.q) : null; } catch (e) { text = e instanceof Error && "status" in e && (e as { status: number }).status === 400 ? e.message : null; }
+      reply = { text: text ? esc(text) : "The brand check is not reachable right now. Try again in a minute.", buttons: [{ text: "Report a copycat", url: "https://lumeo.technology/watch" }] };
+    } else if (ask.kind === "points") {
+      const top = d.top ? await d.top().catch(() => null) : null;
+      reply = { text: top?.length ? ["<b>Who helps Lumeo most</b>", "", ...top.slice(0, 10).map((s, i) => `${i + 1}. <code>${s.wallet.slice(0, 6)}…${s.wallet.slice(-4)}</code> ${s.total.toLocaleString("en-US")}`)].join("\n") : "No points yet. Be first: lumeo.technology/points", buttons: [{ text: "How to help", url: "https://lumeo.technology/points" }] };
+    }
     else if (ask.kind === "kit") {
       if (!ask.slug) reply = { text: `Kit now: <b>${esc(kitName)}</b>.${hub ? ` From the official Hub of ${esc(hub.domain)}.` : ""} Change it with <code>/kit name</code>, where name is the Hub at lumeo.technology/b/name.`, buttons: [] };
       else if (ask.slug === "sample") { await d.chats.setKit(chat, null); reply = { text: `Back to <b>${SAMPLE_NAME}</b>.`, buttons: [] }; }
@@ -55,4 +72,16 @@ export async function handleUpdate(update: unknown, d: BotDeps): Promise<Reply |
     ...(reply.buttons.length ? { reply_markup: { inline_keyboard: reply.buttons.map((b) => [b]) } } : {}),
   });
   return reply;
+}
+
+async function pixelsReply(what: PixelKind, kit: ReturnType<typeof kitFromStored>, name: string, kitName: string, chat: string, replyTo: number | null, d: BotDeps): Promise<Reply> {
+  if (!d.pixels) return { text: "Pixel share is not switched on yet.", buttons: [] };
+  if (what === "intro" && !kit.logo.src) return { text: `<b>${esc(kitName)}</b> has no logo to make an intro of.`, buttons: [] };
+  const colors = palette(kit), input: PixelInput = { kind: what, scene: shaderScene(colors, 0, kit.scene).src, colors, name, logo: what === "intro" ? kit.logo.src : null };
+  const q = await d.pixels(what, input, chat, replyTo);
+  return {
+    text: [`Queued: <b>${PIXEL_LABEL[what]}</b> in <b>${esc(kitName)}</b>. A holder's browser draws it and the file comes here as a reply.`,
+      q.sharers ? `${q.sharers} ${q.sharers === 1 ? "holder is" : "holders are"} drawing now, ${q.queued} ${q.queued === 1 ? "job" : "jobs"} waiting.` : "Nobody is drawing right now. If no holder picks it up in 4 minutes, I'll send a link to make it yourself."].join("\n"),
+    buttons: [{ text: "Lend your browser", url: "https://lumeo.technology/pixels" }],
+  };
 }

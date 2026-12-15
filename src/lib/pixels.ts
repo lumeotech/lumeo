@@ -1,0 +1,33 @@
+/**
+ * Pixel share: holders lend their browser's GPU to draw what Lumeo's server can't (it has no GPU and a few
+ * milliseconds of CPU a request): scenes, wallpapers and logo intros the Telegram bot sends to groups. A job is drawn
+ * by the site's own code in the holder's browser; every CHECK_EVERY-th image is drawn again by another holder and the
+ * two small thumbnails must agree, or both lose the points.
+ */
+export type PixelKind = "scene" | "desktop" | "phone" | "intro";
+export type PixelInput = { kind: PixelKind; scene: string; colors: string[]; name: string; logo: string | null };
+export type PixelJob = { id: string; kind: PixelKind; input: PixelInput; check: boolean };
+export const PIXEL_SIZE: Record<PixelKind, [number, number]> = { scene: [1080, 1080], desktop: [3840, 2160], phone: [1290, 2796], intro: [1920, 1080] };
+export const PIXEL_LABEL: Record<PixelKind, string> = { scene: "Scene, square", desktop: "Desktop wallpaper", phone: "Phone wallpaper", intro: "Logo intro" };
+export const CHECK_EVERY = 4;
+/** A job nobody finished in this long goes back in the queue; one waiting longer than JOB_TTL is given up. */
+export const LEASE_SECONDS = 90;
+export const JOB_TTL_MINUTES = 4;
+/** 8 x 8 pixels, RGB: what two renders of one job are compared by. */
+export const THUMB = 8;
+export const MAX_OUTPUT = 24 * 1024 * 1024;
+
+/** Two thumbnails (THUMB*THUMB*3 bytes each) agree when their average difference is small: GPUs round a little differently. */
+export function thumbsAgree(a: Uint8Array, b: Uint8Array, most = 14): boolean {
+  if (a.length !== THUMB * THUMB * 3 || b.length !== a.length) return false;
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) sum += Math.abs(a[i] - b[i]);
+  return sum / a.length <= most;
+}
+
+export const readThumb = (s: string | null): Uint8Array | null => {
+  if (!s || !/^[A-Za-z0-9_-]{256}$/.test(s)) return null;
+  const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
+  return bin.length === THUMB * THUMB * 3 ? Uint8Array.from(bin, (c) => c.charCodeAt(0)) : null;
+};
+export const writeThumb = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");

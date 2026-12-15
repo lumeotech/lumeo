@@ -11,6 +11,7 @@ import { isTxHash } from "./agent.ts";
 import { fittingFormat as fitIn } from "./fit.ts";
 import type { FormatId } from "./formats.ts";
 import type { Kit } from "./kit.ts";
+import type { PixelKind } from "./pixels.ts";
 import { proofLine, proofUrl, SITE } from "./proof.ts";
 
 export type Ask =
@@ -18,6 +19,9 @@ export type Ask =
   | { kind: "kit"; slug: string | null } // null: show the current kit; "sample": back to the sample kit
   | { kind: "tx"; tx: string }
   | { kind: "text"; text: string }
+  | { kind: "pixels"; what: PixelKind }
+  | { kind: "check"; q: string }
+  | { kind: "points" }
   | { kind: "none" };
 
 export type Reply = { text: string; buttons: { text: string; url: string }[] };
@@ -33,6 +37,11 @@ export function parseAsk(raw: string | undefined): Ask {
     if (name === "start" || name === "help") return { kind: "help" };
     if (name === "kit") return { kind: "kit", slug: arg ? arg.toLowerCase().replace(/^.*\/b\//, "").replace(/[^a-z0-9-]/g, "") || null : null };
     if (name === "make") return arg ? parseAsk(arg) : { kind: "help" };
+    if (name === "scene") return { kind: "pixels", what: "scene" };
+    if (name === "wall" || name === "wallpaper") return { kind: "pixels", what: /phone|mobile|hp/i.test(arg) ? "phone" : "desktop" };
+    if (name === "intro") return { kind: "pixels", what: "intro" };
+    if (name === "check") return arg ? { kind: "check", q: arg.slice(0, 300) } : { kind: "help" };
+    if (name === "points" || name === "top") return { kind: "points" };
     return { kind: "help" };
   }
   const tx = /0x[0-9a-fA-F]{64}/.exec(text)?.[0];
@@ -68,6 +77,8 @@ export function helpReply(kitName: string): Reply {
       "• Or paste a Robinhood Chain transaction hash: the figure comes from the chain, with a proof QR and a /p link.",
       "• <code>/kit orbit</code> uses the kit of the Hub at lumeo.technology/b/orbit; <code>/kit sample</code> goes back to the sample kit.",
       "• In groups, use <code>/make your sentence</code>.",
+      "• <code>/scene</code>, <code>/wall</code>, <code>/wall phone</code> or <code>/intro</code>: the kit's scene, a wallpaper or a 3-second logo intro, drawn by a holder's browser and sent here.",
+      "• <code>/check @account</code> (or a post, website or contract): whose brand it is. <code>/points</code>: who helps Lumeo most.",
       "",
       `Kit now: <b>${esc(kitName)}</b>.`,
     ].join("\n"),

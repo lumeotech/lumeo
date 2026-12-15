@@ -25,7 +25,7 @@ type Filters = { type: CardType | null; format: FormatId | null; tag: Tag | null
 const chip = (on: boolean) => cn("inline-flex min-h-9 items-center rounded-full px-3 text-xs ring-1 transition focus-visible:ring-orange-400/70 focus-visible:outline-none",
   on ? "bg-orange-400/15 text-orange-100 ring-orange-400/40" : "bg-white/[0.04] text-muted-foreground ring-white/10 hover:bg-white/[0.08] hover:text-foreground");
 
-function Preview({ d, kit }: { d: Shared; kit: Kit }) {
+export function Preview({ d, kit }: { d: Shared; kit: Kit }) {
   const l = useMemo(() => templateLayout(d.template, kit, exampleSentence(d.template)), [d, kit]);
   const f = formatById(d.format);
   // Every card has the same box; a format narrower than it (square, story) fits its height, a wider one its width.

@@ -1,5 +1,10 @@
 import { allow } from "@/lib/rate";
-import { secretOk } from "@/lib/telegram";
+import { answerText } from "@/lib/brand-check";
+import { parseAsk, secretOk } from "@/lib/telegram";
+import { checkBrand } from "@/server/chain-hub/brand-check";
+import { pixelStore } from "@/server/pixels/store";
+import { queue } from "@/server/pixels/service";
+import { pointStore } from "@/server/points/store";
 import { readProof } from "@/server/agent/proof";
 import { chainStore } from "@/server/chain-hub/store";
 import type { HubStore } from "@/server/hub/service";
@@ -30,7 +35,9 @@ export async function POST(req: Request) {
       if (allow(`tg:${chat}`, 30, 600_000)) await connect(bot, store, chat, code, new Date());
       return new Response("ok");
     }
-    if (process.env.TELEGRAM_POSTS !== "1") {
+    // Scenes, wallpapers, intros, brand checks and points are on with the bot; posts from a sentence wait for TELEGRAM_POSTS.
+    const kind = typeof m?.text === "string" ? parseAsk(m.text).kind : "none";
+    if (process.env.TELEGRAM_POSTS !== "1" && kind !== "pixels" && kind !== "check" && kind !== "points") {
       if (chat && m?.chat?.type === "private" && allow(`tg:${chat}`, 5, 600_000)) await say(bot, chat, "I tell brands on Robinhood Chain when another token uses their name. Claim your brand page at lumeo.technology/hub/robinhood, then connect your Telegram group there.");
       return new Response("ok");
     }
@@ -38,7 +45,10 @@ export async function POST(req: Request) {
       hubs: hubStores()?.hubs ?? NO_HUBS,
       chats: chatKits(),
       events: async (tx) => (await readProof(tx)).proof.events,
-      allow: (chat) => allow(`tg:${chat}`, 30, 600_000),
+      allow: (chat) => allow(`tg:${chat}`, 30, 600_000) && (kind !== "pixels" || allow(`tg-pixels:${chat}`, 6, 3_600_000)),
+      pixels: pixelStore() ? (k, input, chat, replyTo) => queue(k, input, chat, replyTo, { store: pixelStore()! }) : undefined,
+      check: async (q) => answerText(await checkBrand(q, { store, fetch })),
+      top: async () => (await pointStore()?.board(10)) ?? [],
       send: async (method, payload) => {
         if (!(await bot.call(method, payload)).ok) console.warn(`telegram ${method} failed`);
       },

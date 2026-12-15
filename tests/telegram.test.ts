@@ -117,3 +117,21 @@ test("a chat: the chain down, too many messages, and updates without text", asyn
   assert.equal(await handleUpdate(null, quiet.d), null);
   assert.equal(quiet.sent.length, 0);
 });
+
+test("pixel, check and points commands: queued with the chat's kit, a brand check in words, the top wallets", async () => {
+  const asked: { kind: string; scene: string; name: string; chat: string; replyTo: number | null }[] = [];
+  const b = bot({
+    pixels: async (kind, input, chat, replyTo) => { asked.push({ kind, scene: input.scene, name: input.name, chat, replyTo }); return { queued: 2, sharers: 1 }; },
+    check: async (q) => `Checked ${q}. <not html>`,
+    top: async () => [{ wallet: "0x" + "a".repeat(40), total: 55, pixel: 5, watch: 50, taste: 0 }],
+  });
+  await b.say("/kit orbit");
+  assert.match((await b.say("/wall phone"))!.text, /Phone wallpaper<\/b> in <b>Orbit's kit/);
+  assert.match((await b.say("/scene@LumeoBot"))!.text, /1 holder is drawing now, 2 jobs waiting/);
+  assert.deepEqual(asked.map((a) => [a.kind, a.name, a.chat, a.replyTo]), [["phone", "Orbit", "7", 3], ["scene", "Orbit", "7", 3]]);
+  assert.match(asked[0].scene, /^shader:/);
+  assert.equal((await b.say("/check @orbit"))!.text, "Checked @orbit. &lt;not html&gt;");
+  assert.match((await b.say("/points"))!.text, /1\. <code>0xaaaa…aaaa<\/code> 55/);
+  const off = bot();
+  assert.match((await off.say("/wall"))!.text, /not switched on/);
+});

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { IconType } from "react-icons";
 import { FaGithub, FaXTwitter } from "react-icons/fa6";
-import { LuBadgeCheck, LuBookOpen, LuChevronDown, LuFileSearch, LuKeyRound, LuLayoutDashboard, LuLayoutGrid, LuMenu, LuScanLine, LuShieldCheck, LuUsers, LuWandSparkles } from "react-icons/lu";
+import { LuBadgeCheck, LuBookOpen, LuChevronDown, LuFileSearch, LuHeartHandshake, LuKeyRound, LuLayoutDashboard, LuLayoutGrid, LuMenu, LuScanLine, LuShieldCheck, LuUsers, LuWandSparkles } from "react-icons/lu";
 import ContractAddress from "@/components/ContractAddress";
 import InstallApp from "@/components/pwa/InstallApp";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,7 @@ const MORE: NavLink[] = [
   { href: "/dashboard", label: "Dashboard", icon: LuLayoutDashboard },
   { href: "/community", label: "Community designs", icon: LuUsers },
   { href: "/holders", label: "Holder access", icon: LuKeyRound },
+  { href: "/points", label: "Help run Lumeo", icon: LuHeartHandshake },
   { href: "/check", label: "Brand check", icon: LuScanLine },
   { href: "/audit", label: "Brand audit", icon: LuFileSearch },
   { href: "/hub", label: "Official Hub", icon: LuBadgeCheck },

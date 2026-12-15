@@ -1,0 +1,137 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { LuLoaderCircle, LuPause, LuPlay } from "react-icons/lu";
+import { Button } from "@/components/ui/button";
+import { surfaceSrc } from "@/lib/background";
+import { PIXEL_LABEL, PIXEL_SIZE, THUMB, writeThumb, type PixelJob } from "@/lib/pixels";
+import { openShader } from "@/lib/shader-scene";
+import { call, n, SignInBox, Title, Ways } from "./shared";
+
+/**
+ * /pixels: a holder's browser draws what group chats ask the Lumeo bot for. Lumeo's server has no GPU, so the site's own
+ * drawing code runs here and the file goes straight back to the chat. Nothing else on the computer is touched.
+ */
+type Status = { queued: number; sharers: number; doneToday: number };
+const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+const blobOf = (c: HTMLCanvasElement) => new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("The picture could not be saved"))), "image/jpeg", 0.92));
+
+/** Draws one job the way /wear and Studio draw it, with an 8 × 8 thumbnail other holders' copies are checked against. */
+async function draw(job: PixelJob): Promise<{ file: Blob; thumb: string | null; look: string | null }> {
+  const { input } = job;
+  if (job.kind === "intro") {
+    const { introToVideo } = await import("../video");
+    const v = await introToVideo(input.logo ?? "", { src: surfaceSrc("chrome"), look: "chrome", back: input.scene }, input.colors, { w: 1920, h: 1080 }, input.name, getComputedStyle(document.body).fontFamily);
+    return { file: v.blob, thumb: null, look: null };
+  }
+  const [w, h] = PIXEL_SIZE[job.kind], s = openShader(input.scene, input.colors, [w, h]);
+  try {
+    s.draw(1);
+    const t = document.createElement("canvas"), look = document.createElement("canvas");
+    t.width = t.height = THUMB;
+    const tc = t.getContext("2d", { willReadFrequently: true })!;
+    tc.imageSmoothingQuality = "high";
+    tc.drawImage(s.canvas, 0, 0, THUMB, THUMB);
+    const px = tc.getImageData(0, 0, THUMB, THUMB).data, rgb = new Uint8Array(THUMB * THUMB * 3);
+    for (let i = 0; i < THUMB * THUMB; i++) rgb.set([px[i * 4], px[i * 4 + 1], px[i * 4 + 2]], i * 3);
+    look.width = Math.round((320 * w) / Math.max(w, h)); look.height = Math.round((320 * h) / Math.max(w, h));
+    look.getContext("2d")!.drawImage(s.canvas, 0, 0, look.width, look.height);
+    return { file: await blobOf(s.canvas), thumb: writeThumb(rgb), look: look.toDataURL("image/jpeg", 0.8) };
+  } finally { s.close(); }
+}
+
+export default function Pixels() {
+  const [me, setMe] = useState<{ wallet: string | null } | null>(null);
+  const [status, setStatus] = useState<Status | null>(null);
+  const [on, setOn] = useState(false);
+  const [now, setNow] = useState<string | null>(null);
+  const [made, setMade] = useState<{ count: number; points: number; last: string | null }>({ count: 0, points: 0, last: null });
+  const [error, setError] = useState<string | null>(null);
+  const running = useRef(false);
+
+  const load = useCallback(async () => {
+    const [p, s] = await Promise.all([call<{ wallet: string | null }>("/api/points"), call<Status>("/api/pixels")]);
+    setMe(p.ok ? p.j : { wallet: null });
+    if (s.ok) setStatus(s.j); else setError(s.error);
+  }, []);
+  useEffect(() => { void load(); return () => { running.current = false; }; }, [load]);
+
+  async function loop() {
+    while (running.current) {
+      const c = await call<{ job: PixelJob | null } & Partial<Status>>("/api/pixels/claim", { method: "POST" });
+      if (!c.ok) { setError(c.error); break; }
+      if (!c.j.job) {
+        if (typeof c.j.queued === "number") setStatus(c.j as Status);
+        setNow(null);
+        await wait(8000);
+        continue;
+      }
+      const job = c.j.job;
+      setNow(`${job.check ? "Checking" : "Drawing"} ${PIXEL_LABEL[job.kind].toLowerCase()} for ${job.input.name}`);
+      try {
+        const out = await draw(job);
+        const q = new URLSearchParams({ id: job.id, ...(out.thumb ? { thumb: out.thumb } : {}) });
+        const d = await call<{ points: number }>(`/api/pixels/done?${q}`, { method: "POST", headers: { "content-type": out.file.type }, body: out.file });
+        if (d.ok) setMade((m) => ({ count: m.count + 1, points: m.points + d.j.points, last: out.look ?? m.last }));
+        else setError(d.error);
+      } catch (e) { setError((e as Error).message); await wait(4000); }
+    }
+    running.current = false; setOn(false); setNow(null);
+  }
+  function toggle() {
+    setError(null);
+    if (running.current) { running.current = false; setOn(false); return; }
+    running.current = true; setOn(true); void loop();
+  }
+
+  return (
+    <div>
+      <Title one="Lend your GPU." two="Draw for brands.">
+        <p>Groups ask the Lumeo bot on Telegram for a brand&apos;s scene, a wallpaper or a logo intro. Lumeo&apos;s server has no graphics card, so a holder&apos;s browser draws it with the site&apos;s own code and the bot sends the file back.</p>
+      </Title>
+
+      <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
+        <div className="space-y-6">
+          <dl className="grid max-w-lg grid-cols-3 gap-3">
+            {([["Waiting", status?.queued], ["Drawing now", status?.sharers], ["Done today", status?.doneToday]] as const).map(([k, v]) => (
+              <div key={k} className="rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/10"><dt className="text-xs text-muted-foreground">{k}</dt><dd className="mt-1 font-heading text-3xl font-extrabold tabular-nums">{v == null ? "–" : n(v)}</dd></div>
+            ))}
+          </dl>
+          {me && !me.wallet ? <SignInBox why="Sign in with the wallet that holds 1,000,000 $LUMEO. The points for each picture go to it." onSignedIn={() => void load()} /> : (
+            <div className="space-y-4">
+              <Button className="h-12 rounded-full px-6 text-base" disabled={!me} onClick={toggle} aria-pressed={on}>{on ? <LuPause aria-hidden /> : <LuPlay aria-hidden />}{on ? "Stop drawing" : "Start drawing"}</Button>
+              <p className="flex min-h-6 items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
+                {on && <LuLoaderCircle className="size-4 animate-spin" aria-hidden />}
+                {on ? now ?? "Waiting for a job. Keep this tab open." : made.count ? "Stopped." : "Each picture takes your graphics card a second or two. Nothing else on your computer is used."}
+              </p>
+              {error && <p role="alert" className="max-w-md text-sm text-amber-300">{error}</p>}
+              <p className="text-sm text-muted-foreground">This visit: <span className="text-foreground tabular-nums">{n(made.count)}</span> drawn, <span className="text-foreground tabular-nums">{n(made.points)}</span> points.</p>
+            </div>
+          )}
+        </div>
+        <div>
+          <div className="grid aspect-square place-items-center overflow-hidden rounded-2xl bg-white/[0.03] ring-1 ring-white/10">
+            {made.last ? <img src={made.last} alt="The last picture this browser drew" className="max-h-full max-w-full object-contain" /> : <p className="px-8 text-center text-sm text-muted-foreground">The last picture you draw shows here.</p>}
+          </div>
+        </div>
+      </div>
+
+      <section className="mt-20 grid gap-8 md:grid-cols-2">
+        <div>
+          <h2 className="font-heading text-3xl font-extrabold tracking-[-0.03em]">In a Telegram group</h2>
+          <ul className="mt-4 space-y-2 text-muted-foreground">
+            <li><code className="text-foreground">/scene</code> the brand&apos;s scene, square</li>
+            <li><code className="text-foreground">/wall</code> and <code className="text-foreground">/wall phone</code> wallpapers at full size</li>
+            <li><code className="text-foreground">/intro</code> a 3-second logo intro</li>
+            <li><code className="text-foreground">/kit name</code> picks the brand first, from its Hub</li>
+          </ul>
+        </div>
+        <div>
+          <h2 className="font-heading text-3xl font-extrabold tracking-[-0.03em]">Kept honest</h2>
+          <p className="mt-4 text-muted-foreground">One picture in four is drawn again by another holder. If the two don&apos;t match, neither gets the points. Each picture is worth 5 points, up to 20 pictures a day. Points are a record of help, not tokens.</p>
+        </div>
+      </section>
+      <Ways here="/pixels" />
+    </div>
+  );
+}

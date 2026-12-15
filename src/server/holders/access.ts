@@ -1,6 +1,6 @@
 import "server-only";
 import type { NextRequest } from "next/server";
-import { HOLDER_AI_TIMES } from "@/lib/holders";
+import { HOLDER_AI_TIMES, isHolder } from "@/lib/holders";
 import { allow, clientIp } from "@/lib/rate";
 import { withSession } from "@/server/account/http";
 import { extraUse, testWallets } from "./service";
@@ -25,4 +25,11 @@ export async function allowAi(req: NextRequest, name: string, max: number): Prom
   const wallet = (await withSession(req).catch(() => null))?.session?.wallet ?? null;
   const take = () => allow(`${name}:holder:${wallet}`, max * (HOLDER_AI_TIMES - 1), AI_WINDOW);
   return wallet && testWallets(process.env.HOLDER_TEST_WALLETS).has(wallet) ? take() : extraUse(wallet, balances, take);
+}
+
+/** Holder access for a signed-in wallet (1M $LUMEO, or a test wallet), with the balance read at most once in ten minutes. False when the chain can't be read. */
+export async function hasAccess(wallet: string | null | undefined): Promise<boolean> {
+  if (!wallet) return false;
+  if (testWallets(process.env.HOLDER_TEST_WALLETS).has(wallet)) return true;
+  try { return isHolder((await balances([wallet]))[0]); } catch { return false; }
 }
