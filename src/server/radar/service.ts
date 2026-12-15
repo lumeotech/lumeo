@@ -1,0 +1,83 @@
+/**
+ * The radar's tick: read Pons's newest launches, take the picture fingerprints of a few Hub brands' X accounts, and check
+ * the launches not checked yet: their logo, the X account and website they list, and the Hub brands' names.
+ */
+import { alike, type Brand } from "../../lib/brand-alarm.ts";
+import { MAX_NAMED, pageNames } from "../../lib/brand-check.ts";
+import type { Live } from "../../lib/brand-alarm.ts";
+import { readXProfile } from "../../lib/link-kit.ts";
+import { dhash, distance, grayOfPng, hostOf, SAME_LOGO, readPonsLaunch, verdictOf, type Evidence, type Launch } from "../../lib/radar.ts";
+import { safeFetch, type Resolve } from "../../lib/safe-fetch.ts";
+import type { RadarStore } from "./store.ts";
+
+export const PONS_LAUNCHES = "https://ponsfamily.com/api/launches?sort=newest";
+/** Pons sees about 40 launches in half an hour; a tick every 5 minutes checks this many (48 in half an hour), oldest first. */
+export const CHECKS = 8, MARKS = 4;
+/** How many earlier logos a launch is compared with: about two days of Pons launches. */
+const TWIN_WINDOW = 4000;
+// shortcut: a public image proxy turns any logo (WebP, JPEG, PNG, GIF) into a 9 x 8 PNG, since the Worker has no image
+// decoder; move to a Cloudflare Images binding if wsrv.nl goes away or rate-limits us.
+const tiny = (u: string) => `https://wsrv.nl/?url=${encodeURIComponent(u)}&w=9&h=8&fit=fill&output=png`;
+
+export type RadarDeps = {
+  store: RadarStore;
+  chain: { brands(): Promise<(Brand & { removed: boolean })[]>; brandLive(token: string): Promise<Live | null> };
+  fetch: typeof fetch;
+  resolve?: Resolve;
+  now?: () => Date;
+};
+const td = new TextDecoder();
+
+export async function radarTick(d: RadarDeps): Promise<{ added: number; marks: number; checked: number }> {
+  const now = d.now?.() ?? new Date(), seen = new Map<string, Promise<string[]>>();
+  const page = (url: string) => safeFetch(url, { maxBytes: 1_500_000, timeoutMs: 8000, accept: "text/html,application/xhtml+xml", fetchImpl: d.fetch, resolve: d.resolve, seen })
+    .then((r) => (r.status >= 200 && r.status < 300 ? td.decode(r.bytes) : r.status === 404 ? "" : null), () => null);
+  const hashOf = async (u: string | null) => {
+    if (!u) return null;
+    const r = await d.fetch(tiny(u), { signal: AbortSignal.timeout(10_000) }).catch(() => null);
+    const g = r?.ok ? grayOfPng(new Uint8Array(await r.arrayBuffer())) : null;
+    return g && dhash(g);
+  };
+
+  const r = await d.fetch(PONS_LAUNCHES, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error(`Pons answered ${r.status}`);
+  const items = ((await r.json()) as { items?: unknown[] }).items ?? [];
+  const added = await d.store.add(items.map(readPonsLaunch).filter((l): l is Launch => !!l));
+
+  const brands = (await d.chain.brands()).filter((b) => !b.removed);
+  const handles = [...new Set(brands.map((b) => b.links.x?.toLowerCase()).filter((h): h is string => !!h))];
+  let marks = 0;
+  for (const h of await d.store.marksDue(handles, MARKS)) {
+    const html = await page(`https://x.com/${h}`);
+    if (html === null) continue;
+    await d.store.setMark(h, await hashOf(readXProfile(html)?.avatar ?? null), now);
+    marks++;
+  }
+
+  const known = await d.store.marks();
+  let checked = 0;
+  for (const l of await d.store.due(CHECKS)) {
+    const host = hostOf(l.site);
+    const [logo, xHtml, siteHtml] = await Promise.all([hashOf(l.logo), l.x ? page(`https://x.com/${l.x}`) : null, host ? page(`https://${host}/`) : null]);
+    const profile = xHtml ? readXProfile(xHtml) : null;
+    const siteNames = siteHtml ? pageNames(siteHtml).contracts : null, bio = pageNames(profile?.bio ?? "").contracts;
+    // The oldest earlier launch with this logo: the one a copy would have copied.
+    const twin = logo ? (await d.store.logos(l.at, TWIN_WINDOW)).filter((t) => t.token !== l.token && distance(t.hash, logo) <= SAME_LOGO).at(-1) : undefined;
+    const e: Evidence = {
+      logo, marks: known, brand: null, twin: twin ? { token: twin.token, symbol: twin.symbol, sameDeployer: !!l.deployer && twin.deployer === l.deployer } : null,
+      linked: l.x ? { handle: l.x, avatar: await hashOf(profile?.avatar ?? null), shows: xHtml === null ? null : bio.includes(l.token), other: bio.some((c) => c !== l.token) && !bio.includes(l.token) } : null,
+      // A page with every token on it (a launchpad, a tracker) is no evidence either way.
+      site: host ? { host, shows: siteNames === null || siteNames.length > MAX_NAMED ? null : siteNames.includes(l.token), other: !!siteNames && siteNames.length <= MAX_NAMED && siteNames.length > 0 && !siteNames.includes(l.token) } : null,
+    };
+    for (const b of brands) {
+      if (b.token === l.token) continue;
+      const why = alike(b, { token: l.token, name: l.name, symbol: l.symbol, links: { website: l.site, x: l.x }, openedAt: l.at });
+      if (!why?.some((w) => w === "name" || w === "looks" || w === "near")) continue;
+      const live = await d.chain.brandLive(b.token);
+      if (live?.on) { e.brand = { token: b.token, name: b.names[0] ?? b.symbol, liveOn: live.on }; break; }
+    }
+    await d.store.checked(l.token, verdictOf(l, e), now);
+    checked++;
+  }
+  return { added, marks, checked };
+}

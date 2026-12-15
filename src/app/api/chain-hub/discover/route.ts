@@ -8,12 +8,14 @@ import { rpcBatch } from "@/server/chain-hub/rpc";
 import { chainStore } from "@/server/chain-hub/store";
 import { readLink } from "@/server/link-kit";
 import { readyBot, telegram } from "@/server/telegram/alarm";
+import { radarStore } from "@/server/radar/store";
+import { radarTick } from "@/server/radar/service";
 
 /**
  * GET or POST /api/chain-hub/discover with "Authorization: Bearer <CRON_SECRET>": one tick of the Robinhood Chain Hub
  * (docs/chain-hub-plan.md). Without ?step: scan new pools and a sample of swaps, look pools up on DEX Screener, refresh
  * stale pages. With ?step=kit: read one project's website into its draft kit. With ?step=prove: look where contracts are live; with
- * ?step=alarm: Brand alarm's searches and messages (src/server/chain-hub/alarm.ts); with ?step=push: new pushes on
+ * ?step=alarm: Brand alarm's searches and messages (src/server/chain-hub/alarm.ts); with ?step=radar: the copycat radar's check of new Pons launches (src/server/radar/); with ?step=push: new pushes on
  * claimed pages (src/server/chain-hub/push.ts). Called by the Cron Trigger
  * (cloudflare/worker.ts), each step its own request. In next dev without CRON_SECRET it runs unauthenticated.
  */
@@ -41,6 +43,7 @@ async function tick(req: NextRequest) {
       const bot = telegram(), name = bot && await readyBot(bot);
       return json({ bot: name, alarm: await alarmTick({ store, fetch: patient(fetch), telegram: bot }) });
     }
+    if (req.nextUrl.searchParams.get("step") === "radar") { const radar = radarStore(); return json(radar ? { radar: await radarTick({ store: radar, chain: store, fetch: patient(fetch) }) } : { skipped: "radar storage off" }); }
     if (req.nextUrl.searchParams.get("step") === "push") return json({ push: await pushTick({ store, fetch, githubToken: process.env.GITHUB_TOKEN?.trim() || null, telegram: telegram() }) });
     // Brand alarm failing must not fail discovery: what it missed is searched by name later.
     const seen = async (tokens: Parameters<typeof watch>[1]) => { await watch(store, tokens, new Date()).catch((e) => console.error(`[brand-alarm] ${e instanceof Error ? e.message : String(e)}`)); };
