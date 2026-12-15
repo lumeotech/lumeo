@@ -30,6 +30,10 @@ export type AlarmStore = {
   proved(brand: string, live: Live, alikes: Record<string, Live>, now: Date): Promise<void>;
   brandLive(brand: string): Promise<Live | null>;
   alarmOn(brand: string): Promise<boolean>;
+  /** The brand whose alarm goes to this chat, if any. */
+  brandOfChat(chat: string): Promise<string | null>;
+  /** Every chat with an alarm on, with its brand name. */
+  alarmChats(): Promise<{ token: string; name: string; chat: string }[]>;
   /** The Telegram chat to send to; null switches it off. Tokens found so far count as told, so a new chat starts quiet. */
   setAlarm(brand: string, chat: string | null): Promise<void>;
   /** Brands with the alarm on and tokens their team has not been told about. One found less than 15 minutes ago waits until it was looked up. */

@@ -22,6 +22,7 @@ export type Ask =
   | { kind: "pixels"; what: PixelKind }
   | { kind: "check"; q: string }
   | { kind: "points" }
+  | { kind: "official"; q: string | null }
   | { kind: "none" };
 
 export type Reply = { text: string; buttons: { text: string; url: string }[] };
@@ -42,6 +43,7 @@ export function parseAsk(raw: string | undefined): Ask {
     if (name === "intro") return { kind: "pixels", what: "intro" };
     if (name === "check") return arg ? { kind: "check", q: arg.slice(0, 300) } : { kind: "help" };
     if (name === "points" || name === "top") return { kind: "points" };
+    if (name === "official") return { kind: "official", q: arg.trim().split(/\s+/)[0]?.slice(0, 80) || null };
     return { kind: "help" };
   }
   const tx = /0x[0-9a-fA-F]{64}/.exec(text)?.[0];
@@ -79,6 +81,7 @@ export function helpReply(kitName: string): Reply {
       "• In groups, use <code>/make your sentence</code>.",
       "• <code>/scene</code>, <code>/wall</code>, <code>/wall phone</code> or <code>/intro</code>: the kit's scene, a wallpaper or a 3-second logo intro, drawn by a holder's browser and sent here.",
       "• <code>/check @account</code> (or a post, website or contract): whose brand it is. <code>/points</code>: who helps Lumeo most.",
+      "• <code>/official $TICKER</code> (or a contract or @account): the contract and links a project's team has proven are theirs.",
       "",
       `Kit now: <b>${esc(kitName)}</b>.`,
     ].join("\n"),

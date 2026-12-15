@@ -22,6 +22,8 @@ export type BotDeps = {
   /** The brand check, as one paragraph of text. */
   check?: (q: string) => Promise<string>;
   top?: () => Promise<Standing[]>;
+  /** The official contract and links, from claimed Robinhood Chain pages; q null asks for the group's own brand. */
+  official?: (q: string | null, chat: string) => Promise<Reply>;
 };
 type Update = { message?: { chat?: { id?: number | string }; text?: string; message_id?: number } };
 
@@ -52,6 +54,7 @@ export async function handleUpdate(update: unknown, d: BotDeps): Promise<Reply |
       const top = d.top ? await d.top().catch(() => null) : null;
       reply = { text: top?.length ? ["<b>Who helps Lumeo most</b>", "", ...top.slice(0, 10).map((s, i) => `${i + 1}. <code>${s.wallet.slice(0, 6)}…${s.wallet.slice(-4)}</code> ${s.total.toLocaleString("en-US")}`)].join("\n") : "No points yet. Be first: lumeo.technology/points", buttons: [{ text: "How to help", url: "https://lumeo.technology/points" }] };
     }
+    else if (ask.kind === "official") reply = (d.official ? await d.official(ask.q, chat).catch(() => null) : null) ?? { text: "Official links are not reachable right now. Try again in a minute.", buttons: [] };
     else if (ask.kind === "kit") {
       if (!ask.slug) reply = { text: `Kit now: <b>${esc(kitName)}</b>.${hub ? ` From the official Hub of ${esc(hub.domain)}.` : ""} Change it with <code>/kit name</code>, where name is the Hub at lumeo.technology/b/name.`, buttons: [] };
       else if (ask.slug === "sample") { await d.chats.setKit(chat, null); reply = { text: `Back to <b>${SAMPLE_NAME}</b>.`, buttons: [] }; }

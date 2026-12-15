@@ -11,6 +11,8 @@ import type { HubStore } from "@/server/hub/service";
 import { chatKits, hubStores } from "@/server/hub/store";
 import { connect, say, startCode, telegram, webhookSecret } from "@/server/telegram/alarm";
 import { handleUpdate } from "@/server/telegram/bot";
+import { guard, official } from "@/server/telegram/guard";
+import { mayNeedGuard } from "@/lib/guard";
 
 /**
  * POST /api/telegram: the Telegram bot's webhook. On once TELEGRAM_BOT_TOKEN is a Worker secret. It connects a group to
@@ -27,7 +29,7 @@ export async function POST(req: Request) {
   if (!secretOk(req.headers.get("x-telegram-bot-api-secret-token"), webhookSecret(bot.token))) return new Response("Forbidden", { status: 401 });
   const raw = await req.text();
   if (raw.length > 64_000) return new Response("ok");
-  let update: { message?: { chat?: { id?: number | string; type?: string }; text?: unknown } } | null;
+  let update: { message?: { chat?: { id?: number | string; type?: string }; text?: unknown; caption?: unknown; message_id?: number; from?: { id?: number } } } | null;
   try { update = JSON.parse(raw); } catch { return new Response("ok"); }
   try {
     const m = update?.message, chat = m?.chat?.id == null ? null : String(m.chat.id), code = startCode(m?.text), store = chainStore();
@@ -35,9 +37,16 @@ export async function POST(req: Request) {
       if (allow(`tg:${chat}`, 30, 600_000)) await connect(bot, store, chat, code, new Date());
       return new Response("ok");
     }
+    // The guard reads every message in a group whose team connected Brand alarm and made the bot an admin.
+    const group = m?.chat?.type === "group" || m?.chat?.type === "supergroup", said = typeof m?.text === "string" ? m.text : typeof m?.caption === "string" ? m.caption : "";
+    if (chat && group && store && m?.message_id && mayNeedGuard(said) && !said.startsWith("/")) {
+      if (await guard(bot, store, { chat, id: m.message_id, from: m.from?.id ?? null, text: said.slice(0, 4000) }, new Date())) return new Response("ok");
+    }
+    // In a group only commands get an answer: an admin bot sees every message.
+    if (group && !said.startsWith("/")) return new Response("ok");
     // Scenes, wallpapers, intros, brand checks and points are on with the bot; posts from a sentence wait for TELEGRAM_POSTS.
     const kind = typeof m?.text === "string" ? parseAsk(m.text).kind : "none";
-    if (process.env.TELEGRAM_POSTS !== "1" && kind !== "pixels" && kind !== "check" && kind !== "points") {
+    if (process.env.TELEGRAM_POSTS !== "1" && !["pixels", "check", "points", "official"].includes(kind)) {
       if (chat && m?.chat?.type === "private" && allow(`tg:${chat}`, 5, 600_000)) await say(bot, chat, "I tell brands on Robinhood Chain when another token uses their name. Claim your brand page at lumeo.technology/hub/robinhood, then connect your Telegram group there.");
       return new Response("ok");
     }
@@ -49,6 +58,7 @@ export async function POST(req: Request) {
       pixels: pixelStore() ? (k, input, chat, replyTo) => queue(k, input, chat, replyTo, { store: pixelStore()! }) : undefined,
       check: async (q) => answerText(await checkBrand(q, { store, fetch })),
       top: async () => (await pointStore()?.board(10)) ?? [],
+      official: store ? (q, c) => official(store, q, c) : undefined,
       send: async (method, payload) => {
         if (!(await bot.call(method, payload)).ok) console.warn(`telegram ${method} failed`);
       },

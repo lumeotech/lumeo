@@ -145,6 +145,8 @@ function memStore() {
     proved: async (b, live, found) => { lives.set(b, live); for (const [t, l] of Object.entries(found)) alikes.get(`${b} ${t}`)!.live = l; },
     brandLive: async (b) => lives.get(b) ?? null,
     alarmOn: async (b) => !!chats.get(b),
+    brandOfChat: async (ch) => [...chats].find(([, v]) => v === ch)?.[0] ?? null,
+    alarmChats: async () => [...chats].flatMap(([token, chat]) => (chat ? [{ token, name: projects.get(token)?.name ?? "", chat }] : [])),
     setAlarm: async (b, chat) => { chats.set(b, chat); for (const a of alikes.values()) if (a.brand === b) a.told = true; },
     toRing: async () => [...chats].flatMap(([token, chat]) => { const l = [...alikes.values()].filter((a) => a.brand === token && !a.told); return chat && l.length ? [{ token, name: projects.get(token)!.name, chat, live: lives.get(token) ?? null, alikes: l }] : []; }),
     told: async (b, ts) => { for (const t of ts) alikes.get(`${b} ${t}`)!.told = true; },

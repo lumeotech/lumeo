@@ -92,6 +92,8 @@ function devStore(): ChainStore {
     proved: async (b, live, alikes, now) => { const m = await devMem(); m.alarms.set(b, { chat: null, searchedAt: null, ...m.alarms.get(b), live, provedAt: now.toISOString() }); for (const [t, l] of Object.entries(alikes)) { const a = m.alikes.get(`${b} ${t}`); if (a) a.live = l; } },
     brandLive: async (b) => (await devMem()).alarms.get(b)?.live ?? null,
     alarmOn: async (b) => !!(await devMem()).alarms.get(b)?.chat,
+    brandOfChat: async (c) => [...(await devMem()).alarms].find(([, a]) => a.chat === c)?.[0] ?? null,
+    alarmChats: async () => { const m = await devMem(); return [...m.alarms].flatMap(([token, a]) => (a.chat ? [{ token, name: m.projects.get(token)?.team?.name ?? m.projects.get(token)?.name ?? "", chat: a.chat }] : [])); },
     setAlarm: async (b, chat) => { const m = await devMem(); m.alarms.set(b, { searchedAt: null, ...m.alarms.get(b), chat }); for (const a of m.alikes.values()) if (a.brand === b) a.told = true; },
     toRing: async (now, limit) => { const m = await devMem(); return [...m.alarms].flatMap(([token, a]) => { const alikes = [...m.alikes.values()].filter((x) => x.brand === token && !x.told && (x.live || now.getTime() - Date.parse(x.foundAt) > WAIT_MS)); return a.chat && alikes.length ? [{ token, name: m.projects.get(token)?.name ?? "", chat: a.chat, live: a.live ?? null, alikes }] : []; }).slice(0, limit); },
     told: async (b, ts) => { const m = (await devMem()).alikes; for (const t of ts) { const a = m.get(`${b} ${t}`); if (a) a.told = true; } },
@@ -220,6 +222,11 @@ export function chainStore(): ChainStore | null {
     },
     async brandLive(b) { await ready; return ((await sql`select live from lumeo_chain_alarms where token = ${b}`)[0]?.live as Live) ?? null; },
     async alarmOn(b) { await ready; return !!(await sql`select chat from lumeo_chain_alarms where token = ${b}`)[0]?.chat; },
+    async brandOfChat(c) { await ready; return ((await sql`select token from lumeo_chain_alarms where chat = ${c} limit 1`)[0]?.token as string) ?? null; },
+    async alarmChats() {
+      await ready;
+      return (await sql`select a.token, a.chat, coalesce(p.data->'team'->>'name', p.data->>'name') as name from lumeo_chain_alarms a join lumeo_chain_projects p on p.token = a.token where a.chat is not null and p.status <> 'removed'`).map((r) => ({ token: String(r.token), name: String(r.name), chat: String(r.chat) }));
+    },
     async setAlarm(b, chat) {
       await ready;
       await sql.transaction([

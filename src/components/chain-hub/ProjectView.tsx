@@ -20,6 +20,7 @@ import type { Layout } from "@/lib/layout";
 import { shortLine, type RepoPost } from "@/lib/repo-posts";
 import { cn } from "@/lib/utils";
 import BrandAlarm from "./BrandAlarm";
+import EmbedSnippet from "./EmbedSnippet";
 import { ClaimPanel, savedKey, TakedownPanel, TeamEditor } from "./Claim";
 import { pageKit, type ShownKit } from "./kit";
 import Reach from "./Reach";
@@ -267,6 +268,12 @@ export default function ProjectView({ token }: { token: string }) {
             <h2 id="alarm" className={h2}>Brand alarm</h2>
             <BrandAlarm token={p.token} name={name} {...names} claimed={!unclaimed} ownerKey={key} onClaim={openTop("claim")} />
           </section>
+
+          {!unclaimed && <section aria-labelledby="embed">
+            <h2 id="embed" className={h2}>Official card for your site</h2>
+            <p className="mt-1 max-w-xl text-sm text-muted-foreground">Paste one line where people ask for the contract. The card reads this page, so a changed link shows up on its own.</p>
+            <EmbedSnippet token={p.token} name={name} />
+          </section>}
 
           {(shown || busy) && <section aria-labelledby="live">
             <h2 id="live" className={h2}>Live stats card</h2>
