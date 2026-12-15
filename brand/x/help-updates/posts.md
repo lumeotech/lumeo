@@ -137,6 +137,26 @@ The radar, updated every 5 minutes: https://lumeo.technology/radar
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
 
+## 8. Official on the radar, Hub page on day one (`8-official-hub-page.mp4`)
+
+Post it only after 2cb5635 is live: before it, a DEX Screener refresh wipes the X account and site from most of these pages. Every shot is the live site on 2026-12-16 (lumeo.technology/radar and the Quantinals Hub page the radar opened), with the market figures left out.
+
+```
+New tokens on Robinhood Chain often get copied within hours, before the real team has a page anywhere to point people to.
+
+If your X bio or site shows your contract, Lumeo's radar marks your launch Official and opens your Hub page the same minute, with your logo and colors read from your site. Claim it with a DNS record, an X post, your GitHub or the wallet that launched the token. After that, anything that uses your name shows up on that page.
+
+The Quantinals page already lists two other tokens using its name.
+```
+
+Reply:
+
+```
+The Official launches, each linked to its page: https://lumeo.technology/radar?show=official
+
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
 ## When
 
 20:00-23:00 WIB, two to three hours apart, so one or two a day. Suggested order: Pixel share first (people can try

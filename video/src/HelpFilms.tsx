@@ -4,7 +4,7 @@ import LayoutSvg from "@/components/LayoutSvg";
 import { seedDesigns } from "@/lib/community-seed";
 import { exampleSentence, templateLayout } from "@/lib/my-templates";
 import { C, MONO, io } from "./Ad";
-import { Grid, INK, Type } from "./HolderFilm";
+import { ALL, Grid, INK, Type } from "./HolderFilm";
 import { pop, up } from "./IdlexCollab";
 import { colorsOf, film, Head, Pointer, Said, shadow, Stand, starter, type Cue } from "./SceneFilms";
 import { At, Coin, type Opening } from "./SceneOpenings";
@@ -405,4 +405,77 @@ const ROfficial: React.FC<{ f: number }> = ({ f }) => {
 const Radar = film(R_SAID + 54, [R_SCAN, R_CATCH, R_OFF, R_SAID], [["scan", R_SCAN + 20, 0.35], ["boom", R_CATCH + 30, 0.4], ["tick", R_CATCH + 44, 0.4], ["tick", R_OFF + 30, 0.4], ["tick", R_OFF + 40, 0.4]],
   OpenRadar, ({ f }) => (f < R_CATCH ? <RScan f={f} /> : f < R_OFF ? <RCatch f={f} /> : f < R_SAID ? <ROfficial f={f} /> : <Said f={f - R_SAID} src="shader:silk:12" a="New launch?" b="Check the radar." />));
 
-export const FILMS = { Pixels, Watch, Taste, Telegram, Points, Backup, Radar };
+/* ---------- 8. Official on the radar: the launch's Hub page opens at once, ready for its team to claim ---------- */
+
+const OpenHub: Opening = ({ f }) => {
+  const stamp = 1 + (1 - io(f, 4, 22)) * 0.08;
+  return (
+    <AbsoluteFill style={{ background: C.cream, overflow: "hidden" }}>
+      <Grid />
+      <At x={90} y={110}><Type size={140}>Contract in your bio?</Type><Type size={140} sun={ALL}>Your page is ready.</Type></At>
+      <div style={{ position: "absolute", left: 1010, top: 470, width: 780, padding: "46px 50px", borderRadius: 40, background: C.ink, boxShadow: shadow, transform: `rotate(${-4 + f / 60}deg)` }}>
+        <div style={{ display: "flex", gap: 34, alignItems: "center" }}>
+          <div style={{ width: 150, height: 150, borderRadius: 34, background: "#E3E4E1", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: LIGHT, fontWeight: 700, fontSize: 92, color: C.ink }}>Q</div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+            <i style={{ width: 360, height: 40, borderRadius: 12, background: C.cream }} />
+            <div style={{ display: "flex", gap: 14 }}>{[150, 170, 120].map((w) => <i key={w} style={{ width: w, height: 34, borderRadius: 10, background: "#2A2624" }} />)}</div>
+          </div>
+        </div>
+        <div style={{ marginTop: 46, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <span style={{ padding: "18px 34px", borderRadius: 99, background: C.cream, fontFamily: LIGHT, fontWeight: 600, fontSize: 40, color: C.ink }}>Claim this brand</span>
+          <span style={{ fontFamily: MONO, fontSize: 30, color: C.muted }}>Official Hub</span>
+        </div>
+      </div>
+      <span style={{ position: "absolute", left: 930, top: 420, transform: `rotate(-9deg) scale(${stamp})`, display: "inline-flex", alignItems: "center", gap: 20, padding: "20px 40px 20px 28px", borderRadius: 99, background: "#0E2219", border: `4px solid ${C.green}`, fontFamily: LIGHT, fontWeight: 600, fontSize: 54, color: C.cream, boxShadow: "0 24px 44px -16px rgba(0,0,0,.5)" }}><i style={{ width: 28, height: 28, borderRadius: 8, background: C.green }} />Official</span>
+      <Coin f={f} x={300} y={800} size={190} lean={-0.4} glow="rgba(60,25,10,.35)" />
+    </AbsoluteFill>
+  );
+};
+
+const DARK: React.CSSProperties = { background: "#0B0A0A", borderRadius: 34, padding: "36px 40px", boxShadow: shadow };
+const H_OFF = 62, H_PAGE = H_OFF + 100, H_GUARD = H_PAGE + 120, H_CLAIM = H_GUARD + 116, H_SAID = H_CLAIM + 110;
+const HOff: React.FC<{ f: number }> = ({ f }) => {
+  const t = f - H_OFF;
+  return (
+    <AbsoluteFill><Grid />
+      <Head f={f} at={H_OFF + 4} a="Its own X shows" b="the contract." />
+      <Stand f={f} at={H_OFF - 6} x={330} y={290} w={1260} h={560} turn={-3 + t / 28}><div style={DARK}><Shot src="hub-rows.png" /></div></Stand>
+      <Chip f={f} at={H_OFF + 40} x={1420} y={930} dark>Marked Official</Chip>
+    </AbsoluteFill>
+  );
+};
+const HPage: React.FC<{ f: number }> = ({ f }) => {
+  const t = f - H_PAGE;
+  return (
+    <AbsoluteFill><Grid />
+      <Head f={f} at={H_PAGE + 2} a="Its Hub page" b="opens right away." />
+      <Stand f={f} at={H_PAGE - 6} x={140} y={300} w={1150} h={300} turn={3 - t / 30}><div style={DARK}><Shot src="hub-page.png" /></div></Stand>
+      <Stand f={f} at={H_PAGE + 16} x={1080} y={540} w={720} h={420} turn={-6 + t / 26}><div style={{ ...DARK, padding: 24 }}><Shot src="hub-kit.png" /></div></Stand>
+      <Chip f={f} at={H_PAGE + 48} x={560} y={900} dark>Logo and colors read from its own site</Chip>
+    </AbsoluteFill>
+  );
+};
+const HGuard: React.FC<{ f: number }> = ({ f }) => {
+  const t = f - H_GUARD;
+  return (
+    <AbsoluteFill><Grid />
+      <Head f={f} at={H_GUARD + 2} a="Tokens using its name" b="show up on it." />
+      <Stand f={f} at={H_GUARD - 6} x={360} y={300} w={1200} h={540} turn={-3 + t / 30}><div style={DARK}><Shot src="hub-alarm.png" /></div></Stand>
+      <Chip f={f} at={H_GUARD + 40} x={1300} y={940}>Two found already</Chip>
+    </AbsoluteFill>
+  );
+};
+const HClaim: React.FC<{ f: number }> = ({ f }) => {
+  const t = f - H_CLAIM;
+  return (
+    <AbsoluteFill><Grid />
+      <Head f={f} at={H_CLAIM + 2} a="The team claims it" b="on day one." />
+      <Stand f={f} at={H_CLAIM - 6} x={700} y={280} w={520} h={560} turn={4 - t / 28}><div style={{ ...DARK, padding: 30 }}><Shot src="hub-claim.png" /></div></Stand>
+      <Chip f={f} at={H_CLAIM + 34} x={960} y={930} dark>DNS, an X post, GitHub or the launch wallet</Chip>
+    </AbsoluteFill>
+  );
+};
+const HubDay = film(H_SAID + 54, [H_OFF, H_PAGE, H_GUARD, H_CLAIM, H_SAID], [["tick", H_OFF + 40, 0.4], ["boom", H_PAGE + 8, 0.4], ["tick", H_PAGE + 48, 0.4], ["tick", H_GUARD + 40, 0.4], ["click", H_CLAIM + 20, 0.6], ["tick", H_CLAIM + 34, 0.4]],
+  OpenHub, ({ f }) => (f < H_PAGE ? <HOff f={f} /> : f < H_GUARD ? <HPage f={f} /> : f < H_CLAIM ? <HGuard f={f} /> : f < H_SAID ? <HClaim f={f} /> : <Said f={f - H_SAID} src="shader:silk:30" a="Show your contract." b="Claim your page." />));
+
+export const FILMS = { Pixels, Watch, Taste, Telegram, Points, Backup, Radar, HubDay };
