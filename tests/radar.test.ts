@@ -71,7 +71,7 @@ function memStore(): RadarStore & { rows: Map<string, Checked> } {
     add: async (ls) => { let n = 0; for (const l of ls) if (!rows.has(l.token)) { rows.set(l.token, { ...l, verdict: null, checkedAt: null }); n++; } return n; },
     due: async (n) => all().filter((l) => !l.checkedAt).reverse().slice(0, n),
     checked: async (t, v: Verdict, now) => { Object.assign(rows.get(t)!, { verdict: v, checkedAt: now.toISOString() }); },
-    recent: async () => all(),
+    recent: async (n, calls) => all().filter((l) => !calls || (!!l.verdict && calls.includes(l.verdict.call))).slice(0, n),
     counts: async () => ({ official: 0, lifted: 0, copycat: 0, unclear: 0 }),
     logos: async (before, n) => all().filter((l) => l.at < before && l.verdict?.logo).slice(0, n).map((l) => ({ token: l.token, symbol: l.symbol, deployer: l.deployer, hash: l.verdict!.logo! })),
     marks: async () => [...m].flatMap(([handle, hash]) => (hash ? [{ handle, hash }] : [])),
@@ -105,4 +105,7 @@ test("radar: a tick reads the launches, checks the oldest first and finds the co
   assert.deepEqual(await radarTick({ store, chain, fetch: fake, resolve: async () => ["93.184.216.34"], now: () => new Date("2026-12-15T12:05:00Z") }), { added: 0, marks: 0, checked: 1, opened: 1 });
   assert.equal(v(4).call, "official");
   assert.deepEqual(pages, ["0x" + "4".repeat(40)]);
+  // A page that exists is not opened twice.
+  const hubNow = { ...chain, brands: async () => pages.map((token) => ({ token, names: ["Own"], symbol: "OWN", links: { website: null, x: "own" }, removed: false })) };
+  assert.equal((await radarTick({ store, chain: hubNow, fetch: fake, resolve: async () => ["93.184.216.34"], now: () => new Date("2026-12-15T12:10:00Z") })).opened, 0);
 });

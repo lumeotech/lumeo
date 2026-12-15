@@ -66,7 +66,7 @@ export async function radarTick(d: RadarDeps): Promise<{ added: number; marks: n
   }
 
   const known = await d.store.marks();
-  let checked = 0, opened = 0;
+  let checked = 0;
   for (const l of await d.store.due(CHECKS)) {
     const host = hostOf(l.site);
     const [logo, xHtml, siteHtml] = await Promise.all([hashOf(l.logo), l.x ? page(`https://x.com/${l.x}`) : null, host ? page(`https://${host}/`) : null]);
@@ -90,8 +90,10 @@ export async function radarTick(d: RadarDeps): Promise<{ added: number; marks: n
     const v = verdictOf(l, e);
     await d.store.checked(l.token, v, now);
     checked++;
-    // The team showed its contract, so the page is theirs to claim on day one. A page taken down stays down.
-    if (v.call === "official" && !hub.some((b) => b.token === l.token)) { await d.chain.saveProjects([hubPage(l, now)]); opened++; }
   }
-  return { added, marks, checked, opened };
+  // The team showed its contract, so the page is theirs to claim on day one: this call's Official launches and any
+  // earlier one still without a page. A page taken down is in the Hub as removed, so it stays down.
+  const missing = (await d.store.recent(20, ["official"])).filter((l) => !hub.some((b) => b.token === l.token));
+  if (missing.length) await d.chain.saveProjects(missing.map((l) => hubPage(l, now)));
+  return { added, marks, checked, opened: missing.length };
 }
