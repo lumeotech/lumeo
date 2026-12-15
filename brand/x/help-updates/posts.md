@@ -99,7 +99,7 @@ CA: (paste)
 
 ## 6. GPU backup for Pixel share (`6-gpu-backup.mp4`)
 
-Post it only after a2947de is live: the reply links /compute, which shows the GPU jobs from that deploy on. The video is a local run of the real code with a stand-in Telegram; the wallpaper in it is a real picture a GPU node drew for Lumeo.
+a2947de is live since 2026-12-15: the reply links /compute, which shows the GPU jobs from that deploy on. The video is a local run of the real code with a stand-in Telegram; the wallpaper in it is a real picture a GPU node drew for Lumeo.
 
 ```
 Asked the bot for a wallpaper at 3am and every holder was asleep?
@@ -113,6 +113,26 @@ Reply:
 
 ```
 What GPU nodes are drawing right now: https://lumeo.technology/compute
+
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+## 7. Copycat radar (`7-copycat-radar.mp4`)
+
+Post it only after 885aa3b is live: before it, the radar stops after a few launches each run. The rows in the video are real Pons launches checked by a local run of the same code on 2026-12-15; the three flagged ones use an X account's picture while that account's bio lists a different contract (checked by hand).
+
+```
+Some new launches on Robinhood Chain use a real project's profile picture as their logo. Open that project's X bio and it lists a different contract.
+
+Lumeo now checks every new Pons launch within minutes against the X account and site it lists, and against earlier launches with the same logo. Each one is marked Official, Borrowed logo, Copycat or Not confirmed.
+
+A flag isn't proof. It tells you which account to ask.
+```
+
+Reply:
+
+```
+The radar, updated every 5 minutes: https://lumeo.technology/radar
 
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```

@@ -346,4 +346,63 @@ const BBack: React.FC<{ f: number }> = ({ f }) => {
 const Backup = film(B_SAID + 54, [B_ASK, B_NODE, B_BACK, B_SAID], [["tick", B_ASK + 14, 0.4], ["tick", B_ASK + 32, 0.4], ["tick", B_NODE + 30, 0.4], ["boom", B_BACK + 8, 0.4], ["tick", B_BACK + 52, 0.4]],
   OpenBackup, ({ f }) => (f < B_NODE ? <BAsk f={f} /> : f < B_BACK ? <BNode f={f} /> : f < B_SAID ? <BBack f={f} /> : <Said f={f - B_SAID} src="shader:silk:48" a="Nobody online?" b="Still drawn." />));
 
-export const FILMS = { Pixels, Watch, Taste, Telegram, Points, Backup };
+/* ---------- 7. Copycat radar: every new launch, checked against its own X account and site ---------- */
+
+const BLIPS: [number, number, string][] = [[0.6, 300, C.ember], [1.7, 190, C.green], [2.5, 330, C.amber], [3.6, 230, C.green], [4.4, 180, C.rose], [5.4, 310, C.green]];
+const OpenRadar: Opening = ({ f }) => {
+  const cx = 1460, cy = 730, turn = f / 40;
+  return (
+    <AbsoluteFill style={{ background: "#06140F", overflow: "hidden" }}>
+      {[130, 250, 370].map((r) => <div key={r} style={{ position: "absolute", left: cx - r, top: cy - r, width: r * 2, height: r * 2, borderRadius: "50%", border: "3px solid rgba(61,220,151,.35)" }} />)}
+      <div style={{ position: "absolute", left: cx - 380, top: cy, width: 760, height: 3, background: "rgba(61,220,151,.2)" }} />
+      <div style={{ position: "absolute", left: cx, top: cy - 380, width: 3, height: 760, background: "rgba(61,220,151,.2)" }} />
+      <div style={{ position: "absolute", left: cx - 370, top: cy - 370, width: 740, height: 740, borderRadius: "50%", background: `conic-gradient(from ${turn}rad, rgba(61,220,151,.42), rgba(61,220,151,0) 0.9rad)`, transform: "scaleX(-1)" }} />
+      {BLIPS.map(([a, r, c], i) => {
+        const since = (((turn - a) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2), lit = Math.max(0.25, 1 - since / 3);
+        return <i key={i} style={{ position: "absolute", left: cx + Math.cos(-a) * r - 22, top: cy + Math.sin(-a) * r - 22, width: 44, height: 44, borderRadius: 12, background: c, opacity: lit }} />;
+      })}
+      <At x={90} y={110}><Type size={140} color={C.cream}>Your logo, their token.</Type><Type size={140} color={C.green}>Caught in minutes.</Type></At>
+      <div style={{ position: "absolute", left: 100, top: 560, display: "flex", flexDirection: "column", gap: 22 }}>
+        {([["Borrowed logo", C.amber], ["Copycat", C.rose], ["Official", C.green]] as const).map(([k, c], i) => (
+          <span key={k} style={{ display: "inline-flex", alignItems: "center", gap: 22, alignSelf: "flex-start", padding: "20px 38px 20px 28px", borderRadius: 99, background: "#0E2219", border: `3px solid ${c}`, fontFamily: LIGHT, fontWeight: 600, fontSize: 50, color: C.cream, transform: `translateX(${(1 - io(f, 6 + i * 8, 26 + i * 8)) * -14}px)` }}><i style={{ width: 26, height: 26, borderRadius: 8, background: c }} />{k}</span>
+        ))}
+      </div>
+      <Coin f={f} x={cx} y={cy} size={105} lean={-0.4} glow="rgba(0,0,0,.5)" />
+    </AbsoluteFill>
+  );
+};
+
+const R_SCAN = 62, R_CATCH = R_SCAN + 104, R_OFF = R_CATCH + 124, R_SAID = R_OFF + 110;
+const RScan: React.FC<{ f: number }> = ({ f }) => {
+  const t = f - R_SCAN;
+  return (
+    <AbsoluteFill><Grid />
+      <Head f={f} at={R_SCAN + 4} a="Every new launch," b="checked in minutes." />
+      <Stand f={f} at={R_SCAN - 6} x={330} y={300} w={1260} h={690} turn={-3 + t / 26}><div style={{ background: "#0B0A0A", borderRadius: 34, padding: "40px 48px", boxShadow: shadow }}><Shot src="radar-head.png" /></div></Stand>
+    </AbsoluteFill>
+  );
+};
+const RCatch: React.FC<{ f: number }> = ({ f }) => {
+  const t = f - R_CATCH;
+  return (
+    <AbsoluteFill><Grid />
+      <Head f={f} at={R_CATCH + 2} a="A borrowed logo" b="gets flagged." />
+      <Stand f={f} at={R_CATCH - 6} x={300} y={290} w={1320} h={640} turn={3 - t / 30}><div style={{ background: "#0B0A0A", borderRadius: 34, padding: "36px 40px", boxShadow: shadow }}><Shot src="radar-flagged.png" /></div></Stand>
+      <Chip f={f} at={R_CATCH + 44} x={1380} y={950} dark>Its own X account and site are read</Chip>
+    </AbsoluteFill>
+  );
+};
+const ROfficial: React.FC<{ f: number }> = ({ f }) => {
+  const t = f - R_OFF;
+  return (
+    <AbsoluteFill><Grid />
+      <Head f={f} at={R_OFF + 2} a="Contract in the bio?" b="Marked Official." />
+      <Stand f={f} at={R_OFF - 6} x={300} y={320} w={1320} h={520} turn={-3 + t / 30}><div style={{ background: "#0B0A0A", borderRadius: 34, padding: "36px 40px", boxShadow: shadow }}><Shot src="radar-official.png" /></div></Stand>
+      <Chip f={f} at={R_OFF + 40} x={960} y={940}>No prices on it. Just who is who.</Chip>
+    </AbsoluteFill>
+  );
+};
+const Radar = film(R_SAID + 54, [R_SCAN, R_CATCH, R_OFF, R_SAID], [["scan", R_SCAN + 20, 0.35], ["boom", R_CATCH + 30, 0.4], ["tick", R_CATCH + 44, 0.4], ["tick", R_OFF + 30, 0.4], ["tick", R_OFF + 40, 0.4]],
+  OpenRadar, ({ f }) => (f < R_CATCH ? <RScan f={f} /> : f < R_OFF ? <RCatch f={f} /> : f < R_SAID ? <ROfficial f={f} /> : <Said f={f - R_SAID} src="shader:silk:12" a="New launch?" b="Check the radar." />));
+
+export const FILMS = { Pixels, Watch, Taste, Telegram, Points, Backup, Radar };

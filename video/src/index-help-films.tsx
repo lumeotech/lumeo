@@ -1,5 +1,5 @@
-// Five short videos for the holder updates: Pixel share, Brand watch, Taste, Telegram commands and points, from video/. What they show is drawn by the site's own code.
-// npx remotion render src/index-help-films.tsx <Pixels|Watch|Taste|Telegram|Points> ../brand/x/help-updates/<name>.mp4 --codec h264 --crf 17 --gl=angle --config=remotion.site.config.js
+// Short videos for the holder updates: Pixel share, Brand watch, Taste, Telegram commands, points, GPU backup and the copycat radar, from video/. What they show is drawn by the site's own code.
+// npx remotion render src/index-help-films.tsx <Pixels|Watch|Taste|Telegram|Points|Backup|Radar> ../brand/x/help-updates/<name>.mp4 --codec h264 --crf 17 --gl=angle --config=remotion.site.config.js
 import React from "react";
 import { Composition, registerRoot } from "remotion";
 import { FILMS } from "./HelpFilms";
