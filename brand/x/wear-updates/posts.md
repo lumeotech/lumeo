@@ -2,16 +2,16 @@
 
 Videos: 1920x1080, 60 fps, from `video/src/WearFilms.tsx`. The pictures, cards and clips in them are made by the site's
 own code. The members, the projects and their numbers are made up. One tweet and one video each, two to three hours apart.
-The link and the CA go in the first reply. Post them only after the update is live.
+The link and the CA go in the first reply. Each tweet has its own shape on purpose: no slogan closers. Post them only after the update is live.
 
 ## 1. Community pictures (`1-community.mp4`)
 
 ```
-Your community loves the project. Look at their profile pictures and you'd never know.
+drop your pfp in and it comes back standing in our scene.
 
-Lumeo now gives you one link to share. Members add their own picture, your brand's scene goes around or behind them, and they keep their face.
+plain background: the scene goes behind you. busy one: you get a ring of it instead. nothing gets uploaded.
 
-Pictures never leave their browser.
+any project can make the same link for its own community in Studio.
 ```
 
 Reply:
@@ -27,11 +27,7 @@ CA: (paste)
 ## 2. Wallpapers (`2-wallpapers.mp4`)
 
 ```
-You share your screen on a call with a partner. They see a stock wallpaper and a file called Deck v9 FINAL.
-
-Your brand's scene is now a wallpaper: 4K for your desktop, full size for your phone, drawn in your own colors.
-
-We can't help with the file name.
+Every brand's scene on Lumeo is a wallpaper now. 3840x2160 for the desktop, 1290x2796 for the phone, both in the brand's own colors.
 ```
 
 Reply:
@@ -47,11 +43,9 @@ CA: (paste)
 ## 3. Numbers beside your scene (`3-numbers.mp4`)
 
 ```
-You had a great week, then posted a spreadsheet screenshot.
+Recap, milestone, PnL and countdown cards now sit next to your brand's scene instead of on a plain panel.
 
-Type the numbers into Lumeo and they stand beside your brand's own scene. Recaps, milestones, PnL and countdowns, as a picture or a moving video.
-
-Typed numbers say Self-reported on the card. Always.
+You type the numbers, Lumeo lays them out, and the card says Self-reported because nobody checked them onchain. Comes out as a picture or a video.
 ```
 
 Reply:
@@ -65,11 +59,9 @@ CA: (paste)
 ## 4. The logo intro (`4-logo-intro.mp4`)
 
 ```
-Your product video starts with a flat logo on black. People scroll before it ends.
+Studio can now turn a flat logo file into a 3-second 3D intro: chrome, liquid, satin or holo, landing on your brand's scene.
 
-Lumeo turns your logo file into a three-second 3D intro: chrome, liquid, satin or holo, landing on your brand's scene. Widescreen, square or vertical.
-
-Put it before any video.
+16:9, square or 9:16. No sound yet, so put your own track under it.
 ```
 
 Reply:
