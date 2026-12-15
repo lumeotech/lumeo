@@ -1,0 +1,9 @@
+{
+  "open": { "a": "Asked at 3am?", "b": "Nobody's awake.", "ground": "navy", "coin": "right", "claims": ["/wall phone", "/scene square"] },
+  "scenes": [
+    { "kind": "shot", "a": "Nobody picks it up,", "b": "a GPU node does.", "cards": [], "steps": [], "shot": "help-films/backup-wall.png" },
+    { "kind": "cards", "a": "Four minutes,", "b": "then it's drawn.", "cards": [{ "label": "Wait for a holder", "value": "4 min", "source": "Pixel share queue, a2947de" }], "steps": [], "shot": null },
+    { "kind": "steps", "a": "The file lands", "b": "with its receipt.", "cards": [], "steps": ["Job waits 4 minutes for a holder", "A GPU node takes it", "The group gets the full file", "Anyone can open the receipt"], "shot": null }
+  ],
+  "said": { "a": "Nobody awake?", "b": "Still drawn.", "shader": "orbit:64" }
+}

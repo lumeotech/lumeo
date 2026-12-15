@@ -1,0 +1,56 @@
+{
+  "open": {
+    "a": "Same logo.",
+    "b": "New wallet.",
+    "ground": "ember",
+    "coin": "left",
+    "claims": [
+      "Real logo",
+      "Real name"
+    ]
+  },
+  "scenes": [
+    {
+      "kind": "steps",
+      "a": "Every Pons launch",
+      "b": "gets one call.",
+      "cards": [],
+      "steps": [
+        "Official: its X or site shows it",
+        "Borrowed logo: lifted X picture",
+        "Copycat: same logo, other wallet",
+        "Not confirmed: everything else"
+      ],
+      "shot": null
+    },
+    {
+      "kind": "cards",
+      "a": "Copies stay close,",
+      "b": "others don't.",
+      "cards": [
+        {
+          "label": "Copies of one logo, max",
+          "value": "7 bits",
+          "source": "tests/radar.test.ts, d54449d"
+        },
+        {
+          "label": "Different logos, min",
+          "value": "11 bits",
+          "source": "tests/radar.test.ts, d54449d"
+        },
+        {
+          "label": "Match threshold",
+          "value": "8 bits",
+          "source": "tests/radar.test.ts, d54449d"
+        }
+      ],
+      "steps": [],
+      "shot": null
+    }
+  ],
+  "said": {
+    "a": "Same logo?",
+    "b": "Now it's called out.",
+    "shader": "twist:30"
+  }
+}
