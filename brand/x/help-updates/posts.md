@@ -74,7 +74,7 @@ The files come from holders' browsers. Lumeo's server has no GPU.
 Reply:
 
 ```
-Add the bot: (bot link)
+Add the bot: https://t.me/LumeoTechBot
 
 What each one does: https://lumeo.technology/pixels
 
