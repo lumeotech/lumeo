@@ -1,17 +1,19 @@
 import type { Metadata } from "next";
-import { LuCpu, LuReceipt } from "react-icons/lu";
+import { LuCpu, LuLoaderCircle, LuReceipt } from "react-icons/lu";
+import RefreshEvery from "@/components/RefreshEvery";
 import Link from "next/link";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import { shortHash } from "@/lib/receipt";
 import { networkStatus } from "@/server/compute/network";
 
 export const metadata: Metadata = {
-  title: "Compute status · Lumeo",
-  description: "Where Lumeo's backgrounds render: the image models on the GPU network, how many nodes run them now, and every background Lumeo rendered there, with its receipt.",
+  title: "GPU nodes at work · Lumeo",
+  description: "What GPU nodes are drawing for Lumeo right now, the pictures they just finished with their receipts, and how many nodes are online.",
 };
 // Read per request (one small query and one model list), so the build never calls the network or the database.
 export const dynamic = "force-dynamic";
 
+const ago = (iso: string) => { const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000)); return m < 1 ? "just now" : `${m} min ago`; };
 const when = (iso: string | null) => (iso ? new Date(iso).toISOString().slice(0, 16).replace("T", " ") + " UTC" : "");
 
 function Stat({ k, v, note }: { k: string; v: string; note?: string }) {
@@ -36,10 +38,10 @@ export default async function ComputePage() {
           <p className={live ? "flex items-center gap-2 font-mono text-xs tracking-wider text-emerald-300 uppercase" : "flex items-center gap-2 font-mono text-xs tracking-wider text-amber-300 uppercase"}>
             <LuCpu aria-hidden="true" className="size-3.5" />{live ? "Live · GPU nodes first" : "Not connected yet"}
           </p>
-          <h1 className="font-heading text-4xl leading-[0.95] font-extrabold tracking-[-0.04em] sm:text-6xl">Compute status</h1>
+          <h1 className="font-heading text-4xl leading-[0.95] font-extrabold tracking-[-0.04em] sm:text-6xl">GPU nodes at work</h1>
           <p className="text-lg text-muted-foreground">
             {live
-              ? "Studio backgrounds render on a network of GPU nodes. Each one is verified by the network, then Lumeo stores the SHA-256 of the output, so anyone can check the image against its receipt."
+              ? "Studio backgrounds, and the scenes and wallpapers Telegram groups ask for when no holder's browser is free, are drawn on GPU nodes. The network verifies each picture, then Lumeo keeps the SHA-256 of the file, so anyone can check it against its receipt. This page reads itself again every 20 seconds."
               : "GPU nodes are not connected to Lumeo yet, so no background has rendered there. Until they are, Studio draws backgrounds in your browser."}
           </p>
           {s.fallback !== "none" && <p className="text-sm text-muted-foreground">Fallback: when GPU nodes cannot take a job, Workers AI renders it. Those backgrounds are labelled as Workers AI and get no GPU-node receipt.</p>}
@@ -66,30 +68,51 @@ export default async function ComputePage() {
           </section>
         )}
 
-        <section className="space-y-3">
-          <h2 className="font-heading text-2xl font-extrabold tracking-tight">Latest receipts</h2>
-          {s.lumeo?.recent.length ? (
+        <section aria-labelledby="now" className="space-y-3">
+          <h2 id="now" className="font-heading text-2xl font-extrabold tracking-tight">Drawing now</h2>
+          {s.lumeo?.active.length ? (
             <ul className="divide-y divide-white/10 rounded-2xl ring-1 ring-white/10">
+              {s.lumeo.active.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 text-sm">
+                  <LuLoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin text-amber-300 motion-reduce:animate-none" />
+                  <span>{r.askedBy}</span>
+                  <span className="text-muted-foreground">{r.model} · {r.width} × {r.height} · {r.status}</span>
+                  <span className="ml-auto text-xs text-muted-foreground">{ago(r.filedAt)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-sm text-muted-foreground">Nothing on a GPU node right now.</p>}
+        </section>
+
+        <section aria-labelledby="drawn" className="space-y-3">
+          <h2 id="drawn" className="font-heading text-2xl font-extrabold tracking-tight">Just drawn</h2>
+          {s.lumeo?.recent.length ? (
+            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {s.lumeo.recent.map((r) => (
                 <li key={r.id}>
-                  <Link href={r.receipt} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 text-sm transition hover:bg-white/[0.04] focus-visible:bg-white/[0.06] focus-visible:outline-none">
-                    <LuReceipt aria-hidden="true" className="size-4 shrink-0 text-emerald-300" />
-                    <span className="font-mono">{shortHash(r.id)}</span>
-                    <span className="text-muted-foreground">{r.model} · {r.width} × {r.height}</span>
-                    <span className="font-mono text-xs text-muted-foreground">sha256 {shortHash(r.outputSha256 ?? "")}</span>
-                    <span className="ml-auto text-xs text-muted-foreground">{when(r.verifiedAt)}</span>
+                  <Link href={r.receipt} className="group block overflow-hidden rounded-2xl ring-1 ring-white/10 transition hover:ring-white/25 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none">
+                    <div className="relative aspect-video bg-white/[0.04]">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {r.image && <img src={r.image} alt={`Picture a GPU node drew for ${r.askedBy}, ${r.width} × ${r.height}`} width={r.width} height={r.height} loading="lazy" className="absolute inset-0 size-full object-cover" />}
+                      <span className="absolute top-2 left-2 rounded-full bg-black/70 px-2.5 py-1 text-xs font-medium">{r.askedBy}</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-xs">
+                      <LuReceipt aria-hidden="true" className="size-3.5 shrink-0 text-emerald-300" />
+                      <span className="font-mono">{shortHash(r.id)}</span>
+                      <span className="text-muted-foreground">{r.model} · {r.width} × {r.height}</span>
+                      <span className="ml-auto text-muted-foreground">{when(r.verifiedAt)}</span>
+                    </div>
                   </Link>
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">No verified background yet.</p>
-          )}
+          ) : <p className="text-sm text-muted-foreground">No verified picture yet.</p>}
         </section>
 
         <p className="text-xs text-muted-foreground">Read only. The same numbers as JSON: <a className="font-mono underline underline-offset-2 hover:text-foreground" href="/api/compute/status">/api/compute/status</a></p>
       </main>
       <SiteFooter />
+      {live && <RefreshEvery seconds={20} />}
     </div>
   );
 }

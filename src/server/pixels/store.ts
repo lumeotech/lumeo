@@ -20,6 +20,8 @@ function devStore(): PixelStore {
     setStatus: async (ids, status) => { for (const id of ids) { const j = m.get(id); if (j) j.status = status; } },
     forget: async (id) => { const j = m.get(id); if (j) Object.assign(j, { chat: null, replyTo: null }); },
     expire: async (minutes) => all().filter((j) => (j.status === "queued" || j.status === "running") && Date.parse(j.at) < Date.now() - minutes * 60_000).map((j) => (Object.assign(j, { status: "failed" }), { ...j })),
+    toGpu: async (id, gpu) => { const j = m.get(id); if (j) Object.assign(j, { status: "gpu", gpu }); },
+    onGpu: async () => all().filter((j) => j.status === "gpu").map((j) => ({ ...j })),
     doneSince: async (since) => all().filter((j) => j.status === "done" && j.doneAt >= since.getTime()).length,
     status: async () => ({ queued: all().filter((j) => j.status === "queued").length, sharers: new Set(all().filter((j) => j.claimedAt > Date.now() - 180_000).map((j) => j.wallet)).size, doneToday: all().filter((j) => j.status === "done" && j.doneAt > Date.now() - 86_400_000).length }),
   };
@@ -28,7 +30,7 @@ function devStore(): PixelStore {
 let ready: Promise<unknown> | null = null;
 const row = (r: Record<string, unknown>): JobRow => ({
   id: String(r.id), kind: r.kind as JobRow["kind"], input: r.input as JobRow["input"], chat: (r.chat as string) ?? null, replyTo: r.reply_to == null ? null : Number(r.reply_to),
-  status: r.status as JobRow["status"], wallet: (r.wallet as string) ?? null, thumb: (r.thumb as string) ?? null, checkOf: (r.check_of as string) ?? null, at: new Date(r.at as string).toISOString(),
+  status: r.status as JobRow["status"], wallet: (r.wallet as string) ?? null, thumb: (r.thumb as string) ?? null, checkOf: (r.check_of as string) ?? null, at: new Date(r.at as string).toISOString(), gpu: (r.gpu as string) ?? null,
 });
 
 /** The Pixel share queue in Neon (db/016_pixels.sql, also created on first use). Null without DATABASE_URL. */
@@ -37,7 +39,8 @@ export function pixelStore(): PixelStore | null {
   if (!url) return process.env.NODE_ENV === "development" ? devStore() : null;
   const sql = neon(url);
   ready ??= sql`create table if not exists lumeo_pixel_jobs (id text primary key, kind text not null, input jsonb not null, chat text, reply_to bigint, status text not null default 'queued', wallet text, thumb text, check_of text, claimed_at timestamptz, done_at timestamptz, at timestamptz not null default now())`
-    .then(() => sql`create index if not exists lumeo_pixel_jobs_open on lumeo_pixel_jobs (status, at)`).catch((e) => { ready = null; throw e; });
+    .then(() => sql`create index if not exists lumeo_pixel_jobs_open on lumeo_pixel_jobs (status, at)`)
+    .then(() => sql`alter table lumeo_pixel_jobs add column if not exists gpu text`).catch((e) => { ready = null; throw e; });
   return {
     add: async (j) => { await ready; await sql`insert into lumeo_pixel_jobs (id, kind, input, chat, reply_to, check_of) values (${j.id}, ${j.kind}, ${JSON.stringify(j.input)}::jsonb, ${j.chat}, ${j.replyTo}, ${j.checkOf})`; },
     claim: async (wallet) => {
@@ -57,6 +60,8 @@ export function pixelStore(): PixelStore | null {
       await ready;
       return (await sql`update lumeo_pixel_jobs set status = 'failed' where status in ('queued', 'running') and at < now() - make_interval(mins => ${minutes}) returning *`).map(row);
     },
+    toGpu: async (id, gpu) => { await ready; await sql`update lumeo_pixel_jobs set status = 'gpu', gpu = ${gpu} where id = ${id}`; },
+    onGpu: async () => { await ready; return (await sql`select * from lumeo_pixel_jobs where status = 'gpu' order by at limit 10`).map(row); },
     doneSince: async (since) => { await ready; return Number((await sql`select count(*)::int n from lumeo_pixel_jobs where status = 'done' and done_at >= ${since.toISOString()}`)[0]?.n ?? 0); },
     status: async () => {
       await ready;

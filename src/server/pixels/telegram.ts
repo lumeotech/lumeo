@@ -10,7 +10,9 @@ export async function sendJob(token: string, job: JobRow, file: Blob, caption: s
   // A WebM intro (browsers without an MP4 encoder) goes as a file: Telegram plays only MP4 inline.
   const [method, field, name] = file.type === "video/webm" ? ["sendDocument", "document", "intro.webm"] : METHOD[job.kind], form = new FormData();
   form.set("chat_id", job.chat);
-  form.set(field, file, `${job.input.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${name}`);
+  // A GPU node's picture is a PNG or WebP: the name says so.
+  const ext = { "image/png": ".png", "image/webp": ".webp" }[file.type];
+  form.set(field, file, `${job.input.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${ext ? name.replace(/\.jpg$/, ext) : name}`);
   form.set("caption", caption);
   if (job.replyTo) form.set("reply_parameters", JSON.stringify({ message_id: job.replyTo, allow_sending_without_reply: true }));
   try {

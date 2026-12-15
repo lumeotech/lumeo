@@ -2,7 +2,7 @@
 import { CHECK_EVERY, JOB_TTL_MINUTES, PIXEL_LABEL, readThumb, thumbsAgree, type PixelInput, type PixelJob, type PixelKind } from "../../lib/pixels.ts";
 import { PIXELS_A_DAY, POINTS } from "../../lib/points.ts";
 
-export type JobRow = { id: string; kind: PixelKind; input: PixelInput; chat: string | null; replyTo: number | null; status: "queued" | "running" | "done" | "failed" | "disputed"; wallet: string | null; thumb: string | null; checkOf: string | null; at: string };
+export type JobRow = { id: string; kind: PixelKind; input: PixelInput; chat: string | null; replyTo: number | null; status: "queued" | "running" | "done" | "failed" | "disputed" | "gpu" | "sent"; wallet: string | null; thumb: string | null; checkOf: string | null; at: string; /** The GPU node job that draws it when no holder did. */ gpu?: string | null };
 export type PixelStore = {
   add(row: Omit<JobRow, "status" | "wallet" | "thumb" | "at">): Promise<void>;
   /** The oldest job this wallet may draw (never a check of its own job), now running for it; null when there is none. */
@@ -14,11 +14,20 @@ export type PixelStore = {
   forget(id: string): Promise<void>;
   /** Jobs older than the TTL that are still queued or running, now failed. */
   expire(minutes: number): Promise<JobRow[]>;
+  /** Hands a given-up job to a GPU node job. */
+  toGpu(id: string, gpu: string): Promise<void>;
+  /** Jobs waiting on a GPU node. */
+  onGpu(): Promise<JobRow[]>;
   doneSince(since: Date): Promise<number>;
   status(): Promise<{ queued: number; sharers: number; doneToday: number }>;
 };
 export type Send = (job: JobRow, file: Blob, caption: string) => Promise<boolean>;
-export type PixelDeps = { store: PixelStore; access: (wallet: string) => Promise<boolean>; points: { add(ref: string, wallet: string, n: number): Promise<unknown>; take(ref: string): Promise<unknown>; since(wallet: string, since: Date): Promise<number> }; send: Send; say: (job: JobRow, html: string) => Promise<unknown>; now?: () => Date; id?: () => string; random?: () => number };
+/** A GPU node draws a picture in the kit's colors for a job no holder took. `file` answers the GPU job id, or null (quota, or off). */
+export type GpuBackup = {
+  file(job: JobRow): Promise<string | null>;
+  read(id: string): Promise<{ done: false } | { done: true; file: Blob | null; size: string; receipt: string | null }>;
+};
+export type PixelDeps = { gpu?: GpuBackup; store: PixelStore; access: (wallet: string) => Promise<boolean>; points: { add(ref: string, wallet: string, n: number): Promise<unknown>; take(ref: string): Promise<unknown>; since(wallet: string, since: Date): Promise<number> }; send: Send; say: (job: JobRow, html: string) => Promise<unknown>; now?: () => Date; id?: () => string; random?: () => number };
 type Fail = { ok: false; status: number; error: string };
 const fail = (status: number, error: string): Fail => ({ ok: false, status, error });
 const short = (w: string) => `${w.slice(0, 6)}…${w.slice(-4)}`;
@@ -58,9 +67,32 @@ export async function finish(wallet: string, id: string, thumb: string | null, f
   return { ok: true, points };
 }
 
-/** The cron's tick: jobs nobody drew in time are given up, and their chat is told where to make it instead. */
-export async function tick(d: Pick<PixelDeps, "store" | "say">): Promise<number> {
+const MAKE_IT = "No holder's browser was free to draw this one. Make it yourself, nothing is uploaded: https://lumeo.technology/wear";
+/** A GPU node gets this long, from the ask, before the chat is told to make it itself. */
+export const GPU_WAIT_MINUTES = 30;
+
+/**
+ * The cron's tick: jobs nobody drew in time go to a GPU node (an intro can't: it is drawn in a browser), and a GPU
+ * node's finished picture goes to the chat with its receipt. Without a GPU node, or when it fails, the chat is told where to make it.
+ */
+export async function tick(d: Pick<PixelDeps, "store" | "say" | "send" | "gpu" | "now">): Promise<number> {
   const gone = await d.store.expire(JOB_TTL_MINUTES);
-  for (const j of gone) if (j.chat) await d.say(j, `No holder's browser was free to draw this one. Make it yourself, nothing is uploaded: https://lumeo.technology/wear`);
+  for (const j of gone) {
+    if (!j.chat) continue;
+    const gpu = d.gpu && j.kind !== "intro" ? await d.gpu.file(j).catch(() => null) : null;
+    if (gpu) await d.store.toGpu(j.id, gpu);
+    else await d.say(j, MAKE_IT);
+  }
+  if (!d.gpu) return gone.length;
+  const now = (d.now?.() ?? new Date()).getTime();
+  for (const j of await d.store.onGpu()) {
+    const r = j.gpu ? await d.gpu.read(j.gpu).catch(() => null) : null;
+    if (!r?.done && now - Date.parse(j.at) < GPU_WAIT_MINUTES * 60_000) continue;
+    const caption = r?.done ? `${PIXEL_LABEL[j.kind]} in ${j.input.name}'s colors, ${r.size}. No holder's browser was free, so a GPU node drew it.${r.receipt ? ` Receipt: ${r.receipt}` : ""}` : "";
+    const sent = !!(r?.done && r.file) && (await d.send(j, r.file, caption));
+    if (!sent) await d.say(j, MAKE_IT);
+    await d.store.setStatus([j.id], sent ? "sent" : "failed");
+    await d.store.forget(j.id);
+  }
   return gone.length;
 }

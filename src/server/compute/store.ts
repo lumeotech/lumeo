@@ -8,7 +8,8 @@ import { memoryJobStore, median, type JobDeps, type JobParams, type JobPatch, ty
  * memory per instance.
  */
 let ready: Promise<unknown> | null = null;
-let mem: JobStore | null = null;
+// On globalThis: next dev bundles routes and pages apart, and they must see one memory store.
+const g = globalThis as { __lumeoGpuJobs?: JobStore };
 
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
 const row = (r: Record<string, unknown> | undefined): JobRow | null => r ? {
@@ -20,7 +21,7 @@ const row = (r: Record<string, unknown> | undefined): JobRow | null => r ? {
 
 export function jobStore(): JobStore {
   const url = process.env.DATABASE_URL?.trim();
-  if (!url) return (mem ??= memoryJobStore());
+  if (!url) return (g.__lumeoGpuJobs ??= memoryJobStore());
   const sql = neon(url);
   ready ??= (async () => {
     await sql`create table if not exists lumeo_gpu_jobs (id text primary key, key text not null, team text not null, params jsonb not null, status text not null, output_url text, output_sha256 text, note text, created_at timestamptz not null default now(), ended_at timestamptz, retry_of text, retried_as text)`;
@@ -48,6 +49,10 @@ export function jobStore(): JobStore {
         ? await sql`update lumeo_gpu_jobs set retried_as = 'pending' where id = ${id} and retried_as is null returning id`
         : await sql`update lumeo_gpu_jobs set upscaled_as = 'pending' where id = ${id} and upscaled_as is null returning id`;
       return rows.length === 1;
+    },
+    async active(n) {
+      await ready;
+      return (await sql`select * from lumeo_gpu_jobs where status not in ('verified', 'failed', 'disputed', 'refunded') and created_at > now() - interval '1 hour' order by created_at desc limit ${n}`).map((r) => row(r)!);
     },
     async cached(key) {
       await ready;

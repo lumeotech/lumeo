@@ -63,6 +63,8 @@ export type JobStore = {
   filedSince(since: string, team: string): Promise<{ team: number; all: number }>;
   /** Verified backgrounds (not upscales): how many, the median seconds to verified (last 200), the newest `n`. */
   stats(n: number): Promise<JobStats>;
+  /** Pictures still on a GPU node (not ended, filed in the last hour), newest first. Upscales included. */
+  active(n: number): Promise<JobRow[]>;
 };
 
 export type Network = {
@@ -275,9 +277,14 @@ export function memoryJobStore(): JobStore {
       const today = [...rows.values()].filter((r) => r.createdAt >= since && !r.retryOf && !isUpscale(r.params));
       return { team: today.filter((r) => r.team === team).length, all: today.length };
     },
+    active: async (n) => copy([...rows.values()].filter((r) => !ENDED.includes(r.status) && Date.parse(r.createdAt) > Date.now() - 3_600_000).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, n)),
     stats: async (n) => {
       const v = verified();
       return { verified: v.length, medianSeconds: median(v.slice(0, 200).map(seconds).filter(Number.isFinite)), recent: copy(v.slice(0, n)) };
     },
   };
 }
+
+/** Who asked for a job: a Telegram group through Pixel share, or Studio. */
+export const askedBy = (team: string) => (team === PIXELS_TEAM ? "Telegram group" : "Studio");
+export const PIXELS_TEAM = "pixels:telegram";

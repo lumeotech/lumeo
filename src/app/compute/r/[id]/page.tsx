@@ -46,7 +46,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   const link = "underline underline-offset-2 hover:text-foreground";
   return (
     <div className="relative min-h-screen">
-      <SiteHeader here="receipt" cta={{ href: "/compute", label: "Compute status", icon: LuCpu }} />
+      <SiteHeader here="receipt" cta={{ href: "/compute", label: "GPU nodes at work", icon: LuCpu }} />
       <main className="mx-auto max-w-5xl space-y-8 px-4 pt-12 pb-20 sm:px-6">
         <div className="max-w-2xl space-y-3">
           <p className={verified ? "font-mono text-xs tracking-wider text-emerald-300 uppercase" : "font-mono text-xs tracking-wider text-amber-300 uppercase"}>GPU receipt · {j.status}</p>
@@ -96,7 +96,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
             )}
           </div>
         </div>
-        <p className="text-xs text-muted-foreground">Every receipt and the network&apos;s numbers: <Link className="underline underline-offset-2 hover:text-foreground" href="/compute">Compute status</Link>. <Link className="underline underline-offset-2 hover:text-foreground" href="/studio"><LuSparkles aria-hidden="true" className="inline size-3" /> Make a post</Link></p>
+        <p className="text-xs text-muted-foreground">Every receipt and the network&apos;s numbers: <Link className="underline underline-offset-2 hover:text-foreground" href="/compute">GPU nodes at work</Link>. <Link className="underline underline-offset-2 hover:text-foreground" href="/studio"><LuSparkles aria-hidden="true" className="inline size-3" /> Make a post</Link></p>
       </main>
       <SiteFooter />
     </div>

@@ -84,7 +84,7 @@ async function pixelsReply(what: PixelKind, kit: ReturnType<typeof kitFromStored
   const q = await d.pixels(what, input, chat, replyTo);
   return {
     text: [`Queued: <b>${PIXEL_LABEL[what]}</b> in <b>${esc(kitName)}</b>. A holder's browser draws it and the file comes here as a reply.`,
-      q.sharers ? `${q.sharers} ${q.sharers === 1 ? "holder is" : "holders are"} drawing now, ${q.queued} ${q.queued === 1 ? "job" : "jobs"} waiting.` : "Nobody is drawing right now. If no holder picks it up in 4 minutes, I'll send a link to make it yourself."].join("\n"),
+      q.sharers ? `${q.sharers} ${q.sharers === 1 ? "holder is" : "holders are"} drawing now, ${q.queued} ${q.queued === 1 ? "job" : "jobs"} waiting.` : "Nobody is drawing right now. If no holder picks it up in 4 minutes, a GPU node draws it instead (a logo intro gets a link to make it yourself)."].join("\n"),
     buttons: [{ text: "Lend your browser", url: "https://lumeo.technology/pixels" }],
   };
 }

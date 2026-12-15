@@ -4,8 +4,8 @@ import { gpunodeConfig, listModels } from "@/lib/gpunode";
 import { MODELS_TTL_MS, createModelsCache, type ModelsEntry } from "@/lib/gpunode-models";
 import { cacheApiStore } from "@/lib/tx-cache";
 import { workersAi } from "@/lib/workers-ai";
-import { visitorLimits } from "./jobs";
-import { jobStore } from "./store";
+import { askedBy, visitorLimits } from "./jobs";
+import { jobStore, outputPath } from "./store";
 
 const cachedModels = createModelsCache(cacheApiStore<ModelsEntry>("gpu", `public, max-age=${MODELS_TTL_MS / 1000}`));
 
@@ -27,9 +27,10 @@ export async function networkStatus(recent = 10) {
     /** Free renders a day for a visitor without an access code; 0 when rendering is closed to visitors. */
     openPerDay: open,
   };
-  const [models, lumeo] = await Promise.all([
+  const [models, lumeo, active] = await Promise.all([
     cfg.mode === "live" ? cachedModels(listModels) : null,
     jobStore().stats(recent).catch(() => null),
+    jobStore().active(12).catch(() => null),
   ]);
   return {
     ...base,
@@ -39,7 +40,9 @@ export async function networkStatus(recent = 10) {
       jobsRendered: lumeo.verified,
       medianSeconds: lumeo.medianSeconds === null ? null : Math.round(lumeo.medianSeconds * 10) / 10,
       // stats() answers backgrounds only, never upscale rows.
-      recent: lumeo.recent.map((r) => ({ id: r.id, model: r.params.model, width: r.params.width, height: r.params.height, outputSha256: r.outputSha256, verifiedAt: r.endedAt, receipt: `/compute/r/${r.id}` })),
+      recent: lumeo.recent.map((r) => ({ id: r.id, model: r.params.model, width: r.params.width, height: r.params.height, outputSha256: r.outputSha256, verifiedAt: r.endedAt, receipt: `/compute/r/${r.id}`, image: outputPath(r.outputUrl), askedBy: askedBy(r.team) })),
+      /** Still on a GPU node: what it is, who asked, since when. */
+      active: (active ?? []).map((r) => ({ id: r.id, model: r.params.model, width: r.params.width, height: r.params.height, status: r.status, filedAt: r.createdAt, askedBy: askedBy(r.team) })),
     },
   };
 }

@@ -95,6 +95,8 @@ function pixelStore() {
     setStatus: async (ids, s) => { for (const id of ids) m.get(id)!.status = s; },
     forget: async (id) => { const j = m.get(id)!; j.chat = null; },
     expire: async () => [...m.values()].filter((j) => j.status === "queued").map((j) => (j.status = "failed", { ...j })),
+    toGpu: async (id, gpu) => { Object.assign(m.get(id)!, { status: "gpu", gpu }); },
+    onGpu: async () => [...m.values()].filter((j) => j.status === "gpu").map((j) => ({ ...j })),
     doneSince: async () => 0,
     status: async () => ({ queued: [...m.values()].filter((j) => j.status === "queued").length, sharers: 0, doneToday: 0 }),
   };
@@ -129,4 +131,41 @@ test("pixel share: a holder draws a job, the chat gets the file, a second holder
   assert.equal(await tick(d), 2); // the phone job and the check of the desktop one, which has no chat to tell
   assert.deepEqual(said.map((x) => x.split(":")[0]), ["-300"]);
   assert.match(said[0], /No holder's browser was free/);
+});
+
+test("pixel share: a job no holder took goes to a GPU node, and its picture reaches the chat with the receipt", async () => {
+  const { m, store } = pixelStore(), sent: { chat: string | null; caption: string; type: string }[] = [], said: string[] = [];
+  let id = 0, ready = false;
+  const gpu = { file: async (j: JobRow) => (j.kind === "desktop" ? "0xgpu" : null), read: async () => (ready ? { done: true as const, file: new Blob([new Uint8Array([0x89, 0x50])], { type: "image/png" }), size: "1024 × 576", receipt: "https://gpu.example/explorer/job?id=0xgpu" } : { done: false as const }) };
+  const d: PixelDeps = { gpu, store, access: async () => true, points: points(), send: async (j, f, caption) => (sent.push({ chat: j.chat, caption, type: f.type }), true), say: async (j, h) => said.push(`${j.chat}:${h}`), id: () => `g${++id}`, now: () => new Date("2026-12-15T10:00:00Z") };
+  const input = (kind: PixelInput["kind"]): PixelInput => ({ kind, scene: "s", colors: ["#101010", "#ff7a00"], name: "Orbit", logo: null });
+  await queue("desktop", input("desktop"), "-100", 1, d);
+  await queue("intro", input("intro"), "-200", 2, d);
+  for (const j of m.values()) j.at = "2026-12-15T09:50:00Z";
+  await tick(d);
+  assert.equal(m.get("g1")!.status, "gpu");
+  assert.equal(m.get("g2")!.status, "failed", "an intro is drawn in a browser only");
+  assert.equal(said.length, 1);
+  assert.match(said[0], /^-200:.*Make it yourself/);
+  await tick(d);
+  assert.equal(sent.length, 0, "still drawing");
+  ready = true;
+  await tick(d);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].caption, /Desktop wallpaper in Orbit's colors, 1024 × 576\. No holder's browser was free, so a GPU node drew it\. Receipt: https:\/\/gpu\.example/);
+  assert.equal(m.get("g1")!.status, "sent");
+  assert.equal(m.get("g1")!.chat, null, "the chat is forgotten once the file is sent");
+});
+
+test("pixel share: a GPU node that never finishes is given up after half an hour", async () => {
+  const { m, store } = pixelStore(), said: string[] = [];
+  const d: PixelDeps = { gpu: { file: async () => "0xslow", read: async () => ({ done: false as const }) }, store, access: async () => true, points: points(), send: async () => true, say: async (j, h) => said.push(`${j.chat}:${h}`), id: () => "s1", now: () => new Date("2026-12-15T10:31:00Z") };
+  await queue("scene", { kind: "scene", scene: "s", colors: ["#000000"], name: "Orbit", logo: null }, "-100", null, d);
+  m.get("s1")!.at = "2026-12-15T10:25:00Z";
+  await tick(d);
+  assert.equal(m.get("s1")!.status, "gpu");
+  m.get("s1")!.at = "2026-12-15T10:00:00Z";
+  await tick(d);
+  assert.equal(m.get("s1")!.status, "failed");
+  assert.match(said[0], /Make it yourself/);
 });
