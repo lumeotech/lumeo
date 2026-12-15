@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LuLoaderCircle, LuPause, LuPlay } from "react-icons/lu";
 import { Button } from "@/components/ui/button";
 import { surfaceSrc } from "@/lib/background";
-import { PIXEL_LABEL, PIXEL_SIZE, THUMB, writeThumb, type PixelJob } from "@/lib/pixels";
+import { PIXEL_SIZE, THUMB, writeThumb, type PixelJob } from "@/lib/pixels";
 import { openShader } from "@/lib/shader-scene";
 import { call, n, SignInBox, Title, Ways } from "./shared";
 
@@ -13,6 +13,7 @@ import { call, n, SignInBox, Title, Ways } from "./shared";
  * drawing code runs here and the file goes straight back to the chat. Nothing else on the computer is touched.
  */
 type Status = { queued: number; sharers: number; doneToday: number };
+const DOING: Record<PixelJob["kind"], string> = { scene: "a square scene", desktop: "a desktop wallpaper", phone: "a phone wallpaper", intro: "a logo intro" };
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 const blobOf = (c: HTMLCanvasElement) => new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("The picture could not be saved"))), "image/jpeg", 0.92));
 
@@ -67,13 +68,15 @@ export default function Pixels() {
         continue;
       }
       const job = c.j.job;
-      setNow(`${job.check ? "Checking" : "Drawing"} ${PIXEL_LABEL[job.kind].toLowerCase()} for ${job.input.name}`);
+      setNow(`${job.check ? "Checking" : "Drawing"} ${DOING[job.kind]} for ${job.input.name}`);
       try {
         const out = await draw(job);
         const q = new URLSearchParams({ id: job.id, ...(out.thumb ? { thumb: out.thumb } : {}) });
         const d = await call<{ points: number }>(`/api/pixels/done?${q}`, { method: "POST", headers: { "content-type": out.file.type }, body: out.file });
         if (d.ok) setMade((m) => ({ count: m.count + 1, points: m.points + d.j.points, last: out.look ?? m.last }));
         else setError(d.error);
+        const s = await call<Status>("/api/pixels");
+        if (s.ok) setStatus(s.j);
       } catch (e) { setError((e as Error).message); await wait(4000); }
     }
     running.current = false; setOn(false); setNow(null);
