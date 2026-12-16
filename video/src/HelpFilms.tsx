@@ -15,16 +15,16 @@ import { LIGHT } from "./StyleStudy";
  * pictures, wallpapers and intro in them were drawn by the site's own code in a browser and sent back by the bot (a
  * local test with a stand-in Telegram); the page shots are the real pages. Times in thirtieths.
  */
-const A = (n: string) => staticFile(`help-films/${n}`);
-const Shot: React.FC<{ src: string; style?: React.CSSProperties }> = ({ src, style }) => <Img src={A(src)} style={{ display: "block", width: "100%", borderRadius: 26, boxShadow: shadow, ...style }} />;
-const Chip: React.FC<{ f: number; at: number; x: number; y: number; dark?: boolean; children: React.ReactNode }> = ({ f, at, x, y, dark, children }) => (
+export const A = (n: string) => staticFile(`help-films/${n}`);
+export const Shot: React.FC<{ src: string; style?: React.CSSProperties }> = ({ src, style }) => <Img src={A(src)} style={{ display: "block", width: "100%", borderRadius: 26, boxShadow: shadow, ...style }} />;
+export const Chip: React.FC<{ f: number; at: number; x: number; y: number; dark?: boolean; children: React.ReactNode }> = ({ f, at, x, y, dark, children }) => (
   <span style={{ position: "absolute", left: x, top: y, transform: `translate(-50%,-50%) scale(${pop(f, at, 11)})`, background: dark ? INK : "#FFFFFF", color: dark ? C.cream : INK, borderRadius: 99, padding: "20px 40px", boxShadow: "0 24px 44px -16px rgba(60,25,10,.55)", fontFamily: LIGHT, fontWeight: 600, fontSize: 46, letterSpacing: "-0.02em", whiteSpace: "nowrap" }}>{children}</span>
 );
 
 /* ---------- a Telegram group, drawn plainly ---------- */
 
-type Msg = { at: number; who?: string; text?: React.ReactNode; img?: string; ratio?: number; video?: string; file?: string };
-const BOT = "Lumeo bot";
+export type Msg = { at: number; who?: string; text?: React.ReactNode; img?: string; ratio?: number; video?: string; file?: string };
+export const BOT = "Lumeo bot";
 const Bubble: React.FC<{ f: number; m: Msg }> = ({ f, m }) => {
   const mine = m.who !== BOT, media = m.img || m.video;
   return (
@@ -40,7 +40,7 @@ const Bubble: React.FC<{ f: number; m: Msg }> = ({ f, m }) => {
   );
 };
 /** The group, newest at the bottom; earlier messages slide up as new ones arrive. */
-const Chat: React.FC<{ f: number; msgs: Msg[]; w?: number; h?: number }> = ({ f, msgs, w = 820, h = 760 }) => (
+export const Chat: React.FC<{ f: number; msgs: Msg[]; w?: number; h?: number }> = ({ f, msgs, w = 820, h = 760 }) => (
   <div style={{ width: w, height: h, borderRadius: 40, overflow: "hidden", background: "#9EC48A", boxShadow: shadow, display: "flex", flexDirection: "column" }}>
     <div style={{ height: 96, flex: "none", background: "#FFFFFF", display: "flex", alignItems: "center", gap: 20, padding: "0 30px", fontFamily: LIGHT }}>
       <i style={{ width: 58, height: 58, borderRadius: 99, background: `linear-gradient(135deg, ${C.amber}, ${C.rose})` }} />
@@ -432,7 +432,7 @@ const OpenHub: Opening = ({ f }) => {
   );
 };
 
-const DARK: React.CSSProperties = { background: "#0B0A0A", borderRadius: 34, padding: "36px 40px", boxShadow: shadow };
+export const DARK: React.CSSProperties = { background: "#0B0A0A", borderRadius: 34, padding: "36px 40px", boxShadow: shadow };
 const H_OFF = 62, H_PAGE = H_OFF + 100, H_GUARD = H_PAGE + 120, H_CLAIM = H_GUARD + 116, H_SAID = H_CLAIM + 110;
 const HOff: React.FC<{ f: number }> = ({ f }) => {
   const t = f - H_OFF;

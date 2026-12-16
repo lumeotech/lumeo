@@ -177,6 +177,184 @@ Open a tab and see what it draws: https://lumeo.technology/pixels
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
 
+## 10. Search the copycat radar (`10-radar-search.mp4`)
+
+Shots: /radar?q=sotto on the live site, 2026-12-16. Sotto Market's real launch next to the copies of it.
+
+```
+Searched "sotto" on our copycat radar. Ten launches use the name. One is Official: @sottomarketxyz posts its contract. The rest are copycats or unconfirmed.
+
+You can now search the radar by contract, name or ticker.
+```
+
+Reply:
+
+```
+Search it: https://lumeo.technology/radar
+
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+## 11. The Official mark on Hub pages (`11-official-mark.mp4`)
+
+Shot: Sotto Market's Hub page on the live site.
+
+```
+How do you know a project page is the real one?
+
+On the Robinhood Chain Hub, an Official launch now carries the radar's verdict under its name, with the reason ("its own X shows this contract") and the day it was checked. One click opens the proof.
+```
+
+Reply:
+
+```
+Sotto Market's page: https://lumeo.technology/hub/robinhood/0x6202f3ae9b9043ca03f33e51b757f9f8d9602b52
+
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+## 12. The radar as public JSON (`12-radar-json.mp4`)
+
+```
+For builders: every verdict from our copycat radar is now public JSON.
+
+Filter by verdict, search by contract or name, take up to 100 at a time. No key. Put it in your bot, your dashboard or a spreadsheet.
+```
+
+Reply:
+
+```
+https://lumeo.technology/api/radar?call=official
+
+Docs: https://lumeo.technology/docs
+
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+## 13. /check on a contract in Telegram (`13-check-in-telegram.mp4`)
+
+The chat is drawn; the bot's line is the one it sends for Sotto Market's contract, built from the live radar verdict.
+
+```
+"Is this one theirs?" gets asked in every group the minute a token launches.
+
+Send /check with the contract and the Lumeo bot answers with the radar's verdict first: Official, Borrowed logo, Copycat or Not confirmed, and why.
+```
+
+Reply:
+
+```
+Add the bot to your group: https://t.me/LumeoTechBot
+
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+## 14. Logo alarm to Telegram (`14-logo-alarm.mp4`)
+
+The radar row is the live one (Float wearing @aphrodeldotme's picture). The Telegram message uses Orbit, a sample brand, in the exact format the bot sends.
+
+```
+A token launched today with a Hub brand's X profile picture as its logo. Our radar marked it Borrowed logo.
+
+Now the brand hears it too. If your team claimed its Hub page and connected Brand alarm, the bot writes to your Telegram group: the launch, its contract and the radar link.
+```
+
+Reply:
+
+```
+Claim your page: https://lumeo.technology/hub/robinhood
+
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+## 15. Pixel share tab counter (`15-tab-counter.mp4`)
+
+Shots: /pixels in the local test, signed in with a public test wallet.
+
+```
+Small Pixel share fix for people with 40 tabs open.
+
+The tab now shows how many pictures it drew today, like "(4) Drawing · Lumeo". Leave drawing on and it starts again by itself after a reload or when you come back to the tab. A dropped connection waits 30 seconds and tries again instead of stopping.
+```
+
+Reply:
+
+```
+https://lumeo.technology/pixels
+
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+## 16. Live badge for project sites (`16-site-badge.mp4`)
+
+Badges: the live SVGs for Sotto Market and an unclaimed listed project.
+
+```
+Every Hub page now has a badge a project can paste on its site or README.
+
+It reads the page live: Unclaimed, then Official once the radar sees the contract on the project's own X or site, then Claimed once the team proves the brand. Copy the HTML from the page.
+```
+
+Reply:
+
+```
+Example: https://lumeo.technology/api/badge/0x6202f3ae9b9043ca03f33e51b757f9f8d9602b52
+
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+## 17. Welcome kit after a claim (`17-welcome-kit.mp4`)
+
+The visuals are drawn by the site's own code in a sample kit (Orbit, Ocean colors), with the welcome words.
+
+```
+You proved the brand is yours. What do you post?
+
+A claimed Hub page now opens with a welcome kit: your post, story, square and X banner in your own kit, saying your official page is live, plus the words to post with them.
+```
+
+Reply:
+
+```
+Claim yours: https://lumeo.technology/hub/robinhood
+
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+## 18. The Monday message carries the radar (`18-monday-radar.mp4`)
+
+The message is weekText's output from the local test (its radar counts are from that run). The second shot is the live /radar.
+
+```
+Groups with Brand alarm get a Monday message from the Lumeo bot. It now ends with the copycat radar's week across all of Robinhood Chain: how many launches were flagged, how many borrowed a logo, how many were Official.
+```
+
+Reply:
+
+```
+Every launch it checked: https://lumeo.technology/radar
+
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
+## 19. Pixel share helper record (`19-helper-record.mp4`)
+
+Shots: "Your record" on /pixels in the local test. A record only: nothing is paid from it, so keep "earn" and amounts out.
+
+```
+If your browser draws pictures for Pixel share, you can now see each one.
+
+/pixels has "Your record": every picture your wallet drew, with the brand, the time and what happened to it, each with a receipt id. Download the lot as a CSV.
+```
+
+Reply:
+
+```
+Sign in and look: https://lumeo.technology/pixels
+
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
 ## When
 
 20:00-23:00 WIB, two to three hours apart, so one or two a day. Suggested order: Pixel share first (people can try
