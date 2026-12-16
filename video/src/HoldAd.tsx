@@ -19,4 +19,18 @@ export const Hold3MAd: React.FC = () => (
   />
 );
 
-registerRoot(() => <Still id="Hold3MAd" component={Hold3MAd} width={1920} height={1080} />);
+/** X photo (2026-12-16): the reward vault holds 5M $LUMEO from the dev wallet, and the contract has no withdraw. No CA of the vault. */
+export const Vault5MAd: React.FC = () => (
+  <AdFrame
+    tags={["Pixel share", "From the dev wallet", "No withdraw"]}
+    lines={["5M $LUMEO locked.", "Paid for drawing."]}
+    hero="help-films/pixels-on-top.png"
+    heroLabel="Pixel share"
+    heroLeft={680}
+    card={<ListCard title="THE VAULT" items={["5,000,000 $LUMEO in", "Filled by the dev wallet", "Pays only for pictures"]} scale={1.35} />}
+    cta="Hold 3M $LUMEO and draw."
+    url="lumeo.technology/pixels"
+  />
+);
+
+registerRoot(() => <><Still id="Hold3MAd" component={Hold3MAd} width={1920} height={1080} /><Still id="Vault5MAd" component={Vault5MAd} width={1920} height={1080} /></>);
