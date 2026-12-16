@@ -19,8 +19,12 @@ export type PixelStore = {
   /** Jobs waiting on a GPU node. */
   onGpu(): Promise<JobRow[]>;
   doneSince(since: Date): Promise<number>;
+  /** One wallet's record: every picture it drew (newest first, up to n) and how many in all. */
+  mine(wallet: string, n: number): Promise<{ total: number; rows: Drawn[] }>;
   status(): Promise<{ queued: number; sharers: number; doneToday: number }>;
 };
+/** A line of a helper's record: which picture, for which brand, when, and what came of it. */
+export type Drawn = { id: string; kind: JobRow["kind"]; brand: string; check: boolean; status: JobRow["status"]; doneAt: string };
 export type Send = (job: JobRow, file: Blob, caption: string) => Promise<boolean>;
 /** A GPU node draws a picture in the kit's colors for a job no holder took. `file` answers the GPU job id, or null (quota, or off). */
 export type GpuBackup = {

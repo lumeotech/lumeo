@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LuLoaderCircle, LuPause, LuPlay } from "react-icons/lu";
+import { LuDownload, LuLoaderCircle, LuPause, LuPlay } from "react-icons/lu";
 import { Button } from "@/components/ui/button";
 import { surfaceSrc } from "@/lib/background";
-import { PIXEL_SIZE, THUMB, writeThumb, type PixelJob } from "@/lib/pixels";
+import { PIXEL_LABEL, PIXEL_SIZE, THUMB, writeThumb, type PixelJob } from "@/lib/pixels";
 import { openShader } from "@/lib/shader-scene";
 import { call, n, SignInBox, Title, Ways } from "./shared";
 
@@ -46,6 +46,52 @@ const DAY_KEY = "lumeo-pixels-day", ON_KEY = "lumeo-pixels-on";
 const today = () => new Date().toISOString().slice(0, 10);
 const readDay = (): number => { try { const d = JSON.parse(localStorage.getItem(DAY_KEY) ?? "null"); return d?.date === today() ? Number(d.count) || 0 : 0; } catch { return 0; } };
 const keep = (fn: () => void) => { try { fn(); } catch { /* private mode: nothing kept */ } };
+
+type Drawn = { id: string; kind: PixelJob["kind"]; brand: string; check: boolean; status: string; doneAt: string };
+const OUTCOME: Record<string, string> = { sent: "Sent to the group", done: "Done", disputed: "Did not match its check, no points", failed: "Not sent" };
+const when = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
+
+/** The wallet's own record of what its browser drew. A record of help: nothing is paid from it. */
+function Record({ wallet, more }: { wallet: string; more: number }) {
+  const [rec, setRec] = useState<{ total: number; rows: Drawn[] } | null>(null);
+  useEffect(() => { void call<{ total: number; rows: Drawn[] }>("/api/pixels/mine").then((r) => { if (r.ok) setRec(r.j); }); }, [wallet, more]);
+  if (!rec) return null;
+  const csv = () => {
+    const lines = [["receipt", "picture", "brand", "check", "outcome", "drawn_at_utc"], ...rec.rows.map((d) => [d.id, d.kind, d.brand, d.check ? "yes" : "no", d.status, d.doneAt])];
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([lines.map((l) => l.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n")], { type: "text/csv" }));
+    a.download = `lumeo-pixels-${wallet.slice(0, 8)}.csv`; a.click(); URL.revokeObjectURL(a.href);
+  };
+  return (
+    <section aria-labelledby="record" className="mt-16">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 id="record" className="font-heading text-3xl font-extrabold tracking-[-0.03em]">Your record</h2>
+          <p className="mt-2 max-w-xl text-muted-foreground"><span className="text-foreground tabular-nums">{n(rec.total)}</span> pictures drawn by this wallet. Each line is a receipt: the job, the brand, the time and what came of it. It is a record of help; nothing is paid from it.</p>
+        </div>
+        {rec.rows.length > 0 && <Button variant="secondary" className="h-11 rounded-full" onClick={csv}><LuDownload aria-hidden />Download CSV</Button>}
+      </div>
+      {rec.rows.length === 0 ? <p className="mt-6 text-sm text-muted-foreground">Nothing yet. Start drawing and the first picture shows up here.</p> : (
+        <div className="mt-6 overflow-x-auto rounded-2xl ring-1 ring-white/10">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead className="bg-white/[0.04] text-xs text-muted-foreground"><tr>{["Drawn", "Picture", "Brand", "Outcome", "Receipt"].map((h) => <th key={h} scope="col" className="px-4 py-3 font-medium">{h}</th>)}</tr></thead>
+            <tbody className="divide-y divide-white/[0.06]">
+              {rec.rows.slice(0, 20).map((d) => (
+                <tr key={d.id}>
+                  <td className="px-4 py-3 whitespace-nowrap tabular-nums">{when(d.doneAt)}</td>
+                  <td className="px-4 py-3">{PIXEL_LABEL[d.kind]}{d.check && <span className="ml-2 text-xs text-muted-foreground">(check)</span>}</td>
+                  <td className="px-4 py-3">{d.brand}</td>
+                  <td className="px-4 py-3 text-muted-foreground">{OUTCOME[d.status] ?? d.status}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-muted-foreground" title={d.id}>{d.id.slice(0, 8)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
 
 export default function Pixels() {
   const [me, setMe] = useState<{ wallet: string | null } | null>(null);
@@ -151,6 +197,8 @@ export default function Pixels() {
           </div>
         </div>
       </div>
+
+      {me?.wallet && <Record wallet={me.wallet} more={made.count} />}
 
       <section className="mt-20 grid gap-8 md:grid-cols-2">
         <div>

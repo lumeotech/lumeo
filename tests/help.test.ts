@@ -98,6 +98,7 @@ function pixelStore() {
     toGpu: async (id, gpu) => { Object.assign(m.get(id)!, { status: "gpu", gpu }); },
     onGpu: async () => [...m.values()].filter((j) => j.status === "gpu").map((j) => ({ ...j })),
     doneSince: async () => 0,
+    mine: async () => ({ total: 0, rows: [] }),
     status: async () => ({ queued: [...m.values()].filter((j) => j.status === "queued").length, sharers: 0, doneToday: 0 }),
   };
   return { m, store };

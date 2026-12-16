@@ -1,7 +1,7 @@
 import "server-only";
 import { neon } from "@neondatabase/serverless";
 import { LEASE_SECONDS } from "@/lib/pixels";
-import type { JobRow, PixelStore } from "./service";
+import type { Drawn, JobRow, PixelStore } from "./service";
 
 /** `next dev` without DATABASE_URL keeps the queue in memory. */
 const g = globalThis as { __lumeoPixels?: Map<string, JobRow & { claimedAt: number; doneAt: number }> };
@@ -23,6 +23,10 @@ function devStore(): PixelStore {
     toGpu: async (id, gpu) => { const j = m.get(id); if (j) Object.assign(j, { status: "gpu", gpu }); },
     onGpu: async () => all().filter((j) => j.status === "gpu").map((j) => ({ ...j })),
     doneSince: async (since) => all().filter((j) => j.status === "done" && j.doneAt >= since.getTime()).length,
+    mine: async (wallet, n) => {
+      const own = all().filter((j) => j.wallet === wallet && j.doneAt).reverse();
+      return { total: own.length, rows: own.slice(0, n).map((j): Drawn => ({ id: j.id, kind: j.kind, brand: j.input.name, check: !!j.checkOf, status: j.status, doneAt: new Date(j.doneAt).toISOString() })) };
+    },
     status: async () => ({ queued: all().filter((j) => j.status === "queued").length, sharers: new Set(all().filter((j) => j.claimedAt > Date.now() - 180_000).map((j) => j.wallet)).size, doneToday: all().filter((j) => j.status === "done" && j.doneAt > Date.now() - 86_400_000).length }),
   };
 }
@@ -62,6 +66,14 @@ export function pixelStore(): PixelStore | null {
     },
     toGpu: async (id, gpu) => { await ready; await sql`update lumeo_pixel_jobs set status = 'gpu', gpu = ${gpu} where id = ${id}`; },
     onGpu: async () => { await ready; return (await sql`select * from lumeo_pixel_jobs where status = 'gpu' order by at limit 10`).map(row); },
+    mine: async (wallet, n) => {
+      await ready;
+      const [rows, total] = await Promise.all([
+        sql`select id, kind, input->>'name' brand, check_of, status, done_at from lumeo_pixel_jobs where wallet = ${wallet} and done_at is not null order by done_at desc limit ${n}`,
+        sql`select count(*)::int n from lumeo_pixel_jobs where wallet = ${wallet} and done_at is not null`,
+      ]);
+      return { total: Number(total[0]?.n ?? 0), rows: rows.map((r): Drawn => ({ id: String(r.id), kind: r.kind as Drawn["kind"], brand: String(r.brand ?? ""), check: !!r.check_of, status: r.status as Drawn["status"], doneAt: new Date(r.done_at as string).toISOString() })) };
+    },
     doneSince: async (since) => { await ready; return Number((await sql`select count(*)::int n from lumeo_pixel_jobs where status = 'done' and done_at >= ${since.toISOString()}`)[0]?.n ?? 0); },
     status: async () => {
       await ready;
