@@ -10,7 +10,7 @@ export const Hold3MAd: React.FC = () => (
   <AdFrame
     tags={["Pixel share", "3M $LUMEO to draw", "Open today"]}
     lines={["Hold 3M $LUMEO.", "Draw for brands."]}
-    hero="help-films/pixels-drawn.png"
+    hero="help-films/pixels-on-top.png"
     heroLabel="Pixel share"
     heroLeft={680}
     card={<ListCard title="TO DRAW" items={["Hold 3,000,000 $LUMEO", "Sign in at /pixels", "Keep the tab open"]} scale={1.35} />}

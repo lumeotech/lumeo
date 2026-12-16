@@ -65,14 +65,14 @@ const Squares: React.FC<{ map: string[]; f: number; at: number; cell?: number }>
     {map.flatMap((row, r) => [...row].map((ch, c) => (ch === "#" ? <span key={`${r}-${c}`} style={{ position: "absolute", left: c * (cell + 3), top: r * (cell + 3), width: cell, height: cell, background: INK, opacity: fade(f, at + ((r * 7 + c * 5) % 17), 3) }} /> : null)))}
   </div>
 );
-const Sym: React.FC<{ f: number }> = ({ f }) => {
+const Sym: React.FC<{ f: number; live?: boolean }> = ({ f, live }) => {
   const second = f >= SYM + 48, at = second ? SYM + 48 : SYM + 2;
   return (
     <AbsoluteFill style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 70 }}><Grid />
       <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 70 }}>
-        <span style={{ opacity: fade(f, at) }}><Small size={58}>{second ? "Every picture needs" : "Every brand needs"}</Small></span>
+        <span style={{ opacity: fade(f, at) }}><Small size={58}>{second ? (live ? "Holders' tabs" : "Every picture needs") : "Every brand needs"}</Small></span>
         <div style={{ padding: 30, outline: `2px dashed ${GUIDE}` }}><Squares map={second ? CHIP : FRAME} f={f} at={at + 4} /></div>
-        <span style={{ opacity: fade(f, at + 14) }}><Small size={58}>{second ? "a graphics card." : "pictures, every day."}</Small></span>
+        <span style={{ opacity: fade(f, at + 14) }}><Small size={58}>{second ? (live ? "draw them." : "a graphics card.") : "pictures, every day."}</Small></span>
       </div>
     </AbsoluteFill>
   );
@@ -81,12 +81,13 @@ const Sym: React.FC<{ f: number }> = ({ f }) => {
 /* ---------- 2. the dark band: big words one by one, the coin rolling through them ---------- */
 
 const BAND_WORDS = ["Your", "browser", "already", "has", "one."];
-const Band: React.FC<{ f: number }> = ({ f }) => {
+const BAND_LIVE = ["Lend", "your", "GPU", "to", "brands."];
+const Band: React.FC<{ f: number; live?: boolean }> = ({ f, live }) => {
   const t = f - BAND;
   return (
     <AbsoluteFill><Grid />
       <div style={{ position: "absolute", left: 0, right: 0, top: 330, height: 420, background: C.ink, display: "flex", alignItems: "center", justifyContent: "center", gap: 36, overflow: "hidden" }}>
-        {BAND_WORDS.map((w, i) => <span key={w} style={{ fontFamily: LIGHT, fontWeight: 600, fontSize: 124, letterSpacing: "-0.05em", color: i === 4 ? C.amber : C.cream, opacity: fade(f, BAND + 4 + i * 11, 5), transform: `translateY(${(1 - fade(f, BAND + 4 + i * 11, 7)) * 40}px)` }}>{w}</span>)}
+        {(live ? BAND_LIVE : BAND_WORDS).map((w, i) => <span key={w} style={{ fontFamily: LIGHT, fontWeight: 600, fontSize: 124, letterSpacing: "-0.05em", color: i === 4 ? C.amber : C.cream, opacity: fade(f, BAND + 4 + i * 11, 5), transform: `translateY(${(1 - fade(f, BAND + 4 + i * 11, 7)) * 40}px)` }}>{w}</span>)}
       </div>
       <Coin f={f} x={-200 + t * 26} y={540} size={120} lean={t / 9} loses={false} turns={false} glow="rgba(0,0,0,.6)" />
     </AbsoluteFill>
@@ -213,6 +214,6 @@ const HoldThree = film(END, [OPEN, BAND, STEPS, WALL, SAID], [tick(SYM + 10), ti
 /** Hold 3M, open today (from 2026-12-16): the same cut, its own opening, and where the $LUMEO comes from. */
 const HoldOpen = film(END, [OPEN, BAND, STEPS, WALL, SAID], [tick(SYM + 10), tick(SYM + 58), ["boom", BAND + 46, 0.35], tick(JOBS + 22), tick(JOBS + 40), tick(JOBS + 58), ...STEP_LINES.map((_, i) => tick(STEPS + 6 + i * 20, 0.3)), ["click", NAME + 44, 0.5], ["boom", BEATS + 2, 0.4], tick(BEATS + 42), tick(BEATS + 82), tick(UI + 2), ["click", UI + 48, 0.5]],
   ({ f }) => <OpenLive f={f + 40} />,
-  ({ f }) => (f < BAND ? <Sym f={f} /> : f < JOBS ? <Band f={f} /> : f < STEPS ? <Jobs f={f} /> : f < NAME ? <Steps f={f} /> : f < BEATS ? <Name f={f} live /> : f < WALL ? <Beats f={f} live /> : f < UI ? <Wall f={f} /> : f < SAID ? <Ui f={f} live /> : <Said f={f - SAID} src="shader:silk:56" a="Hold 3M $LUMEO." b="Open today." />));
+  ({ f }) => (f < BAND ? <Sym f={f} live /> : f < JOBS ? <Band f={f} live /> : f < STEPS ? <Jobs f={f} /> : f < NAME ? <Steps f={f} /> : f < BEATS ? <Name f={f} live /> : f < WALL ? <Beats f={f} live /> : f < UI ? <Wall f={f} /> : f < SAID ? <Ui f={f} live /> : <Said f={f - SAID} src="shader:silk:56" a="Hold 3M $LUMEO." b="Open today." />));
 
 export const HOLD = { HoldThree, HoldOpen };

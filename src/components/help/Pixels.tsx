@@ -10,7 +10,7 @@ import { PixelEarned } from "./PixelEarned";
 import { call, n, SignInBox, Title, Ways } from "./shared";
 
 /**
- * /pixels: a holder's browser draws what group chats ask the Lumeo bot for. Lumeo's server has no GPU, so the site's own
+ * /pixels: a holder's browser draws what group chats ask the Lumeo bot for. Holders lend their GPU: the site's own
  * drawing code runs here and the file goes straight back to the chat. Nothing else on the computer is touched.
  */
 type Status = { queued: number; sharers: number; doneToday: number };
@@ -169,7 +169,7 @@ export default function Pixels() {
   return (
     <div>
       <Title one="Lend your GPU." two="Draw for brands.">
-        <p>Groups ask the Lumeo bot on Telegram for a brand&apos;s scene, a wallpaper or a logo intro. Lumeo&apos;s server has no graphics card, so a holder&apos;s browser draws it with the site&apos;s own code and the bot sends the file back.</p>
+        <p>Groups ask the Lumeo bot on Telegram for a brand&apos;s scene, a wallpaper or a logo intro. A holder&apos;s browser draws it on its own graphics card, with the site&apos;s own code, and the bot sends the file back.</p>
       </Title>
 
       <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">

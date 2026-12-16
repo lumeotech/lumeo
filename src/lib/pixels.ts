@@ -1,5 +1,5 @@
 /**
- * Pixel share: holders lend their browser's GPU to draw what Lumeo's server can't (it has no GPU and a few
+ * Pixel share: holders lend their browser's GPU to draw what a server request has no time for (a few
  * milliseconds of CPU a request): scenes, wallpapers and logo intros the Telegram bot sends to groups. A job is drawn
  * by the site's own code in the holder's browser; every CHECK_EVERY-th image is drawn again by another holder and the
  * two small thumbnails must agree, or both lose the points.

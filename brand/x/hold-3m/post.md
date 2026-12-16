@@ -3,7 +3,7 @@
 Still in the light ad look (video/src/HoldAd.tsx). The hero is the live /pixels page while a tab draws. No amounts, rates or pool figures.
 
 ```
-Our server has no graphics card. Holders' browsers do the drawing: the scenes, wallpapers and logo intros Telegram groups ask the Lumeo bot for.
+Holders' browsers do the drawing, on their own GPUs: the scenes, wallpapers and logo intros Telegram groups ask the Lumeo bot for.
 
 From today, Pixel share needs 3M $LUMEO in the signed-in wallet.
 ```

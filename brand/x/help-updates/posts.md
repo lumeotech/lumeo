@@ -68,7 +68,7 @@ New things to type in a group with the Lumeo bot:
 /check @account
 /points
 
-The files come from holders' browsers. Lumeo's server has no GPU.
+The files come from holders' browsers, drawn on their own GPUs.
 ```
 
 Reply:
@@ -384,7 +384,7 @@ CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 A coming offer, cut like a blueprint. The pictures in it are ones holders' tabs drew; the page is /pixels. Holder access on the site stays at 1M; 3M is only for this coming offer. No amount, date or rate until it ships.
 
 ```
-Brands on Lumeo need new pictures every day, and our server has no graphics card. Your browser does.
+Brands on Lumeo need new pictures every day. Holders' browsers draw them, on their own GPUs.
 
 Coming soon: wallets holding 3M $LUMEO can leave a tab open to draw for brands, and get $LUMEO for the pictures it makes.
 ```
@@ -402,7 +402,7 @@ CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 The same blueprint cut as 21 with its own opening: drawing at /pixels is open now to wallets holding 3M $LUMEO, and the $LUMEO is paid from a vault the dev wallet fills with buybacks (owner, 2026-12-16). No amount, rate or pool figure. Replaces 21, which still says coming soon.
 
 ```
-Brands on Lumeo need new pictures every day, and our server has no graphics card. Your browser has one.
+Brands on Lumeo need new pictures every day, and holders draw them: your browser lends its GPU, the site's own code does the rest.
 
 Pixel share is open today for wallets holding 3M $LUMEO. Leave a tab open and it draws for brands. The $LUMEO comes from a vault the dev wallet fills with buybacks.
 ```
