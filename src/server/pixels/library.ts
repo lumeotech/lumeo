@@ -2,7 +2,7 @@ import "server-only";
 import { neon } from "@neondatabase/serverless";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { kitFromStored } from "@/lib/design/kits";
-import { palette } from "@/lib/kit";
+import { palette, SAMPLE_KIT } from "@/lib/kit";
 import type { PixelInput, PixelKind } from "@/lib/pixels";
 import { shaderScene } from "@/lib/shader-scene";
 import type { Library } from "./service";
@@ -24,6 +24,8 @@ export type LibraryStore = Library & {
   pick(id: string): Promise<void>;
 };
 
+/** The library slug for Lumeo's own pictures. */
+export const LUMEO = "lumeo";
 const KINDS: PixelKind[] = ["scene", "desktop", "phone"];
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "video/mp4": "mp4", "video/webm": "webm" };
 const bucket = (): Bucket | null => { try { return (getCloudflareContext().env as { LIBRARY?: Bucket }).LIBRARY ?? null; } catch { return null; } };
@@ -43,13 +45,14 @@ export function libraryStore(): LibraryStore | null {
   return {
     async next(): Promise<PixelInput | null> {
       await go();
-      const h = (await sql`select slug, content from lumeo_hubs order by random() limit 1`)[0];
-      if (!h) return null;
-      const c = h.content as { name: string; kit: Parameters<typeof kitFromStored>[0] }, kit = kitFromStored(c.kit), colors = palette(kit);
+      // A brand on the Hub; while the Hub has none, Lumeo's own kit (its pictures show on /pixels).
+      const h = (await sql`select slug, content from lumeo_hubs order by random() limit 1`.catch(() => []))[0];
+      const c = h ? (h.content as { name: string; kit: Parameters<typeof kitFromStored>[0] }) : null, slug = h ? String(h.slug) : LUMEO;
+      const kit = c ? kitFromStored(c.kit) : SAMPLE_KIT, colors = palette(kit);
       // Half the time a look this brand's visitors picked before, at a new seed; otherwise a new turn of the brand's own look.
-      const liked = Math.random() < 0.5 ? (await sql`select scene from lumeo_pixel_library where slug = ${h.slug} and picks > 0 order by picks desc, random() limit 1`)[0] : undefined;
+      const liked = Math.random() < 0.5 ? (await sql`select scene from lumeo_pixel_library where slug = ${slug} and picks > 0 order by picks desc, random() limit 1`)[0] : undefined;
       const turn = 1 + Math.floor(Math.random() * 99), scene = shaderScene(colors, turn, liked ? String(liked.scene) : kit.scene).src;
-      return { kind: KINDS[Math.floor(Math.random() * KINDS.length)], scene, colors, name: c.name, logo: null, slug: String(h.slug) };
+      return { kind: KINDS[Math.floor(Math.random() * KINDS.length)], scene, colors, name: c?.name ?? kit.name, logo: null, slug };
     },
     async save(job, wallet, file) {
       if (!job.input.slug) return false;

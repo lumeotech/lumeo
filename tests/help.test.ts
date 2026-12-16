@@ -171,7 +171,7 @@ test("pixel share: a GPU node that never finishes is given up after half an hour
   assert.match(said[0], /Make it yourself/);
 });
 
-test("pixel share library: an empty queue gets a job for a Hub brand, the picture is kept not sent, team wallets have no day cap", async () => {
+test("pixel share library: an empty queue gets a job for a Hub brand (or Lumeo), the picture is kept not sent, team wallets have no day cap", async () => {
   const { m, store } = pixelStore(), p = points(), sent: string[] = [], kept: string[] = [], dropped: string[] = [];
   let id = 0;
   const library: Library = {

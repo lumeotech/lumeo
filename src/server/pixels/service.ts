@@ -52,7 +52,7 @@ export async function claim(wallet: string, d: PixelDeps): Promise<{ ok: true; j
   if (!(await d.access(wallet))) return fail(403, `Pixel share is for holders: ${PIXEL_MIN.toLocaleString("en-US")} $LUMEO in the signed-in wallet.`);
   let r = await d.store.claim(wallet);
   if (!r && d.library) {
-    const input = await d.library.next().catch(() => null);
+    const input = await d.library.next().catch((e) => { console.error("library: no job", e); return null; });
     if (input) { await d.store.add({ id: d.id?.() ?? crypto.randomUUID(), kind: input.kind, input, chat: null, replyTo: null, checkOf: null }); r = await d.store.claim(wallet); }
   }
   return { ok: true, job: r && { id: r.id, kind: r.kind, input: r.input, check: !!r.checkOf } };
@@ -75,7 +75,7 @@ export async function finish(wallet: string, id: string, thumb: string | null, f
     return { ok: true, points: await pay(job.id), agreed: true };
   }
   const kept = isLibrary(job);
-  const sent = kept ? !!d.library && (await d.library.save(job, wallet, file).catch(() => false)) : await d.send(job, file, `${PIXEL_LABEL[job.kind]} in ${job.input.name}'s scene, drawn by a holder's browser (${short(wallet)}). Lend yours: lumeo.technology/pixels`);
+  const sent = kept ? !!d.library && (await d.library.save(job, wallet, file).catch((e) => { console.error("library: not saved", e); return false; })) : await d.send(job, file, `${PIXEL_LABEL[job.kind]} in ${job.input.name}'s scene, drawn by a holder's browser (${short(wallet)}). Lend yours: lumeo.technology/pixels`);
   await d.store.forget(job.id);
   if (!sent) return fail(502, kept ? "The picture was not saved. It is not counted." : "Telegram did not take the file. It is not counted.");
   const points = await pay(job.id);

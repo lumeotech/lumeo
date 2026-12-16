@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { surfaceSrc } from "@/lib/background";
 import { PIXEL_LABEL, PIXEL_MIN, PIXEL_SIZE, THUMB, writeThumb, type PixelJob } from "@/lib/pixels";
 import { openShader } from "@/lib/shader-scene";
+import HubLibrary from "@/components/hub/HubLibrary";
 import { PixelEarned } from "./PixelEarned";
 import { call, n, SignInBox, Title, Ways } from "./shared";
 
@@ -211,13 +212,14 @@ export default function Pixels() {
             <li><code className="text-foreground">/intro</code> a 3-second logo intro</li>
             <li><code className="text-foreground">/kit name</code> picks the brand first, from its Hub</li>
           </ul>
-          <p className="mt-4 text-muted-foreground">When no group is asking, your tab draws ready backgrounds for brands on the Hub. They go on the brand&apos;s Hub page for anyone to download, and count like any other picture.</p>
+          <p className="mt-4 text-muted-foreground">When no group is asking, your tab draws ready backgrounds for brands on the Hub, or for Lumeo itself. They are kept for anyone to download and count like any other picture.</p>
         </div>
         <div>
           <h2 className="font-heading text-3xl font-extrabold tracking-[-0.03em]">Kept honest</h2>
           <p className="mt-4 text-muted-foreground">One picture in four is drawn again by another holder. If the two don&apos;t match, neither gets the points. Each picture is worth 5 points, up to 20 pictures a day. Points are a record of help, not tokens.</p>
         </div>
       </section>
+      <div className="mt-20"><HubLibrary slug="lumeo" title="Drawn for the library" note="Lumeo backgrounds that holders’ tabs drew while no group was asking, at full size. Free to download." /></div>
       <Ways here="/pixels" />
     </div>
   );

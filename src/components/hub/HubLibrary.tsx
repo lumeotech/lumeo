@@ -10,7 +10,7 @@ type Item = { id: string; kind: PixelKind; url: string };
  * Ready backgrounds: pictures holders' tabs drew in this brand's kit for the library (src/server/pixels/library.ts).
  * A download counts as a pick, and picked looks come back more often. Hidden while the brand has none.
  */
-export default function HubLibrary({ slug }: { slug: string }) {
+export default function HubLibrary({ slug, title = "Ready backgrounds", note = "Drawn in this kit by holders’ browsers at full size. Free to download; the ones people take most come back in new variations." }: { slug: string; title?: string; note?: string }) {
   const [items, setItems] = useState<Item[]>([]);
   useEffect(() => {
     let on = true;
@@ -20,8 +20,8 @@ export default function HubLibrary({ slug }: { slug: string }) {
   if (!items.length) return null;
   return (
     <section aria-labelledby="library">
-      <h2 id="library" className="font-heading text-2xl font-extrabold tracking-tight">Ready backgrounds</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Drawn in this kit by holders&apos; browsers at full size. Free to download; the ones people take most come back in new variations.</p>
+      <h2 id="library" className="font-heading text-2xl font-extrabold tracking-tight">{title}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">{note}</p>
       <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {items.map((i) => (
           <li key={i.id} className="group relative overflow-hidden rounded-2xl bg-white/[0.03] ring-1 ring-white/[0.06]">
