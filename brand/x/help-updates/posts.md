@@ -379,6 +379,24 @@ Hub: https://lumeo.technology/hub/robinhood
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
 
+## 21. Hold 3M $LUMEO: a tab that draws, $LUMEO back (`21-hold-3m.mp4`)
+
+A coming offer, cut like a blueprint. The pictures in it are ones holders' tabs drew; the page is /pixels. Holder access on the site stays at 1M; 3M is only for this coming offer. No amount, date or rate until it ships.
+
+```
+Brands on Lumeo need new pictures every day, and our server has no graphics card. Your browser does.
+
+Coming soon: wallets holding 3M $LUMEO can leave a tab open to draw for brands, and get $LUMEO for the pictures it makes.
+```
+
+Reply:
+
+```
+Pixel share, open today: https://lumeo.technology/pixels
+
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
 ## When
 
 20:00-23:00 WIB, two to three hours apart, so one or two a day. Suggested order: Pixel share first (people can try
