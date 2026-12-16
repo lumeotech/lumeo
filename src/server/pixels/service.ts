@@ -1,5 +1,5 @@
 /** The Pixel share queue, with storage, holder access, points and sending passed in so it is tested without them. */
-import { CHECK_EVERY, JOB_TTL_MINUTES, PIXEL_LABEL, readThumb, thumbsAgree, type PixelInput, type PixelJob, type PixelKind } from "../../lib/pixels.ts";
+import { CHECK_EVERY, PIXEL_MIN, JOB_TTL_MINUTES, PIXEL_LABEL, readThumb, thumbsAgree, type PixelInput, type PixelJob, type PixelKind } from "../../lib/pixels.ts";
 import { PIXELS_A_DAY, POINTS } from "../../lib/points.ts";
 
 export type JobRow = { id: string; kind: PixelKind; input: PixelInput; chat: string | null; replyTo: number | null; status: "queued" | "running" | "done" | "failed" | "disputed" | "gpu" | "sent"; wallet: string | null; thumb: string | null; checkOf: string | null; at: string; /** The GPU node job that draws it when no holder did. */ gpu?: string | null };
@@ -42,7 +42,7 @@ export async function queue(kind: PixelKind, input: PixelInput, chat: string, re
 }
 
 export async function claim(wallet: string, d: PixelDeps): Promise<{ ok: true; job: PixelJob | null } | Fail> {
-  if (!(await d.access(wallet))) return fail(403, "Pixel share is for holders: 1,000,000 $LUMEO in the signed-in wallet.");
+  if (!(await d.access(wallet))) return fail(403, `Pixel share is for holders: ${PIXEL_MIN.toLocaleString("en-US")} $LUMEO in the signed-in wallet.`);
   const r = await d.store.claim(wallet);
   return { ok: true, job: r && { id: r.id, kind: r.kind, input: r.input, check: !!r.checkOf } };
 }

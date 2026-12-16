@@ -10,6 +10,8 @@ export type PixelJob = { id: string; kind: PixelKind; input: PixelInput; check: 
 export const PIXEL_SIZE: Record<PixelKind, [number, number]> = { scene: [1080, 1080], desktop: [3840, 2160], phone: [1290, 2796], intro: [1920, 1080] };
 export const PIXEL_LABEL: Record<PixelKind, string> = { scene: "Scene, square", desktop: "Desktop wallpaper", phone: "Phone wallpaper", intro: "Logo intro" };
 export const CHECK_EVERY = 4;
+/** $LUMEO a wallet holds to draw, the same minimum the hourly reward asks (team wallets draw without it). */
+export const PIXEL_MIN = 3_000_000;
 /** A job nobody finished in this long goes back in the queue; one waiting longer than JOB_TTL is given up. */
 export const LEASE_SECONDS = 90;
 export const JOB_TTL_MINUTES = 4;

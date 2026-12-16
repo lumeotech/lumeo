@@ -1,5 +1,5 @@
 import "server-only";
-import { hasAccess } from "@/server/holders/access";
+import { canDraw } from "@/server/holders/access";
 import { pointStore } from "@/server/points/store";
 import { say, telegram } from "@/server/telegram/alarm";
 import type { PixelDeps } from "./service";
@@ -40,7 +40,7 @@ export function pixelDeps(): PixelDeps | null {
   const store = pixelStore(), points = pointStore(), bot = telegram();
   if (!store || !points) return null;
   return {
-    store, access: hasAccess, gpu: gpuBackup(),
+    store, access: canDraw, gpu: gpuBackup(),
     points: { add: (ref, w, n) => points.add("pixel", ref, w, n), take: (ref) => points.take("pixel", ref), since: (w, s) => points.since(w, "pixel", s) },
     send: async (job, file, caption) => !!bot && sendJob(bot.token, job, file, caption),
     say: async (job, html) => { if (bot && job.chat) await say(bot, job.chat, html); },

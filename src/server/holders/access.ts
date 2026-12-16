@@ -1,6 +1,7 @@
 import "server-only";
 import type { NextRequest } from "next/server";
 import { HOLDER_AI_TIMES, isHolder } from "@/lib/holders";
+import { PIXEL_MIN } from "@/lib/pixels";
 import { allow, clientIp } from "@/lib/rate";
 import { withSession } from "@/server/account/http";
 import { extraUse, testWallets } from "./service";
@@ -32,4 +33,12 @@ export async function hasAccess(wallet: string | null | undefined): Promise<bool
   if (!wallet) return false;
   if (testWallets(process.env.HOLDER_TEST_WALLETS).has(wallet)) return true;
   try { return isHolder((await balances([wallet]))[0]); } catch { return false; }
+}
+
+/** Pixel share: PIXEL_MIN $LUMEO, a team wallet (secret PIXEL_TEAM) or a test wallet. False when the chain can't be read. */
+export async function canDraw(wallet: string | null | undefined): Promise<boolean> {
+  if (!wallet) return false;
+  const team = (process.env.PIXEL_TEAM ?? "").toLowerCase().split(",").map((a) => a.trim());
+  if (team.includes(wallet.toLowerCase()) || testWallets(process.env.HOLDER_TEST_WALLETS).has(wallet)) return true;
+  try { return (await balances([wallet]))[0] >= BigInt(PIXEL_MIN) * 10n ** 18n; } catch { return false; }
 }

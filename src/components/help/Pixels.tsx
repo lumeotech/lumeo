@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LuDownload, LuLoaderCircle, LuPause, LuPlay } from "react-icons/lu";
 import { Button } from "@/components/ui/button";
 import { surfaceSrc } from "@/lib/background";
-import { PIXEL_LABEL, PIXEL_SIZE, THUMB, writeThumb, type PixelJob } from "@/lib/pixels";
+import { PIXEL_LABEL, PIXEL_MIN, PIXEL_SIZE, THUMB, writeThumb, type PixelJob } from "@/lib/pixels";
 import { openShader } from "@/lib/shader-scene";
 import { PixelEarned } from "./PixelEarned";
 import { call, n, SignInBox, Title, Ways } from "./shared";
@@ -52,7 +52,7 @@ type Drawn = { id: string; kind: PixelJob["kind"]; brand: string; check: boolean
 const OUTCOME: Record<string, string> = { sent: "Sent to the group", done: "Done", disputed: "Did not match its check, no points", failed: "Not sent" };
 const when = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
 
-/** The wallet's own record of what its browser drew. A record of help: nothing is paid from it. */
+/** The wallet's own record of what its browser drew. */
 function Record({ wallet, more }: { wallet: string; more: number }) {
   const [rec, setRec] = useState<{ total: number; rows: Drawn[] } | null>(null);
   useEffect(() => { void call<{ total: number; rows: Drawn[] }>("/api/pixels/mine").then((r) => { if (r.ok) setRec(r.j); }); }, [wallet, more]);
@@ -68,7 +68,7 @@ function Record({ wallet, more }: { wallet: string; more: number }) {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 id="record" className="font-heading text-3xl font-extrabold tracking-[-0.03em]">Your record</h2>
-          <p className="mt-2 max-w-xl text-muted-foreground"><span className="text-foreground tabular-nums">{n(rec.total)}</span> pictures drawn by this wallet. Each line is a receipt: the job, the brand, the time and what came of it. It is a record of help; nothing is paid from it.</p>
+          <p className="mt-2 max-w-xl text-muted-foreground"><span className="text-foreground tabular-nums">{n(rec.total)}</span> pictures drawn by this wallet. Each line is a receipt: the job, the brand, the time and what came of it.</p>
         </div>
         {rec.rows.length > 0 && <Button variant="secondary" className="h-11 rounded-full" onClick={csv}><LuDownload aria-hidden />Download CSV</Button>}
       </div>
@@ -179,7 +179,7 @@ export default function Pixels() {
               <div key={k} className="rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/10"><dt className="text-xs text-muted-foreground">{k}</dt><dd className="mt-1 font-heading text-3xl font-extrabold tabular-nums">{v == null ? "–" : n(v)}</dd></div>
             ))}
           </dl>
-          {me && !me.wallet ? <SignInBox why="Sign in with the wallet that holds 1,000,000 $LUMEO. The points for each picture go to it." onSignedIn={() => void load()} /> : (
+          {me && !me.wallet ? <SignInBox why={`Sign in with the wallet that holds ${n(PIXEL_MIN)} $LUMEO. What each picture earns goes to it.`} onSignedIn={() => void load()} /> : (
             <div className="space-y-4">
               <Button className="h-12 rounded-full px-6 text-base" disabled={!me} onClick={toggle} aria-pressed={on}>{on ? <LuPause aria-hidden /> : <LuPlay aria-hidden />}{on ? "Stop drawing" : "Start drawing"}</Button>
               <p className="flex min-h-6 items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
