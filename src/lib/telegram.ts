@@ -80,7 +80,7 @@ export function helpReply(kitName: string): Reply {
       "• <code>/kit orbit</code> uses the kit of the Hub at lumeo.technology/b/orbit; <code>/kit sample</code> goes back to the sample kit.",
       "• In groups, use <code>/make your sentence</code>.",
       "• <code>/scene</code>, <code>/wall</code>, <code>/wall phone</code> or <code>/intro</code>: the kit's scene, a wallpaper or a 3-second logo intro, drawn by a holder's browser and sent here.",
-      "• <code>/check @account</code> (or a post, website or contract): whose brand it is. <code>/points</code>: who helps Lumeo most.",
+      "• <code>/check @account</code> (or a post, website or contract): whose brand it is, and for a new launch's contract the copycat radar's verdict. <code>/points</code>: who helps Lumeo most.",
       "• <code>/official $TICKER</code> (or a contract or @account): the contract and links a project's team has proven are theirs.",
       "",
       `Kit now: <b>${esc(kitName)}</b>.`,

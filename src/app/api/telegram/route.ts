@@ -13,6 +13,8 @@ import { connect, say, startCode, telegram, webhookSecret } from "@/server/teleg
 import { handleUpdate } from "@/server/telegram/bot";
 import { guard, official } from "@/server/telegram/guard";
 import { mayNeedGuard } from "@/lib/guard";
+import { radarLine } from "@/lib/radar";
+import { radarStore } from "@/server/radar/store";
 
 /**
  * POST /api/telegram: the Telegram bot's webhook. On once TELEGRAM_BOT_TOKEN is a Worker secret. It connects a group to
@@ -56,7 +58,12 @@ export async function POST(req: Request) {
       events: async (tx) => (await readProof(tx)).proof.events,
       allow: (chat) => allow(`tg:${chat}`, 30, 600_000) && (kind !== "pixels" || allow(`tg-pixels:${chat}`, 6, 3_600_000)),
       pixels: pixelStore() ? (k, input, chat, replyTo) => queue(k, input, chat, replyTo, { store: pixelStore()! }) : undefined,
-      check: async (q) => answerText(await checkBrand(q, { store, fetch })),
+      check: async (q) => {
+        // A contract the radar checked gets its verdict first: a group usually asks right after a launch shows up.
+        const t = q.trim().toLowerCase(), seen = /^0x[0-9a-f]{40}$/.test(t) ? (await radarStore()?.find(t, 1).catch(() => []))?.[0] : undefined;
+        const brand = answerText(await checkBrand(q, { store, fetch }));
+        return seen ? `${radarLine(seen)}\n\n${brand}` : brand;
+      },
       top: async () => (await pointStore()?.board(10)) ?? [],
       official: store ? (q, c) => official(store, q, c) : undefined,
       send: async (method, payload) => {

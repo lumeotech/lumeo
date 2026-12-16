@@ -132,5 +132,8 @@ function verdictOnly(l: Launch, e: Evidence): Verdict {
   if (e.linked) return { call: "unclear", text: (e.linked.shows === null ? `@${e.linked.handle} did not answer.` : `@${e.linked.handle} has not posted this contract.`) + again, handle: e.linked.handle };
   return { call: "unclear", text: (e.site ? `${e.site.host} does not show this contract.` : "It lists no X account and no website.") + again };
 }
+/** One line for a chat: the radar's verdict on a launch, by contract. */
+export const radarLine = (l: Checked) => `Copycat radar: ${CALL_LABEL[l.verdict!.call]}. ${l.verdict!.text}`;
+
 export const CALL_LABEL: Record<Call, string> = { official: "Official", lifted: "Borrowed logo", copycat: "Copycat", unclear: "Not confirmed" };
 export const hostOf = (site: string | null) => (site ? cleanDomain(new URL(site).hostname) ?? new URL(site).hostname : null);
