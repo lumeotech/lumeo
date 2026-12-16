@@ -23,20 +23,21 @@ function devStore(): AccountStore {
   };
 }
 
-let ready: Promise<unknown> | null = null;
+// A flag, not a shared promise: on Workers a request awaiting a promise another request started can hang for good.
+let ready = false;
 
 export function accountStore(): AccountStore | null {
   const url = process.env.DATABASE_URL?.trim();
   if (!url) return process.env.NODE_ENV === "development" ? devStore() : null;
   // One store per request: a Neon call that hangs (seen 16 Dec, ~50s) fails after 10s instead of leaving the sign-in waiting.
   const sql = neon(url, { fetchOptions: { signal: AbortSignal.timeout(10_000) } });
-  ready ??= (async () => {
+  const tables = async () => {
     await sql`create table if not exists lumeo_auth_nonces (nonce text primary key, expires_at timestamptz not null)`;
     await sql`create table if not exists lumeo_accounts (id text primary key, wallet text not null unique, created_at timestamptz not null default now())`;
     await sql`create table if not exists lumeo_sessions (token_hash text primary key, account_id text not null, expires_at timestamptz not null, created_at timestamptz not null default now())`;
     await sql`create table if not exists lumeo_account_data (account_id text primary key, data jsonb not null, updated_at timestamptz not null default now())`;
-  })().catch((e) => { ready = null; throw e; });
-  const go = async () => { await ready; };
+  };
+  const go = async () => { if (!ready) { await tables(); ready = true; } };
   const ts = (ms: number) => new Date(ms).toISOString();
   return {
     putNonce: async (n, exp) => {

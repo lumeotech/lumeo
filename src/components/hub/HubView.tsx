@@ -14,6 +14,7 @@ import { hubPostLayout } from "@/lib/trust";
 import { cn } from "@/lib/utils";
 import BuildRecord from "./BuildRecord";
 import Drafts from "./Drafts";
+import HubLibrary from "./HubLibrary";
 import { RemixForm, RemixWall } from "./Remix";
 import TrustPanel from "./TrustPanel";
 
@@ -169,6 +170,8 @@ export default function HubView({ slug }: { slug: string }) {
           </div>
         </div>
       </section>
+
+      <HubLibrary slug={hub.slug} />
 
       <section aria-labelledby="posts">
         <h2 id="posts" className="font-heading text-2xl font-extrabold tracking-tight">Checked posts</h2>

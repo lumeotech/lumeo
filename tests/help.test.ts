@@ -6,7 +6,7 @@ import { PIXELS_A_DAY, TASTE_A_DAY } from "../src/lib/points.ts";
 import { pairKey, tasteScore } from "../src/lib/taste.ts";
 import { watchKey, type WatchRow } from "../src/lib/watch.ts";
 import { parseAsk as askOf } from "../src/lib/brand-check.ts";
-import { claim, finish, queue, tick, type JobRow, type PixelDeps, type PixelStore } from "../src/server/pixels/service.ts";
+import { claim, finish, queue, tick, type JobRow, type Library, type PixelDeps, type PixelStore } from "../src/server/pixels/service.ts";
 import { judge, nextPair, type TasteStore } from "../src/server/taste/service.ts";
 import { decide, report, type WatchStore } from "../src/server/watch/service.ts";
 
@@ -169,4 +169,28 @@ test("pixel share: a GPU node that never finishes is given up after half an hour
   await tick(d);
   assert.equal(m.get("s1")!.status, "failed");
   assert.match(said[0], /Make it yourself/);
+});
+
+test("pixel share library: an empty queue gets a job for a Hub brand, the picture is kept not sent, team wallets have no day cap", async () => {
+  const { m, store } = pixelStore(), p = points(), sent: string[] = [], kept: string[] = [], dropped: string[] = [];
+  let id = 0;
+  const library: Library = {
+    next: async () => ({ kind: "desktop", scene: "shader:orbit:40", colors: ["#101010", "#ff7a00"], name: "Orbit", logo: null, slug: "orbit" }),
+    save: async (j, w) => (kept.push(`${j.input.slug}:${j.id}:${w}`), true),
+    drop: async (i) => { dropped.push(i); },
+  };
+  const d: PixelDeps = { store, access: async () => true, points: p, library, team: (w) => w === A, send: async (j) => (sent.push(String(j.chat)), true), say: async () => undefined, id: () => `l${++id}`, random: () => 0 };
+  for (let i = 0; i < PIXELS_A_DAY; i++) p.m.set(`old${i}`, { wallet: A, n: 5, at: 0 });
+  const got = await claim(A, d);
+  assert.ok(got.ok && got.job?.id === "l1" && got.job.input.slug === "orbit");
+  const t = writeThumb(new Uint8Array(192).fill(90)), other = writeThumb(new Uint8Array(192).fill(200));
+  assert.deepEqual(await finish(A, "l1", t, new Blob(["x"]), d), { ok: true, points: 5 }); // over the day's 20, but a team wallet
+  assert.deepEqual(kept, [`orbit:l1:${A}`]);
+  assert.deepEqual(sent, []);
+  assert.ok(m.get("l2")?.checkOf === "l1"); // library pictures are checked like the rest
+  await claim(B, d);
+  assert.deepEqual(await finish(B, "l2", other, new Blob(["x"]), d), { ok: true, points: 0, agreed: false });
+  assert.deepEqual(dropped, ["l1"]); // a picture that failed its check leaves the library
+  const off = { ...d, library: undefined };
+  assert.equal((await claim(B, off) as { job: unknown }).job, null);
 });

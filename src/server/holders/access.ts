@@ -35,10 +35,12 @@ export async function hasAccess(wallet: string | null | undefined): Promise<bool
   try { return isHolder((await balances([wallet]))[0]); } catch { return false; }
 }
 
+/** A wallet on the Pixel share team list (secret PIXEL_TEAM). */
+export const isTeam = (wallet: string) => (process.env.PIXEL_TEAM ?? "").toLowerCase().split(",").map((a) => a.trim()).includes(wallet.toLowerCase());
+
 /** Pixel share: PIXEL_MIN $LUMEO, a team wallet (secret PIXEL_TEAM) or a test wallet. False when the chain can't be read. */
 export async function canDraw(wallet: string | null | undefined): Promise<boolean> {
   if (!wallet) return false;
-  const team = (process.env.PIXEL_TEAM ?? "").toLowerCase().split(",").map((a) => a.trim());
-  if (team.includes(wallet.toLowerCase()) || testWallets(process.env.HOLDER_TEST_WALLETS).has(wallet)) return true;
+  if (isTeam(wallet) || testWallets(process.env.HOLDER_TEST_WALLETS).has(wallet)) return true;
   try { return (await balances([wallet]))[0] >= BigInt(PIXEL_MIN) * 10n ** 18n; } catch { return false; }
 }

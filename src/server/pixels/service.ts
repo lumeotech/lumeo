@@ -31,7 +31,14 @@ export type GpuBackup = {
   file(job: JobRow): Promise<string | null>;
   read(id: string): Promise<{ done: false } | { done: true; file: Blob | null; size: string; receipt: string | null }>;
 };
-export type PixelDeps = { gpu?: GpuBackup; store: PixelStore; access: (wallet: string) => Promise<boolean>; points: { add(ref: string, wallet: string, n: number): Promise<unknown>; take(ref: string): Promise<unknown>; since(wallet: string, since: Date): Promise<number> }; send: Send; say: (job: JobRow, html: string) => Promise<unknown>; now?: () => Date; id?: () => string; random?: () => number };
+/**
+ * The library (2026-12-17): when no group has asked for anything, the server makes a job of its own for a brand on the Hub,
+ * and what is drawn is kept for that brand instead of sent to a chat. `next` is the input for such a job, or null.
+ */
+export type Library = { next(): Promise<PixelInput | null>; save(job: JobRow, wallet: string, file: Blob): Promise<boolean>; drop(id: string): Promise<void> };
+/** A library job: made by the server for a Hub brand, never by a chat, and not a check. */
+export const isLibrary = (j: Pick<JobRow, "chat" | "checkOf" | "input">) => !j.chat && !j.checkOf && !!j.input.slug;
+export type PixelDeps = { library?: Library; /** Team wallets (PIXEL_TEAM) draw without the day's cap. */ team?: (wallet: string) => boolean; gpu?: GpuBackup; store: PixelStore; access: (wallet: string) => Promise<boolean>; points: { add(ref: string, wallet: string, n: number): Promise<unknown>; take(ref: string): Promise<unknown>; since(wallet: string, since: Date): Promise<number> }; send: Send; say: (job: JobRow, html: string) => Promise<unknown>; now?: () => Date; id?: () => string; random?: () => number };
 type Fail = { ok: false; status: number; error: string };
 const fail = (status: number, error: string): Fail => ({ ok: false, status, error });
 const short = (w: string) => `${w.slice(0, 6)}…${w.slice(-4)}`;
@@ -43,7 +50,11 @@ export async function queue(kind: PixelKind, input: PixelInput, chat: string, re
 
 export async function claim(wallet: string, d: PixelDeps): Promise<{ ok: true; job: PixelJob | null } | Fail> {
   if (!(await d.access(wallet))) return fail(403, `Pixel share is for holders: ${PIXEL_MIN.toLocaleString("en-US")} $LUMEO in the signed-in wallet.`);
-  const r = await d.store.claim(wallet);
+  let r = await d.store.claim(wallet);
+  if (!r && d.library) {
+    const input = await d.library.next().catch(() => null);
+    if (input) { await d.store.add({ id: d.id?.() ?? crypto.randomUUID(), kind: input.kind, input, chat: null, replyTo: null, checkOf: null }); r = await d.store.claim(wallet); }
+  }
   return { ok: true, job: r && { id: r.id, kind: r.kind, input: r.input, check: !!r.checkOf } };
 }
 
@@ -52,19 +63,21 @@ export async function finish(wallet: string, id: string, thumb: string | null, f
   const job = await d.store.finish(id, wallet, thumb);
   if (!job) return fail(409, "That job is not yours any more: it took too long and went back in the queue.");
   const now = d.now?.() ?? new Date(), day = new Date(now.getTime() - 86_400_000);
-  const pay = async (ref: string) => ((await d.points.since(wallet, day)) < PIXELS_A_DAY ? (await d.points.add(ref, wallet, POINTS.pixel), POINTS.pixel) : 0);
+  const pay = async (ref: string) => (d.team?.(wallet) || (await d.points.since(wallet, day)) < PIXELS_A_DAY ? (await d.points.add(ref, wallet, POINTS.pixel), POINTS.pixel) : 0);
   if (job.checkOf) {
     const first = await d.store.get(job.checkOf), a = readThumb(thumb), b = readThumb(first?.thumb ?? null);
     if (!first || !a || !b || !thumbsAgree(a, b)) {
       await d.store.setStatus([job.id, ...(first ? [first.id] : [])], "disputed");
       if (first) await d.points.take(first.id);
+      if (first && isLibrary(first)) await d.library?.drop(first.id).catch(() => undefined);
       return { ok: true, points: 0, agreed: false };
     }
     return { ok: true, points: await pay(job.id), agreed: true };
   }
-  const sent = await d.send(job, file, `${PIXEL_LABEL[job.kind]} in ${job.input.name}'s scene, drawn by a holder's browser (${short(wallet)}). Lend yours: lumeo.technology/pixels`);
+  const kept = isLibrary(job);
+  const sent = kept ? !!d.library && (await d.library.save(job, wallet, file).catch(() => false)) : await d.send(job, file, `${PIXEL_LABEL[job.kind]} in ${job.input.name}'s scene, drawn by a holder's browser (${short(wallet)}). Lend yours: lumeo.technology/pixels`);
   await d.store.forget(job.id);
-  if (!sent) return fail(502, "Telegram did not take the file. It is not counted.");
+  if (!sent) return fail(502, kept ? "The picture was not saved. It is not counted." : "Telegram did not take the file. It is not counted.");
   const points = await pay(job.id);
   // Some images are drawn a second time by someone else, to keep everyone honest.
   if (job.kind !== "intro" && thumb && (d.random?.() ?? Math.random()) < 1 / CHECK_EVERY) await d.store.add({ id: d.id?.() ?? crypto.randomUUID(), kind: job.kind, input: job.input, chat: null, replyTo: null, checkOf: job.id });

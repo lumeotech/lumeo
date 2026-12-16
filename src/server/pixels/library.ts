@@ -1,0 +1,80 @@
+import "server-only";
+import { neon } from "@neondatabase/serverless";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { kitFromStored } from "@/lib/design/kits";
+import { palette } from "@/lib/kit";
+import type { PixelInput, PixelKind } from "@/lib/pixels";
+import { shaderScene } from "@/lib/shader-scene";
+import type { Library } from "./service";
+
+/**
+ * The library (2026-12-17): pictures holders' tabs draw for Hub brands while no group asks for anything, kept in R2
+ * (binding LIBRARY) with one row each in Neon. A brand's Hub page offers them as ready backgrounds; each download is a
+ * pick, and the picked looks steer the next library jobs for that brand. Null without storage or the bucket.
+ */
+type Bucket = {
+  put(key: string, value: ArrayBuffer, o?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
+  get(key: string): Promise<{ body: ReadableStream; httpMetadata?: { contentType?: string } } | null>;
+  delete(key: string): Promise<void>;
+};
+export type LibraryItem = { id: string; kind: PixelKind; picks: number; at: string };
+export type LibraryStore = Library & {
+  list(slug: string, n: number): Promise<LibraryItem[]>;
+  file(id: string): Promise<{ body: ReadableStream; type: string } | null>;
+  pick(id: string): Promise<void>;
+};
+
+const KINDS: PixelKind[] = ["scene", "desktop", "phone"];
+const EXT: Record<string, string> = { "image/jpeg": "jpg", "video/mp4": "mp4", "video/webm": "webm" };
+const bucket = (): Bucket | null => { try { return (getCloudflareContext().env as { LIBRARY?: Bucket }).LIBRARY ?? null; } catch { return null; } };
+// A flag, not a shared promise: on Workers a request awaiting a promise another request started can hang for good.
+let ready = false;
+
+export function libraryStore(): LibraryStore | null {
+  const url = process.env.DATABASE_URL?.trim(), b = bucket();
+  if (!url || !b) return null;
+  const sql = neon(url, { fetchOptions: { signal: AbortSignal.timeout(10_000) } });
+  const go = async () => {
+    if (ready) return;
+    await sql`create table if not exists lumeo_pixel_library (id text primary key, slug text not null, kind text not null, scene text not null, colors jsonb not null, key text not null, type text not null, wallet text not null, picks int not null default 0, created_at timestamptz not null default now())`;
+    await sql`create index if not exists lumeo_pixel_library_slug on lumeo_pixel_library (slug, picks desc, created_at desc)`;
+    ready = true;
+  };
+  return {
+    async next(): Promise<PixelInput | null> {
+      await go();
+      const h = (await sql`select slug, content from lumeo_hubs order by random() limit 1`)[0];
+      if (!h) return null;
+      const c = h.content as { name: string; kit: Parameters<typeof kitFromStored>[0] }, kit = kitFromStored(c.kit), colors = palette(kit);
+      // Half the time a look this brand's visitors picked before, at a new seed; otherwise a new turn of the brand's own look.
+      const liked = Math.random() < 0.5 ? (await sql`select scene from lumeo_pixel_library where slug = ${h.slug} and picks > 0 order by picks desc, random() limit 1`)[0] : undefined;
+      const turn = 1 + Math.floor(Math.random() * 99), scene = shaderScene(colors, turn, liked ? String(liked.scene) : kit.scene).src;
+      return { kind: KINDS[Math.floor(Math.random() * KINDS.length)], scene, colors, name: c.name, logo: null, slug: String(h.slug) };
+    },
+    async save(job, wallet, file) {
+      if (!job.input.slug) return false;
+      await go();
+      const key = `library/${job.input.slug}/${job.id}.${EXT[file.type] ?? "bin"}`;
+      await b.put(key, await file.arrayBuffer(), { httpMetadata: { contentType: file.type } });
+      await sql`insert into lumeo_pixel_library (id, slug, kind, scene, colors, key, type, wallet) values (${job.id}, ${job.input.slug}, ${job.kind}, ${job.input.scene}, ${JSON.stringify(job.input.colors)}::jsonb, ${key}, ${file.type}, ${wallet}) on conflict (id) do nothing`;
+      return true;
+    },
+    async drop(id) {
+      await go();
+      const r = (await sql`delete from lumeo_pixel_library where id = ${id} returning key`)[0];
+      if (r) await b.delete(String(r.key));
+    },
+    async list(slug, n) {
+      await go();
+      return (await sql`select id, kind, picks, created_at from lumeo_pixel_library where slug = ${slug} order by picks desc, created_at desc limit ${n}`)
+        .map((r) => ({ id: String(r.id), kind: r.kind as PixelKind, picks: Number(r.picks), at: new Date(r.created_at as string).toISOString() }));
+    },
+    async file(id) {
+      await go();
+      const r = (await sql`select key, type from lumeo_pixel_library where id = ${id}`)[0];
+      const o = r ? await b.get(String(r.key)) : null;
+      return o ? { body: o.body, type: String(r!.type) } : null;
+    },
+    async pick(id) { await go(); await sql`update lumeo_pixel_library set picks = picks + 1 where id = ${id}`; },
+  };
+}

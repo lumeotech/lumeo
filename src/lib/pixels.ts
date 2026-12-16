@@ -5,7 +5,8 @@
  * two small thumbnails must agree, or both lose the points.
  */
 export type PixelKind = "scene" | "desktop" | "phone" | "intro";
-export type PixelInput = { kind: PixelKind; scene: string; colors: string[]; name: string; logo: string | null };
+/** `slug`: the Hub brand of a library job, whose picture is kept for that brand (src/server/pixels/library.ts). */
+export type PixelInput = { kind: PixelKind; scene: string; colors: string[]; name: string; logo: string | null; slug?: string };
 export type PixelJob = { id: string; kind: PixelKind; input: PixelInput; check: boolean };
 export const PIXEL_SIZE: Record<PixelKind, [number, number]> = { scene: [1080, 1080], desktop: [3840, 2160], phone: [1290, 2796], intro: [1920, 1080] };
 export const PIXEL_LABEL: Record<PixelKind, string> = { scene: "Scene, square", desktop: "Desktop wallpaper", phone: "Phone wallpaper", intro: "Logo intro" };
