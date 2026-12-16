@@ -112,6 +112,18 @@ function WelcomeKit({ name, token, visuals, logoSrc }: { name: string; token: st
   );
 }
 
+/** On an unclaimed page: a post that tells the team its page is waiting, tagging its X account. The visitor posts it. */
+function TellTeam({ token, name, x }: { token: string; name: string; x: string }) {
+  const text = `@${x} ${name}'s page on the Robinhood Chain Hub is ready for your team to claim: the contract, your links and a brand kit, plus an alarm when a launch copies your name or logo.\n\nhttps://lumeo.technology/hub/robinhood/${token}`;
+  return (
+    <section aria-labelledby="tell" className="space-y-3">
+      <h2 id="tell" className="text-sm font-medium">Know the team?</h2>
+      <p className="text-xs text-muted-foreground">Tell @{x} the page is waiting. Only the team can claim it.</p>
+      <a href={`https://x.com/intent/post?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white/[0.06] px-4 text-sm ring-1 ring-white/10 transition hover:ring-white/25 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"><LuExternalLink aria-hidden="true" className="size-3.5" />Tell them on X</a>
+    </section>
+  );
+}
+
 /** The live badge for a project's own site or README: it reads this page, so it changes when the brand is claimed. */
 function BadgeBox({ token, name }: { token: string; name: string }) {
   const [copied, setCopied] = useState(false);
@@ -353,6 +365,7 @@ export default function ProjectView({ token }: { token: string }) {
             {unclaimed && <Button className="mt-4 h-10 w-full rounded-lg" onClick={openTop("claim")}>Claim this brand</Button>}
             <Button variant="ghost" className="mt-2 h-10 w-full rounded-lg text-muted-foreground" onClick={openTop("remove")}><LuTrash2 />Ask to remove this page</Button>
           </section>
+          {unclaimed && x && <TellTeam token={p.token} name={name} x={x} />}
           <BadgeBox token={p.token} name={name} />
         </aside>
       </div>
