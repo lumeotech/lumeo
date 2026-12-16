@@ -6,6 +6,7 @@ import { kitFromStored } from "../../lib/design/kits.ts";
 import { palette, SAMPLE_KIT } from "../../lib/kit.ts";
 import { PIXEL_LABEL, type PixelInput, type PixelKind } from "../../lib/pixels.ts";
 import type { Standing } from "../../lib/points.ts";
+import type { Copied } from "../../lib/radar.ts";
 import { shaderScene } from "../../lib/shader-scene.ts";
 import { esc, helpReply, parseAsk, textReply, txReply, type Reply } from "../../lib/telegram.ts";
 import type { HubStore } from "../hub/service.ts";
@@ -22,6 +23,8 @@ export type BotDeps = {
   /** The brand check, as one paragraph of text. */
   check?: (q: string) => Promise<string>;
   top?: () => Promise<Standing[]>;
+  /** The brands the radar saw copied most in the last 7 days. */
+  copied?: () => Promise<Copied[]>;
   /** The official contract and links, from claimed Robinhood Chain pages; q null asks for the group's own brand. */
   official?: (q: string | null, chat: string) => Promise<Reply>;
 };
@@ -53,6 +56,11 @@ export async function handleUpdate(update: unknown, d: BotDeps): Promise<Reply |
     } else if (ask.kind === "points") {
       const top = d.top ? await d.top().catch(() => null) : null;
       reply = { text: top?.length ? ["<b>Who helps Lumeo most</b>", "", ...top.slice(0, 10).map((s, i) => `${i + 1}. <code>${s.wallet.slice(0, 6)}…${s.wallet.slice(-4)}</code> ${s.total.toLocaleString("en-US")}`)].join("\n") : "No points yet. Be first: lumeo.technology/points", buttons: [{ text: "How to help", url: "https://lumeo.technology/points" }] };
+    }
+    else if (ask.kind === "copied") {
+      const top = d.copied ? await d.copied().catch(() => null) : null;
+      reply = !top ? { text: "The radar is not reachable right now. Try again in a minute.", buttons: [] }
+        : { text: top.length ? ["<b>Copied most this week</b>", "", ...top.map((c, i) => `${i + 1}. ${esc(c.name)}: ${c.copies} ${c.copies === 1 ? "copy" : "copies"}`), "", "Copies used the brand's name or wore its X picture. Check any contract with /check."].join("\n") : "No brand was copied this week.", buttons: [{ text: "See the radar", url: "https://lumeo.technology/radar" }] };
     }
     else if (ask.kind === "official") reply = (d.official ? await d.official(ask.q, chat).catch(() => null) : null) ?? { text: "Official links are not reachable right now. Try again in a minute.", buttons: [] };
     else if (ask.kind === "kit") {

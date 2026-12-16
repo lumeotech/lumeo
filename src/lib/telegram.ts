@@ -22,6 +22,7 @@ export type Ask =
   | { kind: "pixels"; what: PixelKind }
   | { kind: "check"; q: string }
   | { kind: "points" }
+  | { kind: "copied" }
   | { kind: "official"; q: string | null }
   | { kind: "none" };
 
@@ -43,6 +44,7 @@ export function parseAsk(raw: string | undefined): Ask {
     if (name === "intro") return { kind: "pixels", what: "intro" };
     if (name === "check") return arg ? { kind: "check", q: arg.slice(0, 300) } : { kind: "help" };
     if (name === "points" || name === "top") return { kind: "points" };
+    if (name === "copied" || name === "copies") return { kind: "copied" };
     if (name === "official") return { kind: "official", q: arg.trim().split(/\s+/)[0]?.slice(0, 80) || null };
     return { kind: "help" };
   }
@@ -80,7 +82,7 @@ export function helpReply(kitName: string): Reply {
       "• <code>/kit orbit</code> uses the kit of the Hub at lumeo.technology/b/orbit; <code>/kit sample</code> goes back to the sample kit.",
       "• In groups, use <code>/make your sentence</code>.",
       "• <code>/scene</code>, <code>/wall</code>, <code>/wall phone</code> or <code>/intro</code>: the kit's scene, a wallpaper or a 3-second logo intro, drawn by a holder's browser and sent here.",
-      "• <code>/check @account</code> (or a post, website or contract): whose brand it is, and for a new launch's contract the copycat radar's verdict. <code>/points</code>: who helps Lumeo most.",
+      "• <code>/check @account</code> (or a post, website or contract): whose brand it is, and for a new launch's contract the copycat radar's verdict. <code>/copied</code>: the brands copied most this week. <code>/points</code>: who helps Lumeo most.",
       "• <code>/official $TICKER</code> (or a contract or @account): the contract and links a project's team has proven are theirs.",
       "",
       `Kit now: <b>${esc(kitName)}</b>.`,

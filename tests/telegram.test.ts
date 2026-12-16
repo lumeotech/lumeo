@@ -124,6 +124,7 @@ test("pixel, check and points commands: queued with the chat's kit, a brand chec
     pixels: async (kind, input, chat, replyTo) => { asked.push({ kind, scene: input.scene, name: input.name, chat, replyTo }); return { queued: 2, sharers: 1 }; },
     check: async (q) => `Checked ${q}. <not html>`,
     top: async () => [{ wallet: "0x" + "a".repeat(40), total: 55, pixel: 5, watch: 50, taste: 0 }],
+    copied: async () => [{ name: "Sotto <Market>", token: "0x" + "6".repeat(40), handle: null, copies: 2, last: "2026-12-16T00:00:00Z" }, { name: "@orbit", token: null, handle: "orbit", copies: 1, last: "2026-12-16T00:00:00Z" }],
   });
   await b.say("/kit orbit");
   assert.match((await b.say("/wall phone"))!.text, /Phone wallpaper<\/b> in <b>Orbit's kit/);
@@ -132,6 +133,9 @@ test("pixel, check and points commands: queued with the chat's kit, a brand chec
   assert.match(asked[0].scene, /^shader:/);
   assert.equal((await b.say("/check @orbit"))!.text, "Checked @orbit. &lt;not html&gt;");
   assert.match((await b.say("/points"))!.text, /1\. <code>0xaaaa…aaaa<\/code> 55/);
+  const copied = (await b.say("/copied"))!.text;
+  assert.match(copied, /1\. Sotto &lt;Market&gt;: 2 copies\n2\. @orbit: 1 copy/);
   const off = bot();
+  assert.match((await off.say("/copied"))!.text, /not reachable/);
   assert.match((await off.say("/wall"))!.text, /not switched on/);
 });

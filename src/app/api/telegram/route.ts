@@ -13,7 +13,7 @@ import { connect, say, startCode, telegram, webhookSecret } from "@/server/teleg
 import { handleUpdate } from "@/server/telegram/bot";
 import { guard, official } from "@/server/telegram/guard";
 import { mayNeedGuard } from "@/lib/guard";
-import { radarLine } from "@/lib/radar";
+import { mostCopied, radarLine } from "@/lib/radar";
 import { radarStore } from "@/server/radar/store";
 
 /**
@@ -48,7 +48,7 @@ export async function POST(req: Request) {
     if (group && !said.startsWith("/")) return new Response("ok");
     // Scenes, wallpapers, intros, brand checks and points are on with the bot; posts from a sentence wait for TELEGRAM_POSTS.
     const kind = typeof m?.text === "string" ? parseAsk(m.text).kind : "none";
-    if (process.env.TELEGRAM_POSTS !== "1" && !["pixels", "check", "points", "official"].includes(kind)) {
+    if (process.env.TELEGRAM_POSTS !== "1" && !["pixels", "check", "points", "copied", "official"].includes(kind)) {
       if (chat && m?.chat?.type === "private" && allow(`tg:${chat}`, 5, 600_000)) await say(bot, chat, "I tell brands on Robinhood Chain when another token uses their name. Claim your brand page at lumeo.technology/hub/robinhood, then connect your Telegram group there.");
       return new Response("ok");
     }
@@ -65,6 +65,7 @@ export async function POST(req: Request) {
         return seen ? `${radarLine(seen)}\n\n${brand}` : brand;
       },
       top: async () => (await pointStore()?.board(10)) ?? [],
+      copied: async () => { const r = radarStore(); if (!r) throw new Error("no radar"); return mostCopied(await r.recent(1000, ["copycat", "lifted"]), new Date(Date.now() - 7 * 86_400_000).toISOString()); },
       official: store ? (q, c) => official(store, q, c) : undefined,
       send: async (method, payload) => {
         if (!(await bot.call(method, payload)).ok) console.warn(`telegram ${method} failed`);
