@@ -66,6 +66,8 @@ export type WeekDeps = {
   store: Pick<ChainStore, "alarmChats" | "alikesOf" | "getState" | "setState">;
   bot: Telegram;
   drawn: (since: Date) => Promise<number>;
+  /** The copycat radar's verdicts since then, chain-wide; null leaves the part out. */
+  radar?: (since: Date) => Promise<import("../../lib/guard.ts").RadarWeek | null>;
   top: (since: Date) => Promise<Standing[]>;
 };
 
@@ -81,13 +83,13 @@ export async function sendWeek(d: WeekDeps, now: Date): Promise<number> {
     if (!(await d.store.getState(`week ${wk} ${g.chat}`))) todo.push(g);
   }
   if (!todo.length) return 0;
-  const [drawn, top] = await Promise.all([d.drawn(since), d.top(since)]);
+  const [drawn, top, radar] = await Promise.all([d.drawn(since), d.top(since), d.radar ? d.radar(since).catch(() => null) : null]);
   let sent = 0;
   for (const g of todo) {
     await d.store.setState(`week ${wk} ${g.chat}`, now.toISOString()); // first, so a slow run never sends twice
     const alikes = (await d.store.alikesOf(g.token, 50)).filter((a) => Date.parse(a.foundAt) >= since.getTime());
     const removed = Number((await d.store.getState(guardKey(g.chat, since))) ?? 0) + Number((await d.store.getState(guardKey(g.chat, now))) ?? 0);
-    const w: Week = { name: g.name, alikes, removed, drawn, top };
+    const w: Week = { name: g.name, alikes, removed, drawn, top, radar };
     if ((await say(d.bot, g.chat, weekText(w))).ok) sent++;
   }
   return sent;

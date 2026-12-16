@@ -58,7 +58,9 @@ export function officialReply(p: ChainProject | null, others: number, q: string)
   };
 }
 
-export type Week = { name: string; alikes: { name: string; token: string }[]; removed: number; drawn: number; top: Standing[] };
+/** The copycat radar's verdicts on the week's launches, chain-wide. */
+export type RadarWeek = { official: number; lifted: number; copycat: number; unclear: number };
+export type Week = { name: string; alikes: { name: string; token: string }[]; removed: number; drawn: number; top: Standing[]; radar?: RadarWeek | null };
 
 /** The Monday message for one group. */
 export function weekText(w: Week): string {
@@ -70,6 +72,9 @@ export function weekText(w: Week): string {
     ...w.alikes.slice(0, 3).map((a) => `• ${esc(a.name)} <code>${short(a.token)}</code>`),
     w.removed ? `Messages the guard removed here: <b>${w.removed}</b>` : "",
     `Pictures holders drew for brands: <b>${w.drawn}</b>`,
+    ...(w.radar ? ["", "<b>Copycat radar, all of Robinhood Chain</b>",
+      `Launches flagged: <b>${w.radar.lifted + w.radar.copycat}</b> (${w.radar.lifted} borrowed logo, ${w.radar.copycat} copycat)`,
+      `Marked Official: <b>${w.radar.official}</b>`, "Every one: lumeo.technology/radar"] : []),
     ...(w.top.length ? ["", "Holders who helped most", ...w.top.slice(0, 3).map((s, i) => `${i + 1}. <code>${short(s.wallet)}</code> ${s.total} points`)] : []),
   ].filter((l, i, a) => l || a[i - 1] !== "").join("\n");
 }

@@ -89,4 +89,8 @@ test("the Monday message goes once a week to each group", async () => {
   assert.match(text, /New tokens using the name: <b>1<\/b>/);
   assert.match(text, /Pictures holders drew for brands: <b>12<\/b>/);
   assert.match(weekText({ name: "X", alikes: [], removed: 0, drawn: 0, top: [] }), /No new token used the name this week/);
+  const withRadar = weekText({ name: "X", alikes: [], removed: 0, drawn: 0, top: [], radar: { official: 4, lifted: 2, copycat: 3, unclear: 40 } });
+  assert.match(withRadar, /Launches flagged: <b>5<\/b> \(2 borrowed logo, 3 copycat\)/);
+  assert.match(withRadar, /Marked Official: <b>4<\/b>/);
+  assert.doesNotMatch(weekText({ name: "X", alikes: [], removed: 0, drawn: 0, top: [] }), /Copycat radar/);
 });
