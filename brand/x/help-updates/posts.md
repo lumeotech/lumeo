@@ -162,9 +162,11 @@ CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 The owner chose on 2026-12-16 to announce this before it is built: nothing pays out yet, only points are live. Keep the wording to "coming", with no amount, date or rate, and no "earn". The shots are the Pixel share and points pages from the local test run, and the wallpaper a holder's browser drew there.
 
 ```
-When a Telegram group asks Lumeo for a wallpaper or an intro, a holder's browser draws it. No app, just a Chrome tab left open.
+Coming soon to Pixel share: $LUMEO for the people who keep a tab open.
 
-Every picture a tab draws is counted on /points. Next, the people keeping those tabs open get $LUMEO for it. Amounts come out before it starts.
+Right now, when a Telegram group asks Lumeo for a wallpaper, a holder's browser draws it. No app, no GPU rig, just a Chrome tab. Every picture already counts on /points.
+
+Next, those tabs get $LUMEO. Amounts come out before it starts.
 ```
 
 Reply:
