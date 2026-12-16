@@ -10,6 +10,8 @@ export type RadarStore = {
   checked(token: string, v: Verdict, now: Date): Promise<void>;
   /** Newest first; only checked ones, of these calls when given. */
   recent(limit: number, calls?: Call[]): Promise<Checked[]>;
+  /** Checked launches by contract (exact) or by name or ticker (contains, case ignored), newest first. */
+  find(q: string, limit: number): Promise<Checked[]>;
   counts(since: Date): Promise<Record<Call, number>>;
   /** Checked launches before this time that have a logo fingerprint, newest first. */
   logos(before: string, limit: number): Promise<{ token: string; symbol: string; deployer: string | null; hash: string }[]>;
@@ -28,6 +30,7 @@ function devStore(): RadarStore {
     due: async (n) => all().filter((l) => !l.checkedAt && Date.parse(l.at) > Date.now() - 2 * 86_400_000).reverse().slice(0, n),
     checked: async (t, v, now) => { const l = d.l.get(t); if (l) Object.assign(l, { verdict: v, checkedAt: now.toISOString() }); },
     recent: async (n, calls) => all().filter((l) => l.verdict && (!calls || calls.includes(l.verdict.call))).slice(0, n),
+    find: async (q, n) => { const t = q.toLowerCase(); return all().filter((l) => l.verdict && (/^0x[0-9a-f]{40}$/.test(t) ? l.token === t : `${l.name} ${l.symbol}`.toLowerCase().includes(t.replace(/^\$/, "")))).slice(0, n); },
     counts: async (since) => { const c: Record<Call, number> = { official: 0, lifted: 0, copycat: 0, unclear: 0 }; for (const l of all() as Checked[]) if (l.verdict && l.at >= since.toISOString()) c[l.verdict.call]++; return c; },
     logos: async (before, n) => all().filter((l) => l.at < before && l.verdict?.logo).slice(0, n).map((l) => ({ token: l.token, symbol: l.symbol, deployer: l.deployer, hash: l.verdict!.logo! })),
     marks: async () => [...d.m].flatMap(([handle, m]) => (m.hash ? [{ handle, hash: m.hash }] : [])),
@@ -61,6 +64,13 @@ export function radarStore(): RadarStore | null {
       await ready;
       const r = calls ? await sql`select * from lumeo_radar_launches where call = any(${calls}) order by at desc limit ${n}` : await sql`select * from lumeo_radar_launches where call is not null order by at desc limit ${n}`;
       return r.map(row);
+    },
+    async find(q, n) {
+      await ready;
+      const t = q.toLowerCase();
+      if (/^0x[0-9a-f]{40}$/.test(t)) return (await sql`select * from lumeo_radar_launches where token = ${t} and call is not null`).map(row);
+      const like = `%${t.replace(/^\$/, "").replace(/[\\%_]/g, (c) => "\\" + c)}%`;
+      return (await sql`select * from lumeo_radar_launches where call is not null and (data->>'name' ilike ${like} or data->>'symbol' ilike ${like}) order by at desc limit ${n}`).map(row);
     },
     async counts(since) {
       await ready;

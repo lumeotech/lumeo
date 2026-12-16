@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LuRadar } from "react-icons/lu";
+import { LuRadar, LuSearch } from "react-icons/lu";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import RefreshEvery from "@/components/RefreshEvery";
 import { short } from "@/lib/brand-check";
@@ -52,10 +52,11 @@ function Row({ l }: { l: Checked }) {
   );
 }
 
-export default async function RadarPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
-  const q = (await searchParams).show, show: Show = q === "official" || q === "all" ? q : "flagged";
+export default async function RadarPage({ searchParams }: { searchParams: Promise<{ show?: string; q?: string }> }) {
+  const sp = await searchParams, show: Show = sp.show === "official" || sp.show === "all" ? sp.show : "flagged";
+  const find = (sp.q ?? "").trim().slice(0, 60);
   const store = radarStore();
-  const [rows, counts] = store ? await Promise.all([store.recent(60, SHOW[show] ? [...SHOW[show]] : undefined).catch(() => null), store.counts(new Date(Date.now() - 86_400_000)).catch(() => null)]) : [null, null];
+  const [rows, counts] = store ? await Promise.all([(find ? store.find(find, 30) : store.recent(60, SHOW[show] ? [...SHOW[show]] : undefined)).catch(() => null), store.counts(new Date(Date.now() - 86_400_000)).catch(() => null)]) : [null, null];
   return (
     <div className="relative min-h-screen">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[480px] bg-hero-glow" />
@@ -79,19 +80,25 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
           </section>
         )}
 
+        <form action="/radar" role="search" className="flex gap-2">
+          <label htmlFor="radar-q" className="sr-only">Contract, name or ticker</label>
+          <input id="radar-q" name="q" defaultValue={find} maxLength={60} placeholder="Paste a contract, or type a name or ticker" className="min-h-12 min-w-0 flex-1 rounded-full bg-white/[0.04] px-5 text-base ring-1 ring-white/10 placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none sm:text-sm" />
+          <button type="submit" className="inline-flex min-h-12 items-center gap-2 rounded-full bg-white px-5 text-sm font-medium text-black transition hover:bg-white/90 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"><LuSearch aria-hidden="true" className="size-4" />Check</button>
+        </form>
+
         <section aria-labelledby="launches" className="space-y-4">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 id="launches" className="font-heading text-2xl font-extrabold tracking-tight">Latest launches</h2>
-            <nav aria-label="Show" className="ml-auto flex gap-1 rounded-full bg-white/[0.04] p-1 ring-1 ring-white/10">
+            <h2 id="launches" className="font-heading text-2xl font-extrabold tracking-tight">{find ? <>Results for &ldquo;{find}&rdquo;</> : "Latest launches"}</h2>
+            {find ? <Link href="/radar" className="ml-auto inline-flex min-h-11 items-center text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">Back to the latest</Link> : <nav aria-label="Show" className="ml-auto flex gap-1 rounded-full bg-white/[0.04] p-1 ring-1 ring-white/10">
               {(["flagged", "official", "all"] as const).map((s) => (
                 <Link key={s} href={s === "flagged" ? "/radar" : `/radar?show=${s}`} aria-current={s === show ? "page" : undefined} className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm transition focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none ${s === show ? "bg-white text-black" : "text-muted-foreground hover:text-foreground"}`}>{s === "flagged" ? "Flagged" : s === "official" ? "Official" : "All"}</Link>
               ))}
-            </nav>
+            </nav>}
           </div>
           {rows?.length ? (
             <ul className="divide-y divide-white/10 rounded-2xl ring-1 ring-white/10">{rows.map((l) => <Row key={l.token} l={l} />)}</ul>
           ) : (
-            <p className="text-sm text-muted-foreground">{rows ? "Nothing here yet. New launches are checked every 5 minutes." : "The radar is not running here."}</p>
+            <p className="text-sm text-muted-foreground">{!rows ? "The radar is not running here." : find ? "No launch the radar checked matches that. It reads Pons launches of the last two days, every 5 minutes." : "Nothing here yet. New launches are checked every 5 minutes."}</p>
           )}
         </section>
 

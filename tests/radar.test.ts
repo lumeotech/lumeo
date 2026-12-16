@@ -72,6 +72,7 @@ function memStore(): RadarStore & { rows: Map<string, Checked> } {
     due: async (n) => all().filter((l) => !l.checkedAt).reverse().slice(0, n),
     checked: async (t, v: Verdict, now) => { Object.assign(rows.get(t)!, { verdict: v, checkedAt: now.toISOString() }); },
     recent: async (n, calls) => all().filter((l) => !calls || (!!l.verdict && calls.includes(l.verdict.call))).slice(0, n),
+    find: async () => [],
     counts: async () => ({ official: 0, lifted: 0, copycat: 0, unclear: 0 }),
     logos: async (before, n) => all().filter((l) => l.at < before && l.verdict?.logo).slice(0, n).map((l) => ({ token: l.token, symbol: l.symbol, deployer: l.deployer, hash: l.verdict!.logo! })),
     marks: async () => [...m].flatMap(([handle, hash]) => (hash ? [{ handle, hash }] : [])),
