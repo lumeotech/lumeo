@@ -355,6 +355,30 @@ Sign in and look: https://lumeo.technology/pixels
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
 
+## 20. Start here: four ways to use Lumeo today (`20-start-here.mp4`)
+
+An invitation post. Shots are the same real ones as films 10, 13, 8 and 15. The count in the hook is from /api/radar?q=sotto on 2026-12-16; check it again before posting.
+
+```
+Sotto Market launched on Robinhood Chain today. Nine other tokens already use its name.
+
+Four ways to use Lumeo against that, starting now:
+- search any launch on the copycat radar
+- send /check with a contract in your Telegram group
+- claim your brand's Hub page
+- leave a browser tab open to draw for brands (wallets with 1M $LUMEO)
+```
+
+Reply:
+
+```
+Radar: https://lumeo.technology/radar
+Bot: https://t.me/LumeoTechBot
+Hub: https://lumeo.technology/hub/robinhood
+
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
 ## When
 
 20:00-23:00 WIB, two to three hours apart, so one or two a day. Suggested order: Pixel share first (people can try

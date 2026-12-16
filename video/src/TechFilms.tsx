@@ -277,4 +277,38 @@ const RecTwo: React.FC<{ f: number }> = ({ f }) => (
 );
 const HelperRecord = make(OpenRecord, ({ f }) => (f < ONE ? <RecOne f={f} /> : <RecTwo f={f} />), () => null, ["shader:silk:12", "Every picture you drew,", "on your record."], [tick(OPEN + 40), ["click", ONE + 10, 0.5], tick(ONE + 40)]);
 
-export const TECH = { RadarSearch, HubMark, RadarFeed, CheckBot, LogoAlarm, TabCount, SiteBadge, WelcomeKit, WeeklyRadar, HelperRecord };
+
+/* ---------- Start here: four ways to use Lumeo today, each shown on the real page ---------- */
+
+const WAYS4: [string, string, string][] = [["1", "Check a launch", C.green], ["2", "Ask the bot", "#9EC48A"], ["3", "Claim your page", C.amber], ["4", "Lend your browser", C.violet]];
+const OpenStart: Opening = ({ f }) => (
+  <AbsoluteFill style={{ background: C.cream, overflow: "hidden" }}><Grid />
+    <At x={90} y={100}><Type size={150}>Four ways to start</Type><Type size={150} sun={ALL}>with Lumeo today.</Type></At>
+    {WAYS4.map(([n, k, c], i) => (
+      <div key={n} style={{ position: "absolute", left: 120 + (i % 2) * 560, top: 560 + Math.floor(i / 2) * 200, display: "flex", alignItems: "center", gap: 26, padding: "26px 44px 26px 26px", borderRadius: 99, background: C.ink, boxShadow: shadow, transform: `rotate(${[-3, 2, 2, -2][i]}deg) scale(${pop(f, 4 + i * 6, 12)})`, whiteSpace: "nowrap" }}>
+        <span style={{ width: 84, height: 84, borderRadius: 99, background: c, display: "grid", placeItems: "center", fontFamily: LIGHT, fontWeight: 700, fontSize: 48, color: INK }}>{n}</span>
+        <span style={{ fontFamily: LIGHT, fontWeight: 600, fontSize: 50, color: C.cream }}>{k}</span>
+      </div>
+    ))}
+    <Coin f={f - 40} x={1650} y={760} size={230} lean={-0.4} glow="rgba(60,25,10,.35)" />
+  </AbsoluteFill>
+);
+const S1 = 62, S2 = S1 + 96, S3 = S2 + 96, S4 = S3 + 96, S_SAID = S4 + 96;
+const Step: React.FC<{ n: string; c: string }> = ({ n, c }) => <span style={{ position: "absolute", left: 110, top: 900, width: 120, height: 120, borderRadius: 99, background: c, display: "grid", placeItems: "center", fontFamily: LIGHT, fontWeight: 700, fontSize: 70, color: INK, boxShadow: shadow }}>{n}</span>;
+const St1: React.FC<{ f: number }> = ({ f }) => <Room f={f} at={S1} a="Check any launch" b="on the radar." chip="lumeo.technology/radar" dark><Step n="1" c={C.green} /><Big f={f} at={S1} src="u1-search.png" y={240} h={720} /></Room>;
+const St2: React.FC<{ f: number }> = ({ f }) => (
+  <Room f={f} at={S2} a="Ask the bot" b="in your group." chip="/check and a contract"><Step n="2" c="#9EC48A" />
+    <Stand f={f} at={S2 - 6} x={500} y={230} w={920} h={800} turn={3 - (f - S2) / 30}><Chat f={f} msgs={[{ at: S2 - 4, who: "Sam", text: "sotto just launched, is it theirs?" }, { at: S2 + 8, who: "Sam", text: ASK }, { at: S2 + 28, who: BOT, text: VERDICT }]} w={920} h={800} /></Stand>
+  </Room>
+);
+const St3: React.FC<{ f: number }> = ({ f }) => (
+  <Room f={f} at={S3} a="Claim your brand's" b="Hub page." chip="DNS, an X post, GitHub or the launch wallet" dark><Step n="3" c={C.amber} />
+    <Stand f={f} at={S3 - 6} x={700} y={250} w={520} h={600} turn={-4 + (f - S3) / 30}><div style={{ ...DARK, padding: 30 }}><Shot src="hub-claim.png" /></div></Stand>
+  </Room>
+);
+const St4: React.FC<{ f: number }> = ({ f }) => <Room f={f} at={S4} a="Lend a tab" b="to draw for brands." chip="For wallets holding 1M $LUMEO"><Step n="4" c={C.violet} /><Big f={f} at={S4} src="pixels-on.png" x={290} w={1340} y={250} turn={3} pad={20} /></Room>;
+const StartHere = film(S_SAID + 54, [S1, S2, S3, S4, S_SAID], [tick(S1 + 40), tick(S2 + 8), ["boom", S2 + 28, 0.4], ["click", S3 + 30, 0.5], tick(S3 + 40), tick(S4 + 40)],
+  ({ f }) => <OpenStart f={f + 40} />,
+  ({ f }) => (f < S2 ? <St1 f={f} /> : f < S3 ? <St2 f={f} /> : f < S4 ? <St3 f={f} /> : f < S_SAID ? <St4 f={f} /> : <Said f={f - S_SAID} src="shader:silk:56" a="Pick one." b="Start today." />));
+
+export const TECH = { StartHere,  RadarSearch, HubMark, RadarFeed, CheckBot, LogoAlarm, TabCount, SiteBadge, WelcomeKit, WeeklyRadar, HelperRecord };
