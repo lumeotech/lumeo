@@ -94,6 +94,24 @@ function Fact({ label, href, nofollow, children }: { label: ReactNode; href?: st
   );
 }
 
+const WELCOME_LINE = "Our official page is live";
+/** What a team posts after claiming: the visuals in its kit with the news, and the words to go with them. */
+function WelcomeKit({ name, token, visuals, logoSrc }: { name: string; token: string; visuals: ReturnType<typeof chainVisuals>; logoSrc: string }) {
+  const [copied, setCopied] = useState(false);
+  const text = `Our official page on the Robinhood Chain Hub is live: the contract, our links and our brand kit in one place. If a token uses the ${name} name, it shows up there.\n\nhttps://lumeo.technology/hub/robinhood/${token}`;
+  return (
+    <section aria-labelledby="welcome" className="space-y-4">
+      <h2 id="welcome" className="font-heading text-2xl font-extrabold tracking-tight">Welcome kit</h2>
+      <p className="max-w-xl text-sm text-muted-foreground">The brand is yours now. Here are five ready visuals in your kit that say so, and a post to go with them. Change the words before you post if you like.</p>
+      <Visuals visuals={visuals} name={name} logoSrc={logoSrc} unclaimed={false} />
+      <div className="rounded-xl bg-white/[0.04] p-4 ring-1 ring-white/10">
+        <p className="text-sm whitespace-pre-line">{text}</p>
+        <Button variant="secondary" className="mt-3 h-10 rounded-lg" onClick={() => void navigator.clipboard?.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}>{copied ? "Copied" : "Copy the post"}</Button>
+      </div>
+    </section>
+  );
+}
+
 /** The live badge for a project's own site or README: it reads this page, so it changes when the brand is claimed. */
 function BadgeBox({ token, name }: { token: string; name: string }) {
   const [copied, setCopied] = useState(false);
@@ -143,6 +161,11 @@ export default function ProjectView({ token }: { token: string }) {
     token: p.token, name: p.team?.name ?? p.name, symbol: p.symbol, site: p.links.website ? new URL(p.links.website).hostname.replace(/^www\./, "") : null,
     line: words!, market: p.market, plate: shown.plate,
   }) : []), [p, shown, words]);
+  // Welcome kit: the same five places to post, with the news of the claim as the words.
+  const welcome = useMemo(() => (p?.claim && shown ? chainVisuals(kitFromStored(shown.kit), {
+    token: p.token, name: p.team?.name ?? p.name, symbol: p.symbol, site: p.links.website ? new URL(p.links.website).hostname.replace(/^www\./, "") : null,
+    line: WELCOME_LINE, market: p.market, plate: shown.plate,
+  }) : []), [p, shown]);
   const statsLayout = useMemo(() => {
     if (!kitObj || !stats.state || "error" in stats.state) return null;
     try { return planCard(kitObj, formatById("post-16x9")!, stats.state.spec, 7)[0] ?? null; } catch { return null; }
@@ -222,6 +245,8 @@ export default function ProjectView({ token }: { token: string }) {
               <Visuals visuals={visuals} name={name} logoSrc={shown.kit.logo.src} unclaimed={unclaimed} />
             </section>
           )}
+
+          {!unclaimed && shown && welcome.length > 0 && <WelcomeKit name={name} token={p.token} visuals={welcome} logoSrc={shown.kit.logo.src} />}
 
           <section aria-labelledby="kit">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
