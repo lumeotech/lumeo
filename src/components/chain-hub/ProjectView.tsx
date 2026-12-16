@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { LuBadgeCheck, LuExternalLink, LuInfo, LuLoaderCircle, LuPencil, LuShieldCheck, LuTrash2 } from "react-icons/lu";
 import LayoutSvg from "@/components/LayoutSvg";
 import BrandCheck from "@/components/proof/BrandCheck";
@@ -96,6 +97,7 @@ function Fact({ label, href, nofollow, children }: { label: ReactNode; href?: st
 export default function ProjectView({ token }: { token: string }) {
   const [p, setP] = useState<ChainProject | null>(null);
   const [names, setNames] = useState<{ alikes: Alike[]; live: Live | null }>({ alikes: [], live: null });
+  const [radar, setRadar] = useState<{ text: string; checkedAt: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [panel, setPanel] = useState<"claim" | "remove" | "edit" | null>(null);
   const [key, setKey] = useState<string | null>(null);
@@ -110,7 +112,7 @@ export default function ProjectView({ token }: { token: string }) {
     if (window.location.hash === "#remove") setPanel("remove");
     fetch(`/api/chain-hub/${token}`, { cache: "no-store" }).then(async (r) => {
       const j = await r.json().catch(() => ({}));
-      if (r.ok && j.project) { setNames({ alikes: (j.alikes as Alike[] | undefined) ?? [], live: (j.live as Live | undefined) ?? null }); setPushed(((j.pushes as RepoPost[] | undefined) ?? []).map((x) => ({ ...x, text: shortLine(x.text, j.project.team?.name ?? j.project.name) })).find((x) => x.text.length <= 60) ?? null); setP(j.project as ChainProject); } else setError(j.error ?? "This page could not be read.");
+      if (r.ok && j.project) { setRadar(j.radar ?? null); setNames({ alikes: (j.alikes as Alike[] | undefined) ?? [], live: (j.live as Live | undefined) ?? null }); setPushed(((j.pushes as RepoPost[] | undefined) ?? []).map((x) => ({ ...x, text: shortLine(x.text, j.project.team?.name ?? j.project.name) })).find((x) => x.text.length <= 60) ?? null); setP(j.project as ChainProject); } else setError(j.error ?? "This page could not be read.");
     }).catch(() => setError("This page could not be read. Check your connection."));
   }, [token]);
 
@@ -168,6 +170,7 @@ export default function ProjectView({ token }: { token: string }) {
             <Reach words name={name} token={p.token} x={x} site={site} className="mt-4" />
             {p.team?.tagline ? <p className="mt-4 max-w-xl text-foreground/75">{p.team.tagline}</p>
               : p.draft?.ok && p.draft.description ? <p className="mt-4 line-clamp-2 max-w-xl text-foreground/75" title={p.draft.description}>{p.draft.description}</p> : null}
+            {radar && <p className="mt-3 inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-full bg-emerald-400/10 px-3 py-1.5 text-sm text-emerald-100 ring-1 ring-emerald-400/30"><LuBadgeCheck aria-hidden="true" className="size-4 shrink-0 text-emerald-300" /><span className="font-medium">Official on the radar.</span><span className="text-emerald-100/80">{radar.text}{radar.checkedAt && <> Checked {new Date(radar.checkedAt).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}.</>}</span><Link href={`/radar?q=${p.token}`} className="underline underline-offset-2 hover:text-white">See it</Link></p>}
             {p.status === "below" && <p className="mt-2 text-sm text-amber-200/80">Below the activity bar right now, so it is not in the directory.</p>}
           </div>
           {unclaimed ? <Button className="h-11 shrink-0 rounded-lg px-5" onClick={() => setPanel("claim")}><LuBadgeCheck />Claim this brand</Button>
