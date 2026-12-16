@@ -41,6 +41,12 @@ async function draw(job: PixelJob): Promise<{ file: Blob; thumb: string | null; 
   } finally { s.close(); }
 }
 
+// This browser's own count for the day (UTC), and whether its holder left drawing on: both stay across reloads.
+const DAY_KEY = "lumeo-pixels-day", ON_KEY = "lumeo-pixels-on";
+const today = () => new Date().toISOString().slice(0, 10);
+const readDay = (): number => { try { const d = JSON.parse(localStorage.getItem(DAY_KEY) ?? "null"); return d?.date === today() ? Number(d.count) || 0 : 0; } catch { return 0; } };
+const keep = (fn: () => void) => { try { fn(); } catch { /* private mode: nothing kept */ } };
+
 export default function Pixels() {
   const [me, setMe] = useState<{ wallet: string | null } | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
@@ -48,6 +54,7 @@ export default function Pixels() {
   const [now, setNow] = useState<string | null>(null);
   const [made, setMade] = useState<{ count: number; points: number; last: string | null }>({ count: 0, points: 0, last: null });
   const [error, setError] = useState<string | null>(null);
+  const [day, setDay] = useState(0);
   const running = useRef(false);
 
   const load = useCallback(async () => {
@@ -55,12 +62,21 @@ export default function Pixels() {
     setMe(p.ok ? p.j : { wallet: null });
     if (s.ok) setStatus(s.j); else setError(s.error);
   }, []);
-  useEffect(() => { void load(); return () => { running.current = false; }; }, [load]);
+  useEffect(() => { void load(); setDay(readDay()); return () => { running.current = false; }; }, [load]);
+  // The tab title carries the day's count while drawing, so a holder with many tabs sees which one works.
+  useEffect(() => {
+    if (!on) return;
+    const was = document.title;
+    document.title = `(${day}) Drawing · Lumeo`;
+    return () => { document.title = was; };
+  }, [on, day]);
 
   async function loop() {
     while (running.current) {
       const c = await call<{ job: PixelJob | null } & Partial<Status>>("/api/pixels/claim", { method: "POST" });
-      if (!c.ok) { setError(c.error); break; }
+      // A failed claim (a dropped connection, a busy server) waits and tries again instead of stopping the tab.
+      if (!c.ok) { setError(c.error); setNow(null); await wait(30_000); continue; }
+      setError(null);
       if (!c.j.job) {
         if (typeof c.j.queued === "number") setStatus(c.j as Status);
         setNow(null);
@@ -73,7 +89,12 @@ export default function Pixels() {
         const out = await draw(job);
         const q = new URLSearchParams({ id: job.id, ...(out.thumb ? { thumb: out.thumb } : {}) });
         const d = await call<{ points: number }>(`/api/pixels/done?${q}`, { method: "POST", headers: { "content-type": out.file.type }, body: out.file });
-        if (d.ok) setMade((m) => ({ count: m.count + 1, points: m.points + d.j.points, last: out.look ?? m.last }));
+        if (d.ok) {
+          setMade((m) => ({ count: m.count + 1, points: m.points + d.j.points, last: out.look ?? m.last }));
+          const next = readDay() + 1;
+          keep(() => localStorage.setItem(DAY_KEY, JSON.stringify({ date: today(), count: next })));
+          setDay(next);
+        }
         else setError(d.error);
         const s = await call<Status>("/api/pixels");
         if (s.ok) setStatus(s.j);
@@ -81,11 +102,22 @@ export default function Pixels() {
     }
     running.current = false; setOn(false); setNow(null);
   }
+  function start() { if (running.current) return; setError(null); running.current = true; setOn(true); keep(() => localStorage.setItem(ON_KEY, "1")); void loop(); }
   function toggle() {
-    setError(null);
-    if (running.current) { running.current = false; setOn(false); return; }
-    running.current = true; setOn(true); void loop();
+    if (running.current) { running.current = false; setOn(false); keep(() => localStorage.removeItem(ON_KEY)); return; }
+    start();
   }
+  // Left on before a reload or a restart: start again once the wallet is known.
+  useEffect(() => {
+    if (!me?.wallet) return;
+    let wanted = false;
+    keep(() => { wanted = localStorage.getItem(ON_KEY) === "1"; });
+    if (wanted) start();
+    const back = () => { if (document.visibilityState === "visible" && localStorage.getItem(ON_KEY) === "1") start(); };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me?.wallet]);
 
   return (
     <div>
@@ -108,7 +140,8 @@ export default function Pixels() {
                 {on ? now ?? "Waiting for a job. Keep this tab open." : made.count ? "Stopped." : "Each picture takes your graphics card a second or two. Nothing else on your computer is used."}
               </p>
               {error && <p role="alert" className="max-w-md text-sm text-amber-300">{error}</p>}
-              <p className="text-sm text-muted-foreground">This visit: <span className="text-foreground tabular-nums">{n(made.count)}</span> drawn, <span className="text-foreground tabular-nums">{n(made.points)}</span> points.</p>
+              <p className="text-sm text-muted-foreground">Today in this browser: <span className="text-foreground tabular-nums">{n(day)}</span> drawn. This visit: <span className="text-foreground tabular-nums">{n(made.count)}</span> drawn, <span className="text-foreground tabular-nums">{n(made.points)}</span> points.</p>
+              {on && <p className="text-xs text-muted-foreground">Left on, it starts again by itself after a reload, and the tab title shows the day&apos;s count.</p>}
             </div>
           )}
         </div>
