@@ -76,7 +76,8 @@ export async function signInWith(w: WalletOption, signal: AbortSignal, onStep: (
   const address = getAddress(accounts[0]);
   let chainId = 1;
   try { chainId = Number.parseInt(String(await ask(w, "eth_chainId", undefined, "", signal)), 16) || 1; } catch { signal.throwIfAborted(); /* any chain: nothing is sent on it */ }
-  const { nonce } = (await post("/api/auth/nonce")) as { nonce: string };
+  // A nonce is safe to ask for twice; one slow answer should not end the sign-in.
+  const { nonce } = (await post("/api/auth/nonce").catch(() => post("/api/auth/nonce"))) as { nonce: string };
   const now = Date.now();
   const message = createSiweMessage({
     domain: window.location.host, address, statement: SIGN_IN_STATEMENT, uri: window.location.origin, version: "1", chainId, nonce,

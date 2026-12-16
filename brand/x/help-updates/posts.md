@@ -420,3 +420,23 @@ CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 20:00-23:00 WIB, two to three hours apart, so one or two a day. Suggested order: Pixel share first (people can try
 it right away from a group), then Telegram, Brand watch, Taste, Points.
 For the day's ecosystem post, Brand watch fits a quote of a project's own "beware of fake accounts" warning.
+
+## 23. Pixel share, step by step (`23-pixel-how-to.mp4`)
+
+A quote of the 5M post (2026-12-16): the seven steps from holding 3M to claiming, in the help-film look. The claim number on screen is marked as an example; no rate, pool or vault figure.
+
+Quote tweet:
+
+```
+Here's the whole thing, start to finish.
+
+Hold 3M $LUMEO, sign in at /pixels, press Start drawing and leave the tab open. Each hour that ends is counted, and you claim it from the same page.
+```
+
+Reply:
+
+```
+https://lumeo.technology/pixels
+
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```

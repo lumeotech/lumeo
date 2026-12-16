@@ -28,7 +28,8 @@ let ready: Promise<unknown> | null = null;
 export function accountStore(): AccountStore | null {
   const url = process.env.DATABASE_URL?.trim();
   if (!url) return process.env.NODE_ENV === "development" ? devStore() : null;
-  const sql = neon(url);
+  // One store per request: a Neon call that hangs (seen 16 Dec, ~50s) fails after 10s instead of leaving the sign-in waiting.
+  const sql = neon(url, { fetchOptions: { signal: AbortSignal.timeout(10_000) } });
   ready ??= (async () => {
     await sql`create table if not exists lumeo_auth_nonces (nonce text primary key, expires_at timestamptz not null)`;
     await sql`create table if not exists lumeo_accounts (id text primary key, wallet text not null unique, created_at timestamptz not null default now())`;
