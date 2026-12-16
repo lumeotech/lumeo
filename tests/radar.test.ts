@@ -95,7 +95,7 @@ test("radar: a tick reads the launches, checks the oldest first and finds the co
   const pages: string[] = [], chain = { brands: async () => [], brandLive: async () => null, saveProjects: async (ps: { token: string }[]) => { pages.push(...ps.map((p) => p.token)); },
     projects: async () => [], saveFigures: async () => {} };
   const r = await radarTick({ store, chain, fetch: fake, resolve: async () => ["93.184.216.34"], now: () => new Date("2026-12-15T12:00:00Z") });
-  assert.deepEqual(r, { added: 4, marks: 0, checked: 3, opened: 0 });
+  assert.deepEqual(r, { added: 4, marks: 0, checked: 3, opened: 0, told: 0 });
   assert.deepEqual(pages, [], "no Official launch, no Hub page");
   const v = (n: number) => store.rows.get("0x" + String(n).repeat(40))!.verdict!;
   assert.equal(v(2).call, "unclear");
@@ -104,7 +104,7 @@ test("radar: a tick reads the launches, checks the oldest first and finds the co
   assert.equal(v(3).twin, "0x" + "2".repeat(40));
   assert.equal(v(1).call, "unclear");
   // The next call checks the newest one: its X bio shows its contract, so it gets a Hub page to claim.
-  assert.deepEqual(await radarTick({ store, chain, fetch: fake, resolve: async () => ["93.184.216.34"], now: () => new Date("2026-12-15T12:05:00Z") }), { added: 0, marks: 0, checked: 1, opened: 1 });
+  assert.deepEqual(await radarTick({ store, chain, fetch: fake, resolve: async () => ["93.184.216.34"], now: () => new Date("2026-12-15T12:05:00Z") }), { added: 0, marks: 0, checked: 1, opened: 1, told: 0 });
   assert.equal(v(4).call, "official");
   assert.deepEqual(pages, ["0x" + "4".repeat(40)]);
   // A page that exists is not opened twice.
@@ -115,4 +115,23 @@ test("radar: a tick reads the launches, checks the oldest first and finds the co
   await radarTick({ store, chain: wiped as never, fetch: fake, resolve: async () => ["93.184.216.34"], now: () => new Date("2026-12-15T12:08:00Z") });
   assert.deepEqual(fixed, [{ token: pages[0], links: { website: null, x: "own" } }]);
   assert.equal((await radarTick({ store, chain: hubNow, fetch: fake, resolve: async () => ["93.184.216.34"], now: () => new Date("2026-12-15T12:10:00Z") })).opened, 0);
+});
+
+test("radar: a launch wearing a Hub brand's X picture is told to that brand's Telegram group", async () => {
+  const store = memStore(), logo = png(ramp(7)), brand = "0x" + "9".repeat(40);
+  const fake = (async (u: string | URL | Request) => {
+    const url = String(u);
+    if (url === PONS_LAUNCHES) return Response.json({ items: [{ address: "0x" + "5".repeat(40), name: "Fake Co", symbol: "FAKE", artwork: "https://img.test/a.png", deployer: "0x" + "e".repeat(40), createdAt: 1797340000, socials: {} }] });
+    if (url.startsWith("https://wsrv.nl/")) return new Response(new Blob([new Uint8Array(logo)]), { headers: { "content-type": "image/png" } });
+    if (url.startsWith("https://x.com/brandco")) return new Response(`<meta property="og:title" content="Brand Co (@brandco) / X"><meta property="og:image" content="https://pbs.twimg.com/profile_images/1/a.png"><meta property="og:description" content="gm">`, { headers: { "content-type": "text/html" } });
+    return new Response("no", { status: 404 });
+  }) as typeof fetch;
+  const told: [string, string][] = [];
+  const chain = { brands: async () => [{ token: brand, names: ["Brand Co"], symbol: "BCO", links: { website: null, x: "brandco" }, removed: false }], brandLive: async () => null, saveProjects: async () => {}, projects: async () => [], saveFigures: async () => {} };
+  const r = await radarTick({ store, chain, fetch: fake, resolve: async () => ["93.184.216.34"], now: () => new Date("2026-12-15T12:00:00Z"), tell: async (b, text) => { told.push([b, text]); } });
+  assert.equal(store.rows.get("0x" + "5".repeat(40))!.verdict!.call, "lifted");
+  assert.equal(r.told, 1);
+  assert.equal(told[0][0], brand);
+  assert.match(told[0][1], /<b>Brand Co<\/b>: a new launch on Robinhood Chain uses your X profile picture/);
+  assert.match(told[0][1], /radar\?q=0x5{40}/);
 });

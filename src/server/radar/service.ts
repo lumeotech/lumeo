@@ -30,17 +30,26 @@ export type RadarDeps = {
     projects(tokens: string[]): Promise<SlimProject[]>; saveFigures(ps: SlimProject[]): Promise<void> };
   fetch: typeof fetch;
   resolve?: Resolve;
+  /** Tells a brand's own Telegram group (when it connected Brand alarm) that a launch uses its picture. */
+  tell?: (brand: string, text: string) => Promise<void>;
   now?: () => Date;
 };
 const td = new TextDecoder();
 
 /** A Hub page for an Official launch: below the activity bar (so not in the directory) until DEX Screener shows it clears it. */
+const escHtml = (t: string) => t.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
+export const liftedMessage = (brand: string, l: Launch) => [
+  `<b>${escHtml(brand)}</b>: a new launch on Robinhood Chain uses your X profile picture as its logo.`,
+  `${escHtml(l.name || l.symbol)} (${escHtml(l.symbol)}) <code>${l.token}</code>${l.x ? `, lists @${escHtml(l.x)}` : ""}`,
+  `See it on the radar: https://lumeo.technology/radar?q=${l.token}`,
+].join("\n");
+
 export const hubPage = (l: Launch, now: Date): StoredProject => ({
   token: l.token, status: "below", name: l.name, symbol: l.symbol, market: null, links: { website: l.site, x: l.x }, launch: null,
   draft: null, claim: null, team: null, keyHash: null, belowSince: now.toISOString(), createdAt: now.toISOString(), updatedAt: now.toISOString(),
 });
 
-export async function radarTick(d: RadarDeps): Promise<{ added: number; marks: number; checked: number; opened: number }> {
+export async function radarTick(d: RadarDeps): Promise<{ added: number; marks: number; checked: number; opened: number; told: number }> {
   const now = d.now?.() ?? new Date(), seen = new Map<string, Promise<string[]>>();
   const page = (url: string) => safeFetch(url, { maxBytes: 1_500_000, timeoutMs: 8000, accept: "text/html,application/xhtml+xml", fetchImpl: d.fetch, resolve: d.resolve, seen })
     .then((r) => (r.status >= 200 && r.status < 300 ? td.decode(r.bytes) : r.status === 404 ? "" : null), () => null);
@@ -67,7 +76,7 @@ export async function radarTick(d: RadarDeps): Promise<{ added: number; marks: n
   }
 
   const known = await d.store.marks();
-  let checked = 0;
+  let checked = 0, told = 0;
   for (const l of await d.store.due(CHECKS)) {
     const host = hostOf(l.site);
     const [logo, xHtml, siteHtml] = await Promise.all([hashOf(l.logo), l.x ? page(`https://x.com/${l.x}`) : null, host ? page(`https://${host}/`) : null]);
@@ -91,6 +100,9 @@ export async function radarTick(d: RadarDeps): Promise<{ added: number; marks: n
     const v = verdictOf(l, e);
     await d.store.checked(l.token, v, now);
     checked++;
+    // A Hub brand's own picture on someone else's launch: its team hears it first.
+    const owner = v.call === "lifted" && v.handle ? brands.find((b) => b.links.x?.toLowerCase() === v.handle!.toLowerCase()) : undefined;
+    if (owner && d.tell) { await d.tell(owner.token, liftedMessage(owner.names[0] ?? owner.symbol, l)).catch(() => {}); told++; }
   }
   // The team showed its contract, so the page is theirs to claim on day one: this call's Official launches and any
   // earlier one still without a page. A page taken down is in the Hub as removed, so it stays down.
@@ -100,5 +112,5 @@ export async function radarTick(d: RadarDeps): Promise<{ added: number; marks: n
   // A page whose links a DEX Screener refresh wiped gets back the X account and site the launch lists.
   const bare = new Map(official.filter((l) => (l.x || l.site) && hub.some((b) => b.token === l.token && !b.removed && !b.links.website && !b.links.x)).map((l) => [l.token, l]));
   if (bare.size) await d.chain.saveFigures((await d.chain.projects([...bare.keys()])).map((p) => ({ ...p, links: { website: bare.get(p.token)!.site, x: bare.get(p.token)!.x } })));
-  return { added, marks, checked, opened: missing.length };
+  return { added, marks, checked, opened: missing.length, told };
 }
