@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
 /**
- * GET or POST /api/vault/tick with "Authorization: Bearer <CRON_SECRET>": one tick of the LumeoVault distributor
+ * GET or POST /api/vault/tick with "Authorization: Bearer <CRON_SECRET>": one tick of the LumeoVault distributor (anything else gets 404)
  * (src/server/vault/runner.ts). Called by the Cron Trigger (cloudflare/worker.ts) every 5 minutes. Does nothing until
  * VAULT_ADDRESS is set. `more: true` means calls ran out and the next tick carries on. The vault modules (viem, the
  * store) load only once both settings are present, so an unconfigured tick stays cheap.
@@ -24,7 +24,8 @@ function authorized(req: NextRequest) {
 }
 
 async function tick(req: NextRequest) {
-  if (!authorized(req)) return json({ error: "unauthorized" }, 401);
+  // Same 404 as the other vault routes, so a caller without the secret learns nothing about the vault.
+  if (!authorized(req)) return json({ error: "not found" }, 404);
   if (!process.env.VAULT_ADDRESS) return json({ skipped: "VAULT_ADDRESS not set" });
   if (!process.env.LUMEO_START_BLOCK) return json({ error: "LUMEO_START_BLOCK not set" }, 500);
   const [{ vaultChain }, { Meter, runTick }, { vaultStore }] = await Promise.all([
