@@ -45,6 +45,16 @@ const OpenHold: Opening = ({ f }) => (
   </AbsoluteFill>
 );
 
+/** The open-today version: drawing is open to 3M holders now; the pill leads, the coin sits top right. */
+const OpenLive: Opening = ({ f }) => (
+  <AbsoluteFill><Grid />
+    <Box x={1400} y={60} w={420} h={420} f={f} at={-40} guides />
+    <Coin f={f - 40} x={1610} y={270} size={230} lean={0.4} loses={false} glow="rgba(60,25,10,.35)" />
+    <span style={{ position: "absolute", left: 110, top: 150, padding: "18px 36px", borderRadius: 99, background: `linear-gradient(100deg, ${C.amber}, ${C.ember} 40%, ${C.rose})`, color: "#fff", fontFamily: LIGHT, fontWeight: 600, fontSize: 44, boxShadow: shadow }}>Open today</span>
+    <At x={96} y={470}><Type size={160}>Hold 3M $LUMEO.</Type><Type size={160} sun={ALL}>Draw for brands.</Type></At>
+  </AbsoluteFill>
+);
+
 /* ---------- 1. a small line with a picture built from squares between the words ---------- */
 
 // 13 x 11 pictures, one character per square: a framed picture with a sun and a hill, then a chip.
@@ -122,16 +132,16 @@ const Steps: React.FC<{ f: number }> = ({ f }) => (
 
 /* ---------- 5. "Coming soon", then the name drawn as an outline and filled ---------- */
 
-const Name: React.FC<{ f: number }> = ({ f }) => {
+const Name: React.FC<{ f: number; live?: boolean }> = ({ f, live }) => {
   const draw = io(f, NAME + 14, NAME + 46), fill = io(f, NAME + 44, NAME + 56);
   return (
     <AbsoluteFill><Grid />
-      <div style={{ position: "absolute", left: 0, right: 0, top: 250, textAlign: "center", opacity: fade(f, NAME + 2) * (1 - fill * 0.4) }}><Small size={60} color={C.muted}>Coming soon</Small></div>
+      <div style={{ position: "absolute", left: 0, right: 0, top: 250, textAlign: "center", opacity: fade(f, NAME + 2) * (1 - fill * 0.4) }}><Small size={60} color={C.muted}>{live ? "Open today" : "Coming soon"}</Small></div>
       <svg width={1920} height={400} style={{ position: "absolute", left: 0, top: 360 }}>
         <defs><linearGradient id="hs-sun" x1="0" x2="1"><stop offset="0" stopColor={C.amber} /><stop offset=".34" stopColor={C.ember} /><stop offset=".68" stopColor={C.rose} /><stop offset="1" stopColor={C.violet} /></linearGradient></defs>
         <text x={960} y={250} textAnchor="middle" style={{ fontFamily: LIGHT, fontWeight: 600, fontSize: 240, letterSpacing: "-0.05em" }} fill={INK} fillOpacity={fill} stroke={INK} strokeWidth={2.5} strokeDasharray="10 12" strokeDashoffset={(1 - draw) * 600} strokeOpacity={(1 - fill) * draw}>Pixel share</text>
       </svg>
-      <div style={{ position: "absolute", left: 0, right: 0, top: 690, textAlign: "center", opacity: fade(f, NAME + 52) }}><Type size={96} sun={ALL}>paid in $LUMEO</Type></div>
+      <div style={{ position: "absolute", left: 0, right: 0, top: 690, textAlign: "center", opacity: fade(f, NAME + 52) }}><Type size={96} sun={ALL}>{live ? "for 3M holders" : "paid in $LUMEO"}</Type></div>
     </AbsoluteFill>
   );
 };
@@ -142,14 +152,15 @@ const TabIcon: React.FC = () => (
   <svg viewBox="0 0 24 24" width="150" height="150" fill="none" stroke={INK} strokeWidth="1.4" strokeLinejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2" /><path d="M2.5 9h19M6 5v4M5 7h.01" /></svg>
 );
 const BEAT_LIST: [string, string, React.ReactNode][] = [["Lend", "a tab", <TabIcon key="t" />], ["Draw", "for brands", <Pic key="p" src="scene.jpg" />], ["Get", "$LUMEO", null]];
-const Beats: React.FC<{ f: number }> = ({ f }) => {
-  const i = Math.min(2, Math.floor((f - BEATS) / 40)), at = BEATS + i * 40, [a, b, pic] = BEAT_LIST[i];
+const BEAT_LIVE: typeof BEAT_LIST = [["Hold", "3M $LUMEO", null], ["Lend", "a tab", <TabIcon key="t" />], ["Draw", "for brands", <Pic key="p" src="scene.jpg" />]];
+const Beats: React.FC<{ f: number; live?: boolean }> = ({ f, live }) => {
+  const i = Math.min(2, Math.floor((f - BEATS) / 40)), at = BEATS + i * 40, [a, b, pic] = (live ? BEAT_LIVE : BEAT_LIST)[i];
   return (
     <AbsoluteFill><Grid />
       <div style={{ position: "absolute", left: 0, width: 690, top: 470, textAlign: "right", opacity: fade(f, at, 5) }}><Small size={90}>{a}</Small></div>
-      <Box key={i} x={810} y={390} w={300} h={300} f={f} at={at} guides fill={i === 0 ? "rgba(123,63,228,.08)" : "transparent"}>{pic && <div style={{ width: "100%", height: "100%", display: "grid", placeItems: "center" }}>{pic}</div>}</Box>
-      {i === 2 && <Coin f={f - at + 22} x={960} y={540} size={118} lean={(f - at) / 20} loses={false} glow="rgba(60,25,10,.35)" />}
-      <div style={{ position: "absolute", left: 1230, top: 470, opacity: fade(f, at + 6, 5) }}><Small size={90} color={i === 2 ? C.ember : INK}>{b}</Small></div>
+      <Box key={i} x={810} y={390} w={300} h={300} f={f} at={at} guides fill={i === (live ? 1 : 0) ? "rgba(123,63,228,.08)" : "transparent"}>{pic && <div style={{ width: "100%", height: "100%", display: "grid", placeItems: "center" }}>{pic}</div>}</Box>
+      {!pic && <Coin f={f - at + 22} x={960} y={540} size={118} lean={(f - at) / 20} loses={false} glow="rgba(60,25,10,.35)" />}
+      <div style={{ position: "absolute", left: 1230, top: 470, opacity: fade(f, at + 6, 5) }}><Small size={90} color={!pic ? C.ember : INK}>{b}</Small></div>
     </AbsoluteFill>
   );
 };
@@ -176,7 +187,7 @@ const Wall: React.FC<{ f: number }> = ({ f }) => {
 
 /* ---------- 8. the verbs, with the page ---------- */
 
-const Ui: React.FC<{ f: number }> = ({ f }) => {
+const Ui: React.FC<{ f: number; live?: boolean }> = ({ f, live }) => {
   const second = f >= UI + 46, at = second ? UI + 46 : UI;
   return (
     <AbsoluteFill><Grid />
@@ -185,9 +196,9 @@ const Ui: React.FC<{ f: number }> = ({ f }) => {
       {second && (
         <Box x={940} y={310} w={860} h={420} f={f} at={at} guides fill={C.ink}>
           <div style={{ padding: "60px 64px", color: C.cream, fontFamily: LIGHT }}>
-            <div style={{ fontFamily: MONO, fontSize: 30, color: C.amber, letterSpacing: "0.06em" }}>COMING SOON</div>
-            <div style={{ fontSize: 66, fontWeight: 600, letterSpacing: "-0.03em", marginTop: 24, lineHeight: 1.1 }}>For wallets holding<br />3M $LUMEO</div>
-            <div style={{ fontSize: 36, color: "#A49C93", marginTop: 28 }}>The pictures your tab draws come back as $LUMEO.</div>
+            <div style={{ fontFamily: MONO, fontSize: 30, color: C.amber, letterSpacing: "0.06em" }}>{live ? "WALLETS HOLDING 3M $LUMEO" : "COMING SOON"}</div>
+            <div style={{ fontSize: 66, fontWeight: 600, letterSpacing: "-0.03em", marginTop: 24, lineHeight: 1.1 }}>{live ? <>Paid from<br />the vault</> : <>For wallets holding<br />3M $LUMEO</>}</div>
+            <div style={{ fontSize: 36, color: "#A49C93", marginTop: 28 }}>{live ? <>The dev wallet buys $LUMEO back<br />and puts it in the vault.</> : "The pictures your tab draws come back as $LUMEO."}</div>
           </div>
         </Box>
       )}
@@ -199,4 +210,9 @@ const HoldThree = film(END, [OPEN, BAND, STEPS, WALL, SAID], [tick(SYM + 10), ti
   ({ f }) => <OpenHold f={f + 40} />,
   ({ f }) => (f < BAND ? <Sym f={f} /> : f < JOBS ? <Band f={f} /> : f < STEPS ? <Jobs f={f} /> : f < NAME ? <Steps f={f} /> : f < BEATS ? <Name f={f} /> : f < WALL ? <Beats f={f} /> : f < UI ? <Wall f={f} /> : f < SAID ? <Ui f={f} /> : <Said f={f - SAID} src="shader:silk:56" a="Hold 3M $LUMEO." b="Coming soon." />));
 
-export const HOLD = { HoldThree };
+/** Hold 3M, open today (from 2026-12-16): the same cut, its own opening, and where the $LUMEO comes from. */
+const HoldOpen = film(END, [OPEN, BAND, STEPS, WALL, SAID], [tick(SYM + 10), tick(SYM + 58), ["boom", BAND + 46, 0.35], tick(JOBS + 22), tick(JOBS + 40), tick(JOBS + 58), ...STEP_LINES.map((_, i) => tick(STEPS + 6 + i * 20, 0.3)), ["click", NAME + 44, 0.5], ["boom", BEATS + 2, 0.4], tick(BEATS + 42), tick(BEATS + 82), tick(UI + 2), ["click", UI + 48, 0.5]],
+  ({ f }) => <OpenLive f={f + 40} />,
+  ({ f }) => (f < BAND ? <Sym f={f} /> : f < JOBS ? <Band f={f} /> : f < STEPS ? <Jobs f={f} /> : f < NAME ? <Steps f={f} /> : f < BEATS ? <Name f={f} live /> : f < WALL ? <Beats f={f} live /> : f < UI ? <Wall f={f} /> : f < SAID ? <Ui f={f} live /> : <Said f={f - SAID} src="shader:silk:56" a="Hold 3M $LUMEO." b="Open today." />));
+
+export const HOLD = { HoldThree, HoldOpen };

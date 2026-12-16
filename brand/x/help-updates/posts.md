@@ -397,6 +397,24 @@ Pixel share, open today: https://lumeo.technology/pixels
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
 
+## 22. Hold 3M $LUMEO, open today (`22-hold-3m-open.mp4`)
+
+The same blueprint cut as 21 with its own opening: drawing at /pixels is open now to wallets holding 3M $LUMEO, and the $LUMEO is paid from a vault the dev wallet fills with buybacks (owner, 2026-12-16). No amount, rate or pool figure. Replaces 21, which still says coming soon.
+
+```
+Brands on Lumeo need new pictures every day, and our server has no graphics card. Your browser has one.
+
+Pixel share is open today for wallets holding 3M $LUMEO. Leave a tab open and it draws for brands. The $LUMEO comes from a vault the dev wallet fills with buybacks.
+```
+
+Reply:
+
+```
+Sign in and press Start drawing: https://lumeo.technology/pixels
+
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
 ## When
 
 20:00-23:00 WIB, two to three hours apart, so one or two a day. Suggested order: Pixel share first (people can try
