@@ -135,5 +135,22 @@ function verdictOnly(l: Launch, e: Evidence): Verdict {
 /** One line for a chat: the radar's verdict on a launch, by contract. */
 export const radarLine = (l: Checked) => `Copycat radar: ${CALL_LABEL[l.verdict!.call]}. ${l.verdict!.text}`;
 
+/** A brand others copied: by name (a Hub brand's contract) or by its X profile picture (a handle). */
+export type Copied = { name: string; token: string | null; handle: string | null; copies: number; last: string };
+/** The brands most copied since `since` (ISO), most copies first: copycats of a Hub brand's name and borrowed logos. */
+export function mostCopied(rows: Checked[], since: string, n = 5): Copied[] {
+  const by = new Map<string, Copied>();
+  for (const l of rows) {
+    const v = l.verdict;
+    if (!v || l.at < since || (v.call !== "copycat" && v.call !== "lifted")) continue;
+    const hit = v.brand ? { key: v.brand.token, name: v.brand.name, token: v.brand.token, handle: null } : v.call === "lifted" && v.handle ? { key: "@" + v.handle, name: "@" + v.handle, token: null, handle: v.handle } : null;
+    if (!hit) continue; // a copy of an earlier launch's logo names no brand
+    const c = by.get(hit.key) ?? { name: hit.name, token: hit.token, handle: hit.handle, copies: 0, last: l.at };
+    c.copies++;
+    if (l.at > c.last) c.last = l.at;
+    by.set(hit.key, c);
+  }
+  return [...by.values()].sort((a, b) => b.copies - a.copies || b.last.localeCompare(a.last)).slice(0, n);
+}
 export const CALL_LABEL: Record<Call, string> = { official: "Official", lifted: "Borrowed logo", copycat: "Copycat", unclear: "Not confirmed" };
 export const hostOf = (site: string | null) => (site ? cleanDomain(new URL(site).hostname) ?? new URL(site).hostname : null);

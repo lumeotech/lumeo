@@ -5,7 +5,7 @@ import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import RefreshEvery from "@/components/RefreshEvery";
 import { short } from "@/lib/brand-check";
 import { projectPath } from "@/lib/chain-hub";
-import { CALL_LABEL, type Call, type Checked } from "@/lib/radar";
+import { CALL_LABEL, mostCopied, type Call, type Checked, type Copied } from "@/lib/radar";
 import { radarStore } from "@/server/radar/store";
 
 export const metadata: Metadata = {
@@ -52,11 +52,32 @@ function Row({ l }: { l: Checked }) {
   );
 }
 
+function MostCopied({ top }: { top: Copied[] }) {
+  return (
+    <section aria-labelledby="most-copied" className="space-y-3">
+      <h2 id="most-copied" className="font-heading text-2xl font-extrabold tracking-tight">Most copied this week</h2>
+      <ol className="divide-y divide-white/10 rounded-2xl ring-1 ring-white/10">
+        {top.map((c, i) => (
+          <li key={c.token ?? c.handle} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 sm:px-5">
+            <span className="w-5 font-mono text-sm text-muted-foreground tabular-nums">{i + 1}</span>
+            <span className="min-w-0 flex-1 truncate font-semibold">{c.name}</span>
+            <span className="text-sm text-muted-foreground tabular-nums">{c.copies} {c.copies === 1 ? "copy" : "copies"}</span>
+            {c.token ? <Link className="inline-flex min-h-11 items-center text-sm font-medium text-emerald-200 underline-offset-2 hover:underline" href={projectPath(c.token)}>The real one</Link>
+              : <a className="inline-flex min-h-11 items-center text-sm underline-offset-2 hover:text-foreground hover:underline" href={`https://x.com/${c.handle}`} rel="noopener noreferrer nofollow" target="_blank">The real @{c.handle}</a>}
+          </li>
+        ))}
+      </ol>
+      <p className="text-xs text-muted-foreground">Launches of the last 7 days that used a Hub brand&apos;s name, or wore an X account&apos;s profile picture without its contract.</p>
+    </section>
+  );
+}
+
 export default async function RadarPage({ searchParams }: { searchParams: Promise<{ show?: string; q?: string }> }) {
   const sp = await searchParams, show: Show = sp.show === "official" || sp.show === "all" ? sp.show : "flagged";
   const find = (sp.q ?? "").trim().slice(0, 60);
   const store = radarStore();
-  const [rows, counts] = store ? await Promise.all([(find ? store.find(find, 30) : store.recent(60, SHOW[show] ? [...SHOW[show]] : undefined)).catch(() => null), store.counts(new Date(Date.now() - 86_400_000)).catch(() => null)]) : [null, null];
+  const [rows, counts, flagged] = store ? await Promise.all([(find ? store.find(find, 30) : store.recent(60, SHOW[show] ? [...SHOW[show]] : undefined)).catch(() => null), store.counts(new Date(Date.now() - 86_400_000)).catch(() => null), find ? null : store.recent(1000, ["copycat", "lifted"]).catch(() => null)]) : [null, null, null];
+  const top = flagged ? mostCopied(flagged, new Date(Date.now() - 7 * 86_400_000).toISOString()) : [];
   return (
     <div className="relative min-h-screen">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[480px] bg-hero-glow" />
@@ -79,6 +100,8 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
             <p className="col-span-full text-xs text-muted-foreground">Launches of the last 24 hours.</p>
           </section>
         )}
+
+        {top.length > 0 && <MostCopied top={top} />}
 
         <form action="/radar" role="search" className="flex gap-2">
           <label htmlFor="radar-q" className="sr-only">Contract, name or ticker</label>

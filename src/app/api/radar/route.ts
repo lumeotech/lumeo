@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { projectPath } from "@/lib/chain-hub";
-import { CALL_LABEL, type Call, type Checked } from "@/lib/radar";
+import { CALL_LABEL, mostCopied, type Call, type Checked } from "@/lib/radar";
 import { radarStore } from "@/server/radar/store";
 
 /**
@@ -8,6 +8,7 @@ import { radarStore } from "@/server/radar/store";
  *   ?q=<contract|name|ticker>  one launch by contract, or launches using a name or ticker
  *   ?call=official|lifted|copycat|unclear  (comma-separated) only these verdicts; default all
  *   ?limit=1..100  default 50
+ *   ?top=1..30  instead: the brands most copied in that many days (copycats of their name, borrowed X pictures)
  */
 export const maxDuration = 10;
 const CALLS = Object.keys(CALL_LABEL) as Call[];
@@ -26,6 +27,11 @@ export async function GET(req: Request) {
   const store = radarStore();
   if (!store) return NextResponse.json({ error: "The radar is not running here." }, { status: 503, headers: HEAD });
   try {
+    const days = Math.min(30, Math.max(0, Math.floor(Number(u.searchParams.get("top")) || 0)));
+    if (days) {
+      const top = mostCopied(await store.recent(1000, ["copycat", "lifted"]), new Date(Date.now() - days * 86_400_000).toISOString(), 10);
+      return NextResponse.json({ days, top: top.map((c) => ({ ...c, hubPage: c.token ? `https://lumeo.technology${projectPath(c.token)}` : null })), about: "https://lumeo.technology/radar" }, { headers: HEAD });
+    }
     const rows = q ? (await store.find(q, limit)).filter((l) => !calls.length || calls.includes(l.verdict!.call)) : await store.recent(limit, calls.length ? calls : undefined);
     return NextResponse.json({ launches: rows.map(view), about: "https://lumeo.technology/radar" }, { headers: HEAD });
   } catch {

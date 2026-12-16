@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { zlibSync } from "fflate";
-import { dhash, distance, grayOfPng, handleOf, logoUrl, readPonsLaunch, verdictOf, type Checked, type Evidence, type Launch, type Verdict } from "../src/lib/radar.ts";
+import { dhash, distance, grayOfPng, handleOf, logoUrl, mostCopied, readPonsLaunch, verdictOf, type Checked, type Evidence, type Launch, type Verdict } from "../src/lib/radar.ts";
 import { radarTick, PONS_LAUNCHES } from "../src/server/radar/service.ts";
 import type { RadarStore } from "../src/server/radar/store.ts";
 
@@ -134,4 +134,23 @@ test("radar: a launch wearing a Hub brand's X picture is told to that brand's Te
   assert.equal(told[0][0], brand);
   assert.match(told[0][1], /<b>Brand Co<\/b>: a new launch on Robinhood Chain uses your X profile picture/);
   assert.match(told[0][1], /radar\?q=0x5{40}/);
+});
+
+test("mostCopied counts copies of a Hub brand's name and borrowed X pictures, most first, since the given time", () => {
+  const at = (h: number) => new Date(Date.UTC(2026, 11, 16, h)).toISOString();
+  const row = (token: string, h: number, verdict: Verdict): Checked => ({ token, name: "x", symbol: "X", logo: null, x: null, site: null, deployer: null, at: at(h), via: "pons", verdict, checkedAt: at(h) });
+  const sotto = { token: "0x" + "6".repeat(40), name: "Sotto Market" };
+  const rows = [
+    row("0x" + "1".repeat(40), 10, { call: "copycat", text: "", brand: sotto }),
+    row("0x" + "2".repeat(40), 11, { call: "copycat", text: "", brand: sotto }),
+    row("0x" + "3".repeat(40), 12, { call: "lifted", text: "", handle: "orbit" }),
+    row("0x" + "4".repeat(40), 12, { call: "copycat", text: "" }), // same logo as an earlier launch: no brand to name
+    row("0x" + "5".repeat(40), 12, { call: "official", text: "", handle: "sottomarketxyz" }),
+    row("0x" + "7".repeat(40), 1, { call: "copycat", text: "", brand: sotto }), // before the window
+  ];
+  assert.deepEqual(mostCopied(rows, at(5)), [
+    { name: "Sotto Market", token: sotto.token, handle: null, copies: 2, last: at(11) },
+    { name: "@orbit", token: null, handle: "orbit", copies: 1, last: at(12) },
+  ]);
+  assert.deepEqual(mostCopied(rows, at(5), 1).map((c) => c.name), ["Sotto Market"]);
 });
