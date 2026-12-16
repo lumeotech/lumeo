@@ -157,6 +157,24 @@ The Official launches, each linked to its page: https://lumeo.technology/radar?s
 CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ```
 
+## 9. Pixel share, $LUMEO coming (`9-pixel-share-lumeo.mp4`)
+
+The owner chose on 2026-12-16 to announce this before it is built: nothing pays out yet, only points are live. Keep the wording to "coming", with no amount, date or rate, and no "earn". The shots are the Pixel share and points pages from the local test run, and the wallpaper a holder's browser drew there.
+
+```
+When a Telegram group asks Lumeo for a wallpaper or an intro, a holder's browser draws it. No app, just a Chrome tab left open.
+
+Every picture a tab draws is counted on /points. Next, the people keeping those tabs open get $LUMEO for it. Amounts come out before it starts.
+```
+
+Reply:
+
+```
+Open a tab and see what it draws: https://lumeo.technology/pixels
+
+CA: 0x5be717bedbd31be918e7ba830da24b851055454d
+```
+
 ## When
 
 20:00-23:00 WIB, two to three hours apart, so one or two a day. Suggested order: Pixel share first (people can try

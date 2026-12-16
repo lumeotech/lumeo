@@ -478,4 +478,73 @@ const HClaim: React.FC<{ f: number }> = ({ f }) => {
 const HubDay = film(H_SAID + 54, [H_OFF, H_PAGE, H_GUARD, H_CLAIM, H_SAID], [["tick", H_OFF + 40, 0.4], ["boom", H_PAGE + 8, 0.4], ["tick", H_PAGE + 48, 0.4], ["tick", H_GUARD + 40, 0.4], ["click", H_CLAIM + 20, 0.6], ["tick", H_CLAIM + 34, 0.4]],
   OpenHub, ({ f }) => (f < H_PAGE ? <HOff f={f} /> : f < H_GUARD ? <HPage f={f} /> : f < H_CLAIM ? <HGuard f={f} /> : f < H_SAID ? <HClaim f={f} /> : <Said f={f - H_SAID} src="shader:silk:30" a="Show your contract." b="Claim your page." />));
 
-export const FILMS = { Pixels, Watch, Taste, Telegram, Points, Backup, Radar, HubDay };
+/* ---------- 9. Pixel share, next: the people whose browsers draw get $LUMEO (announced as coming, nothing paid yet) ---------- */
+
+const Tab: React.FC<{ f: number; x: number; y: number; turn: number; seed: number }> = ({ f, x, y, turn, seed }) => {
+  const filled = 12 + Math.floor(io(f, seed, seed + 70) * 52);
+  return (
+    <div style={{ position: "absolute", left: x, top: y, width: 600, borderRadius: 30, background: "#1B1340", boxShadow: "0 40px 80px -30px rgba(0,0,0,.7)", transform: `rotate(${turn}deg)`, overflow: "hidden" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "18px 24px", background: "#251B55" }}>
+        {[C.rose, C.amber, C.green].map((c) => <i key={c} style={{ width: 16, height: 16, borderRadius: 9, background: c }} />)}
+        <span style={{ marginLeft: 14, padding: "8px 22px", borderRadius: 12, background: "#1B1340", fontFamily: MONO, fontSize: 24, color: C.cream }}>lumeo.technology/pixels</span>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(8, 1fr)", gap: 10, padding: 26 }}>
+        {[...Array(64)].map((_, i) => <i key={i} style={{ aspectRatio: "1", borderRadius: 8, background: (i * 37 + seed) % 64 < filled ? [C.amber, C.ember, C.rose, C.violet][(i + seed) % 4] : "#2A2163" }} />)}
+      </div>
+    </div>
+  );
+};
+const OpenReward: Opening = ({ f }) => (
+  <AbsoluteFill style={{ background: "#120C2E", overflow: "hidden" }}>
+    <At x={90} y={100}><Type size={150} color={C.cream}>Leave a tab open.</Type><Type size={150} sun={ALL}>$LUMEO is coming.</Type></At>
+    <Tab f={f} x={170} y={500} turn={-5} seed={3} />
+    <Tab f={f} x={1110} y={470} turn={5} seed={11} />
+    <Coin f={f} x={960} y={790} size={170} lean={-0.4} glow="rgba(255,120,40,.4)" />
+    <span style={{ position: "absolute", left: 960, top: 1010, transform: "translateX(-50%)", padding: "14px 34px", borderRadius: 99, background: C.cream, fontFamily: LIGHT, fontWeight: 600, fontSize: 38, color: INK, whiteSpace: "nowrap" }}>Pixel share · coming soon</span>
+  </AbsoluteFill>
+);
+
+const X_DRAW = 62, X_LAND = X_DRAW + 104, X_COUNT = X_LAND + 100, X_SOON = X_COUNT + 100, X_SAID = X_SOON + 110;
+const XDraw: React.FC<{ f: number }> = ({ f }) => {
+  const t = f - X_DRAW, done = io(t, 34, 44);
+  return (
+    <AbsoluteFill><Grid />
+      <Head f={f} at={X_DRAW + 4} a="Your browser draws" b="brand pictures." />
+      <Stand f={f} at={X_DRAW - 6} x={330} y={238} w={1260} h={695} turn={-4 + t / 22}>
+        <div style={{ position: "relative" }}><Shot src="pixels-queued.png" /><Shot src="pixels-drawn.png" style={{ position: "absolute", inset: 0, opacity: done }} /></div>
+      </Stand>
+      <Chip f={f} at={X_DRAW + 50} x={1500} y={930} dark>No app. A Chrome tab.</Chip>
+    </AbsoluteFill>
+  );
+};
+const XLand: React.FC<{ f: number }> = ({ f }) => {
+  const t = f - X_LAND;
+  return (
+    <AbsoluteFill><Grid />
+      <Head f={f} at={X_LAND + 2} a="A group gets" b="its wallpaper." />
+      <Stand f={f} at={X_LAND - 6} x={170} y={230} w={760} h={790} turn={5 - t / 24}>
+        <Chat f={f} w={760} h={790} msgs={[{ at: X_LAND - 10, who: "Dev", text: "/wall" }, { at: X_LAND + 8, who: BOT, img: "desktop.jpg", ratio: 16 / 9, text: "Desktop wallpaper in Lumeo's scene, drawn by a holder's browser." }, { at: X_LAND + 46, who: "Maya", text: "clean" }]} />
+      </Stand>
+      <Stand f={f} at={X_LAND + 14} x={1040} y={300} w={720} h={405} turn={-7 + t / 26}><Shot src="desktop.jpg" style={{ borderRadius: 22 }} /></Stand>
+    </AbsoluteFill>
+  );
+};
+const XCount: React.FC<{ f: number }> = ({ f }) => (
+  <AbsoluteFill><Grid />
+    <Head f={f} at={X_COUNT + 2} a="Every picture" b="is on the record." />
+    <Stand f={f} at={X_COUNT - 6} x={360} y={232} w={1200} h={793} turn={3 - (f - X_COUNT) / 26}><Shot src="points.png" /></Stand>
+    <Chip f={f} at={X_COUNT + 36} x={1450} y={900} dark>+5 points a picture, live now</Chip>
+  </AbsoluteFill>
+);
+const XSoon: React.FC<{ f: number }> = ({ f }) => (
+  <AbsoluteFill><Grid />
+    <Head f={f} at={X_SOON + 2} a="Next, the helpers" b="get $LUMEO." />
+    <Coin f={f - X_SOON} x={960} y={610} size={260} lean={-0.3} loses={false} turns={false} glow="rgba(255,120,40,.35)" />
+    <Chip f={f} at={X_SOON + 26} x={560} y={900} dark>Coming soon</Chip>
+    <Chip f={f} at={X_SOON + 40} x={1330} y={900}>Amounts shared before it starts</Chip>
+  </AbsoluteFill>
+);
+const PixelReward = film(X_SAID + 54, [X_DRAW, X_LAND, X_COUNT, X_SOON, X_SAID], [["click", X_DRAW + 30, 0.6], ["boom", X_DRAW + 40, 0.4], ["tick", X_LAND + 8, 0.4], ["tick", X_LAND + 46, 0.4], ["tick", X_COUNT + 36, 0.4], ["boom", X_SOON + 10, 0.4], ["tick", X_SOON + 26, 0.4], ["tick", X_SOON + 40, 0.4]],
+  OpenReward, ({ f }) => (f < X_LAND ? <XDraw f={f} /> : f < X_COUNT ? <XLand f={f} /> : f < X_SOON ? <XCount f={f} /> : f < X_SAID ? <XSoon f={f} /> : <Said f={f - X_SAID} src="shader:silk:40" a="Keep a tab open." b="$LUMEO is coming." />));
+
+export const FILMS = { Pixels, Watch, Taste, Telegram, Points, Backup, Radar, HubDay, PixelReward };
