@@ -18,7 +18,7 @@
   "ai": { "binding": "AI" },
   // The Pixel share library (src/server/pixels/library.ts): pictures drawn for Hub brands while no group asks for one.
   // Off until R2 is enabled on the account (2026-12-17: API code 10042). Then: npx wrangler r2 bucket create lumeo-library,
-  // and uncomment the line below. Without the binding no library jobs are made.
+  // uncomment the line below, and add the /pixels line about it back (in git history, 43eb6d1). Without the binding no library jobs are made.
   // "r2_buckets": [{ "binding": "LIBRARY", "bucket_name": "lumeo-library" }],
   "routes": [
     { "pattern": "lumeo.technology", "custom_domain": true },
