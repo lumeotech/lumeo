@@ -335,7 +335,7 @@ export default function ProjectView({ token }: { token: string }) {
           </section>}
         </div>
 
-        <aside className="space-y-10 lg:sticky lg:top-24 lg:self-start">
+        <aside className="min-w-0 space-y-10 lg:sticky lg:top-24 lg:self-start">
           <section aria-labelledby="facts">
             <h2 id="facts" className="text-sm font-medium">Facts</h2>
             <dl className="mt-2 divide-y divide-white/[0.06] text-sm">
