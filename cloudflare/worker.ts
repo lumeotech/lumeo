@@ -14,7 +14,7 @@ import { withEdgeCache } from "./edge-cache.ts";
 import { staticPage } from "./static-pages.ts";
 
 type Ctx = { waitUntil(p: Promise<unknown>): void };
-type Env = { ASSETS?: { fetch(url: string): Promise<Response> }; CRON_SECRET?: string; VAULT_ADDRESS?: string; LUMEO_START_BLOCK?: string; X_CLIENT_ID?: string; SITE_URL?: string; WORKER_SELF_REFERENCE?: { fetch(req: Request): Promise<Response> } };
+type Env = { ASSETS?: { fetch(url: string): Promise<Response> }; CRON_SECRET?: string; VAULT_ADDRESS?: string; LUMEO_START_BLOCK?: string; X_CLIENT_ID?: string; PIXEL_REWARDS?: string; SITE_URL?: string; WORKER_SELF_REFERENCE?: { fetch(req: Request): Promise<Response> } };
 
 const TICKS_PER_CRON = 4;
 
@@ -68,6 +68,8 @@ export default {
     // Three calls, each its own invocation with its own 50 subrequests (see src/server/radar/service.ts).
     for (let i = 1; i <= 3; i++) await call(env, ctx, "/api/chain-hub/discover?step=radar", `copycat radar ${i}`);
     await call(env, ctx, "/api/pixels/tick", "pixel share");
+    // Credits ended hours of Pixel share in $LUMEO; skipped until the PIXEL_REWARDS secret is set.
+    if (env.PIXEL_REWARDS) await call(env, ctx, "/api/pixels/settle", "pixel rewards");
     await call(env, ctx, "/api/telegram/week", "monday message");
   },
 };

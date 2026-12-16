@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { surfaceSrc } from "@/lib/background";
 import { PIXEL_LABEL, PIXEL_SIZE, THUMB, writeThumb, type PixelJob } from "@/lib/pixels";
 import { openShader } from "@/lib/shader-scene";
+import { PixelEarned } from "./PixelEarned";
 import { call, n, SignInBox, Title, Ways } from "./shared";
 
 /**
@@ -198,6 +199,7 @@ export default function Pixels() {
         </div>
       </div>
 
+      {me?.wallet && <PixelEarned wallet={me.wallet} />}
       {me?.wallet && <Record wallet={me.wallet} more={made.count} />}
 
       <section className="mt-20 grid gap-8 md:grid-cols-2">

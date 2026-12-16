@@ -49,7 +49,7 @@ const ERC20 = parseAbi(["function balanceOf(address) view returns (uint256)", "f
 const TRANSFER = parseAbiItem("event Transfer(address indexed from, address indexed to, uint256 value)");
 const QUOTER = parseAbi(["function quoteExactInput(bytes path, uint256 amountIn) returns (uint256 amountOut, uint160[] a, uint32[] b, uint256 c)"]);
 
-const chainDef = () =>
+export const chainDef = () =>
   defineChain({
     id: VAULT_ENV.chainId,
     name: "Robinhood Chain",
@@ -76,6 +76,16 @@ export async function isVaultAdmin(signer: Address) {
 }
 export { recoverMessageAddress };
 
+/** The server wallet (secret DISTRIBUTOR_KEY) that sends the vault's and PixelRewards' transactions. */
+export function distributorAccount() {
+  // Wallets export the key without 0x, and a pasted secret can carry spaces or a newline.
+  const raw = process.env.DISTRIBUTOR_KEY?.trim();
+  if (!raw) throw new Error("DISTRIBUTOR_KEY is not set");
+  const key = (raw.startsWith("0x") ? raw : `0x${raw}`) as Hex;
+  if (!/^0x[0-9a-fA-F]{64}$/.test(key)) throw new Error(`DISTRIBUTOR_KEY is not 64 hex characters (it has ${key.length - 2})`);
+  return privateKeyToAccount(key);
+}
+
 /** Blocks probed per round of the block search, in one batched request. */
 const PROBES = 16;
 /** JSON-RPC calls per batched request. */
@@ -99,12 +109,7 @@ export function vaultChain(meter: Meter): VaultChain {
   const blockRef = async (n: bigint): Promise<BlockRef> => ({ block: n, t: Number((await pub.getBlock({ blockNumber: n })).timestamp) });
 
   async function send(functionName: "swapToPayout" | "distribute", args: readonly unknown[]): Promise<Hex> {
-    // Wallets export the key without 0x, and a pasted secret can carry spaces or a newline.
-    const raw = process.env.DISTRIBUTOR_KEY?.trim();
-    if (!raw) throw new Error("DISTRIBUTOR_KEY is not set");
-    const key = (raw.startsWith("0x") ? raw : `0x${raw}`) as Hex;
-    if (!/^0x[0-9a-fA-F]{64}$/.test(key)) throw new Error(`DISTRIBUTOR_KEY is not 64 hex characters (it has ${key.length - 2})`);
-    const wallet = createWalletClient({ chain, transport, account: privateKeyToAccount(key) });
+    const wallet = createWalletClient({ chain, transport, account: distributorAccount() });
     // The sender leads the error: the log keeps only its start, and a wrong key shows up as the wrong address.
     const { request } = await pub
       .simulateContract({ account: wallet.account, address: vault!, abi: VAULT_ABI, functionName, args: args as never })
