@@ -94,6 +94,25 @@ function Fact({ label, href, nofollow, children }: { label: ReactNode; href?: st
   );
 }
 
+/** The live badge for a project's own site or README: it reads this page, so it changes when the brand is claimed. */
+function BadgeBox({ token, name }: { token: string; name: string }) {
+  const [copied, setCopied] = useState(false);
+  const page = `https://lumeo.technology/hub/robinhood/${token}`, img = `https://lumeo.technology/api/badge/${token}`;
+  const html = `<a href="${page}"><img src="${img}" alt="${name.replace(/"/g, "")} on the Robinhood Chain Hub" height="22"></a>`;
+  return (
+    <section aria-labelledby="badge" className="space-y-3">
+      <h2 id="badge" className="text-sm font-medium">Badge for your site</h2>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={`/api/badge/${token}`} alt={`${name}'s badge`} height={22} className="h-[22px] w-auto" />
+      <p className="text-xs text-muted-foreground">It reads this page live: Unclaimed, Official (from the copycat radar), then Claimed once the team proves the brand.</p>
+      <div className="flex gap-2">
+        <code className="min-w-0 flex-1 truncate rounded-lg bg-white/[0.05] px-3 py-2.5 font-mono text-xs select-all" title={html}>{html}</code>
+        <Button variant="secondary" className="h-10 shrink-0 rounded-lg" onClick={() => void navigator.clipboard?.writeText(html).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}>{copied ? "Copied" : "Copy"}</Button>
+      </div>
+    </section>
+  );
+}
+
 export default function ProjectView({ token }: { token: string }) {
   const [p, setP] = useState<ChainProject | null>(null);
   const [names, setNames] = useState<{ alikes: Alike[]; live: Live | null }>({ alikes: [], live: null });
@@ -309,6 +328,7 @@ export default function ProjectView({ token }: { token: string }) {
             {unclaimed && <Button className="mt-4 h-10 w-full rounded-lg" onClick={openTop("claim")}>Claim this brand</Button>}
             <Button variant="ghost" className="mt-2 h-10 w-full rounded-lg text-muted-foreground" onClick={openTop("remove")}><LuTrash2 />Ask to remove this page</Button>
           </section>
+          <BadgeBox token={p.token} name={name} />
         </aside>
       </div>
     </div>
