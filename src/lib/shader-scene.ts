@@ -6,9 +6,9 @@ import type { Scene } from "./finish.ts";
  * no model is asked, so every brand has them at once, at full size. A scene's name is its address, "shader:silk:27", and
  * goes wherever a picture's address goes (finish.ts opens both). Same name and kit: same picture.
  */
-export const SHADER_LOOKS = ["orbit", "twist", "silk", "glass"] as const;
+export const SHADER_LOOKS = ["orbit", "twist", "silk", "glass", "pillars", "tiles"] as const;
 export type ShaderLook = (typeof SHADER_LOOKS)[number];
-/** The order a kit meets them in; each kit starts at its own place in it. */
+/** The order a kit meets them in; each kit starts at its own place in it. Pillars and Tiles are picked, never dealt, so kits keep their first scenes. */
 const TURNS: ShaderLook[] = ["silk", "twist", "glass", "orbit"];
 const ADDRESS = /^shader:(\w+):(\d{1,2})$/;
 
@@ -83,10 +83,27 @@ float twist(vec3 p, out float id) {
   }
   return best;
 }
-float map(vec3 p, out float id) { return uLook == 0 ? orbit(p, id) : twist(p, id); }
+// ---- Pillars: a field of polished columns, each its own height, seen from above at an angle.
+float column(vec3 p, vec2 c, float g, out float h) {
+  h = hash(c + floor(uSeed * 100.0) * 0.731);
+  float t = 0.12 + 1.2 * h * h + 0.16 * (sin(uAt * 2.0 * PI + h * 6.0) - sin(h * 6.0));
+  vec3 q = vec3(p.x - (c.x + 0.5) * g, p.y - t * 0.5, p.z - (c.y + 0.5) * g), b = vec3(0.155, t * 0.5, 0.155);
+  vec3 a = abs(q) - b + 0.05; return length(max(a, 0.0)) + min(max(a.x, max(a.y, a.z)), 0.0) - 0.05;
+}
+float pillars(vec3 p, out float id) {
+  p.yz *= rot(-1.0); p.xz *= rot(0.6 + uSeed * 1.4); p.y += 0.35;
+  float g = 0.44, best = p.y, h; vec2 c = floor(p.xz / g), o = sign(fract(p.xz / g) - 0.5); id = -1.0;
+  for (int k = 0; k < 4; k++) {
+    vec2 n = c + vec2(k & 1, k >> 1) * o; float d = column(p, n, g, h);
+    if (d < best) { best = d; id = h; }
+  }
+  // Only the four nearest cells are measured; a column further off is at least 0.28 away, so never step past that.
+  return min(best, 0.27);
+}
+float map(vec3 p, out float id) { return uLook == 0 ? orbit(p, id) : uLook == 4 ? pillars(p, id) : twist(p, id); }
 vec3 march(vec2 q, vec3 bg) {
-  vec3 o = vec3(0, 0, uLook == 0 ? 6.2 : 6.0), d = normalize(vec3(q * (uLook == 0 ? 0.37 : 0.33), -1.0)); float t = 3.0, id;
-  for (int i = 0; i < 110; i++) {
+  vec3 o = vec3(0, 0, uLook == 0 ? 6.2 : 6.0), d = normalize(vec3(q * (uLook == 0 ? 0.37 : uLook == 4 ? 0.36 : 0.33), -1.0)); float t = 3.0, id;
+  for (int i = 0; i < 140; i++) {
     float h = map(o + d * t, id) * 0.8; if (h < 0.0006) break; t += h; if (t > 9.5) return bg;
   }
   if (t > 9.5) return bg;
@@ -97,8 +114,10 @@ vec3 march(vec2 q, vec3 bg) {
   // Soft shadow from the light above.
   vec3 l = normalize(vec3(-0.35, 0.8, 0.55)); float s = 1.0, w = 0.03;
   for (int i = 0; i < 22; i++) { float y = map(p + n * 0.01 + l * w, k); s = min(s, 9.0 * y / w); w += clamp(y, 0.02, 0.2); if (s < 0.01 || w > 2.5) break; }
-  float a = uLook == 0 ? own / 7.0 : 0.5 + 0.5 * sin(own * 0.42 + 1.2);
-  vec3 c = gloss(tone(a), n, -d, uLook == 0 ? 0.55 : 0.35, occ * mix(0.35, 1.0, clamp(s, 0.0, 1.0)));
+  float a = uLook == 0 ? own / 7.0 : uLook == 4 ? own : 0.5 + 0.5 * sin(own * 0.42 + 1.2);
+  // The floor under the pillars is the deep color, matte.
+  vec3 base = uLook == 4 && own < 0.0 ? lin(uDeep) * 1.4 : tone(a);
+  vec3 c = gloss(base, n, -d, uLook == 0 ? 0.55 : uLook == 4 ? (own < 0.0 ? 0.08 : 0.5) : 0.35, occ * mix(0.35, 1.0, clamp(s, 0.0, 1.0)));
   return mix(bg, c, smoothstep(9.0, 6.6, t) );
 }
 
@@ -132,10 +151,26 @@ vec3 glass(vec2 q) {
   vec3 col = base * (0.62 + 0.38 * n.z) * (1.0 - 0.75 * smoothstep(0.80, 1.0, abs(k)));
   return col + lin(uPale) * (smoothstep(0.045, 0.0, abs(k + 0.62)) * 0.55 + smoothstep(0.02, 0.0, abs(k - 0.80)) * 0.35) * (0.35 + 0.65 * f) + mix(lin(uPale), vec3(1), 0.3) * e * 0.05;
 }
+// ---- Tiles: rounded glossy keys in a turned grid, each tipped a little, so each catches the light its own way.
+float key(vec2 f) { vec2 a = abs(f) - 0.33; return length(max(a, 0.0)) + min(max(a.x, a.y), 0.0) - 0.09; }
+vec3 tiles(vec2 q) {
+  float z = 2.6, m = uAt * 2.0 * PI; vec2 p = q * rot(0.45 + uSeed * 0.9) * z, c = floor(p), f = fract(p) - 0.5;
+  float h = hash(c + floor(uSeed * 100.0) * 1.37), d = key(f), px = 2.0 * z / uSize.y, e = 0.004;
+  vec2 g = vec2(key(f + vec2(e, 0)) - key(f - vec2(e, 0)), key(f + vec2(0, e)) - key(f - vec2(0, e))) / (2.0 * e);
+  float bevel = 1.0 - smoothstep(0.0, 0.16, -d);
+  vec2 tip = (vec2(hash(c + 7.1), hash(c + 3.3)) - 0.5) * 0.5 * (0.6 + 0.4 * sin(m + h * 6.0));
+  vec3 n = normalize(vec3(g * bevel * 1.8 + tip, 1.0));
+  float t = clamp(h * 0.7 + 0.3 * (0.5 + 0.5 * sin(dot(n.xy, vec2(4.0, 3.0)) + h * 5.0)), 0.0, 1.0);
+  vec3 k = gloss(tone(t), n, vec3(0, 0, 1), 0.55, 0.55 + 0.45 * smoothstep(0.0, 0.2, -d));
+  // The gap is the deep color, darker where a key throws its shadow down and right.
+  vec3 gap = lin(uDeep) * (1.0 - 0.7 * smoothstep(0.06, -0.04, key(f - vec2(0.05, -0.06))));
+  return mix(gap, k, smoothstep(px, -px, d));
+}
 vec3 shade(vec2 q) {
   vec3 bg = lin(uLight > 0.5 ? uGround : uDeep);
   if (uLook == 2) return silk(q);
   if (uLook == 3) return glass(q);
+  if (uLook == 5) return tiles(q);
   return march(q, bg);
 }
 void main() {

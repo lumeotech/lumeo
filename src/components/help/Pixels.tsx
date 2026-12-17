@@ -15,7 +15,7 @@ import { call, n, SignInBox, Title, Ways } from "./shared";
  * drawing code runs here and the file goes straight back to the chat. Nothing else on the computer is touched.
  */
 type Status = { queued: number; sharers: number; doneToday: number };
-const DOING: Record<PixelJob["kind"], string> = { scene: "a square scene", desktop: "a desktop wallpaper", phone: "a phone wallpaper", intro: "a logo intro" };
+const DOING: Record<PixelJob["kind"], string> = { scene: "a square scene", desktop: "a desktop wallpaper", phone: "a phone wallpaper", banner: "an X header", post: "a post image", intro: "a logo intro" };
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 const blobOf = (c: HTMLCanvasElement) => new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("The picture could not be saved"))), "image/jpeg", 0.92));
 
@@ -212,7 +212,7 @@ export default function Pixels() {
             <li><code className="text-foreground">/intro</code> a 3-second logo intro</li>
             <li><code className="text-foreground">/kit name</code> picks the brand first, from its Hub</li>
           </ul>
-          <p className="mt-4 text-muted-foreground">When no group is asking, your tab draws ready backgrounds for brands on the Hub, or for Lumeo itself. They are kept for anyone to download and count like any other picture.</p>
+          <p className="mt-4 text-muted-foreground">When no group is asking, your tab draws for the library: scenes, wallpapers, X headers, post images and logo intros for brands on the Hub, or for Lumeo itself, each in a new look and color order. They are kept for anyone to download and count like any other picture.</p>
         </div>
         <div>
           <h2 className="font-heading text-3xl font-extrabold tracking-[-0.03em]">Kept honest</h2>

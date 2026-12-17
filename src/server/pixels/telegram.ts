@@ -2,7 +2,7 @@ import "server-only";
 import type { PixelKind } from "@/lib/pixels";
 import type { JobRow } from "./service";
 
-const METHOD: Record<PixelKind, [string, string, string]> = { scene: ["sendPhoto", "photo", "scene.jpg"], desktop: ["sendDocument", "document", "wallpaper-desktop.jpg"], phone: ["sendDocument", "document", "wallpaper-phone.jpg"], intro: ["sendVideo", "video", "intro.mp4"] };
+const METHOD: Record<PixelKind, [string, string, string]> = { scene: ["sendPhoto", "photo", "scene.jpg"], desktop: ["sendDocument", "document", "wallpaper-desktop.jpg"], phone: ["sendDocument", "document", "wallpaper-phone.jpg"], banner: ["sendDocument", "document", "header.jpg"], post: ["sendPhoto", "photo", "post.jpg"], intro: ["sendVideo", "video", "intro.mp4"] };
 
 /** A drawn job's file to the chat that asked for it, as a reply. Wallpapers go as files, so Telegram keeps their full size. */
 export async function sendJob(token: string, job: JobRow, file: Blob, caption: string): Promise<boolean> {

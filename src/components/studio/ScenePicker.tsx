@@ -8,7 +8,7 @@ import { openShader, parseShader, shaderScene, SHADER_LOOKS, type ShaderLook } f
 import { sceneEmbed, sceneUrl, wearPath } from "@/lib/scene-link";
 import { cn } from "@/lib/utils";
 
-const NAME: Record<ShaderLook, string> = { silk: "Silk", twist: "Twist", glass: "Glass", orbit: "Orbit" };
+const NAME: Record<ShaderLook, string> = { silk: "Silk", twist: "Twist", glass: "Glass", orbit: "Orbit", pillars: "Pillars", tiles: "Tiles" };
 const TAKES = 3;
 
 /** The scene a kit calls its own: four looks in its colors, three takes of each. Every post, size and clip then stands on it. */

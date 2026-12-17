@@ -26,8 +26,12 @@ export default function HubLibrary({ slug, title = "Ready backgrounds", note = "
         {items.map((i) => (
           <li key={i.id} className="group relative overflow-hidden rounded-2xl bg-white/[0.03] ring-1 ring-white/[0.06]">
             {/* shortcut: the full-size file doubles as the thumbnail; add a small copy at save time if pages get heavy. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={i.url} alt={`${PIXEL_LABEL[i.kind]} in this brand's kit`} loading="lazy" decoding="async" className="aspect-square w-full object-cover" />
+            {i.kind === "intro" ? (
+              <video src={i.url} aria-label={`${PIXEL_LABEL[i.kind]} in this brand's kit`} muted loop playsInline autoPlay preload="metadata" className="aspect-square w-full object-cover" />
+            ) : (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img src={i.url} alt={`${PIXEL_LABEL[i.kind]} in this brand's kit`} loading="lazy" decoding="async" className="aspect-square w-full object-cover" />
+            )}
             <div className="flex items-center justify-between gap-2 p-3 text-xs">
               <span className="text-muted-foreground">{PIXEL_LABEL[i.kind]}</span>
               <a href={`${i.url}?dl=1`} download onClick={() => { fetch(i.url, { method: "POST" }).catch(() => undefined); }}

@@ -194,3 +194,15 @@ test("pixel share library: an empty queue gets a job for a Hub brand (or Lumeo),
   const off = { ...d, library: undefined };
   assert.equal((await claim(B, off) as { job: unknown }).job, null);
 });
+
+test("pixel share library: a job keeps the brand's own colors, in a new order, on its own, darkest or lightest ground", async () => {
+  const { vary } = await import("../src/lib/pixels.ts");
+  const brand = ["#0B0A0A", "#FF6B35", "#F4F1EA", "#7B3FE4"], grounds = new Set<string>();
+  for (let i = 0; i < 200; i++) {
+    const v = vary(brand);
+    assert.deepEqual([...v].sort(), [...brand].sort());
+    grounds.add(v[0]);
+  }
+  assert.deepEqual([...grounds].sort(), ["#0B0A0A", "#F4F1EA"]);
+  assert.deepEqual(vary(["#123456"]), ["#123456"]);
+});

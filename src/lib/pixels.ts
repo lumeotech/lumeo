@@ -1,15 +1,17 @@
+import { hexToRgb, luminance } from "./color.ts";
+
 /**
  * Pixel share: holders lend their browser's GPU to draw what a server request has no time for (a few
  * milliseconds of CPU a request): scenes, wallpapers and logo intros the Telegram bot sends to groups. A job is drawn
  * by the site's own code in the holder's browser; every CHECK_EVERY-th image is drawn again by another holder and the
  * two small thumbnails must agree, or both lose the points.
  */
-export type PixelKind = "scene" | "desktop" | "phone" | "intro";
+export type PixelKind = "scene" | "desktop" | "phone" | "banner" | "post" | "intro";
 /** `slug`: the Hub brand of a library job, whose picture is kept for that brand (src/server/pixels/library.ts). */
 export type PixelInput = { kind: PixelKind; scene: string; colors: string[]; name: string; logo: string | null; slug?: string };
 export type PixelJob = { id: string; kind: PixelKind; input: PixelInput; check: boolean };
-export const PIXEL_SIZE: Record<PixelKind, [number, number]> = { scene: [1080, 1080], desktop: [3840, 2160], phone: [1290, 2796], intro: [1920, 1080] };
-export const PIXEL_LABEL: Record<PixelKind, string> = { scene: "Scene, square", desktop: "Desktop wallpaper", phone: "Phone wallpaper", intro: "Logo intro" };
+export const PIXEL_SIZE: Record<PixelKind, [number, number]> = { scene: [1080, 1080], desktop: [3840, 2160], phone: [1290, 2796], banner: [1500, 500], post: [1600, 900], intro: [1920, 1080] };
+export const PIXEL_LABEL: Record<PixelKind, string> = { scene: "Scene, square", desktop: "Desktop wallpaper", phone: "Phone wallpaper", banner: "X header", post: "Post image", intro: "Logo intro" };
 export const CHECK_EVERY = 4;
 /** $LUMEO a wallet holds to draw, the same minimum the hourly reward asks (team wallets draw without it). */
 export const PIXEL_MIN = 3_000_000;
@@ -34,3 +36,11 @@ export const readThumb = (s: string | null): Uint8Array | null => {
   return bin.length === THUMB * THUMB * 3 ? Uint8Array.from(bin, (c) => c.charCodeAt(0)) : null;
 };
 export const writeThumb = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+/** A brand's own colors in a new order for a library job: its own ground, its darkest or its lightest as the ground, the rest shuffled into accent and extra. */
+export function vary(colors: string[], random = Math.random): string[] {
+  const light = [...colors].sort((a, b) => luminance(hexToRgb(a)) - luminance(hexToRgb(b))), grounds = [...new Set([colors[0], light[0], light[light.length - 1]])];
+  const ground = grounds[Math.floor(random() * grounds.length)], rest = colors.filter((c) => c !== ground);
+  for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+  return [ground, ...rest];
+}

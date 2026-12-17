@@ -11,7 +11,8 @@ import { cleanKit, kitFile, parseKitFile } from "../src/lib/studio-store.ts";
 test("a kit meets every look once before one comes again, each time by the same address", () => {
   for (const colors of [palette(SAMPLE_KIT), ...STARTER_KITS.map((k) => k.colors)]) {
     const four = [0, 1, 2, 3].map((t) => shaderScene(colors, t));
-    assert.equal(new Set(four.map((x) => x.look)).size, SHADER_LOOKS.length);
+    assert.equal(new Set(four.map((x) => x.look)).size, 4);
+    assert.ok(four.every((x) => SHADER_LOOKS.includes(x.look)));
     assert.deepEqual(four[0], shaderScene(colors, 0));
     for (const x of [...four, shaderScene(colors, 400)]) assert.equal(parseShader(x.src)?.look, x.look, x.src);
   }

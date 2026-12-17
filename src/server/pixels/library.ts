@@ -3,8 +3,8 @@ import { neon } from "@neondatabase/serverless";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { kitFromStored } from "@/lib/design/kits";
 import { palette, SAMPLE_KIT } from "@/lib/kit";
-import type { PixelInput, PixelKind } from "@/lib/pixels";
-import { shaderScene } from "@/lib/shader-scene";
+import { vary, type PixelInput, type PixelKind } from "@/lib/pixels";
+import { parseShader, SHADER_LOOKS } from "@/lib/shader-scene";
 import type { Library } from "./service";
 
 /**
@@ -26,7 +26,13 @@ export type LibraryStore = Library & {
 
 /** The library slug for Lumeo's own pictures. */
 export const LUMEO = "lumeo";
-const KINDS: PixelKind[] = ["scene", "desktop", "phone"];
+const KINDS: PixelKind[] = ["scene", "desktop", "phone", "banner", "post"];
+/** Lumeo's whole palette, with the purple its sample kit leaves out. */
+const LUMEO_COLORS = ["#0B0A0A", "#FF6B35", "#F4F1EA", "#7B3FE4"];
+/** One logo intro in this many library jobs, for brands whose logo is a file on the site. */
+const INTRO_SHARE = 0.15;
+const any = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
+
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "video/mp4": "mp4", "video/webm": "webm" };
 const bucket = (): Bucket | null => { try { return (getCloudflareContext().env as { LIBRARY?: Bucket }).LIBRARY ?? null; } catch { return null; } };
 // A flag, not a shared promise: on Workers a request awaiting a promise another request started can hang for good.
@@ -48,11 +54,13 @@ export function libraryStore(): LibraryStore | null {
       // A brand on the Hub; while the Hub has none, Lumeo's own kit (its pictures show on /pixels).
       const h = (await sql`select slug, content from lumeo_hubs order by random() limit 1`.catch(() => []))[0];
       const c = h ? (h.content as { name: string; kit: Parameters<typeof kitFromStored>[0] }) : null, slug = h ? String(h.slug) : LUMEO;
-      const kit = c ? kitFromStored(c.kit) : SAMPLE_KIT, colors = palette(kit);
-      // Half the time a look this brand's visitors picked before, at a new seed; otherwise a new turn of the brand's own look.
+      const kit = c ? kitFromStored(c.kit) : SAMPLE_KIT, colors = vary(c ? palette(kit) : LUMEO_COLORS);
+      // Half the time a look this brand's visitors picked before, at a new seed; otherwise any look.
       const liked = Math.random() < 0.5 ? (await sql`select scene from lumeo_pixel_library where slug = ${slug} and picks > 0 order by picks desc, random() limit 1`)[0] : undefined;
-      const turn = 1 + Math.floor(Math.random() * 99), scene = shaderScene(colors, turn, liked ? String(liked.scene) : kit.scene).src;
-      return { kind: KINDS[Math.floor(Math.random() * KINDS.length)], scene, colors, name: c?.name ?? kit.name, logo: null, slug };
+      const scene = `shader:${(liked && parseShader(String(liked.scene))?.look) || any(SHADER_LOOKS)}:${Math.floor(Math.random() * 100)}`;
+      // An uploaded logo is a data: URL too big for a job row; only a logo served by the site goes into an intro.
+      const logo = kit.logo.src.startsWith("/") ? kit.logo.src : null, kind = logo && Math.random() < INTRO_SHARE ? "intro" : any(KINDS);
+      return { kind, scene, colors, name: c?.name ?? kit.name, logo: kind === "intro" ? logo : null, slug };
     },
     async save(job, wallet, file) {
       if (!job.input.slug) return false;
