@@ -7,19 +7,19 @@ Facts were read on 17 Dec 2026. Check the ones marked "check before posting" aga
 
 ## When
 
-Two a day, 20:00 to 23:00 WIB, two or three hours apart. One post a day names an ecosystem account:
+Two a day, 20:00 to 23:00 WIB, two or three hours apart. No post tags another project: a tag in a post about copies or unclaimed pages can read as an accusation, or as using their name (owner, 17 Dec).
 
 | Day | First | Second |
 | --- | --- | --- |
-| 1 | 6. Most copied (tags three projects) | 1. First hours credited |
-| 2 | 8. Tell the team (tags @virtuals_io) | 2. Seven looks |
+| 1 | 6. Most copied | 1. First hours credited |
+| 2 | 8. Tell the team | 2. Seven looks |
 | 3 | 7. /copied in Telegram | 3. Gather intro |
 | 4 | 5. The library | 4. X headers |
 | 5 | 10. Ten templates | 9. Big number |
 | 6 | 11. Five kits | 12. The week |
 
-Days 3 to 6 have no tagged account in the posts themselves: quote a project's own launch or warning post with one of them
-that day.
+For the day's ecosystem post, quote a project's own post instead, best one where it warns about fake accounts or
+tokens: we join a topic it raised itself rather than pull its name in.
 
 ## 1. First hours credited (`1-first-paid.mp4`)
 
@@ -113,13 +113,13 @@ CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 
 ## 6. Most copied this week (`6-most-copied.mp4`)
 
-The ecosystem post for day 1. Numbers are /api/radar?top=7 on 17 Dec. Check before posting: if the top three changed,
-change the names in the post (the video shows 17 Dec and says so).
+Numbers are /api/radar?top=7 on 17 Dec. The video shows the public list as it was that day; the post names no one, so
+nobody gets a notification. Check before posting: three projects still at three copies, else change the count.
 
 ```
 Copycat launches on Robinhood Chain have favorites.
 
-In the seven days to Dec 17, our radar saw @packdigxyz, @agentfloorworks and @tilviaxyz copied three times each: launches that used their name or wore their X picture without their contract. The list on /radar links each one to the real account.
+In the seven days to Dec 17, our radar saw three projects copied three times each: launches that used their name or wore their X picture without their contract. The list on /radar names them and links each one to the real account.
 ```
 
 Reply:
@@ -150,11 +150,11 @@ CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 
 ## 8. Tell the team (`8-tell-team.mp4`)
 
-The ecosystem post for day 2. The page is Virtuals Protocol's on the Hub, unclaimed on 17 Dec; the post text on screen
-is the one the box writes. Check before posting: still unclaimed.
+The page is Virtuals Protocol's on the Hub, unclaimed on 17 Dec; the post text on screen is the one the box writes for a
+visitor. The post names the project without tagging it. Check before posting: still unclaimed.
 
 ```
-Virtuals Protocol (@virtuals_io) has a page on the Robinhood Chain Hub with its contract, links and a draft brand kit. Nobody from the team has claimed it yet.
+Virtuals Protocol has a page on the Robinhood Chain Hub with its contract, links and a draft brand kit. Nobody from the team has claimed it yet.
 
 Unclaimed pages now have a "Know the team?" box. One tap writes a post that tags the team, and only the team can claim the page.
 ```
