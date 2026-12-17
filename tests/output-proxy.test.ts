@@ -6,10 +6,12 @@ import { isOutputUrl, outputHeaders, outputType } from "../src/lib/output-proxy.
 const BASE = "https://gpunode.example";
 const ATTACKER = "https://attacker-store-123.public.blob.vercel-storage.com/a.svg";
 
-test("output proxy: only PNG, JPEG or WebP pass; an SVG or HTML from any store is refused", () => {
+test("output proxy: only PNG, JPEG, WebP or WAV pass; an SVG or HTML from any store is refused", () => {
   assert.equal(outputType("image/png"), "image/png");
   assert.equal(outputType("image/JPEG; charset=binary"), "image/jpeg");
   assert.equal(outputType("image/webp"), "image/webp");
+  assert.equal(outputType("audio/wav"), "audio/wav");
+  assert.match(outputHeaders("audio/wav")["content-disposition"], /lumeo-output.wav/);
   for (const t of ["image/svg+xml", "image/svg+xml; charset=utf-8", "text/html", "image/x-icon", "", null, undefined]) assert.equal(outputType(t), null, String(t));
 });
 

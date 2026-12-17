@@ -5,7 +5,7 @@ import { outputHeaders, outputType } from "@/lib/output-proxy";
 /**
  * GET /api/compute/output?u=<GpuNode output URL>: passes a finished background through on Lumeo's origin, so the studio
  * can draw it on a canvas for the PNG download without a cross-origin taint. Only GpuNode output URLs are allowed, only
- * PNG, JPEG or WebP is passed on (never SVG or anything a browser could run as a page on this origin), with a sandbox
+ * PNG, JPEG, WebP or WAV (a voice-over) is passed on (never SVG or anything a browser could run as a page on this origin), with a sandbox
  * CSP; the body is streamed as is (no image processing here), and the response is cached since outputs never change.
  */
 export const maxDuration = 15;
@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
   const type = outputType(res.headers.get("content-type"));
   if (!type) {
     await res.body.cancel().catch(() => {});
-    return NextResponse.json({ error: "output is not a PNG, JPEG or WebP image" }, { status: 502 });
+    return NextResponse.json({ error: "output is not a PNG, JPEG or WebP image or a WAV file" }, { status: 502 });
   }
   return new NextResponse(res.body, { headers: outputHeaders(type) });
 }

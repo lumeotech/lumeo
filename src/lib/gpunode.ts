@@ -1,6 +1,7 @@
 import "server-only";
 import type { ImageJobParams } from "./background.ts";
 import { isOutputUrl } from "./output-proxy.ts";
+import type { TextJob, VoiceJob } from "./video-assist.ts";
 
 /**
  * Server-side GpuNode client. The API key never reaches the browser: this module is server-only and the env vars have
@@ -65,7 +66,7 @@ export type SubmittedJob = { jobId: string; credits?: string; status: string; pr
 
 /** An upscale job: the picture as raw base64 (no data: prefix), its size, and 2x or 4x (at most 2048 × 2048 out). */
 export type UpscaleSpecParams = { model: "realesrgan-x4plus"; image: string; scale: 2 | 4; width: number; height: number };
-export type JobSpec = { kind: "image"; params: ImageJobParams } | { kind: "upscale"; params: UpscaleSpecParams };
+export type JobSpec = { kind: "image"; params: ImageJobParams } | { kind: "upscale"; params: UpscaleSpecParams } | VoiceJob | TextJob;
 
 /** Files one job. `nonce` makes the job id unique per request (GpuNode derives the id from builder, nonce, spec). */
 export function submitJob(spec: JobSpec, nonce: string) {
@@ -91,6 +92,8 @@ export type GpuNodeJob = {
   model: string;
   credits: string | null;
   output_url: string | null;
+  /** A text job's answer. */
+  output_text?: string | null;
   note: string | null;
   created_at: string;
 };

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { AbsoluteFill, Easing, Img, interpolate, random, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Audio, Easing, Img, interpolate, random, Sequence, useCurrentFrame } from "remotion";
 import { BV_TIMELINE, GLOW_ALPHA, PARTNER_TILE, type BvPlan, type BvScene, type BvText } from "@/lib/brand-video";
 
 /**
@@ -142,14 +142,37 @@ export const PixelWipe: React.FC<{ plan: Look; at: number }> = ({ plan, at }) =>
   );
 };
 
-export const BrandVideo: React.FC<{ plan: BvPlan }> = ({ plan }) => {
+/** How much of the kit's ground lies over a GPU scene, so the words keep the contrast the checks measured on the ground. */
+export const SCENE_SCRIM = 0.82;
+
+/** A scene rendered on GPU nodes, under the ground at SCENE_SCRIM, moving in slowly over the whole video. */
+const SceneLayer: React.FC<{ src: string; plan: Look; frames: number }> = ({ src, plan, frames }) => {
+  const f = useCurrentFrame();
+  return (
+    <AbsoluteFill>
+      <Img src={src} style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${1.04 + 0.06 * (f / frames)})` }} />
+      <AbsoluteFill style={{ background: plan.ground, opacity: SCENE_SCRIM }} />
+    </AbsoluteFill>
+  );
+};
+
+/** When the voice-over starts: once the mark has settled. It stops with the video. */
+export const VOICE_FROM = 12;
+
+/**
+ * `picture` and `voice` are what GPU nodes made for this video (same-origin addresses): a scene under the ground and a
+ * voice-over of the sentence.
+ */
+export const BrandVideo: React.FC<{ plan: BvPlan; picture?: string | null; voice?: string | null }> = ({ plan, picture, voice }) => {
   const f = useCurrentFrame();
   const T = BV_TIMELINE;
   const scene = f < T.wipe1 ? "intro" : f < T.wipe2 ? "message" : "end";
   const at = scene === "intro" ? 0 : (scene === "message" ? T.message : T.end) + 6;
   return (
     <AbsoluteFill style={{ background: plan.ground, overflow: "hidden" }}>
+      {picture && <SceneLayer src={picture} plan={plan} frames={plan.frames} />}
       <Backdrop plan={plan} />
+      {voice && <Sequence from={VOICE_FROM}><Audio src={voice} /></Sequence>}
       <Scene key={scene} plan={plan} s={plan.scenes[scene]} at={at} step={scene === "end" ? 6 : 8} />
       <PixelWipe plan={plan} at={T.wipe1} />
       <PixelWipe plan={plan} at={T.wipe2} />

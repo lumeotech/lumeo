@@ -1199,7 +1199,7 @@ export default function Studio() {
           </div>
         </aside>
 
-        {cardType === "video" ? <BrandVideoStudio kit={kit} stored={k} /> : !announcing && <CardStudio key={cardType} type={cardType} kit={kit} stored={k} bg={bg} startTyped={cardTyped} />}
+        {cardType === "video" ? <BrandVideoStudio kit={kit} stored={k} access={access} /> : !announcing && <CardStudio key={cardType} type={cardType} kit={kit} stored={k} bg={bg} startTyped={cardTyped} />}
 
         {/* the stage */}
         <section id="studio-canvas" aria-label="Layouts" hidden={!announcing} className={STAGE}>

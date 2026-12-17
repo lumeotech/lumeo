@@ -3,13 +3,13 @@
  *
  * The answer is served from lumeo.technology, so it must never be a document that can run a script there (an SVG or
  * HTML file opened in a tab would run with the site's origin and could read the Hub owner keys in localStorage). Only
- * raster images pass, with a sandbox CSP, nosniff and a Content-Disposition, and only from GpuNode's own outputs path or
+ * raster images and WAV audio (a brand video's voice-over) pass, with a sandbox CSP, nosniff and a Content-Disposition, and only from GpuNode's own outputs path or
  * GpuNode's Blob store. Pure, so it is tested (tests/output-proxy.test.ts).
  */
 
-/** The only types passed on: raster images, which a browser never runs as a document. SVG is refused. */
-export const OUTPUT_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
-const EXT: Record<(typeof OUTPUT_TYPES)[number], string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+/** The only types passed on: raster images and WAV audio, which a browser never runs as a document. SVG is refused. */
+export const OUTPUT_TYPES = ["image/png", "image/jpeg", "image/webp", "audio/wav", "audio/x-wav"] as const;
+const EXT: Record<(typeof OUTPUT_TYPES)[number], string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "audio/wav": "wav", "audio/x-wav": "wav" };
 
 /** The upstream content type reduced to one of OUTPUT_TYPES, or null when it is anything else. */
 export function outputType(contentType: string | null | undefined): (typeof OUTPUT_TYPES)[number] | null {
@@ -17,7 +17,7 @@ export function outputType(contentType: string | null | undefined): (typeof OUTP
   return (OUTPUT_TYPES as readonly string[]).includes(t) ? (t as (typeof OUTPUT_TYPES)[number]) : null;
 }
 
-/** Headers for a passed-on output: even opened in a tab, it is a sandboxed image that cannot run anything. */
+/** Headers for a passed-on output: even opened in a tab, it is a sandboxed image or sound that cannot run anything. */
 export function outputHeaders(type: (typeof OUTPUT_TYPES)[number]): Record<string, string> {
   return {
     "content-type": type,

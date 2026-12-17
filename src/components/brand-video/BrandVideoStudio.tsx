@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { slug } from "../export";
 import { BrandVideo } from "./BrandVideo";
 import { EXPORT_ON, exportVideo } from "./export-video";
+import GpuAssist from "./GpuAssist";
 import SeriesStudio from "./SeriesStudio";
 import { ActionBar, Preview, SIDE, SIDE_BODY, SIDE_FOOT, SPLIT, STAGE, STAGE_BAR, STAGE_CHECKS } from "../studio/Shell";
 
@@ -44,7 +45,7 @@ function readLogo(file: File): Promise<{ src: string; aspect: number }> {
  * same composition to MP4 in this browser (Remotion's web renderer, WebCodecs): nothing is uploaded.
  */
 /** Series first (update 49b): set a format up once, then each video only fills slots. Quick video is the one-off. */
-export default function BrandVideoStudio(props: { kit: Kit; stored: StoredKit }) {
+export default function BrandVideoStudio({ access = "", ...props }: { kit: Kit; stored: StoredKit; access?: string }) {
   const [mode, setMode] = useState<"series" | "quick">("series");
   const modes = (
     <div className="grid grid-cols-2 gap-1 rounded-full bg-white/[0.04] p-1 ring-1 ring-white/10" role="radiogroup" aria-label="Brand video mode">
@@ -54,16 +55,19 @@ export default function BrandVideoStudio(props: { kit: Kit; stored: StoredKit })
       ))}
     </div>
   );
-  return mode === "series" ? <SeriesStudio {...props} modes={modes} /> : <QuickVideo {...props} modes={modes} />;
+  return mode === "series" ? <SeriesStudio {...props} modes={modes} /> : <QuickVideo {...props} access={access} modes={modes} />;
 }
 
-function QuickVideo({ kit, stored, modes }: { kit: Kit; stored: StoredKit; modes: ReactNode }) {
+function QuickVideo({ kit, stored, access, modes }: { kit: Kit; stored: StoredKit; access: string; modes: ReactNode }) {
   const [template, setTemplate] = useState<BvTemplate>("announcement");
   const [sentence, setSentence] = useState(() => sampleFor("announcement", kit.name));
   const [touched, setTouched] = useState(false);
   const [format, setFormat] = useState<BvFormatId>("16x9");
   const [partner, setPartner] = useState<Partner>({ name: "", logo: null });
   const [rec, setRec] = useState<number | null>(null);
+  // What GPU nodes made for this video: a scene under it and a voice-over (same-origin addresses).
+  const [picture, setPicture] = useState<string | null>(null);
+  const [voice, setVoice] = useState<string | null>(null);
 
   const plan = useMemo(() => planBrandVideo(kit, { template, sentence, format, partner: template === "collab" ? partner : null }), [kit, template, sentence, format, partner]);
 
@@ -81,7 +85,7 @@ function QuickVideo({ kit, stored, modes }: { kit: Kit; stored: StoredKit; modes
   async function exportMp4() {
     setRec(0);
     try {
-      await exportVideo("brand-video", BrandVideo, { plan }, plan, `${slug(stored.name)}-${template}-${format}.mp4`, setRec);
+      await exportVideo("brand-video", BrandVideo, { plan, picture, voice }, plan, `${slug(stored.name)}-${template}-${format}.mp4`, setRec);
       toast.success("Downloaded", { description: `${plan.width} × ${plan.height} MP4, ${plan.frames / plan.fps} s, made in this browser` });
     } catch (e) {
       toast.error("The video could not be made in this browser", { description: (e as Error).message });
@@ -107,7 +111,7 @@ function QuickVideo({ kit, stored, modes }: { kit: Kit; stored: StoredKit; modes
         ) : (
           <Preview ratio={plan.width / plan.height}>
             <div className="overflow-hidden rounded-lg ring-1 ring-white/10">
-              <Player component={BrandVideo} inputProps={{ plan }} durationInFrames={plan.frames} fps={plan.fps} compositionWidth={plan.width} compositionHeight={plan.height}
+              <Player component={BrandVideo} inputProps={{ plan, picture, voice }} durationInFrames={plan.frames} fps={plan.fps} compositionWidth={plan.width} compositionHeight={plan.height}
                 controls loop clickToPlay style={{ width: "100%", aspectRatio: `${plan.width} / ${plan.height}` }} />
             </div>
           </Preview>
@@ -141,7 +145,7 @@ function QuickVideo({ kit, stored, modes }: { kit: Kit; stored: StoredKit; modes
 
         <label className="block space-y-1 text-[10px] text-muted-foreground">
           <span className="flex justify-between"><span>One sentence</span><span className="font-mono">{sentence.length}/{MAX_TEXT}</span></span>
-          <textarea value={sentence} maxLength={MAX_TEXT} rows={3} onChange={(e) => { setSentence(e.target.value); setTouched(true); }}
+          <textarea value={sentence} maxLength={MAX_TEXT} rows={3} onChange={(e) => { setSentence(e.target.value); setTouched(true); setVoice(null); }}
             className="w-full resize-none rounded-md bg-white/[0.05] px-2 py-1.5 text-sm text-foreground ring-1 ring-white/10 outline-none focus:ring-orange-400/50" />
         </label>
 
@@ -161,6 +165,9 @@ function QuickVideo({ kit, stored, modes }: { kit: Kit; stored: StoredKit; modes
             <p className="text-[10px] leading-relaxed text-muted-foreground">Shown as uploaded, on a white tile. Without one, the partner&apos;s name stands in.</p>
           </div>
         )}
+
+        {!plan.error && <GpuAssist access={access} template={template} sentence={sentence} format={format} picture={picture} voice={voice}
+          onPicture={setPicture} onVoice={setVoice} onSentence={(s) => { setSentence(s); setTouched(true); setVoice(null); }} />}
 
         </div>
         <div className={SIDE_FOOT} role="group" aria-label="Export">
