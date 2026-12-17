@@ -23,7 +23,8 @@ const blobOf = (c: HTMLCanvasElement) => new Promise<Blob>((ok, no) => c.toBlob(
 async function draw(job: PixelJob): Promise<{ file: Blob; thumb: string | null; look: string | null }> {
   const { input } = job;
   if (job.kind === "intro") {
-    const { introToVideo } = await import("../video");
+    const { gatherToVideo, introToVideo } = await import("../video"), font = getComputedStyle(document.body).fontFamily;
+    if (input.intro === "gather") return { file: (await gatherToVideo(input.logo ?? "", input.scene, input.colors, { w: 1920, h: 1080 }, input.name, font)).blob, thumb: null, look: null };
     const v = await introToVideo(input.logo ?? "", { src: surfaceSrc("chrome"), look: "chrome", back: input.scene }, input.colors, { w: 1920, h: 1080 }, input.name, getComputedStyle(document.body).fontFamily);
     return { file: v.blob, thumb: null, look: null };
   }

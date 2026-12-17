@@ -8,7 +8,8 @@ import { hexToRgb, luminance } from "./color.ts";
  */
 export type PixelKind = "scene" | "desktop" | "phone" | "banner" | "post" | "intro";
 /** `slug`: the Hub brand of a library job, whose picture is kept for that brand (src/server/pixels/library.ts). */
-export type PixelInput = { kind: PixelKind; scene: string; colors: string[]; name: string; logo: string | null; slug?: string };
+/** `intro`: which logo intro a kind "intro" job makes, the chrome one (default) or Gather (lib/intro-gather.ts). */
+export type PixelInput = { kind: PixelKind; scene: string; colors: string[]; name: string; logo: string | null; slug?: string; intro?: "chrome" | "gather" };
 export type PixelJob = { id: string; kind: PixelKind; input: PixelInput; check: boolean };
 export const PIXEL_SIZE: Record<PixelKind, [number, number]> = { scene: [1080, 1080], desktop: [3840, 2160], phone: [1290, 2796], banner: [1500, 500], post: [1600, 900], intro: [1920, 1080] };
 export const PIXEL_LABEL: Record<PixelKind, string> = { scene: "Scene, square", desktop: "Desktop wallpaper", phone: "Phone wallpaper", banner: "X header", post: "Post image", intro: "Logo intro" };

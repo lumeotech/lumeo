@@ -4,6 +4,8 @@ import type { Layout } from "@/lib/layout";
 import { openCast, type CastSurface } from "@/lib/cast";
 import { openScene, type Scene } from "@/lib/finish";
 import { drawIntro, INTRO_SECONDS, introFar, introTurn } from "@/lib/intro";
+import { dotsOf, drawGather, gatherBox } from "@/lib/intro-gather";
+import { openShader } from "@/lib/shader-scene";
 import { VIDEO_FPS, frameAt, sceneProgress, type Frame, type MotionPreset } from "@/lib/motion";
 import { STAGE, restAt } from "@/lib/motion3d";
 import { openShot } from "@/lib/shot";
@@ -143,6 +145,30 @@ export async function introToVideo(logo: string, surface: CastSurface, palette: 
     if (at !== turned) cast.draw((turned = at));
     drawIntro(ctx, size.w, size.h, cast.canvas, t, name, font);
   }, onProgress).finally(cast.close);
+}
+
+/** The Gather intro (lib/intro-gather.ts) as a file: the logo's dots fly in over a moving shader scene. */
+export async function gatherToVideo(logo: string, scene: string, palette: string[], size: { w: number; h: number }, name: string | null, font: string, onProgress?: (p: number) => void): Promise<VideoResult> {
+  if (!canMakeVideo()) throw new Error("This browser cannot make videos. Try a recent Chrome, Edge or Safari.");
+  const img = new Image();
+  img.decoding = "async";
+  img.src = logo;
+  await img.decode();
+  // The logo drawn into a square at its own aspect; its solid pixels become the dots.
+  const side = 512, mark = document.createElement("canvas"), m = mark.getContext("2d", { willReadFrequently: true })!, a = img.naturalWidth / Math.max(1, img.naturalHeight);
+  mark.width = mark.height = side;
+  const [lw, lh] = a >= 1 ? [side, side / a] : [side * a, side];
+  m.drawImage(img, (side - lw) / 2, (side - lh) / 2, lw, lh);
+  const box = gatherBox(size.w, size.h, !!name), step = side / 64, dots = dotsOf(m.getImageData(0, 0, side, side).data, side, step, box, size.w, size.h);
+  const canvas = document.createElement("canvas");
+  canvas.width = size.w;
+  canvas.height = size.h;
+  const ctx = canvas.getContext("2d", { alpha: false })!, back = openShader(scene, palette, [size.w, size.h]);
+  return encode(canvas, INTRO_SECONDS, (t) => {
+    back.draw(t / INTRO_SECONDS, false);
+    ctx.drawImage(back.canvas, 0, 0);
+    drawGather(ctx, size.w, size.h, t, dots, (box.side / side) * step * 0.8, mark, name, font);
+  }, onProgress).finally(back.close);
 }
 
 async function clip(l: Layout, assets: Assets, bg: Background, opts: VideoOptions): Promise<VideoResult> {

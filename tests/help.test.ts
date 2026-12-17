@@ -206,3 +206,17 @@ test("pixel share library: a job keeps the brand's own colors, in a new order, o
   assert.deepEqual([...grounds].sort(), ["#0B0A0A", "#F4F1EA"]);
   assert.deepEqual(vary(["#123456"]), ["#123456"]);
 });
+
+test("gather intro: every dot starts outside the frame and has landed on the logo by the time it comes up", async () => {
+  const { dotAt, dotsOf, gatherBox, FLY, LAST_START } = await import("../src/lib/intro-gather.ts");
+  const size = 8, rgba = new Uint8ClampedArray(size * size * 4);
+  for (let i = 0; i < size * size; i++) if (i % 3 === 0) rgba.set([255, 107, 53, 255], i * 4);
+  const box = gatherBox(1920, 1080, true), dots = dotsOf(rgba, size, 1, box, 1920, 1080);
+  assert.equal(dots.length, Math.ceil((size * size) / 3));
+  for (const d of dots) {
+    const [x0, y0] = dotAt(d, 0), [x, y] = dotAt(d, FLY + LAST_START);
+    assert.ok(x0 < 0 || x0 > 1920 || y0 < 0 || y0 > 1080, "starts outside");
+    assert.ok(Math.abs(x - d.fx) < 1e-6 && Math.abs(y - d.fy) < 1e-6, "landed");
+    assert.ok(d.fx >= box.x && d.fx <= box.x + box.side && d.fy >= box.y && d.fy <= box.y + box.side);
+  }
+});

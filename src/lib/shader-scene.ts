@@ -6,9 +6,9 @@ import type { Scene } from "./finish.ts";
  * no model is asked, so every brand has them at once, at full size. A scene's name is its address, "shader:silk:27", and
  * goes wherever a picture's address goes (finish.ts opens both). Same name and kit: same picture.
  */
-export const SHADER_LOOKS = ["orbit", "twist", "silk", "glass", "pillars", "tiles"] as const;
+export const SHADER_LOOKS = ["orbit", "twist", "silk", "glass", "pillars", "tiles", "pixels"] as const;
 export type ShaderLook = (typeof SHADER_LOOKS)[number];
-/** The order a kit meets them in; each kit starts at its own place in it. Pillars and Tiles are picked, never dealt, so kits keep their first scenes. */
+/** The order a kit meets them in; each kit starts at its own place in it. Pillars, Tiles and Pixels are picked, never dealt, so kits keep their first scenes. */
 const TURNS: ShaderLook[] = ["silk", "twist", "glass", "orbit"];
 const ADDRESS = /^shader:(\w+):(\d{1,2})$/;
 
@@ -166,11 +166,23 @@ vec3 tiles(vec2 q) {
   vec3 gap = lin(uDeep) * (1.0 - 0.7 * smoothstep(0.06, -0.04, key(f - vec2(0.05, -0.06))));
   return mix(gap, k, smoothstep(px, -px, d));
 }
+// ---- Pixels: a grid of crisp square tiles; a few light up in the kit's colors and fade, more of them toward the edges.
+vec3 pixels(vec2 q) {
+  float z = 9.0 + floor(uSeed * 10.0), px = z * 2.0 / uSize.y; vec2 p = q * z, c = floor(p), f = fract(p) - 0.5;
+  float h = hash(c + floor(uSeed * 100.0) * 2.17), edge = smoothstep(0.2, 1.5, length((c + 0.5) / z * vec2(0.7, 1.0))); // per tile, so a tile lights whole
+  // Each tile lights at its own moment, fast up and slow down; the still picture (uAt = 1) keeps a few lit.
+  float ph = fract(h * 7.31 + uAt * (0.5 + h)), on = step(0.88 - 0.2 * edge, hash(c + 9.7)), pulse = exp(-ph * 4.0) * on;
+  vec3 ground = lin(uDeep), base = mix(ground, lin(uPale), 0.008 + 0.014 * h);
+  vec3 lit = tone(hash(c + 3.1)) * (1.2 - 0.35 * (f.y + 0.5)) + lin(uPale) * smoothstep(0.30, 0.42, f.y) * 0.25;
+  vec3 col = mix(base, lit, pulse * (0.45 + 0.55 * edge));
+  return mix(ground, col, smoothstep(0.43 + px, 0.43 - px, max(abs(f.x), abs(f.y))));
+}
 vec3 shade(vec2 q) {
   vec3 bg = lin(uLight > 0.5 ? uGround : uDeep);
   if (uLook == 2) return silk(q);
   if (uLook == 3) return glass(q);
   if (uLook == 5) return tiles(q);
+  if (uLook == 6) return pixels(q);
   return march(q, bg);
 }
 void main() {

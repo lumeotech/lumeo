@@ -60,7 +60,10 @@ export function libraryStore(): LibraryStore | null {
       const scene = `shader:${(liked && parseShader(String(liked.scene))?.look) || any(SHADER_LOOKS)}:${Math.floor(Math.random() * 100)}`;
       // An uploaded logo is a data: URL too big for a job row; only a logo served by the site goes into an intro.
       const logo = kit.logo.src.startsWith("/") ? kit.logo.src : null, kind = logo && Math.random() < INTRO_SHARE ? "intro" : any(KINDS);
-      return { kind, scene, colors, name: c?.name ?? kit.name, logo: kind === "intro" ? logo : null, slug };
+      if (kind !== "intro") return { kind, scene, colors, name: c?.name ?? kit.name, logo: null, slug };
+      // Half the intros are Gather, over the Pixels look; the rest the chrome one over the scene.
+      const gather = Math.random() < 0.5;
+      return { kind, scene: gather ? `shader:pixels:${Math.floor(Math.random() * 100)}` : scene, colors, name: c?.name ?? kit.name, logo, slug, intro: gather ? "gather" : "chrome" };
     },
     async save(job, wallet, file) {
       if (!job.input.slug) return false;
