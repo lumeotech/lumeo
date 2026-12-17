@@ -32,17 +32,30 @@ export const INKS = ["#0B0A0A", "#FF6B35", "#F4F1EA", "#D83791"], LUMEO = kitOf(
 export const starter = (id: string) => { const k = STARTER_KITS.find((x) => x.id === id)!; return kitOf(k.name, `kits/${id}.svg`, k.colors); };
 export const colorsOf = (k: Kit) => k.colors.map((c) => c.value);
 const END_CARD = 84;
+/**
+ * Waits until the faces really are in, retrying a load that failed: a render tab whose font request stalls would
+ * otherwise draw canvas text in a fallback serif for a frame or two.
+ */
+export async function facesReady(families: string[], weights = ["400", "500", "600", "700", "800"]) {
+  const want = families.flatMap((fam) => weights.map((w) => `${w} 40px ${fam}`));
+  for (let i = 0; i < 40; i++) {
+    await Promise.all(want.map((f) => document.fonts.load(f).catch(() => [])));
+    if (want.every((f) => document.fonts.check(f))) return;
+    await new Promise((ok) => setTimeout(ok, 250));
+  }
+}
 export const shadow = "0 60px 90px -34px rgba(60,25,10,.55)";
 
 /** A post as Studio makes it, at `t` seconds of its own five second clip. */
-const Post: React.FC<{ kit: Kit; text: string; scene: string; t: number; fmt?: FormatId; shot?: string; style?: React.CSSProperties }> = ({ kit, text, scene, t, fmt = "post-16x9", shot, style }) => {
+export const Post: React.FC<{ kit: Kit; text: string; scene: string; t: number; fmt?: FormatId; shot?: string; variant?: string; style?: React.CSSProperties }> = ({ kit, text, scene, t, fmt = "post-16x9", shot, variant = "poster", style }) => {
   const box = useRef<HTMLDivElement>(null), [draw, setDraw] = useState<((t: number) => void) | null>(null), [wait] = useState(() => delayRender(`post ${text}`)), format = formatById(fmt)!;
   useEffect(() => {
     let close = () => {}, off = false;
     void (async () => {
+      await facesReady([DISPLAY, TEXT, MONO]);
       await document.fonts.ready;
-      const l = planPosts(kit, format, parseAnnouncement(text), 1, shot ? { cast: shot } : { scene }).find((x) => x.variant === "poster" && x.pass);
-      if (!l) throw new Error(`no poster for ${text}`);
+      const l = planPosts(kit, format, parseAnnouncement(text), 1, shot ? { cast: shot } : { scene }).find((x) => x.variant === variant && x.pass);
+      if (!l) throw new Error(`no ${variant} for ${text}`);
       const bg = { imageUrl: shot ? null : scene, scene: shot ? null : scene, palette: colorsOf(kit), seed: 1, cast: shot ? { url: shot, surface: { shot, back: scene } } : null };
       // The assets loader reads pictures by address: a scene drawn by code gets one pixel to start with, then its canvas.
       const dot = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'/%3E";
