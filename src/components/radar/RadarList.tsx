@@ -201,7 +201,7 @@ export default function RadarList({ items, stats, top, start, find, openToken, n
               <input ref={box} id="radar-q" name="q" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} maxLength={200} autoComplete="off" spellCheck={false} placeholder="Name or contract"
                 className="h-full min-w-0 flex-1 bg-transparent text-base placeholder:text-muted-foreground focus:outline-none sm:text-sm" />
               <kbd aria-hidden="true" className="hidden rounded-[3px] bg-white/[0.08] px-1.5 font-mono text-xs text-muted-foreground sm:block">/</kbd>
-              <button type="submit" className={`self-stretch bg-foreground px-4 text-sm font-medium text-background hover:opacity-90 ${focus}`}>Search</button>
+              <button type="submit" className={`self-stretch bg-white/[0.1] px-4 text-sm font-medium text-foreground transition-colors hover:bg-white/[0.16] ${focus}`}>Search</button>
             </form>
             <Link href="/hub/robinhood" className={`inline-flex h-11 items-center gap-2 ${R} bg-white/[0.05] px-4 text-sm font-medium text-muted-foreground transition-colors hover:bg-white/[0.1] hover:text-foreground ${focus}`}><LuBell aria-hidden="true" className="size-4" />Alert me when I&apos;m copied</Link>
           </div>
