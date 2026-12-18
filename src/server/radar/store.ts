@@ -27,13 +27,13 @@ export type RadarStore = {
   /** Checked launches before this time that have a logo fingerprint, newest first. */
   logos(before: string, limit: number): Promise<{ token: string; symbol: string; deployer: string | null; hash: string; logo: string | null }[]>;
   /** The picture fingerprints of brands' X accounts. */
-  marks(): Promise<{ handle: string; hash: string }[]>;
-  /** Of these handles, the ones with no fingerprint yet (or one older than a week). */
+  marks(): Promise<{ handle: string; hash: string; avatar: string | null }[]>;
+  /** Of these handles, the ones with no fingerprint yet, one older than a week, or one kept without its picture's address. */
   marksDue(handles: string[], limit: number): Promise<string[]>;
-  setMark(handle: string, hash: string | null, now: Date): Promise<void>;
+  setMark(handle: string, hash: string | null, now: Date, avatar?: string | null): Promise<void>;
 };
 
-const g = globalThis as { __lumeoRadar?: { l: Map<string, Checked>; m: Map<string, { hash: string | null; at: number }> } };
+const g = globalThis as { __lumeoRadar?: { l: Map<string, Checked>; m: Map<string, { hash: string | null; at: number; avatar?: string | null }> } };
 function devStore(): RadarStore {
   const d = (g.__lumeoRadar ??= { l: new Map(), m: new Map() }), all = () => [...d.l.values()].sort((a, b) => b.at.localeCompare(a.at));
   return {
@@ -49,9 +49,9 @@ function devStore(): RadarStore {
     byTokens: async (ts) => ts.flatMap((t) => (d.l.has(t) ? [d.l.get(t)!] : [])),
     counts: async (since) => { const c: Record<Call, number> = { official: 0, lifted: 0, copycat: 0, unclear: 0 }; for (const l of all() as Checked[]) if (l.verdict && l.at >= since.toISOString()) c[l.verdict.call]++; return c; },
     logos: async (before, n) => all().filter((l) => l.at < before && l.verdict?.logo).slice(0, n).map((l) => ({ token: l.token, symbol: l.symbol, deployer: l.deployer, hash: l.verdict!.logo!, logo: l.logo })),
-    marks: async () => [...d.m].flatMap(([handle, m]) => (m.hash ? [{ handle, hash: m.hash }] : [])),
-    marksDue: async (hs, n) => hs.filter((h) => (d.m.get(h)?.at ?? 0) < Date.now() - 7 * 86_400_000).slice(0, n),
-    setMark: async (h, hash, now) => { d.m.set(h, { hash, at: now.getTime() }); },
+    marks: async () => [...d.m].flatMap(([handle, m]) => (m.hash ? [{ handle, hash: m.hash, avatar: m.avatar ?? null }] : [])),
+    marksDue: async (hs, n) => hs.filter((h) => { const m = d.m.get(h); return !m || m.at < Date.now() - 7 * 86_400_000 || (!!m.hash && !m.avatar); }).slice(0, n),
+    setMark: async (h, hash, now, avatar = null) => { d.m.set(h, { hash, at: now.getTime(), avatar }); },
   };
 }
 
@@ -66,6 +66,8 @@ export function radarStore(): RadarStore | null {
   ready ??= sql`create table if not exists lumeo_radar_launches (token text primary key, data jsonb not null, at timestamptz not null, call text, verdict jsonb, checked_at timestamptz)`
     .then(() => sql`create index if not exists lumeo_radar_launches_at on lumeo_radar_launches (at desc)`)
     .then(() => sql`create table if not exists lumeo_radar_marks (handle text primary key, hash text, at timestamptz not null)`)
+    // The picture's address, for a second look at 16 x 16 before a launch is said to wear it.
+    .then(() => sql`alter table lumeo_radar_marks add column if not exists avatar text`)
     .catch((e) => { ready = null; throw e; });
   return {
     async add(ls) {
@@ -120,13 +122,13 @@ export function radarStore(): RadarStore | null {
       return (await sql`select token, data->>'symbol' symbol, data->>'deployer' deployer, verdict->>'logo' hash, data->>'logo' logo from lumeo_radar_launches where verdict->>'logo' is not null and at < ${before} order by at desc limit ${n}`)
         .map((r) => ({ token: r.token as string, symbol: (r.symbol as string) ?? "", deployer: (r.deployer as string) ?? null, hash: r.hash as string, logo: (r.logo as string) ?? null }));
     },
-    async marks() { await ready; return (await sql`select handle, hash from lumeo_radar_marks where hash is not null`).map((r) => ({ handle: r.handle as string, hash: r.hash as string })); },
+    async marks() { await ready; return (await sql`select handle, hash, avatar from lumeo_radar_marks where hash is not null`).map((r) => ({ handle: r.handle as string, hash: r.hash as string, avatar: (r.avatar as string) ?? null })); },
     async marksDue(hs, n) {
       await ready;
       if (!hs.length) return [];
-      const fresh = new Set((await sql`select handle from lumeo_radar_marks where handle = any(${hs}) and at > now() - interval '7 days'`).map((r) => r.handle as string));
+      const fresh = new Set((await sql`select handle from lumeo_radar_marks where handle = any(${hs}) and at > now() - interval '7 days' and (hash is null or avatar is not null)`).map((r) => r.handle as string));
       return hs.filter((h) => !fresh.has(h)).slice(0, n);
     },
-    async setMark(h, hash, now) { await ready; await sql`insert into lumeo_radar_marks (handle, hash, at) values (${h}, ${hash}, ${now.toISOString()}) on conflict (handle) do update set hash = excluded.hash, at = excluded.at`; },
+    async setMark(h, hash, now, avatar = null) { await ready; await sql`insert into lumeo_radar_marks (handle, hash, at, avatar) values (${h}, ${hash}, ${now.toISOString()}, ${avatar}) on conflict (handle) do update set hash = excluded.hash, at = excluded.at, avatar = excluded.avatar`; },
   };
 }

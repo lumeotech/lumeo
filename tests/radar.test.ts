@@ -90,6 +90,76 @@ test("radar: a tick calls the copies copycats and leaves the look-alikes alone",
   }
 });
 
+// Lystra's logo (gold lines on a dark ground, 64-bit hash 0f0f0f0f0f0f0f0f: just "bright in the middle") and the 14
+// launches the radar said wore it on 2026-12-18: 1-9 bits away, 31-85 levels apart at 16 x 16.
+const LYSTRA = "0x992c8cd7025bdb519ce81e9594d6e090e9647655";
+const LOOKALIKES: [string, string, string, number][] = [
+  ["0x1a33e1ac3598e27e093231d8c9a7a2d745adc677", "AURUM", "https://gateway.pinata.cloud/ipfs/QmVwk96A2mFyhHcRQckLSLo5nCQAktPc7f5PfQqp91fjzJ", 1797604655],
+  ["0x08dc9b5d0d7a060df843a51141c559e656e3ccc7", "DORIC", "ipfs://bafkreicnpamlgljpkzhvot7vrt3vhjr4s7gdqv7oyxri56wam7sg4g7ute", 1797601239],
+  ["0x8fb5f286580e29b67f19d97e079b0253a13e213d", "AURUMNET", "ipfs://bafkreic7jyfjmo3g7dtzrshji6urlw6d2kpnw2kzub5acu5m4lk3vtiruq", 1797577620],
+  ["0x3bb26ceb69906277f7af62301a36e433e0e39855", "DORIC", "ipfs://bafkreicnpamlgljpkzhvot7vrt3vhjr4s7gdqv7oyxri56wam7sg4g7ute", 1797573029],
+  ["0xd8d9627ee791ff29a55a9938317e30bde46c85b8", "GWEI", "https://beeimg.com/images/f78975065523.jpg", 1797503167],
+  ["0xaff22963032e7f77387bfeb6d500ffa678b9dad9", "NMB", "ipfs://bafkreidly5o2v6lw67zm6ts6k5nnwtsbsydl3ora2sfxfjmyupcz7fj2o4", 1797423219],
+  ["0x1a8e0eb0de1c12177d43a11aca68e7c5597dd49f", "RUNE4663", "https://gmgn.ai/external-res/178685f1fde8026cbca3bf11f7bdc14b_v2.webp", 1797393509],
+  ["0x0b60b792037c1f1788004489b2dd6825ba7a2b66", "RUNE4663", "ipfs://bafybeidou4t42ac5ljob5p3f463kmjvbnzyvn4yyqdzxwj5nfz6bf4y6qu", 1797388116],
+  ["0x14a3de8e5a3ece493e7262c62784c97f2a60076f", "GWEIHOOD", "ipfs://bafkreiczku4p6l4tnqll5vsupbag3yignydol3hnrurlwdtghquazv4ehu", 1797509439],
+  ["0x265b406681bdff4737419a28fcd0273ce9fd5df2", "GWEI", "ipfs://bafkreicmirukuycxylyq3armbmwmtqmaguklgvmaxknrx5lvkwaxgkhngi", 1797502473],
+  ["0x6b77f2ec98ec53222350136b9ea69fd702aa53cc", "COAL", "ipfs://bafkreicnurtgtgqqpqxwiwvwgmjpwbkpd3gxrrnrjio4rsott7wau5kzti", 1797420745],
+  ["0x79a3d8a8152ef5a297b4f3db33603d9accca255e", "GWEI", "ipfs://bafkreiazo5ymnchsgnsq5atmdgdywlx4mfydgeyelt665rwgeay6agsfom", 1797530351],
+  ["0xebe22a9c5762b6e215f7adb5b3b1ae7065f00e42", "GWEI", "ipfs://bafkreiazo5ymnchsgnsq5atmdgdywlx4mfydgeyelt665rwgeay6agsfom", 1797531146],
+  ["0xff63183cf396cea779789e9aeb1f80368c86838d", "HOODCITY", "ipfs://bafkreib3ffzsmkuiurr6wg5tcoqa5l6i7s4cnilxxop3fsyatqcguwlqnq", 1797591799],
+];
+// Copies that must stay flagged, each later launch first.
+const COPIES: [string, string, string, number][] = [
+  ["0x940f0e88b5212b509a8f8a868cd64214fc2198ba", "FRNT", "ipfs://bafybeifh3eulbauduhvh6xwxtur2zro5pcijip72cqsu4pogrn3qr7m4am", 1797606109],
+  ["0xca521ca281e4d4d847fb664a1ac2c73574a5a994", "FRNT", "ipfs://bafkreieopjd6b56cruc42b54v5nioe6mzp7347gdramjnplychkq5kw7zy", 1797352812],
+  ["0x6f46a28b787fa9e1fc78ae23d73b83aa81dad809", "LIMEN", "ipfs://bafkreif3bstsg36tvjuvg3y7bqd3lnrwzjezwlvjp2sqt4dpmnwfp557ne", 1797610358],
+  ["0xdb2a29e07f808f44fc0b6bf4bdcb932648c9e650", "LIMEN", "ipfs://bafkreiergz3ybz6jnrqnkpgoc7tl5hvqeyoducsro3nq5sguj2227fakti", 1797586199],
+  ["0x3b28b8a8071e1dc09d462362d64d8c7fedeebe65", "SIETCH", "https://gateway.pinata.cloud/ipfs/QmY3g2wX9GjiSZaqxhoXyd2rSGwZ61Dv8JJsJsYXAWamdX", 1797610246],
+  ["0x134936265dbc6d1ce461258acbc82aab55a28f1a", "SIETCH", "https://beeimg.com/images/z32567885984.jpg", 1797606975],
+];
+const LYSTRA_ART: [string, string, string, number] = ["0x992c8cd7025bdb519ce81e9594d6e090e9647655", "LYSTRA", "ipfs://bafkreihwmlr4e3t3qrgbgribwepwkyrbg7myi2oysdehsrcubjhhl6x2dm", 1797359426];
+const EBBDIAL: [string, string, string, number] = ["0x312c57a1f3f64d5063ef84d836a93ff1a8390427", "Ebbdial", "ipfs://bafybeigeiqdtdfjsftl6nt3xmtcdeulnn3wb6gmafnzecuhg6uhv3wmbl4", 1797558152];
+
+test("radar: a picture that only shares a bright middle with a Hub brand's picture or an earlier logo is not called a copy", async () => {
+  const store = memStore(), all = [LYSTRA_ART, ...LOOKALIKES, ...COPIES, EBBDIAL];
+  const hash9 = (t: string) => dhash(grayOfPng(fixture(t, 9))!)!, gray16 = (t: string) => grayOfPng(fixture(t, 16))!.gray;
+  assert.equal(hash9(LYSTRA), "0f0f0f0f0f0f0f0f");
+  assert.ok(LOOKALIKES.filter(([t]) => distance(hash9(t), hash9(LYSTRA)) <= 8).length >= 11, "most are shortlisted by the 64-bit hash");
+  // @rhiablo's X picture is Lystra's logo; @doricfake shows it too, beside another contract; @ebbdialrn shows Ebbdial's own logo.
+  const LYSTRA_PIC = "https://pbs.twimg.com/profile_images/1/lystra_400x400.jpg", EBB_PIC = "https://pbs.twimg.com/profile_images/2/ebb_400x400.jpg";
+  const byPicture = new Map<string, string>([...all.map(([t, , art]) => [logoUrl(art)!, t] as [string, string]), [LYSTRA_PIC, LYSTRA], [EBB_PIC, EBBDIAL[0]]]);
+  const x = (handle: string, pic: string, bio: string) => new Response(`<meta property="og:title" content="${handle} (@${handle}) / X"><meta property="og:image" content="${pic}"><meta property="og:description" content="${bio}">`, { headers: { "content-type": "text/html" } });
+  const lists = (t: string) => (t === EBBDIAL[0] ? "https://x.com/ebbdialrn" : t === "0x08dc9b5d0d7a060df843a51141c559e656e3ccc7" ? "https://x.com/doricfake" : undefined);
+  const fake = (async (u: string | URL | Request) => {
+    const s = String(u), url = new URL(s);
+    if (s === PONS_LAUNCHES) return Response.json({ items: all.map(([address, symbol, artwork, createdAt], i) => ({ address, name: symbol, symbol, artwork, deployer: "0x" + (i + 1).toString(16).padStart(40, "0"), createdAt, socials: { twitter: lists(address) } })) });
+    const token = url.hostname === "wsrv.nl" ? byPicture.get(url.searchParams.get("url")!) : undefined;
+    if (token) return new Response(new Blob([fixture(token, url.searchParams.get("w") === "16" ? 16 : 9)]), { headers: { "content-type": "image/png" } });
+    if (s.startsWith("https://x.com/rhiablo")) return x("rhiablo", LYSTRA_PIC, "gm");
+    if (s.startsWith("https://x.com/doricfake")) return x("doricfake", LYSTRA_PIC, `CA: 0x${"7".repeat(40)}`);
+    if (s.startsWith("https://x.com/ebbdialrn")) return x("ebbdialrn", EBB_PIC, `CA: 0x${"8".repeat(40)}`);
+    return new Response("no", { status: 404 });
+  }) as typeof fetch;
+  const chain = { brands: async () => [{ token: LYSTRA, names: ["Lystra"], symbol: "LYSTRA", links: { website: null, x: "rhiablo" }, removed: false }], brandLive: async () => null, saveProjects: async () => {}, projects: async () => [], saveFigures: async () => {} };
+  while ([...store.rows.values()].some((l) => !l.checkedAt) || !store.rows.size) await radarTick({ store, chain, fetch: fake, resolve: async () => ["93.184.216.34"], now: () => new Date("2026-12-18T12:00:00Z") });
+  const v = (t: string) => store.rows.get(t)!.verdict!;
+  for (const [t, symbol] of LOOKALIKES) {
+    assert.notEqual(v(t).handle, "rhiablo", `${symbol} does not wear @rhiablo's picture`);
+    assert.notEqual(v(t).twin, LYSTRA, `${symbol} is no copy of $LYSTRA`);
+    // Two of them are the same file launched twice (DORIC, GWEI): those copies stand.
+    if (v(t).twin) assert.ok(samePicture(gray16(t), gray16(v(t).twin!)), `${symbol}'s twin is the same picture`);
+  }
+  assert.equal(v("0x08dc9b5d0d7a060df843a51141c559e656e3ccc7").call, "copycat", "DORIC's file was launched before; its X picture (Lystra's) is not its logo");
+  assert.match(v("0x08dc9b5d0d7a060df843a51141c559e656e3ccc7").text, /^Same logo as \$DORIC/);
+  for (let i = 0; i < COPIES.length; i += 2) {
+    assert.equal(v(COPIES[i][0]).call, "copycat", COPIES[i][1]);
+    assert.equal(v(COPIES[i][0]).twin, COPIES[i + 1][0], COPIES[i][1]);
+  }
+  assert.equal(v(EBBDIAL[0]).call, "lifted", "Ebbdial wears @ebbdialrn's picture, and @ebbdialrn shows another contract");
+  assert.equal(v(EBBDIAL[0]).handle, "ebbdialrn");
+});
+
 const L: Launch = { token: "0x" + "1".repeat(40), name: "Orbit", symbol: "ORB", logo: "https://x/l.png", x: "orbit", site: null, deployer: "0x" + "d".repeat(40), at: "2026-12-15T10:00:00.000Z", via: "pons" };
 const E: Evidence = { logo: "f0f0f0f0f0f0f0f0", linked: { handle: "orbit", avatar: null, shows: false }, site: null, marks: [], brand: null, twin: null };
 
@@ -112,7 +182,7 @@ test("radar: the call", () => {
 });
 
 function memStore(): RadarStore & { rows: Map<string, Checked> } {
-  const rows = new Map<string, Checked>(), m = new Map<string, string | null>();
+  const rows = new Map<string, Checked>(), m = new Map<string, { hash: string | null; avatar: string | null }>();
   const all = () => [...rows.values()].sort((a, b) => b.at.localeCompare(a.at));
   return {
     rows,
@@ -128,9 +198,9 @@ function memStore(): RadarStore & { rows: Map<string, Checked> } {
     byTokens: async (ts) => ts.flatMap((t) => (rows.has(t) ? [rows.get(t)!] : [])),
     counts: async () => ({ official: 0, lifted: 0, copycat: 0, unclear: 0 }),
     logos: async (before, n) => all().filter((l) => l.at < before && l.verdict?.logo).slice(0, n).map((l) => ({ token: l.token, symbol: l.symbol, deployer: l.deployer, hash: l.verdict!.logo!, logo: l.logo })),
-    marks: async () => [...m].flatMap(([handle, hash]) => (hash ? [{ handle, hash }] : [])),
+    marks: async () => [...m].flatMap(([handle, k]) => (k.hash ? [{ handle, hash: k.hash, avatar: k.avatar }] : [])),
     marksDue: async (hs, n) => hs.filter((h) => !m.has(h)).slice(0, n),
-    setMark: async (h, hash) => { m.set(h, hash); },
+    setMark: async (h, hash, _now, avatar = null) => { m.set(h, { hash, avatar }); },
   };
 }
 
@@ -171,11 +241,11 @@ test("radar: a tick reads the launches, checks the oldest first and finds the co
 });
 
 test("radar: a launch wearing a Hub brand's X picture is told to that brand's Telegram group", async () => {
-  const store = memStore(), logo = png(ramp(7)), brand = "0x" + "9".repeat(40);
+  const store = memStore(), brand = "0x" + "9".repeat(40);
   const fake = (async (u: string | URL | Request) => {
     const url = String(u);
     if (url === PONS_LAUNCHES) return Response.json({ items: [{ address: "0x" + "5".repeat(40), name: "Fake Co", symbol: "FAKE", artwork: "https://img.test/a.png", deployer: "0x" + "e".repeat(40), createdAt: 1797340000, socials: {} }] });
-    if (url.startsWith("https://wsrv.nl/")) return new Response(new Blob([new Uint8Array(logo)]), { headers: { "content-type": "image/png" } });
+    if (url.startsWith("https://wsrv.nl/")) return new Response(new Blob([fixture("0xdb2a29e07f808f44fc0b6bf4bdcb932648c9e650", new URL(url).searchParams.get("w") === "16" ? 16 : 9)]), { headers: { "content-type": "image/png" } });
     if (url.startsWith("https://x.com/brandco")) return new Response(`<meta property="og:title" content="Brand Co (@brandco) / X"><meta property="og:image" content="https://pbs.twimg.com/profile_images/1/a.png"><meta property="og:description" content="gm">`, { headers: { "content-type": "text/html" } });
     return new Response("no", { status: 404 });
   }) as typeof fetch;

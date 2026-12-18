@@ -14,7 +14,7 @@ import type { RadarStore } from "./store.ts";
 export const PONS_LAUNCHES = "https://ponsfamily.com/api/launches?sort=newest";
 /**
  * One call checks this many launches, oldest first: each costs about 9 subrequests (pages, DNS, logo fingerprints, the
- * database), up to LOOKS + 1 more when its logo is near an earlier one, and a Worker invocation may make 50. The cron
+ * database), up to LOOKS + 1 more when its logo is near another picture, and a Worker invocation may make 50. The cron
  * calls it three times every 5 minutes: 108 an hour, while Pons sees about 80 launches an hour.
  */
 export const CHECKS = 3, MARKS = 1;
@@ -23,8 +23,8 @@ const TWIN_WINDOW = 4000;
 // shortcut: a public image proxy turns any logo (WebP, JPEG, PNG, GIF) into a 9 x 8 PNG, since the Worker has no image
 // decoder; move to a Cloudflare Images binding if wsrv.nl goes away or rate-limits us.
 const tiny = (u: string, w = 9, h = 8) => `https://wsrv.nl/?url=${encodeURIComponent(u)}&w=${w}&h=${h}&fit=fill&output=png`;
-/** How many earlier logos one launch's picture is compared with at 16 x 16: each costs a subrequest. */
-const LOOKS = 2;
+/** How many pictures (Hub brands' X pictures, its X account's, earlier logos) one launch's logo is compared with at 16 x 16: each costs a subrequest. */
+const LOOKS = 3;
 
 export type RadarDeps = {
   store: RadarStore;
@@ -77,7 +77,8 @@ export async function radarTick(d: RadarDeps): Promise<{ added: number; marks: n
   for (const h of await d.store.marksDue(handles, MARKS)) {
     const html = await page(`https://x.com/${h}`);
     if (html === null) continue;
-    await d.store.setMark(h, await hashOf(readXProfile(html)?.avatar ?? null), now);
+    const avatar = readXProfile(html)?.avatar ?? null;
+    await d.store.setMark(h, await hashOf(avatar), now, avatar);
     marks++;
   }
 
@@ -88,27 +89,34 @@ export async function radarTick(d: RadarDeps): Promise<{ added: number; marks: n
     const [logo, xHtml, siteHtml] = await Promise.all([hashOf(l.logo), l.x ? page(`https://x.com/${l.x}`) : null, host ? page(`https://${host}/`) : null]);
     const profile = xHtml ? readXProfile(xHtml) : null;
     const siteNames = siteHtml ? pageNames(siteHtml).contracts : null, bio = pageNames(profile?.bio ?? "").contracts;
-    // An earlier launch with this logo, the closest fingerprint first and then the oldest. The 64-bit hash only
-    // shortlists: the same file needs no second look, any other picture is compared at 16 x 16 (up to LOOKS of them).
-    const near = logo ? (await d.store.logos(l.at, TWIN_WINDOW)).filter((t) => t.token !== l.token && distance(t.hash, logo) <= SAME_LOGO).reverse()
-      .sort((a, b) => distance(a.hash, logo) - distance(b.hash, logo)) : [];
-    const looked = new Set<string>();
-    let twin: (typeof near)[number] | undefined, mine: Uint8Array | null | undefined;
-    for (const t of near) {
-      const u = logoUrl(t.logo);
-      if (u !== l.logo) {
-        if (!u || !l.logo || looked.has(u) || looked.size >= LOOKS) continue;
-        looked.add(u);
+    // The 64-bit hash only shortlists: any picture with a bright middle on a dark ground lands within a few bits of
+    // any other (Lystra's gold lines and a pixel tower, a rose, a gem: 1-9 bits). A picture counts as this logo only
+    // when it is the same file or the two agree at 16 x 16, up to LOOKS pictures a launch.
+    const looked = new Map<string, boolean>();
+    let mine: Uint8Array | null | undefined;
+    const isMine = async (u: string | null | undefined) => {
+      if (!u || !l.logo) return false;
+      if (u === l.logo) return true;
+      if (!looked.has(u)) {
+        if (looked.size >= LOOKS) return false;
         if (mine === undefined) mine = await grayOf(l.logo);
         const theirs = mine && (await grayOf(u));
-        if (!mine || !theirs || !samePicture(mine, theirs)) continue;
+        looked.set(u, !!mine && !!theirs && samePicture(mine, theirs));
       }
-      twin = t;
-      break;
-    }
+      return looked.get(u)!;
+    };
+    // Closest fingerprint first; Array.sort is stable, so equally close ones keep their order.
+    const nearest = <T extends { hash: string }>(xs: T[]) => (logo ? xs.filter((x) => distance(x.hash, logo) <= SAME_LOGO).sort((a, b) => distance(a.hash, logo) - distance(b.hash, logo)) : []);
+    const firstMine = async <T,>(xs: T[], url: (x: T) => string | null) => { for (const x of xs) if (await isMine(url(x))) return x; return undefined; };
+    // A Hub brand's X picture first (it decides the call), then the X account the launch lists, then an earlier launch
+    // with this logo (the oldest of the equally close).
+    const mark = await firstMine(nearest(known), (m) => m.avatar);
+    const avatar = await hashOf(profile?.avatar ?? null);
+    const own = !!avatar && nearest([{ hash: avatar }]).length > 0 && (await isMine(profile?.avatar));
+    const twin = await firstMine(nearest(logo ? (await d.store.logos(l.at, TWIN_WINDOW)).filter((t) => t.token !== l.token).reverse() : []), (t) => logoUrl(t.logo));
     const e: Evidence = {
-      logo, marks: known, brand: null, twin: twin ? { token: twin.token, symbol: twin.symbol, sameDeployer: !!l.deployer && twin.deployer === l.deployer } : null,
-      linked: l.x ? { handle: l.x, avatar: await hashOf(profile?.avatar ?? null), shows: xHtml === null ? null : bio.includes(l.token), other: bio.some((c) => c !== l.token) && !bio.includes(l.token) } : null,
+      logo, marks: mark ? [mark] : [], brand: null, twin: twin ? { token: twin.token, symbol: twin.symbol, sameDeployer: !!l.deployer && twin.deployer === l.deployer } : null,
+      linked: l.x ? { handle: l.x, avatar: own ? avatar : null, shows: xHtml === null ? null : bio.includes(l.token), other: bio.some((c) => c !== l.token) && !bio.includes(l.token) } : null,
       // A page with every token on it (a launchpad, a tracker) is no evidence either way.
       site: host ? { host, shows: siteNames === null || siteNames.length > MAX_NAMED ? null : siteNames.includes(l.token), other: !!siteNames && siteNames.length <= MAX_NAMED && siteNames.length > 0 && !siteNames.includes(l.token) } : null,
     };
