@@ -13,6 +13,11 @@ export const SITE = {
   // Public source and release feed (linked from the footer so HEY Research reads them as official sources).
   githubUrl: "https://github.com/lumeotech/lumeo",
   releasesUrl: "https://github.com/lumeotech/lumeo/releases",
+  // The OpenAPI description HEY Research reads as the "API description" (it follows a link from the site or llms.txt).
+  openapiUrl: "https://lumeo.technology/openapi.json",
+  // HEY Research's own badge for Lumeo (heyresearch.xyz/badge/lumeo hands out these URLs).
+  heyUrl: "https://heyresearch.xyz/project/lumeo?utm_source=badge&utm_medium=html",
+  heyBadge: "https://heyresearch.xyz/api/badge/lumeo?style=pill",
   email: "[YOUR EMAIL]",
 };
 

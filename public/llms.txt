@@ -1,0 +1,15 @@
+# Lumeo
+
+> Lumeo is a brand studio for teams that post every day, built on Robinhood Chain. Set a logo, colors and type once; one sentence becomes a post in every format, and each layout passes six brand checks before it can be downloaded. The official $LUMEO contract on Robinhood Chain (chain id 4663) is 0x5be717bedbd31be918e7ba830da24b851055454d. Other tokens use the same ticker; only this address is Lumeo's.
+
+## Docs
+
+- [Docs](https://lumeo.technology/docs): brand kit, pipeline, brand checks, formats, API and MCP
+- [API v1](https://lumeo.technology/docs#api): one request in, on-brand layouts out, no key needed
+- [OpenAPI](https://lumeo.technology/openapi.json): the OpenAPI 3.1 description of API v1 and the MCP endpoint
+- [MCP server](https://lumeo.technology/docs#mcp): connector URL https://lumeo.technology/api/mcp for Claude, ChatGPT and other MCP clients
+
+## Source
+
+- [GitHub](https://github.com/lumeotech/lumeo): public source
+- [Releases](https://github.com/lumeotech/lumeo/releases): dated release notes

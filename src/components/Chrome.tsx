@@ -119,7 +119,7 @@ export function SiteHeader({ here, cta = STUDIO }: { here?: string; cta?: NavLin
 
 const FOOTER_LINKS: { label: string; links: NavLink[] }[] = [
   { label: "Product", links: [{ href: "/studio", label: "Studio" }, { href: "/use-cases", label: "Use cases" }, { href: "/try", label: "Try a transaction" }, { href: "/check", label: "Brand check" }, { href: "/hub", label: "Official Hub" }, { href: "/dashboard", label: "Dashboard" }] },
-  { label: "About Lumeo", links: [{ href: "/docs", label: "Docs" }, { href: SITE.releasesUrl, label: "Releases" }, { href: SITE.githubUrl, label: "GitHub" }, { href: SITE.xUrl, label: "X" }, { href: "/privacy", label: "Privacy" }] },
+  { label: "About Lumeo", links: [{ href: "/docs", label: "Docs" }, { href: SITE.openapiUrl, label: "API (OpenAPI)" }, { href: SITE.releasesUrl, label: "Releases" }, { href: SITE.githubUrl, label: "GitHub" }, { href: SITE.xUrl, label: "X" }, { href: "/privacy", label: "Privacy" }] },
 ];
 
 /** The logo on its construction grid. Units: the icon is 280 high, and 0.5 of that stays clear on every side. */
@@ -177,6 +177,10 @@ export function SiteFooter() {
           <p>{FOOTER_KITS.map((k) => <span key={k.id} data-kit={k.id}>{k.name} kit. Text contrast here: at least {(Math.floor(footerContrast(k.colors, footerGlow(k.colors)) * 10) / 10).toFixed(1)}:1.</span>)}</p>
           <p className="lg:ml-auto">Lumeo is in development.</p>
           <ContractAddress variant="footer" />
+          <a href={SITE.heyUrl} target="_blank" rel="noopener noreferrer" className="rounded-full focus-visible:outline-2 focus-visible:outline-current">
+            {/* eslint-disable-next-line @next/next/no-img-element -- HEY's own live badge, served from its host */}
+            <img src={SITE.heyBadge} alt="Lumeo on HEY Research Lab" width={439} height={36} loading="lazy" className="h-9 w-auto" />
+          </a>
         </div>
       </div>
     </footer>

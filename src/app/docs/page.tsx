@@ -274,6 +274,7 @@ export default function Docs() {
 
             <Section id="api" title="API" state="Preview">
               <p>The layout engine is open over HTTP for scripts and bots. Send a kit and one sentence; get every layout for the format, best first, each with its six brand checks and a standalone SVG. Nothing in the request is stored.</p>
+              <p>Every endpoint (layouts, formats, image and the MCP connector) is described in OpenAPI 3.1 at <a href="/openapi.json" className="underline underline-offset-4">lumeo.technology/openapi.json</a>, for code generators and AI agents.</p>
               <p><strong>Try it from a terminal.</strong> No key or sign-up needed. This asks for the image itself (<code>accept: image/svg+xml</code>): the best layout that passes every check, saved as <code>post.svg</code>. Open it in a browser.</p>
               <CodeBlock label="macOS or Linux (curl)" code={CURL_EXAMPLE} />
               <CodeBlock label="Windows (PowerShell)" code={POWERSHELL_EXAMPLE} />

@@ -1,5 +1,7 @@
 # Lumeo
 
+[![Lumeo on HEY Research Lab](https://heyresearch.xyz/api/badge/lumeo)](https://heyresearch.xyz/project/lumeo?utm_source=badge&utm_medium=readme)
+
 **Brand in the browser. One brand, every visual.**
 
 Lumeo is a brand studio for teams that post every day. You set a logo, colors and type once. Then one sentence becomes
@@ -8,6 +10,11 @@ Robinhood Chain carry a QR code that reads the chain again.
 
 Live at [lumeo.technology](https://lumeo.technology), as a preview: it works today and still changes. What is open and
 what is not yet is listed in the [docs](https://lumeo.technology/docs#status).
+
+The official $LUMEO contract on Robinhood Chain is `0x5be717bedbd31be918e7ba830da24b851055454d`. Other tokens use the
+same ticker; only this address is Lumeo's. Releases, with their dates, are on the
+[releases page](https://github.com/lumeotech/lumeo/releases); the public API is described in
+[OpenAPI](https://lumeo.technology/openapi.json).
 
 Built with Next.js (App Router, TypeScript) and deployed on Cloudflare Workers with OpenNext.
 

@@ -1,0 +1,121 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Lumeo API",
+    "version": "2026-12-01",
+    "summary": "On-brand post layouts from one sentence and a brand kit, each checked six ways.",
+    "description": "API v1 of Lumeo (lumeo.technology). Send a brand kit and one sentence; get every layout for the format, best first, each with its six brand checks and a standalone SVG. Nothing in a request is stored. No key needed: 60 requests an hour per address; an API key (Authorization: Bearer lk_…) raises that to 1,200. Full docs: https://lumeo.technology/docs#api. Official $LUMEO contract on Robinhood Chain (chain id 4663): 0x5be717bedbd31be918e7ba830da24b851055454d.",
+    "contact": { "name": "Lumeo", "url": "https://x.com/lumeotechnology" }
+  },
+  "externalDocs": { "description": "API and MCP docs", "url": "https://lumeo.technology/docs#api" },
+  "servers": [{ "url": "https://lumeo.technology" }],
+  "security": [{}, { "apiKey": [] }],
+  "paths": {
+    "/api/v1/layouts": {
+      "get": {
+        "summary": "How to call the layouts endpoint",
+        "operationId": "layoutsUsage",
+        "responses": { "200": { "description": "The API version, a usage line and an example request body.", "content": { "application/json": { "schema": { "type": "object" } } } } }
+      },
+      "post": {
+        "summary": "Plan on-brand layouts from a kit and one sentence",
+        "operationId": "planLayouts",
+        "description": "Returns every layout for the format, best first, with its six brand checks. With \"Accept: image/svg+xml\" the answer is the best passing layout as an SVG file (its id in x-lumeo-layout). With tx instead of text, a Robinhood Chain burn or mint becomes the sentence, its figure copied from the chain.",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LayoutsRequest" }, "example": { "text": "Orbit 2.0 is live: sync is 40% faster", "format": "post-16x9", "colors": ["#0E1B3D", "#3DDC97", "#F2F5FA"], "style": "mesh" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Layouts as JSON, or the best passing layout as SVG when asked for image/svg+xml.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LayoutsResponse" } }, "image/svg+xml": { "schema": { "type": "string" } } }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "422": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/formats": {
+      "get": {
+        "summary": "Formats, typefaces, background styles and ready-made kits",
+        "operationId": "listFormats",
+        "responses": { "200": { "description": "Everything the layouts endpoint accepts.", "content": { "application/json": { "schema": { "type": "object", "properties": { "version": { "type": "string" }, "formats": { "type": "array", "items": { "type": "object" } }, "fonts": { "type": "array", "items": { "type": "string" } }, "styles": { "type": "array", "items": { "type": "string" } }, "kits": { "type": "array", "items": { "type": "object" } } } } } } } }
+      }
+    },
+    "/api/v1/image": {
+      "get": {
+        "summary": "One planned layout as an SVG file",
+        "operationId": "getImage",
+        "description": "The link the MCP make_post tool hands back. Planning is deterministic, so the same link redraws the same image; only a layout that passes all six checks is served. 600 images an hour per address.",
+        "parameters": [
+          { "name": "text", "in": "query", "schema": { "type": "string", "maxLength": 160 } },
+          { "name": "format", "in": "query", "schema": { "type": "string" } },
+          { "name": "kit", "in": "query", "schema": { "type": "string" }, "description": "A ready-made kit id." },
+          { "name": "hub", "in": "query", "schema": { "type": "string" }, "description": "The name of a published Lumeo Hub; its kit is used." },
+          { "name": "colors", "in": "query", "schema": { "type": "string" }, "description": "2 to 4 hex values without #, comma-separated." },
+          { "name": "style", "in": "query", "schema": { "type": "string" } },
+          { "name": "look", "in": "query", "schema": { "type": "string", "enum": ["poster"] } },
+          { "name": "seed", "in": "query", "schema": { "type": "integer" } },
+          { "name": "layout", "in": "query", "schema": { "type": "string" }, "description": "A layout id; the best passing layout when left out." }
+        ],
+        "responses": {
+          "200": { "description": "The layout as SVG.", "content": { "image/svg+xml": { "schema": { "type": "string" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "422": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/mcp": {
+      "post": {
+        "summary": "Remote MCP server (Streamable HTTP, JSON-RPC 2.0)",
+        "operationId": "mcp",
+        "description": "Lumeo as a connector for Claude, ChatGPT and other MCP clients. Tools: list_kits, make_post, check_post, check_brand. Stateless: no session to keep. Docs: https://lumeo.technology/docs#mcp",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "description": "A JSON-RPC 2.0 request." } } } },
+        "responses": { "200": { "description": "A JSON-RPC 2.0 response.", "content": { "application/json": { "schema": { "type": "object" } } } }, "429": { "$ref": "#/components/responses/Error" } }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "apiKey": { "type": "http", "scheme": "bearer", "description": "Optional. An lk_… key raises the hourly limit; keys are handed out by hand for now." }
+    },
+    "responses": {
+      "Error": { "description": "The request was refused; error names the field to fix or the limit.", "content": { "application/json": { "schema": { "type": "object", "required": ["error"], "properties": { "error": { "type": "string" } } } } } }
+    },
+    "schemas": {
+      "LayoutsRequest": {
+        "type": "object",
+        "properties": {
+          "text": { "type": "string", "maxLength": 160, "description": "One sentence. Numbers are kept exactly. Not needed with tx." },
+          "tx": { "type": "string", "description": "A Robinhood Chain transaction hash, instead of text: its first burn or mint becomes the sentence." },
+          "token": { "type": "string", "description": "With tx: only read that token's burns and mints." },
+          "proofLine": { "type": "boolean", "default": true },
+          "proofQr": { "type": "boolean", "default": true },
+          "format": { "type": "string", "description": "A format id from GET /api/v1/formats." },
+          "kit": { "type": "string", "description": "A ready-made kit id from GET /api/v1/formats. Fills colors, fonts and logo." },
+          "colors": { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 4, "description": "Hex values in role order: ground, accent, text, extra." },
+          "fonts": { "type": "object", "properties": { "headline": { "type": "string", "enum": ["display", "text", "mono"] }, "body": { "type": "string", "enum": ["display", "text", "mono"] } } },
+          "logo": { "type": "object", "properties": { "url": { "type": "string", "description": "An https link or a base64 SVG/PNG data URL." }, "aspect": { "type": "number", "description": "Width divided by height." } } },
+          "style": { "type": "string", "description": "A background style from GET /api/v1/formats." },
+          "look": { "type": "string", "enum": ["poster"] },
+          "seed": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+          "include": { "type": "array", "items": { "type": "string", "enum": ["svg", "plan"] } }
+        }
+      },
+      "LayoutsResponse": {
+        "type": "object",
+        "properties": {
+          "version": { "type": "string" },
+          "format": { "type": "object" },
+          "parsed": { "type": "object" },
+          "layouts": { "type": "array", "items": { "type": "object", "properties": { "id": { "type": "string" }, "variant": { "type": "string" }, "pass": { "type": "boolean" }, "checks": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "pass": { "type": "boolean" }, "detail": { "type": "string" } } } }, "svg": { "type": "string" } } } },
+          "event": { "type": "object", "description": "Present when the request named a tx." }
+        }
+      }
+    }
+  }
+}
