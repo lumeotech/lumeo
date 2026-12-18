@@ -16,7 +16,7 @@ export type RadarStore = {
   byTokens(tokens: string[]): Promise<Launch[]>;
   counts(since: Date): Promise<Record<Call, number>>;
   /** Checked launches before this time that have a logo fingerprint, newest first. */
-  logos(before: string, limit: number): Promise<{ token: string; symbol: string; deployer: string | null; hash: string }[]>;
+  logos(before: string, limit: number): Promise<{ token: string; symbol: string; deployer: string | null; hash: string; logo: string | null }[]>;
   /** The picture fingerprints of brands' X accounts. */
   marks(): Promise<{ handle: string; hash: string }[]>;
   /** Of these handles, the ones with no fingerprint yet (or one older than a week). */
@@ -35,7 +35,7 @@ function devStore(): RadarStore {
     find: async (q, n) => { const t = q.toLowerCase(); return all().filter((l) => l.verdict && (/^0x[0-9a-f]{40}$/.test(t) ? l.token === t : `${l.name} ${l.symbol}`.toLowerCase().includes(t.replace(/^\$/, "")))).slice(0, n); },
     byTokens: async (ts) => ts.flatMap((t) => (d.l.has(t) ? [d.l.get(t)!] : [])),
     counts: async (since) => { const c: Record<Call, number> = { official: 0, lifted: 0, copycat: 0, unclear: 0 }; for (const l of all() as Checked[]) if (l.verdict && l.at >= since.toISOString()) c[l.verdict.call]++; return c; },
-    logos: async (before, n) => all().filter((l) => l.at < before && l.verdict?.logo).slice(0, n).map((l) => ({ token: l.token, symbol: l.symbol, deployer: l.deployer, hash: l.verdict!.logo! })),
+    logos: async (before, n) => all().filter((l) => l.at < before && l.verdict?.logo).slice(0, n).map((l) => ({ token: l.token, symbol: l.symbol, deployer: l.deployer, hash: l.verdict!.logo!, logo: l.logo })),
     marks: async () => [...d.m].flatMap(([handle, m]) => (m.hash ? [{ handle, hash: m.hash }] : [])),
     marksDue: async (hs, n) => hs.filter((h) => (d.m.get(h)?.at ?? 0) < Date.now() - 7 * 86_400_000).slice(0, n),
     setMark: async (h, hash, now) => { d.m.set(h, { hash, at: now.getTime() }); },
@@ -88,8 +88,8 @@ export function radarStore(): RadarStore | null {
     },
     async logos(before, n) {
       await ready;
-      return (await sql`select token, data->>'symbol' symbol, data->>'deployer' deployer, verdict->>'logo' hash from lumeo_radar_launches where verdict->>'logo' is not null and at < ${before} order by at desc limit ${n}`)
-        .map((r) => ({ token: r.token as string, symbol: (r.symbol as string) ?? "", deployer: (r.deployer as string) ?? null, hash: r.hash as string }));
+      return (await sql`select token, data->>'symbol' symbol, data->>'deployer' deployer, verdict->>'logo' hash, data->>'logo' logo from lumeo_radar_launches where verdict->>'logo' is not null and at < ${before} order by at desc limit ${n}`)
+        .map((r) => ({ token: r.token as string, symbol: (r.symbol as string) ?? "", deployer: (r.deployer as string) ?? null, hash: r.hash as string, logo: (r.logo as string) ?? null }));
     },
     async marks() { await ready; return (await sql`select handle, hash from lumeo_radar_marks where hash is not null`).map((r) => ({ handle: r.handle as string, hash: r.hash as string })); },
     async marksDue(hs, n) {

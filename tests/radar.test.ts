@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { zlibSync } from "fflate";
-import { dhash, distance, grayOfPng, handleOf, logoUrl, mostCopied, radarAsk, readPonsLaunch, verdictOf, type Checked, type Evidence, type Launch, type Verdict } from "../src/lib/radar.ts";
+import { dhash, distance, grayOfPng, handleOf, logoUrl, mostCopied, radarAsk, readPonsLaunch, samePicture, verdictOf, type Checked, type Evidence, type Launch, type Verdict } from "../src/lib/radar.ts";
 import { radarTick, PONS_LAUNCHES } from "../src/server/radar/service.ts";
 import type { RadarStore } from "../src/server/radar/store.ts";
 
@@ -32,6 +33,8 @@ test("radar: a Pons launch is read with its logo, X account and site", () => {
   assert.equal(readPonsLaunch({ address: "nope" }), null);
   assert.equal(handleOf("https://x.com/i/communities/1"), null);
   assert.equal(logoUrl("javascript:alert(1)"), null);
+  assert.equal(logoUrl("https://gateway.pinata.cloud/ipfs/bafkreifjqjmgnwrjyumrjrfiw5krkjulo3morikoxgzpukx5ncfvabhzta"), logoUrl("ipfs://bafkreifjqjmgnwrjyumrjrfiw5krkjulo3morikoxgzpukx5ncfvabhzta"));
+  assert.equal(logoUrl("https://rariva.xyz/media/a.jpg"), "https://rariva.xyz/media/a.jpg");
 });
 
 test("radar: the fingerprint survives a re-save and tells different pictures apart", () => {
@@ -40,6 +43,51 @@ test("radar: the fingerprint survives a re-save and tells different pictures apa
   assert.ok(distance(a, c) > 8);
   assert.equal(dhash(grayOfPng(png(Array(72).fill(128)))!), null, "a flat picture has no fingerprint");
   assert.equal(grayOfPng(new Uint8Array([1, 2, 3])), null);
+});
+
+// Live Pons logos as the image proxy gave them on 2026-12-18 (tests/fixtures/radar: 9 x 8 and 16 x 16), each pair later
+// launch first. The 64-bit hash puts every pair within SAME_LOGO; only the copies are the same picture.
+const LIVE = [
+  { a: { token: "0x0044e1e68c54d68547bc1b12525b16fa5b95cd36", symbol: "HUNTER", art: "ipfs://bafkreia5pjnsd7wmjanhvfmtibdpbjrr4dafqx3hpkr3oyhr6cj4dd4pji", at: 1797578826 },
+    b: { token: "0xf9e4b0c1e28c44c1309556dca9513933d692c192", symbol: "BRAINS", art: "ipfs://bafkreic2m45ntiammhbu55b4hthvba2c7uwefcea7ufly3b5cu4iut32be", at: 1797538417 }, copy: false },
+  { a: { token: "0x61b553972c446d311585e075f5fd66dacc7fc08b", symbol: "POCHA", art: "ipfs://bafybeihdyvfvek3zes6ehr5qnnn37u7l3vl2exqm27kogf4gowkfp34mqu", at: 1797580131 },
+    b: { token: "0x77f41b8b0635eab15b5caef8386c280bb9f67730", symbol: "RILO", art: "ipfs://bafkreiadie6rpuqhknbmxa35mq55x6nnnv5l2cbdnqqtrygtgmck5dadha", at: 1797354321 }, copy: false },
+  { a: { token: "0x3254ac7bf7bdc02a2011c254dbde8c48a3024d23", symbol: "FURLVO", art: "ipfs://bafkreieagr4puketjxli5jf4edv4gkghd3qvcgtsv2jwcs5ideqhzcml5y", at: 1797576190 },
+    b: { token: "0x19be633ac4645e39c6a0bdf06f35cd5518ae721d", symbol: "FLOAT", art: "ipfs://Qmap3ZmvaQ8cFofE5ZvP7boiDdmhyMoETMPjSR825QWvW5", at: 1797396346 }, copy: false },
+  { a: { token: "0x1b4ff35a8beddfbab2f4484204b17f74bd29b7cc", symbol: "DIAL", art: "ipfs://bafkreibm7b6fg5ettwqnu7xczqj5ftb4swtyzuyqbcir65c5kfjj2q6tym", at: 1797578668 },
+    b: { token: "0x312c57a1f3f64d5063ef84d836a93ff1a8390427", symbol: "Ebbdial", art: "ipfs://bafybeigeiqdtdfjsftl6nt3xmtcdeulnn3wb6gmafnzecuhg6uhv3wmbl4", at: 1797558152 }, copy: true },
+  { a: { token: "0x61efec35437ffb39a045002fa993b6099774ef41", symbol: "KICK", art: "https://gateway.pinata.cloud/ipfs/bafkreifjqjmgnwrjyumrjrfiw5krkjulo3morikoxgzpukx5ncfvabhzta", at: 1797576998 },
+    b: { token: "0xd8e37918550d474685e6b5a87f0f6ad7882db024", symbol: "Kickpad", art: "ipfs://bafybeighep24ocf5rojyv5l2ed3hhl43lwp2bigtcaj4mdrh6duu4oqau4", at: 1797451442 }, copy: true },
+  // A wordmark on black: close on average (9.2 levels), but the letters do not line up.
+  { a: { token: "0x65f1cf95a41353c824bb116417f581de6a4fb824", symbol: "BROKBTC", art: "https://gateway.pinata.cloud/ipfs/bafkreieybwroryu2wrgfbut24ub56htqzyayofhdna7vgxpi2ky5ya23su", at: 1797458029 },
+    b: { token: "0x49e3b0c681346cab420bc60eef7990de48352406", symbol: "HAMX", art: "https://gmgn.ai/external-res/f5a5dabfc33f437d686fe9b440ef35f1_v2.webp", at: 1797285923 }, copy: false },
+];
+const fixture = (token: string, w: 9 | 16) => new Uint8Array(readFileSync(new URL(`./fixtures/radar/${token.slice(0, 10)}-${w}.png`, import.meta.url)));
+
+test("radar: a logo within 8 bits is the same logo only when the 16 x 16 pictures agree", () => {
+  for (const { a, b, copy } of LIVE) {
+    assert.ok(distance(dhash(grayOfPng(fixture(a.token, 9))!)!, dhash(grayOfPng(fixture(b.token, 9))!)!) <= 8, `${a.symbol} and ${b.symbol} are shortlisted`);
+    assert.equal(samePicture(grayOfPng(fixture(a.token, 16))!.gray, grayOfPng(fixture(b.token, 16))!.gray), copy, `${a.symbol} and ${b.symbol}`);
+  }
+  assert.equal(samePicture(new Uint8Array(256), new Uint8Array(64)), false);
+});
+
+test("radar: a tick calls the copies copycats and leaves the look-alikes alone", async () => {
+  const store = memStore(), launches = LIVE.flatMap((p) => [p.a, p.b]), byLogo = new Map(launches.map((l) => [logoUrl(l.art), l.token]));
+  const fake = (async (u: string | URL | Request) => {
+    const url = new URL(String(u));
+    if (String(u) === PONS_LAUNCHES) return Response.json({ items: launches.map((l, i) => ({ address: l.token, name: l.symbol, symbol: l.symbol, artwork: l.art, deployer: "0x" + i.toString(16).repeat(40), createdAt: l.at, socials: {} })) });
+    const token = url.hostname === "wsrv.nl" ? byLogo.get(url.searchParams.get("url")) : undefined;
+    if (token) return new Response(new Blob([fixture(token, url.searchParams.get("w") === "16" ? 16 : 9)]), { headers: { "content-type": "image/png" } });
+    return new Response("no", { status: 404 });
+  }) as typeof fetch;
+  const chain = { brands: async () => [], brandLive: async () => null, saveProjects: async () => {}, projects: async () => [], saveFigures: async () => {} };
+  while ([...store.rows.values()].some((l) => !l.checkedAt) || !store.rows.size) await radarTick({ store, chain, fetch: fake, resolve: async () => ["93.184.216.34"], now: () => new Date("2026-12-18T12:00:00Z") });
+  for (const { a, b, copy } of LIVE) {
+    const v = store.rows.get(a.token)!.verdict!;
+    assert.equal(v.call, copy ? "copycat" : "unclear", a.symbol);
+    assert.equal(v.twin, copy ? b.token : undefined, a.symbol);
+  }
 });
 
 const L: Launch = { token: "0x" + "1".repeat(40), name: "Orbit", symbol: "ORB", logo: "https://x/l.png", x: "orbit", site: null, deployer: "0x" + "d".repeat(40), at: "2026-12-15T10:00:00.000Z", via: "pons" };
@@ -75,7 +123,7 @@ function memStore(): RadarStore & { rows: Map<string, Checked> } {
     find: async () => [],
     byTokens: async (ts) => ts.flatMap((t) => (rows.has(t) ? [rows.get(t)!] : [])),
     counts: async () => ({ official: 0, lifted: 0, copycat: 0, unclear: 0 }),
-    logos: async (before, n) => all().filter((l) => l.at < before && l.verdict?.logo).slice(0, n).map((l) => ({ token: l.token, symbol: l.symbol, deployer: l.deployer, hash: l.verdict!.logo! })),
+    logos: async (before, n) => all().filter((l) => l.at < before && l.verdict?.logo).slice(0, n).map((l) => ({ token: l.token, symbol: l.symbol, deployer: l.deployer, hash: l.verdict!.logo!, logo: l.logo })),
     marks: async () => [...m].flatMap(([handle, hash]) => (hash ? [{ handle, hash }] : [])),
     marksDue: async (hs, n) => hs.filter((h) => !m.has(h)).slice(0, n),
     setMark: async (h, hash) => { m.set(h, hash); },

@@ -22,10 +22,13 @@ export function handleOf(v: unknown): string | null {
   const m = /^(?:https?:\/\/)?(?:www\.|mobile\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})(?:[/?#].*)?$/i.exec(t) ?? /^@([A-Za-z0-9_]{1,15})$/.exec(t);
   return m && !/^(home|explore|search|i|intent|share|hashtag)$/i.test(m[1]) ? m[1].toLowerCase() : null;
 }
-/** The logo as an https address: IPFS through the gateway Pons itself serves its launch pictures from. */
+/**
+ * The logo as an https address: IPFS (also a public gateway's /ipfs/ link, which the image proxy often fails on)
+ * through the gateway Pons itself serves its launch pictures from.
+ */
 export function logoUrl(artwork: unknown): string | null {
   const a = s(artwork, 300);
-  const cid = /^ipfs:\/\/([A-Za-z0-9]{40,100})$/.exec(a)?.[1];
+  const cid = /^(?:ipfs:\/\/|https:\/\/[^/\s]+\/ipfs\/)([A-Za-z0-9]{40,100})$/.exec(a)?.[1];
   if (cid) return `https://dbk-vercel.vercel.app/api/ipfs/content/${cid}?variant=compact`;
   return /^https:\/\/[^\s"'<>]+$/.test(a) ? a : null;
 }
@@ -91,8 +94,28 @@ export function distance(a: string, b: string): number {
   for (let i = 0; i < 16; i++) { let x = parseInt(a[i], 16) ^ parseInt(b[i], 16); while (x) { n += x & 1; x >>= 1; } }
   return n;
 }
-/** Measured on re-saved and resized copies of the same picture: they stay within this many bits; different logos rarely do. */
+/**
+ * Measured on re-saved and resized copies of the same picture: they stay within this many bits. Different logos on a
+ * dark ground often do too (Hunter and brainstack: 8 bits), so a match here is only a shortlist for `samePicture`.
+ */
 export const SAME_LOGO = 8;
+/**
+ * The second look at a shortlisted pair: two 16 x 16 gray pictures are the same logo when they differ by at most
+ * `levels` a pixel on average (0-255) and their light and dark parts line up (correlation at least `match`). Measured
+ * on 2,074 Pons logos (2026-12-18): copies differ by 0-9.6 with correlation 0.93 and up; different logos that pass one
+ * test fail the other (a wordmark on black: 9.2 but 0.66; another icon on the same dark ground: 0.91 but 10.7).
+ */
+export const SAME_PICTURE = { levels: 10, match: 0.9 };
+export function samePicture(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== 256 || b.length !== 256) return false;
+  let ma = 0, mb = 0, d = 0;
+  for (let i = 0; i < 256; i++) { ma += a[i]; mb += b[i]; d += Math.abs(a[i] - b[i]); }
+  if (d / 256 > SAME_PICTURE.levels) return false;
+  ma /= 256; mb /= 256;
+  let ab = 0, aa = 0, bb = 0;
+  for (let i = 0; i < 256; i++) { const x = a[i] - ma, y = b[i] - mb; ab += x * y; aa += x * x; bb += y * y; }
+  return aa > 0 && bb > 0 && ab / Math.sqrt(aa * bb) >= SAME_PICTURE.match;
+}
 
 // ---- the call -----------------------------------------------------------------------------------------------------
 
