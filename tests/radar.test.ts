@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { zlibSync } from "fflate";
-import { dhash, distance, grayOfPng, handleOf, logoUrl, mostCopied, readPonsLaunch, verdictOf, type Checked, type Evidence, type Launch, type Verdict } from "../src/lib/radar.ts";
+import { dhash, distance, grayOfPng, handleOf, logoUrl, mostCopied, radarAsk, readPonsLaunch, verdictOf, type Checked, type Evidence, type Launch, type Verdict } from "../src/lib/radar.ts";
 import { radarTick, PONS_LAUNCHES } from "../src/server/radar/service.ts";
 import type { RadarStore } from "../src/server/radar/store.ts";
 
@@ -73,6 +73,7 @@ function memStore(): RadarStore & { rows: Map<string, Checked> } {
     checked: async (t, v: Verdict, now) => { Object.assign(rows.get(t)!, { verdict: v, checkedAt: now.toISOString() }); },
     recent: async (n, calls) => all().filter((l) => !calls || (!!l.verdict && calls.includes(l.verdict.call))).slice(0, n),
     find: async () => [],
+    byTokens: async (ts) => ts.flatMap((t) => (rows.has(t) ? [rows.get(t)!] : [])),
     counts: async () => ({ official: 0, lifted: 0, copycat: 0, unclear: 0 }),
     logos: async (before, n) => all().filter((l) => l.at < before && l.verdict?.logo).slice(0, n).map((l) => ({ token: l.token, symbol: l.symbol, deployer: l.deployer, hash: l.verdict!.logo! })),
     marks: async () => [...m].flatMap(([handle, hash]) => (hash ? [{ handle, hash }] : [])),
@@ -153,4 +154,9 @@ test("mostCopied counts copies of a Hub brand's name and borrowed X pictures, mo
     { name: "@orbit", token: null, handle: "orbit", copies: 1, last: at(12) },
   ]);
   assert.deepEqual(mostCopied(rows, at(5), 1).map((c) => c.name), ["Sotto Market"]);
+});
+
+test("radar: a contract, name or ticker is looked up here; an account, a site or a post goes to the brand check", () => {
+  for (const q of ["0x" + "a".repeat(40), "Orbit", "$ORB", " orbit "]) assert.equal(radarAsk(q), "radar", q);
+  for (const q of ["@orbit", "orbit.xyz", "https://x.com/orbit/status/1", "x.com/orbit"]) assert.equal(radarAsk(q), "check", q);
 });

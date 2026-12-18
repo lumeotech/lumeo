@@ -154,3 +154,8 @@ export function mostCopied(rows: Checked[], since: string, n = 5): Copied[] {
 }
 export const CALL_LABEL: Record<Call, string> = { official: "Official", lifted: "Borrowed logo", copycat: "Copycat", unclear: "Not confirmed" };
 export const hostOf = (site: string | null) => (site ? cleanDomain(new URL(site).hostname) ?? new URL(site).hostname : null);
+/** Where a question asked on the radar goes: a contract, name or ticker is looked up in the radar; an X account, a site or a post goes to the brand check. */
+export function radarAsk(q: string): "radar" | "check" {
+  const t = q.trim();
+  return /^0x[0-9a-f]{40}$/i.test(t) || !/^@|[./]/.test(t) ? "radar" : "check";
+}
