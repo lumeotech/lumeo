@@ -52,7 +52,7 @@ This uses the `tar` that ships with Windows 10 and later. Avoid `Compress-Archiv
 The API it uses, both public and read-only (`src/app/api/radar/widget/`):
 
 - `GET /api/radar/widget?handle=<x account>` returns the card for the newest checked launch that lists that account, or `{ "found": false }`.
-- `GET /api/radar/widget/logo?t=<launch contract>` returns that launch's logo as a small PNG. It only ever fetches the logo the launch itself listed.
+- `GET /api/radar/widget/logo?t=<launch contract>` returns that launch's logo: a resized PNG when the image proxy can make one, else the logo as the launch listed it (PNG, JPEG, GIF, WebP or AVIF up to 200 KB, never SVG). It only ever fetches the logo the launch itself listed.
 
 The card's wording comes from `src/lib/radar-card.ts`, which repeats the reason lines of the `/radar` page. The tests in `tests/extension.test.ts` pin every call's wording, so the card and the page cannot drift apart unnoticed.
 

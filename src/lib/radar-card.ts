@@ -48,3 +48,17 @@ export function cardOf(handle: string, launch: Checked | null, twins: Map<string
     reportUrl: v.call === "copycat" || v.call === "lifted" ? `${SITE}/watch` : null,
   };
 }
+
+// ---- the logo the extension loads -----------------------------------------------------------------------------------
+
+export const LOGO_MAX = 200_000;
+/** A fetched picture: its content type and size in bytes. */
+export type Fetched = { type: string | null; size: number };
+/** Images a page can show without running anything: SVG is left out, since it may carry script. */
+const SAFE = /^image\/(png|jpeg|jpg|gif|webp|avif)$/i;
+export const usableLogo = (f: Fetched | null): f is { type: string; size: number } => !!f && !!f.type && SAFE.test(f.type.split(";")[0].trim()) && f.size > 0 && f.size <= LOGO_MAX;
+/**
+ * Which picture to serve: the resized one when it came back as a usable image, else the logo as the launch listed it
+ * (the image proxy fails on some IPFS gateways), else none. Pure, so the choice is tested without the network.
+ */
+export const pickLogo = (resized: Fetched | null, original: Fetched | null): "resized" | "original" | null => (usableLogo(resized) ? "resized" : usableLogo(original) ? "original" : null);

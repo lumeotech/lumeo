@@ -8,11 +8,13 @@ const cache = new Map(); // handle -> { at, ttl, result }
 const toDataUri = async (url) => {
   try {
     const r = await fetch(url, { credentials: "omit" });
-    if (!r.ok || !r.headers.get("content-type")?.startsWith("image/")) return null;
+    // The server sends the logo as listed (PNG, JPEG, GIF, WebP or AVIF), so the data address carries the real type; never SVG.
+    const type = (r.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    if (!r.ok || !/^image\/(png|jpeg|jpg|gif|webp|avif)$/.test(type)) return null;
     const b = new Uint8Array(await r.arrayBuffer());
     let s = "";
     for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192));
-    return "data:image/png;base64," + btoa(s);
+    return `data:${type};base64,` + btoa(s);
   } catch { return null; }
 };
 // X's page policy only lets images in as data addresses, so the logos come inlined.

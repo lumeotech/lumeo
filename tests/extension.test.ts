@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { test } from "node:test";
-import { cardOf, SITE } from "../src/lib/radar-card.ts";
+import { cardOf, LOGO_MAX, pickLogo, SITE } from "../src/lib/radar-card.ts";
 import { CALL_LABEL, type Checked, type Launch } from "../src/lib/radar.ts";
 
 const require = createRequire(import.meta.url);
@@ -91,4 +91,20 @@ test("manifest: only x.com content, one host permission, no remote code", () => 
   assert.deepEqual(m.permissions, ["storage"]);
   assert.deepEqual(m.content_scripts[0].matches, ["https://x.com/*", "https://twitter.com/*"]);
   for (const f of ["background.js", "content.js", "shared.js", "popup.js"]) assert.doesNotMatch(readFileSync(`extension/${f}`, "utf8"), /\beval\(|new Function|innerHTML/, f);
+});
+
+test("pickLogo: the resized picture first, the listed logo when the proxy gave no image, nothing for SVG or oversize", () => {
+  const png = { type: "image/png", size: 4000 };
+  assert.equal(pickLogo(png, { type: "image/jpeg", size: 9000 }), "resized");
+  // wsrv answers 404 with JSON for some IPFS gateways: the logo itself is used.
+  assert.equal(pickLogo({ type: "application/json", size: 40 }, { type: "image/webp", size: 9000 }), "original");
+  assert.equal(pickLogo(null, { type: "image/jpeg; charset=binary", size: 9000 }), "original");
+  assert.equal(pickLogo(null, { type: "IMAGE/GIF", size: 9000 }), "original");
+  assert.equal(pickLogo(null, { type: "image/svg+xml", size: 900 }), null);
+  assert.equal(pickLogo(null, { type: "text/html", size: 900 }), null);
+  assert.equal(pickLogo(null, { type: null, size: 900 }), null);
+  assert.equal(pickLogo(null, { type: "image/png", size: LOGO_MAX + 1 }), null);
+  assert.equal(pickLogo(null, { type: "image/png", size: 0 }), null);
+  assert.equal(pickLogo({ type: "image/png", size: LOGO_MAX + 1 }, png), "original");
+  assert.equal(pickLogo(null, null), null);
 });
