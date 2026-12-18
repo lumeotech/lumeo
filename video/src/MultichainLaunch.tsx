@@ -2,115 +2,170 @@ import React from "react";
 import { AbsoluteFill, Audio, Img, Sequence, staticFile, useCurrentFrame } from "remotion";
 import { C, io, MONO } from "./Ad";
 import { CA } from "./Demo";
-import { ALL, Grid, INK, PAPER, Type } from "./HolderFilm";
-import { Blocks, Burst, Coin, full, LIFT, LOGO, LX, mix, Pic, pow, ROUND, sp, Title, Word } from "./WeekRecap";
+import { ALL, Type } from "./HolderFilm";
+import { LIGHT } from "./StyleStudy";
+import { Coin, full, mix, Pic, pow, sp } from "./WeekRecap";
 
 /**
  * Multichain launch: paste a token's contract address from Base, BNB Chain or Solana and Lumeo builds its kit from the
- * DEX Screener listing. The field is the live /for/base page (scripts/record-multichain.mjs) with a made-up address, so no
- * other project's brand shows; the posts are Lumeo's own sample kits, exported from the live Studio (record-week-recap.mjs).
- * Chains are named in type only, never with their logos. Same beat as the build recap: 120 BPM, a beat is 30 frames.
+ * DEX Screener listing. Its own look, apart from the build recap: an ink ground, three chain-colored lanes, shutter
+ * wipes in those three colors, a three-panel split for the chains and a dark end card.
+ * The field is the live /for/base page (scripts/record-multichain.mjs) with a made-up address, so no other project's brand
+ * shows; the posts are Lumeo's own sample kits, exported from the live Studio (record-week-recap.mjs). 120 BPM.
  */
 export const LAUNCH_FRAMES = 930;
 const PASTE = 180, BASE = 390, BNB = 480, SOL = 570, ANY = 660, END = 780;
-const CHAIN = { base: "#0052FF", bnb: "#F0B90B", sol: "#9945FF" };
-const CREAM = "#FFF8EC";
+const CHAINS = [
+  { name: "Base", color: "#0052FF", ink: "#FFF8EC", at: BASE, row: ["ocean-sq", "cast-signal", "lime-st", "mono-sq", "cast-paper", "sunset-st"] },
+  { name: "BNB Chain", color: "#F0B90B", ink: "#141211", at: BNB, row: ["midnight-sq", "forest-st", "cast-lime", "candy-sq", "neon-st", "paper-sq"] },
+  { name: "Solana", color: "#9945FF", ink: "#FFF8EC", at: SOL, row: ["neon-st", "cast-neon", "lumeo-sq", "signal-st", "cast-forest", "ocean-sq"] },
+];
+const INK = "#0B0A0A", CREAM = "#FFF8EC", MUTE = "#9A948C";
+/** A post and its size at `base` px wide (stories a little narrower so they are not too tall). */
+const post = (id: string): [string, number] => [`week-recap/${id}.jpg`, id.endsWith("-st") ? 16 / 9 : id.startsWith("cast-") ? 9 / 16 : 1];
+const size = (ratio: number, base: number) => { const w = ratio > 1 ? base * 0.62 : base; return { w, h: w * ratio }; };
 
-const post = (id: string): [string, number, number] => id.endsWith("-st") ? [`week-recap/${id}.jpg`, 225, 400] : id.startsWith("cast-") ? [`week-recap/${id}.jpg`, 430, 242] : [`week-recap/${id}.jpg`, 300, 300];
-const FAN = ["lime-st", "candy-sq", "cast-signal", "neon-st", "ocean-sq"].map(post);
-const ROWS = {
-  base: ["ocean-sq", "cast-signal", "lime-st", "mono-sq", "cast-paper", "sunset-st"],
-  bnb: ["midnight-sq", "forest-st", "cast-lime", "candy-sq", "neon-st", "paper-sq"],
-  sol: ["neon-st", "cast-neon", "lumeo-sq", "signal-st", "cast-forest", "ocean-sq"],
-};
-const RING = ["lumeo-sq", "lime-st", "cast-signal", "candy-sq", "neon-st", "cast-paper", "ocean-sq", "sunset-st", "cast-lime", "midnight-sq", "forest-st", "cast-neon", "mono-sq", "signal-st"].map(post);
-
-/** Frame 0 is the thumbnail: coin and question are already in place. */
-const Hook: React.FC<{ f: number }> = ({ f }) => {
-  const go = pow(f, PASTE - 56, PASTE - 22, 3);
-  return (
-    <AbsoluteFill>
-      <Grid />
-      <Coin x={mix(430, 960, go)} y={540} r={300 * (1 + go * 0.4)} turn={-0.62 + f / 200 + go * 5} shadow="0 40px 44px rgba(60,35,15,.32)" />
-      <div style={{ position: "absolute", left: 830, top: 330, opacity: 1 - io(f, PASTE - 46, PASTE - 26), transformOrigin: "0 50%", transform: `translateX(${go * 300}px) scale(${1 + f * 0.0005})` }}>
-        <Type size={136}>Your token lives</Type>
-        <Type size={136} sun={ALL}>on another chain?</Type>
-      </div>
-    </AbsoluteFill>
-  );
+/** A line of type that rises out of its own baseline. */
+const Line: React.FC<{ f: number; at: number; children: React.ReactNode }> = ({ f, at, children }) => {
+  const t = sp(f, at, 18, 120);
+  return <div style={{ overflow: "hidden", paddingBottom: "0.08em" }}><div style={{ transform: `translateY(${(1 - Math.min(1, t)) * 110}%)` }}>{children}</div></div>;
 };
 
-/** The live /for/base page, one picture per typed character (scripts/record-multichain.mjs); then the posts a kit lays out. */
-const TYPED = 42, SHOT = { w: 1540, h: 748 };
-const Paste: React.FC<{ f: number }> = ({ f }) => {
-  const typed = Math.round(TYPED * io(f, 10, 66)), press = sp(f, 80, 12, 200) - sp(f, 88, 14, 160), lift = sp(f, 100, 17, 90), fan = sp(f, 112, 15, 80);
-  const ripple = io(f, 80, 104);
+/** Three bars in the chain colors cross the frame left to right; the frame is covered at `at`. */
+const Shutter: React.FC<{ f: number; at: number }> = ({ f, at }) => {
+  if (f < at - 24 || f > at + 24) return null;
   return (
     <AbsoluteFill>
-      <Grid dark />
-      <div style={{ position: "absolute", left: 960 - SHOT.w / 2, top: 60, width: SHOT.w, height: SHOT.h, transformOrigin: "50% 0", transform: `scale(${mix(1, 0.56, lift) * (1 - press * 0.02) * mix(0.94, 1, sp(f, 0, 16, 110))})` }}>
-        <div style={{ ...full, borderRadius: 30, overflow: "hidden", boxShadow: "0 0 0 2px rgba(255,248,236,.12), 0 40px 80px -24px rgba(0,0,0,.9)" }}>
-          <Img src={staticFile(`multichain/type-${String(typed).padStart(2, "0")}.jpg`)} style={{ width: "100%", height: "100%", display: "block" }} />
-        </div>
-        {ripple > 0 && ripple < 1 && <div style={{ position: "absolute", left: 1170 - 160 * ripple, top: 645 - 160 * ripple, width: 320 * ripple, height: 320 * ripple, borderRadius: 999, border: "6px solid #FFF8EC", opacity: 1 - ripple }} />}
-      </div>
-      {FAN.map(([src, w, h], i) => {
-        const k = i - 2, t = sp(f, 112 + Math.abs(k) * 4, 14, 85), x = 960 + k * 330 * fan, y = mix(420, 700 + Math.abs(k) * 26, t);
-        return t > 0.01 && <div key={src} style={{ position: "absolute", left: x - w / 2, top: y - h / 2, width: w, height: h, borderRadius: ROUND, overflow: "hidden", boxShadow: LIFT, transform: `rotate(${k * 7 * t}deg) scale(${mix(0.2, 1, t)})`, zIndex: 5 - Math.abs(k) }}><Pic src={src} /></div>;
+      {CHAINS.map((c, i) => {
+        const t = pow(f, at - 24 + i * 3, at + 18 + i * 3, 1), x = mix(-1940, 1940, t < 0.5 ? (t * 2) ** 2 / 2 : 1 - ((1 - t) * 2) ** 2 / 2);
+        return <div key={c.name} style={{ position: "absolute", left: x, top: i * 360, width: 1940, height: 362, background: c.color }} />;
       })}
-      <div style={{ position: "absolute", left: 0, right: 0, top: 990, textAlign: "center", fontFamily: MONO, fontWeight: 600, fontSize: 38, color: "#B9B2A9", opacity: io(f, 150, 168) }}>It finds the listing, then reads the logo and colors.</div>
     </AbsoluteFill>
   );
 };
 
-/** One chain per beat-and-a-half: its name, and a row of posts tumbling across. */
-const Chain: React.FC<{ f: number; name: string; color: string; ink: string; row: string[]; dir: 1 | -1 }> = ({ f, name, color, ink, row, dir }) => (
-  <AbsoluteFill style={{ background: color }}>
-    {row.map(post).map(([src, w, h], i) => {
-      const t = sp(f, -6 + i * 3, 15, 95), x = 960 + dir * ((i - 2.5) * 330 - f * 2.4) + (1 - t) * dir * 1300, s = 0.8;
-      return <div key={src + i} style={{ position: "absolute", left: x - (w * s) / 2, top: 700 - (h * s) / 2, width: w * s, height: h * s, borderRadius: ROUND, overflow: "hidden", boxShadow: "0 28px 50px -16px rgba(0,0,0,.45)", transform: `rotate(${(1 - t) * dir * 50 + (i % 2 ? 5 : -5)}deg)` }}><Pic src={src} /></div>;
-    })}
-    <Title f={f} at={2} text={name} color={ink} size={250} top={96} />
+/** Frame 0 is the thumbnail: three lanes run into the coin, the question beside it. */
+const Hook: React.FC<{ f: number }> = ({ f }) => (
+  <AbsoluteFill style={{ background: INK }}>
+    <svg width={1920} height={1080} style={full}>
+      {CHAINS.map((c, i) => {
+        const y = 480 + i * 190, k = io(f, PASTE - 50, PASTE - 20);
+        return (
+          <g key={c.name}>
+            <path d={`M -20 ${y} C 700 ${y}, 1000 ${y}, 1440 660`} stroke={c.color} strokeWidth={6 + k * 40} fill="none" strokeLinecap="round" />
+            <path d={`M -20 ${y} C 700 ${y}, 1000 ${y}, 1440 660`} stroke={CREAM} strokeWidth={6} fill="none" strokeDasharray="10 70" strokeDashoffset={-f * 4 - i * 25} strokeLinecap="round" opacity={0.7} />
+          </g>
+        );
+      })}
+    </svg>
+    {CHAINS.map((c, i) => <div key={c.name} style={{ position: "absolute", left: 96, top: 480 + i * 190 - 56, fontFamily: MONO, fontWeight: 600, fontSize: 30, letterSpacing: "0.12em", color: c.color }}>{c.name.toUpperCase()}</div>)}
+    <Coin x={1440} y={660} r={250} turn={-0.9 + f / 160} shadow="0 40px 50px rgba(0,0,0,.6)" />
+    <div style={{ position: "absolute", left: 96, top: 70, opacity: 1 - io(f, PASTE - 40, PASTE - 20) }}>
+      <Type size={112} color={CREAM}>Your token lives</Type>
+      <Type size={112} sun={ALL}>on another chain?</Type>
+    </div>
   </AbsoluteFill>
 );
 
-/** Every kit around two lines, then into the coin. */
-const Any: React.FC<{ f: number }> = ({ f }) => {
-  const fall = pow(f, 68, 112, 2.2), gone = io(f, 62, 76);
+/** The live /for/base page, tilted, one picture per typed character; the posts it lays out run up beside it. */
+const SHOT = { w: 1120, h: 544 };
+const FEED = ["lime-st", "candy-sq", "cast-signal", "neon-st", "ocean-sq", "cast-paper", "forest-st"].map(post);
+const Paste: React.FC<{ f: number }> = ({ f }) => {
+  const typed = Math.round(42 * io(f, 8, 64)), press = sp(f, 76, 12, 200) - sp(f, 84, 14, 160), ripple = io(f, 76, 100), feed = io(f, 92, 210, 0, 1);
   return (
-    <AbsoluteFill>
-      <Grid />
-      {RING.map(([src, w, h], i) => {
-        const a = (i / RING.length) * Math.PI * 2 + f / 260 + fall * 3, k = mix(1.9, 1, sp(f, -14 + (i % 7) * 2, 16, 75)) * (1 - fall * 0.98), s = (1 - fall) ** 0.8 * 0.66;
-        return s > 0.02 && <div key={src} style={{ position: "absolute", left: 960 + Math.cos(a) * 800 * k - w / 2, top: 540 + Math.sin(a) * 420 * k - h / 2, width: w, height: h, borderRadius: ROUND, overflow: "hidden", boxShadow: "0 24px 50px -14px rgba(60,35,15,.45)", transform: `rotate(${Math.cos(a) * 9 + fall * 220}deg) scale(${s})` }}><Pic src={src} /></div>;
-      })}
-      <div style={{ ...full, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", opacity: 1 - gone, transform: `scale(${1 - gone * 0.4})` }}>
-        <Word f={f} at={2} text="One Studio." size={176} color={INK} />
-        <Word f={f} at={14} text="Any token." size={176} up />
+    <AbsoluteFill style={{ background: INK }}>
+      <div style={{ position: "absolute", left: 80, top: 250, width: SHOT.w, height: SHOT.h, perspective: 1800 }}>
+        <div style={{ ...full, transform: `rotateY(${mix(28, 12, sp(f, 0, 18, 70))}deg) rotateX(4deg) scale(${1 - press * 0.02})`, transformOrigin: "0 50%" }}>
+          <div style={{ ...full, borderRadius: 26, overflow: "hidden", boxShadow: "0 0 0 2px rgba(255,248,236,.14), 0 50px 90px -30px rgba(0,0,0,.95)" }}>
+            <Img src={staticFile(`multichain/type-${String(typed).padStart(2, "0")}.jpg`)} style={{ width: "100%", height: "100%", display: "block" }} />
+          </div>
+          {ripple > 0 && ripple < 1 && <div style={{ position: "absolute", left: 851 - 130 * ripple, top: 469 - 130 * ripple, width: 260 * ripple, height: 260 * ripple, borderRadius: 999, border: `6px solid ${CREAM}`, opacity: 1 - ripple }} />}
+        </div>
       </div>
-      {f > 62 && <Coin x={960} y={540} r={210 * sp(f, 66, 13, 70)} turn={-0.5 + f / 10} shadow="0 40px 44px rgba(60,35,15,.32)" />}
+      <div style={{ position: "absolute", left: 1330, top: 0, width: 520, height: 1080, overflow: "hidden", opacity: io(f, 86, 100) }}>
+        {FEED.map(([src, ratio], i) => {
+          const { w, h } = size(ratio, 440), y = 1120 + i * 520 - feed * 1900;
+          return <div key={src} style={{ position: "absolute", left: (520 - w) / 2, top: y, width: w, height: h, borderRadius: 22, overflow: "hidden", boxShadow: "0 30px 60px -20px rgba(0,0,0,.9)" }}><Pic src={src} /></div>;
+        })}
+      </div>
+      <div style={{ position: "absolute", left: 96, top: 860, fontFamily: MONO, fontWeight: 600, fontSize: 36, color: MUTE, opacity: io(f, 120, 140) }}>
+        <Line f={f} at={120}>It finds the listing, then reads the logo and colors.</Line>
+      </div>
+      <div style={{ position: "absolute", left: 96, top: 140, fontFamily: MONO, fontWeight: 600, fontSize: 32, letterSpacing: "0.12em", color: C.amber }}>
+        <Line f={f} at={4}>PASTE THE CONTRACT ADDRESS</Line>
+      </div>
     </AbsoluteFill>
   );
 };
 
-/** Mark and name, then what is true today and where. */
-const End: React.FC<{ f: number }> = ({ f }) => {
-  const t = sp(f, 10, 17, 70), word = io(f, 22, 50);
-  const rise = (at: number): React.CSSProperties => { const u = sp(f, at, 17); return { opacity: Math.min(1, u), transform: `translateY(${(1 - u) * 50}px)` }; };
-  const LY = 400;
+/** One panel per chain: Base takes the frame, then BNB Chain and Solana push in from the right until all three share it. */
+const Chains: React.FC<{ f: number }> = ({ f }) => {
+  const weight = CHAINS.map((c, i) => (i === 0 ? 1 : Math.min(1, sp(f, c.at - BASE - 6, 18, 110))));
+  const total = weight.reduce((x, y) => x + y, 0);
+  let left = 0;
   return (
-    <AbsoluteFill>
-      <Grid />
-      <Img src={staticFile("series/lumeo-logo.svg")} style={{ position: "absolute", left: LX, top: LY - 160 * LOGO, width: 901 * LOGO, clipPath: `inset(0 ${(1 - word) * 69}% 0 31%)`, transform: `translateX(${(1 - word) * -60}px)` }} />
-      <Coin x={mix(960, LX + 152 * LOGO, t)} y={mix(540, LY, t)} r={mix(210, 124, t)} turn={0.6 + (1 - sp(f, 0, 18, 42)) * 4.4 + Math.sin(f / 50) * 0.12} shadow="0 30px 34px rgba(60,35,15,.35)" />
-      <div style={{ position: "absolute", left: 0, right: 0, top: 590, display: "flex", flexDirection: "column", alignItems: "center", gap: 30 }}>
-        <span style={{ ...rise(40), fontFamily: MONO, fontWeight: 600, fontSize: 44, color: INK }}>Base · BNB Chain · Solana. Live now.</span>
-        <span style={{ ...rise(50), fontFamily: MONO, fontWeight: 600, fontSize: 54, color: C.cream, background: INK, borderRadius: 999, padding: "20px 48px" }}>lumeo.technology</span>
-        <span style={{ ...rise(60), display: "inline-flex", alignItems: "center", gap: 18, padding: "10px 30px 10px 10px", borderRadius: 999, background: "#FFFFFF", boxShadow: "0 0 0 2px rgba(20,18,17,.12)" }}>
+    <AbsoluteFill style={{ background: INK }}>
+      {CHAINS.map((c, i) => {
+        const w = (1920 * weight[i]) / total, x = left, local = f - (c.at - BASE);
+        left += w;
+        return (
+          <div key={c.name} style={{ position: "absolute", left: x, top: 0, width: Math.ceil(w) + 1, height: 1080, background: c.color, overflow: "hidden" }}>
+            {c.row.map(post).map(([src, ratio], k) => {
+              const { w: pw, h } = size(ratio, 320), y = 300 + k * 360 - local * 3.2 - 120;
+              return <div key={src + k} style={{ position: "absolute", left: 40 + ((k * 0.37) % 1) * Math.max(0, w - 420), top: y, width: pw, height: h, borderRadius: 20, overflow: "hidden", boxShadow: "0 26px 50px -18px rgba(0,0,0,.55)", transform: `rotate(${k % 2 ? 4 : -4}deg)` }}><Pic src={src} /></div>;
+            })}
+            <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 300, background: `linear-gradient(180deg, transparent, ${c.color} 55%)` }} />
+            <div style={{ position: "absolute", left: 48, top: 44, fontFamily: MONO, fontWeight: 600, fontSize: 28, letterSpacing: "0.12em", color: c.ink, opacity: 0.8 }}>0{i + 1} / 03</div>
+            <div style={{ position: "absolute", left: 44, bottom: 44, fontFamily: LIGHT, fontWeight: 600, fontSize: c.name.length > 6 ? 104 : 128, letterSpacing: "-0.05em", color: c.ink, whiteSpace: "nowrap" }}>
+              <Line f={f} at={c.at - BASE + 6}>{c.name}</Line>
+            </div>
+          </div>
+        );
+      })}
+    </AbsoluteFill>
+  );
+};
+
+/** The panels close to three lanes; the coin rolls in on them; one line above, one below. */
+const Any: React.FC<{ f: number }> = ({ f }) => {
+  const close = sp(f, 0, 20, 90), roll = sp(f, 18, 16, 70), out = pow(f, 96, 120, 2);
+  return (
+    <AbsoluteFill style={{ background: INK }}>
+      {CHAINS.map((c, i) => {
+        const w = mix(640, 26, close), x = mix(i * 640, 960 - 52 + i * 39, close);
+        return <div key={c.name} style={{ position: "absolute", left: x, top: mix(0, 300, close), width: w, height: mix(1080, 480, close), background: c.color, transform: `scaleY(${1 - out})` }} />;
+      })}
+      <Coin x={mix(2300, 960, roll)} y={540} r={220} turn={-(1 - roll) * 9 + f / 90} shadow="0 40px 50px rgba(0,0,0,.6)" />
+      <div style={{ position: "absolute", left: 0, right: 0, top: 80, textAlign: "center", fontFamily: LIGHT, fontWeight: 600, fontSize: 150, letterSpacing: "-0.05em", color: CREAM }}>
+        <Line f={f} at={22}>One Studio.</Line>
+      </div>
+      <div style={{ position: "absolute", left: 0, right: 0, top: 820, display: "flex", justifyContent: "center" }}>
+        <Line f={f} at={34}><Type size={150} sun={ALL}>Any token.</Type></Line>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+/** Dark end card, set left: the name, the three chains, address and contract; the coin stands large on the right. */
+const WORD = 0.92;
+const End: React.FC<{ f: number }> = ({ f }) => {
+  const t = sp(f, 0, 17, 60), word = io(f, 10, 36);
+  const rise = (at: number): React.CSSProperties => { const u = sp(f, at, 17); return { opacity: Math.min(1, u), transform: `translateX(${(1 - u) * -60}px)` }; };
+  return (
+    <AbsoluteFill style={{ background: INK }}>
+      <Coin x={mix(960, 1460, t)} y={540} r={mix(220, 330, t)} turn={0.4 + (1 - t) * 6 + f / 200} shadow="0 50px 60px rgba(0,0,0,.65)" />
+      <Img src={staticFile("series/lumeo-logo-on-dark.svg")} style={{ position: "absolute", left: 110 - 0.31 * 901 * WORD, top: 150, width: 901 * WORD, clipPath: `inset(0 ${(1 - word) * 69}% 0 31%)` }} />
+      <div style={{ position: "absolute", left: 120, top: 470, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 30 }}>
+        <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
+          {CHAINS.map((c, i) => <span key={c.name} style={{ ...rise(24 + i * 5), fontFamily: LIGHT, fontWeight: 600, fontSize: 46, letterSpacing: "-0.03em", color: c.ink, background: c.color, borderRadius: 999, padding: "12px 34px" }}>{c.name}</span>)}
+          <span style={{ ...rise(40), fontFamily: MONO, fontWeight: 600, fontSize: 36, color: CREAM, marginLeft: 10 }}>live now</span>
+        </div>
+        <span style={{ ...rise(48), fontFamily: MONO, fontWeight: 600, fontSize: 54, color: INK, background: CREAM, borderRadius: 999, padding: "20px 48px" }}>lumeo.technology</span>
+        <span style={{ ...rise(58), display: "inline-flex", alignItems: "center", gap: 18, padding: "10px 30px 10px 10px", borderRadius: 999, background: "#1C1917", boxShadow: "0 0 0 2px rgba(255,248,236,.14)" }}>
           <span style={{ fontFamily: MONO, fontWeight: 600, fontSize: 25, color: INK, background: ALL, padding: "9px 18px", borderRadius: 999 }}>$LUMEO CA</span>
-          <span style={{ fontFamily: MONO, fontSize: 32, color: INK }}>{CA}</span>
+          <span style={{ fontFamily: MONO, fontSize: 30, color: CREAM }}>{CA}</span>
         </span>
-        <span style={{ ...rise(70), fontFamily: MONO, fontWeight: 600, fontSize: 36, color: "#5F5A53" }}>Built on Robinhood Chain.</span>
+        <span style={{ ...rise(66), fontFamily: MONO, fontWeight: 600, fontSize: 34, color: MUTE }}>Built on Robinhood Chain.</span>
       </div>
     </AbsoluteFill>
   );
@@ -118,27 +173,22 @@ const End: React.FC<{ f: number }> = ({ f }) => {
 
 type Sound = [file: string, at: number, volume: number];
 const SOUNDS: Sound[] = [
-  ...Array.from({ length: 12 }, (_, i): Sound => ["key", PASTE + 18 + i * 4, 0.25]), ["lock", PASTE + 74, 0.4], ["flip", PASTE + 112, 0.35], ["flip", PASTE + 120, 0.25],
-  ["boom", BASE, 0.3], ["boom", BNB, 0.25], ["boom", SOL, 0.3], ["boom", END, 0.35],
-  ...[PASTE, BASE, BNB, SOL, ANY, END].map((at): Sound => ["whoosh", at - 22, 0.28]),
+  ...Array.from({ length: 12 }, (_, i): Sound => ["key", PASTE + 10 + i * 4, 0.25]), ["lock", PASTE + 76, 0.4],
+  ["boom", BASE, 0.3], ["tick", BNB, 0.5], ["tick", SOL, 0.5], ["boom", END, 0.35], ["whoosh", ANY + 14, 0.3],
+  ...[PASTE, BASE].map((at): Sound => ["whoosh", at - 20, 0.3]),
 ];
 
 export const MultichainLaunch: React.FC = () => {
   const f = useCurrentFrame();
   return (
-    <AbsoluteFill style={{ background: PAPER, overflow: "hidden" }}>
+    <AbsoluteFill style={{ background: INK, overflow: "hidden" }}>
       {f < PASTE && <Hook f={f} />}
       {f >= PASTE && f < BASE && <Paste f={f - PASTE} />}
-      {f >= BASE && f < BNB && <Chain f={f - BASE} name="Base" color={CHAIN.base} ink={CREAM} row={ROWS.base} dir={1} />}
-      {f >= BNB && f < SOL && <Chain f={f - BNB} name="BNB Chain" color={CHAIN.bnb} ink={INK} row={ROWS.bnb} dir={-1} />}
-      {f >= SOL && f < ANY && <Chain f={f - SOL} name="Solana" color={CHAIN.sol} ink={CREAM} row={ROWS.sol} dir={1} />}
+      {f >= BASE && f < ANY && <Chains f={f - BASE} />}
       {f >= ANY && f < END && <Any f={f - ANY} />}
       {f >= END && <End f={f - END} />}
-      <Burst f={f} at={PASTE} color={C.ink} />
-      <Burst f={f} at={BASE} color={CHAIN.base} x={960} y={300} />
-      <Blocks f={f} at={BNB} color={CHAIN.bnb} />
-      <Burst f={f} at={SOL} color={CHAIN.sol} />
-      <Blocks f={f} at={ANY} color={PAPER} />
+      <Shutter f={f} at={PASTE} />
+      <Shutter f={f} at={BASE} />
       <Audio src={staticFile("audio/lumeo-multichain-launch.wav")} volume={0.9} />
       {SOUNDS.map(([s, at, volume], i) => <Sequence key={i} from={at} layout="none"><Audio src={staticFile(`v2/sfx/${s}.wav`)} volume={volume} /></Sequence>)}
     </AbsoluteFill>
