@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Instrument_Serif } from "next/font/google";
 import { redirect } from "next/navigation";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import RefreshEvery from "@/components/RefreshEvery";
@@ -8,9 +7,6 @@ import RadarList, { type Item, type Original, type Show } from "@/components/rad
 import { projectPath } from "@/lib/chain-hub";
 import { CALL_LABEL, mostCopied, radarAsk, type Call, type Checked, type Launch } from "@/lib/radar";
 import { radarStore } from "@/server/radar/store";
-
-/** The display face of this page only: the headline and the names. */
-const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-serif", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Copycat radar · Lumeo",
@@ -74,7 +70,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
   const stats = CALLS.map((call) => ({ call, label: CALL_LABEL[call], n: counts?.[call] ?? null }));
 
   return (
-    <div className={`${serif.variable} relative min-h-screen`}>
+    <div className="relative min-h-screen">
       <SiteHeader here="radar" />
       <main className="mx-auto max-w-6xl space-y-3 px-4 pt-4 pb-20 sm:px-6">
         {!store ? <p className="text-sm text-muted-foreground">The radar is not running here.</p>

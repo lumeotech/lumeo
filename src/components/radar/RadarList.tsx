@@ -22,8 +22,6 @@ export type Show = "flagged" | "all" | Call;
 const MATCH: Record<Show, Call[]> = { flagged: ["copycat", "lifted"], copycat: ["copycat"], lifted: ["lifted"], official: ["official"], unclear: ["unclear"], all: ["copycat", "lifted", "official", "unclear"] };
 /** One small corner for every control and picture, never a capsule. Surfaces are told apart by tone and space, not by boxes. */
 const R = "rounded-[5px]";
-/** The display face of the page (loaded by the page); the headline and the names use it, the rest stays in the site's type. */
-const serif = { fontFamily: 'var(--font-serif), "Instrument Serif", Georgia, serif' };
 /** One marker per call: a color square beside the words (the words carry the meaning, the color only helps). */
 const SQUARE: Record<Call, string> = { copycat: "bg-rose-500", lifted: "bg-amber-400", official: "bg-emerald-400", unclear: "bg-zinc-400" };
 const RING: Record<Call, string> = { copycat: "ring-rose-400/70", lifted: "ring-amber-300/70", official: "ring-emerald-400/70", unclear: "ring-white/15" };
@@ -45,27 +43,27 @@ function Logo({ src, name, size, fluid, className = "" }: { src: string | null; 
   const box = `shrink-0 overflow-hidden ${R} bg-white/[0.06] object-cover ${className}`, st = fluid ? undefined : { width: size, height: size };
   // eslint-disable-next-line @next/next/no-img-element
   if (src && !bad) return <img ref={img} src={src} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} className={box} style={st} />;
-  return <span aria-hidden="true" className={`${box} grid place-items-center font-mono text-white/60`} style={{ ...st, fontSize: Math.max(12, size / 4) }}>{name.replace(/^[@$]/, "").slice(0, 2).toUpperCase()}</span>;
+  return <span aria-hidden="true" className={`${box} grid place-items-center font-heading font-bold text-white/45`} style={{ ...st, fontSize: Math.max(12, size / 4) }}>{name.replace(/^[@$]/, "").slice(0, 2).toUpperCase()}</span>;
 }
 
 /** One launch as a picture first: the copy and what it copied side by side, then its name and the reason. */
 function Card({ i, now, onPick }: { i: Item; now: number; onPick: (e: HTMLElement) => void }) {
-  const o = i.original, fresh = now - Date.parse(i.at) < 10 * 60_000, half = "aspect-square size-full rounded-none transition-transform duration-500 group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100";
+  const o = i.original, fresh = now - Date.parse(i.at) < 10 * 60_000, tile = "aspect-square w-full transition-transform duration-500 ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100";
   return (
     <li>
       <button type="button" onClick={(e) => onPick(e.currentTarget)} className={`group block w-full text-left ${R} ${focus} focus-visible:ring-offset-4 focus-visible:ring-offset-background`}>
-        <span className={`relative grid aspect-[2/1] grid-cols-2 overflow-hidden ${R} bg-white/[0.04]`}>
-          <span className="overflow-hidden"><Logo src={i.logo} name={i.name || i.symbol} size={240} fluid className={half} /></span>
-          {o ? <span className="overflow-hidden"><Logo src={o.logo} name={o.name} size={240} fluid className={half} /></span>
-            : <span className="grid place-items-center bg-white/[0.04] p-4 text-center text-sm leading-snug text-muted-foreground">{i.reason}</span>}
-          {o && <span aria-hidden="true" className="absolute top-1/2 left-1/2 grid size-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-[3px] bg-black/70 text-[#ff6b35]"><LuEqual className="size-4" /></span>}
+        <span className={`grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 ${R} bg-white/[0.035] p-3 transition-colors group-hover:bg-white/[0.06]`}>
+          <Logo src={i.logo} name={i.name || i.symbol} size={200} fluid className={tile} />
+          <LuEqual aria-hidden="true" className={`size-4 ${o ? "text-[#ff6b35]" : "invisible"}`} />
+          {o ? <Logo src={o.logo} name={o.name} size={200} fluid className={tile} />
+            : <span className={`grid aspect-square w-full place-items-center ${R} bg-white/[0.04] p-3 text-center text-sm leading-snug text-muted-foreground`}>{i.reason}</span>}
         </span>
-        <span className="mt-3 flex items-baseline gap-2">
-          <span className="min-w-0 truncate text-[1.65rem] leading-none" style={serif}>{i.name || i.symbol}</span>
+        <span className="mt-4 flex items-baseline gap-2 px-1">
+          <span className="min-w-0 truncate font-heading text-lg leading-tight font-bold tracking-tight">{i.name || i.symbol}</span>
           <span className="truncate font-mono text-xs text-muted-foreground">{i.symbol}</span>
           <span className={`ml-auto shrink-0 font-mono text-xs tabular-nums ${fresh ? "text-emerald-300" : "text-muted-foreground"}`}>{ago(i.at, now)}</span>
         </span>
-        <span className="mt-1.5 flex items-center gap-2 text-sm text-muted-foreground"><span aria-hidden="true" className={`size-2 shrink-0 ${SQUARE[i.call]}`} /><span className="sr-only">{i.label}: </span><span className="truncate">{o ? i.reason : i.label}</span></span>
+        <span className="mt-1 flex items-center gap-2 px-1 text-sm text-muted-foreground"><span aria-hidden="true" className={`size-2 shrink-0 ${SQUARE[i.call]}`} /><span className="sr-only">{i.label}: </span><span className="truncate">{o ? i.reason : i.label}</span></span>
       </button>
     </li>
   );
@@ -96,7 +94,7 @@ function Side({ role, logo, name, sub, ring, children }: { role: string; logo: s
       <figcaption className="text-xs font-medium tracking-wider text-muted-foreground uppercase">{role}</figcaption>
       <Logo src={logo} name={name} size={240} fluid className={`aspect-square w-full ring-2 ${ring}`} />
       <div className="min-w-0">
-        <p className="line-clamp-2 text-2xl leading-tight break-words" style={serif}>{name}</p>
+        <p className="line-clamp-2 font-heading text-lg leading-tight font-extrabold tracking-tight break-words">{name}</p>
         {sub && <p className="truncate font-mono text-xs text-muted-foreground">{sub}</p>}
       </div>
       <div className="-mx-3 flex flex-col">{children}</div>
@@ -131,7 +129,7 @@ function CaseFile({ i, now, onClose }: { i: Item; now: number; onClose: () => vo
         <button ref={shut} type="button" onClick={onClose} aria-label="Close" className={`${flagged ? "" : "ml-auto "}grid size-11 place-items-center ${R} bg-white/[0.08] hover:bg-white/[0.14] ${focus}`}><LuX aria-hidden="true" className="size-4" /></button>
       </div>
       <div className="space-y-3">
-        <h2 id="case-title" className="text-5xl leading-[1.02] tracking-tight break-words [&_em]:italic" style={serif}>{headline(i)}</h2>
+        <h2 id="case-title" className="font-heading text-4xl leading-[1.05] font-extrabold tracking-tight break-words [&_em]:text-sunset [&_em]:not-italic">{headline(i)}</h2>
         <p className="text-[15px] leading-relaxed text-muted-foreground">{i.text}</p>
       </div>
       {o ? (
@@ -190,14 +188,14 @@ export default function RadarList({ items, stats, top, start, find, openToken, n
   const tabs: { v: Show; label: string; n: number | null; call?: Call }[] = [{ v: "flagged", label: "Flagged", n: n(["copycat", "lifted"]) }, ...stats.map((s) => ({ v: s.call as Show, label: s.label, n: s.n, call: s.call })), { v: "all", label: "All", n: n(["copycat", "lifted", "official", "unclear"]) }];
   const filtered = view !== home || fresh || needle !== "" || byOriginal;
   const pickCard = (i: Item) => (el: HTMLElement) => { opener.current = el; setOpen(i.token); };
-  const cards = (list: Item[]) => <ul className="grid gap-x-5 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">{list.map((i) => <Card key={i.token} i={i} now={now} onPick={pickCard(i)} />)}</ul>;
+  const cards = (list: Item[]) => <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">{list.map((i) => <Card key={i.token} i={i} now={now} onPick={pickCard(i)} />)}</ul>;
 
   return (
     <>
-      <div className="space-y-8">
-        <header className="space-y-5 pt-4">
+      <div className="space-y-10">
+        <header className="space-y-5 pt-6">
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"><span className="font-semibold text-foreground">Copycat radar</span><span className="inline-flex items-center gap-2 font-semibold text-foreground"><span aria-hidden="true" className="size-2 bg-emerald-400" />Live</span>Robinhood Chain · Pons · checked every 5 min</p>
-          <h1 className="text-6xl leading-[0.95] tracking-tight sm:text-7xl [&_em]:italic" style={serif}>Who copied <em>whom.</em></h1>
+          <h1 className="font-heading text-5xl leading-[0.98] font-extrabold tracking-tight sm:text-6xl">Who copied<br /><span className="text-sunset">whom.</span></h1>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
             <p className="max-w-xl text-lg leading-snug text-muted-foreground">Every new launch, checked within minutes against the logos and names it might be copying.</p>
             <Link href="/hub/robinhood" className={`inline-flex min-h-11 items-center gap-2 text-sm font-medium underline underline-offset-4 decoration-white/30 hover:decoration-foreground ${R} ${focus}`}><LuBell aria-hidden="true" className="size-4" />Alert me when I&apos;m copied</Link>
@@ -241,8 +239,8 @@ export default function RadarList({ items, stats, top, start, find, openToken, n
                 return (
                   <div key={o.href} className="space-y-5">
                     <div className="flex items-center gap-4">
-                      <Logo src={o.logo} name={o.name} size={56} className="ring-2 ring-emerald-400/60" />
-                      <h2 className="min-w-0 flex-1 truncate text-4xl leading-none" style={serif}>{o.name}</h2>
+                      <Logo src={o.logo} name={o.name} size={48} className="ring-1 ring-emerald-400/50" />
+                      <h2 className="min-w-0 flex-1 truncate font-heading text-2xl leading-tight font-extrabold tracking-tight">{o.name}</h2>
                       <span className="shrink-0 font-mono text-xs text-muted-foreground">{t ? `${t.copies} copies in 7d` : `${g.length} ${g.length === 1 ? "copy" : "copies"}`}</span>
                     </div>
                     {cards(g)}
