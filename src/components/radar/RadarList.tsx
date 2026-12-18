@@ -8,7 +8,7 @@ import { writeClipboard } from "@/components/ContractAddress";
 type Call = "copycat" | "lifted" | "official" | "unclear";
 /** What a flagged launch copied: an earlier launch, a Hub brand, or an X account whose picture it borrowed. */
 export type Original = { kind: "launch" | "brand" | "account"; logo: string | null; label: string; name: string; token: string | null; x: string | null; site: string | null; href: string; external: boolean };
-/** A checked launch, read for the page by the server: everything the row and the case file show. */
+/** A checked launch, read for the page by the server: everything the card and the case file show. */
 export type Item = {
   token: string; name: string; symbol: string; logo: string | null; x: string | null; site: string | null; at: string;
   call: Call; label: string; text: string; reason: string; original: Original | null; hub: string | null; pons: string;
@@ -20,13 +20,15 @@ export type Top = { key: string; name: string; copies: number; logo: string | nu
 export type Show = "flagged" | "all" | Call;
 
 const MATCH: Record<Show, Call[]> = { flagged: ["copycat", "lifted"], copycat: ["copycat"], lifted: ["lifted"], official: ["official"], unclear: ["unclear"], all: ["copycat", "lifted", "official", "unclear"] };
-/** One small corner for every control and logo, never a capsule. Surfaces are told apart by tone and space, not by lines. */
+/** One small corner for every control and picture, never a capsule. Surfaces are told apart by tone and space, not by boxes. */
 const R = "rounded-[5px]";
+/** The display face of the page (loaded by the page); the headline and the names use it, the rest stays in the site's type. */
+const serif = { fontFamily: 'var(--font-serif), "Instrument Serif", Georgia, serif' };
 /** One marker per call: a color square beside the words (the words carry the meaning, the color only helps). */
 const SQUARE: Record<Call, string> = { copycat: "bg-rose-500", lifted: "bg-amber-400", official: "bg-emerald-400", unclear: "bg-zinc-400" };
 const RING: Record<Call, string> = { copycat: "ring-rose-400/70", lifted: "ring-amber-300/70", official: "ring-emerald-400/70", unclear: "ring-white/15" };
 const focus = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
-const PAGE = 60;
+const PAGE = 24;
 
 const ago = (iso: string, now: number) => {
   const m = Math.max(0, Math.round((now - Date.parse(iso)) / 60_000));
@@ -43,19 +45,27 @@ function Logo({ src, name, size, fluid, className = "" }: { src: string | null; 
   const box = `shrink-0 overflow-hidden ${R} bg-white/[0.06] object-cover ${className}`, st = fluid ? undefined : { width: size, height: size };
   // eslint-disable-next-line @next/next/no-img-element
   if (src && !bad) return <img ref={img} src={src} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} className={box} style={st} />;
-  return <span aria-hidden="true" className={`${box} grid place-items-center font-mono text-white/60`} style={{ ...st, fontSize: Math.max(10, size / 4) }}>{name.replace(/^[@$]/, "").slice(0, 2).toUpperCase()}</span>;
+  return <span aria-hidden="true" className={`${box} grid place-items-center font-mono text-white/60`} style={{ ...st, fontSize: Math.max(12, size / 4) }}>{name.replace(/^[@$]/, "").slice(0, 2).toUpperCase()}</span>;
 }
 
-/** One launch in the list: picture, name, and the reason in a line, led by the call's color. The whole row picks it. */
-function Row({ i, on, now, onPick }: { i: Item; on: boolean; now: number; onPick: () => void }) {
-  const fresh = now - Date.parse(i.at) < 10 * 60_000;
+/** One launch as a picture first: the copy and what it copied side by side, then its name and the reason. */
+function Card({ i, now, onPick }: { i: Item; now: number; onPick: (e: HTMLElement) => void }) {
+  const o = i.original, fresh = now - Date.parse(i.at) < 10 * 60_000, half = "aspect-square size-full rounded-none transition-transform duration-500 group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100";
   return (
     <li>
-      <button type="button" aria-pressed={on} onClick={onPick} className={`grid min-h-14 w-full grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-3 py-2 text-left transition-colors hover:bg-white/[0.05] ${focus} focus-visible:ring-inset ${on ? "bg-white/[0.09]" : ""}`}>
-        <Logo src={i.logo} name={i.name || i.symbol} size={36} className="row-span-2" />
-        <span className="flex min-w-0 items-baseline gap-1.5"><span className="truncate text-sm font-semibold tracking-tight">{i.name || i.symbol}</span><span className="truncate font-mono text-xs text-muted-foreground">{i.symbol}</span></span>
-        <span className={`font-mono text-xs tabular-nums ${fresh ? "text-emerald-300" : "text-muted-foreground"}`}>{ago(i.at, now)}</span>
-        <span className="col-span-2 flex min-w-0 items-center gap-2 text-xs text-muted-foreground"><span aria-hidden="true" className={`size-2 shrink-0 ${SQUARE[i.call]}`} /><span className="sr-only">{i.label}: </span><span className="truncate">{i.reason}</span></span>
+      <button type="button" onClick={(e) => onPick(e.currentTarget)} className={`group block w-full text-left ${R} ${focus} focus-visible:ring-offset-4 focus-visible:ring-offset-background`}>
+        <span className={`relative grid aspect-[2/1] grid-cols-2 overflow-hidden ${R} bg-white/[0.04]`}>
+          <span className="overflow-hidden"><Logo src={i.logo} name={i.name || i.symbol} size={240} fluid className={half} /></span>
+          {o ? <span className="overflow-hidden"><Logo src={o.logo} name={o.name} size={240} fluid className={half} /></span>
+            : <span className="grid place-items-center bg-white/[0.04] p-4 text-center text-sm leading-snug text-muted-foreground">{i.reason}</span>}
+          {o && <span aria-hidden="true" className="absolute top-1/2 left-1/2 grid size-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-[3px] bg-black/70 text-[#ff6b35]"><LuEqual className="size-4" /></span>}
+        </span>
+        <span className="mt-3 flex items-baseline gap-2">
+          <span className="min-w-0 truncate text-[1.65rem] leading-none" style={serif}>{i.name || i.symbol}</span>
+          <span className="truncate font-mono text-xs text-muted-foreground">{i.symbol}</span>
+          <span className={`ml-auto shrink-0 font-mono text-xs tabular-nums ${fresh ? "text-emerald-300" : "text-muted-foreground"}`}>{ago(i.at, now)}</span>
+        </span>
+        <span className="mt-1.5 flex items-center gap-2 text-sm text-muted-foreground"><span aria-hidden="true" className={`size-2 shrink-0 ${SQUARE[i.call]}`} /><span className="sr-only">{i.label}: </span><span className="truncate">{o ? i.reason : i.label}</span></span>
       </button>
     </li>
   );
@@ -84,9 +94,9 @@ function Side({ role, logo, name, sub, ring, children }: { role: string; logo: s
   return (
     <figure className="flex min-w-0 flex-col gap-3">
       <figcaption className="text-xs font-medium tracking-wider text-muted-foreground uppercase">{role}</figcaption>
-      <Logo src={logo} name={name} size={144} fluid className={`aspect-square w-full max-w-36 ring-2 ${ring}`} />
+      <Logo src={logo} name={name} size={240} fluid className={`aspect-square w-full ring-2 ${ring}`} />
       <div className="min-w-0">
-        <p className="line-clamp-2 font-heading text-lg leading-tight font-extrabold tracking-tight break-words">{name}</p>
+        <p className="line-clamp-2 text-2xl leading-tight break-words" style={serif}>{name}</p>
         {sub && <p className="truncate font-mono text-xs text-muted-foreground">{sub}</p>}
       </div>
       <div className="-mx-3 flex flex-col">{children}</div>
@@ -96,16 +106,16 @@ function Side({ role, logo, name, sub, ring, children }: { role: string; logo: s
 
 const headline = (i: Item) => {
   const o = i.original;
-  if (i.call === "copycat") return o?.kind === "brand" ? `Uses ${o.name}'s name` : `Copy of ${o?.name ?? "an earlier launch"}`;
-  if (i.call === "lifted") return `Borrows ${o?.name ?? "an account"}'s logo`;
-  return i.call === "official" ? "Official launch" : "Not confirmed yet";
+  if (i.call === "copycat") return o?.kind === "brand" ? <>Uses <em>{o.name}</em>&rsquo;s name</> : <>Copy of <em>{o?.name ?? "an earlier launch"}</em></>;
+  if (i.call === "lifted") return <>Borrows <em>{o?.name ?? "an account"}</em>&rsquo;s logo</>;
+  return i.call === "official" ? <>An <em>official</em> launch</> : <>Not <em>confirmed</em> yet</>;
 };
 
 /** The case file of one launch: the verdict as a headline, the pair side by side, then the facts. */
-function CaseFile({ i, now, onClose }: { i: Item; now: number; onClose?: () => void }) {
+function CaseFile({ i, now, onClose }: { i: Item; now: number; onClose: () => void }) {
   const o = i.original, flagged = i.call === "copycat" || i.call === "lifted";
   const shut = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (onClose) shut.current?.focus(); }, [i.token, onClose]);
+  useEffect(() => shut.current?.focus(), [i.token]);
   const mine = <>
     {i.x && <Prop k="X" v={`@${i.x}`} href={`https://x.com/${i.x}`} ext />}
     {i.site && <Prop k="Site" v={host(i.site)} href={i.site} ext />}
@@ -114,20 +124,20 @@ function CaseFile({ i, now, onClose }: { i: Item; now: number; onClose?: () => v
     {i.hub && <Prop k="Hub" v="Its page" href={i.hub} />}
   </>;
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex min-h-11 items-center gap-3 text-xs text-muted-foreground">
-        <span aria-hidden="true" className={`size-2 ${SQUARE[i.call]}`} /><span className="font-semibold text-foreground">{i.label}</span><span className="font-mono">launched {ago(i.at, now)} ago</span>
-        {flagged && <Link className={`${line} !w-auto ml-auto bg-white/[0.06] font-medium max-[899px]:hidden`} href="/watch">Report it</Link>}
-        {onClose && <button ref={shut} type="button" onClick={onClose} aria-label="Close" className={`ml-auto grid size-11 place-items-center ${R} bg-white/[0.08] hover:bg-white/[0.14] ${focus}`}><LuX aria-hidden="true" className="size-4" /></button>}
+        <span aria-hidden="true" className={`size-2 ${SQUARE[i.call]}`} /><span className="font-semibold text-foreground">{i.label}</span><span className="min-w-0 truncate font-mono">{ago(i.at, now)} ago</span>
+        {flagged && <Link className={`${line} !w-auto ml-auto shrink-0 whitespace-nowrap bg-white/[0.08] font-medium`} href="/watch">Report it</Link>}
+        <button ref={shut} type="button" onClick={onClose} aria-label="Close" className={`${flagged ? "" : "ml-auto "}grid size-11 place-items-center ${R} bg-white/[0.08] hover:bg-white/[0.14] ${focus}`}><LuX aria-hidden="true" className="size-4" /></button>
       </div>
-      <div className="space-y-2">
-        <h2 className="font-heading text-3xl leading-tight font-extrabold tracking-tight break-words text-foreground">{headline(i)}</h2>
-        <p className="max-w-prose text-[15px] leading-relaxed text-muted-foreground">{i.text}</p>
+      <div className="space-y-3">
+        <h2 id="case-title" className="text-5xl leading-[1.02] tracking-tight break-words [&_em]:italic" style={serif}>{headline(i)}</h2>
+        <p className="text-[15px] leading-relaxed text-muted-foreground">{i.text}</p>
       </div>
       {o ? (
-        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-x-4">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-x-3">
           <Side role="This launch" logo={i.logo} name={i.name || i.symbol} sub={i.symbol} ring={RING[i.call]}>{mine}</Side>
-          <LuEqual aria-label="same as" className="mt-20 size-6 text-[#ff6b35]" />
+          <LuEqual aria-label="same as" className="mt-24 size-6 text-[#ff6b35]" />
           <Side role="Original" logo={o.logo} name={o.name} sub={o.kind === "launch" ? o.label : o.kind === "brand" ? "Hub brand" : "X account"} ring="ring-emerald-400/60">
             {o.x && <Prop k="X" v={`@${o.x}`} href={`https://x.com/${o.x}`} ext />}
             {o.site && <Prop k="Site" v={host(o.site)} href={o.site} ext />}
@@ -136,17 +146,14 @@ function CaseFile({ i, now, onClose }: { i: Item; now: number; onClose?: () => v
           </Side>
         </div>
       ) : (
-        <div className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] items-start gap-x-6">
-          <Logo src={i.logo} name={i.name || i.symbol} size={144} fluid className={`aspect-square w-full ring-2 ${RING[i.call]}`} />
-          <div className="min-w-0"><p className="line-clamp-2 font-heading text-lg leading-tight font-extrabold tracking-tight break-words">{i.name || i.symbol}</p><p className="mb-2 truncate font-mono text-xs text-muted-foreground">{i.symbol}</p><div className="-mx-3 flex flex-col">{mine}</div></div>
-        </div>
+        <Side role="Launch" logo={i.logo} name={i.name || i.symbol} sub={i.symbol} ring={RING[i.call]}>{mine}</Side>
       )}
-      {flagged && <Link className={`${line} !w-auto inline-flex bg-white/[0.06] font-medium min-[900px]:hidden`} href="/watch">Report it</Link>}
     </div>
   );
 }
 
-const tab = (on: boolean) => `inline-flex h-11 shrink-0 items-center gap-2 ${R} px-3 text-sm font-medium whitespace-nowrap transition-colors ${on ? "bg-foreground text-background" : "text-muted-foreground hover:bg-white/[0.07] hover:text-foreground"} ${focus}`;
+const tab = (on: boolean) => `inline-flex h-11 shrink-0 items-center gap-2 border-b-2 px-0.5 text-sm font-medium whitespace-nowrap transition-colors ${on ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"} ${focus} ${R}`;
+const quiet = `inline-flex h-11 shrink-0 items-center ${R} px-3 text-sm font-medium whitespace-nowrap transition-colors ${focus}`;
 
 export default function RadarList({ items, stats, top, start, find, openToken, now: serverNow }: { items: Item[]; stats: Stat[]; top: Top[]; start: Show; find: string; openToken: string | null; now: number }) {
   const [view, setView] = useState<Show>(start), [q, setQ] = useState(find), [fresh, setFresh] = useState(false), [open, setOpen] = useState(openToken), [byOriginal, setBy] = useState(false);
@@ -170,32 +177,43 @@ export default function RadarList({ items, stats, top, start, find, openToken, n
     return () => window.removeEventListener("keydown", onKey);
   });
   const close = () => { setOpen(null); opener.current?.focus(); };
-  const pick = (v: Show) => { setView(v); setOpen(null); setLimit(PAGE); };
-  const group = (on: boolean) => { setBy(on); if (on && (view === "official" || view === "unclear")) setView("flagged"); setOpen(null); };
+  const pick = (v: Show) => { setView(v); setLimit(PAGE); };
+  const group = (on: boolean) => { setBy(on); if (on && (view === "official" || view === "unclear")) setView("flagged"); setLimit(PAGE); };
 
   const needle = q.trim().toLowerCase().replace(/^[$@]/, "");
   const rows = items.filter((i) => MATCH[view].includes(i.call) && (!fresh || now - Date.parse(i.at) < 3_600_000) && (!byOriginal || i.original)
     && (!needle || `${i.name} ${i.symbol} ${i.token} ${i.x ?? ""} ${i.site ?? ""}`.toLowerCase().includes(needle)));
   // Copies under the original they copied, the most copied first.
   const groups = byOriginal ? [...Map.groupBy(rows, (i) => i.original!.href).values()].sort((a, b) => b.length - a.length || b[0].at.localeCompare(a[0].at)) : [];
-  // The case file shows the picked launch; before a pick, the first flagged launch in the list (else the first one).
-  const picked = items.find((i) => i.token === open) ?? null, current = picked ?? rows.find((i) => i.call === "copycat" || i.call === "lifted") ?? rows[0] ?? null;
+  const current = items.find((i) => i.token === open) ?? null;
   const n = (c: Call[]) => (stats.some((s) => c.includes(s.call) && s.n === null) ? null : stats.filter((s) => c.includes(s.call)).reduce((t, s) => t + (s.n ?? 0), 0));
   const tabs: { v: Show; label: string; n: number | null; call?: Call }[] = [{ v: "flagged", label: "Flagged", n: n(["copycat", "lifted"]) }, ...stats.map((s) => ({ v: s.call as Show, label: s.label, n: s.n, call: s.call })), { v: "all", label: "All", n: n(["copycat", "lifted", "official", "unclear"]) }];
   const filtered = view !== home || fresh || needle !== "" || byOriginal;
-  const pickRow = (i: Item) => () => { opener.current = document.activeElement as HTMLElement; setOpen(i.token); };
+  const pickCard = (i: Item) => (el: HTMLElement) => { opener.current = el; setOpen(i.token); };
+  const cards = (list: Item[]) => <ul className="grid gap-x-5 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">{list.map((i) => <Card key={i.token} i={i} now={now} onPick={pickCard(i)} />)}</ul>;
 
   return (
     <>
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="font-heading text-3xl font-extrabold tracking-tight whitespace-nowrap">Copycat radar</h1>
-            <span className="inline-flex items-center gap-2 text-xs font-semibold"><span aria-hidden="true" className="size-2 bg-emerald-400" />Live</span>
-            <span className="text-xs text-muted-foreground">Robinhood Chain · Pons · checked every 5 min</span>
+      <div className="space-y-8">
+        <header className="space-y-5 pt-4">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"><span className="font-semibold text-foreground">Copycat radar</span><span className="inline-flex items-center gap-2 font-semibold text-foreground"><span aria-hidden="true" className="size-2 bg-emerald-400" />Live</span>Robinhood Chain · Pons · checked every 5 min</p>
+          <h1 className="text-6xl leading-[0.95] tracking-tight sm:text-7xl [&_em]:italic" style={serif}>Who copied <em>whom.</em></h1>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <p className="max-w-xl text-lg leading-snug text-muted-foreground">Every new launch, checked within minutes against the logos and names it might be copying.</p>
+            <Link href="/hub/robinhood" className={`inline-flex min-h-11 items-center gap-2 text-sm font-medium underline underline-offset-4 decoration-white/30 hover:decoration-foreground ${R} ${focus}`}><LuBell aria-hidden="true" className="size-4" />Alert me when I&apos;m copied</Link>
           </div>
-          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2 max-lg:basis-full max-lg:justify-start">
-            <form action="/radar" role="search" className={`relative flex h-11 flex-1 items-center gap-2 overflow-hidden ${R} bg-white/[0.05] pl-3 focus-within:bg-white/[0.09] focus-within:ring-2 focus-within:ring-ring min-w-56 sm:max-w-80 max-lg:max-w-none`}>
+        </header>
+
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-white/10">
+            <div role="group" aria-label="Launches of the last 24 hours, by call" className="scrollbar-thin flex max-w-full items-center gap-5 overflow-x-auto">
+              {tabs.map((t) => (
+                <button key={t.v} type="button" aria-pressed={view === t.v} onClick={() => pick(t.v)} className={tab(view === t.v)}>
+                  {t.call && <span aria-hidden="true" className={`size-2 ${SQUARE[t.call]}`} />}{t.label}<span className="font-mono text-xs tabular-nums text-muted-foreground">{t.n ?? "–"}</span>
+                </button>
+              ))}
+            </div>
+            <form action="/radar" role="search" className={`relative mb-1 flex h-11 w-full items-center gap-2 overflow-hidden ${R} bg-white/[0.05] pl-3 focus-within:bg-white/[0.09] focus-within:ring-2 focus-within:ring-ring sm:w-72`}>
               <LuSearch aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
               <label htmlFor="radar-q" className="sr-only">Filter by name, ticker or contract. Press Enter to search older launches, an X account or a site.</label>
               <input ref={box} id="radar-q" name="q" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} maxLength={200} autoComplete="off" spellCheck={false} placeholder="Name or contract"
@@ -203,69 +221,55 @@ export default function RadarList({ items, stats, top, start, find, openToken, n
               <kbd aria-hidden="true" className="hidden rounded-[3px] bg-white/[0.08] px-1.5 font-mono text-xs text-muted-foreground sm:block">/</kbd>
               <button type="submit" className={`self-stretch bg-white/[0.1] px-4 text-sm font-medium text-foreground transition-colors hover:bg-white/[0.16] ${focus}`}>Search</button>
             </form>
-            <Link href="/hub/robinhood" className={`inline-flex h-11 items-center gap-2 ${R} bg-white/[0.05] px-4 text-sm font-medium text-muted-foreground transition-colors hover:bg-white/[0.1] hover:text-foreground ${focus}`}><LuBell aria-hidden="true" className="size-4" />Alert me when I&apos;m copied</Link>
           </div>
-        </div>
 
-        {/* The last 24 hours as quiet tabs with their counts; each one filters the list. */}
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div role="group" aria-label="Launches of the last 24 hours, by call" className="scrollbar-thin -mx-1 flex max-w-full items-center gap-0.5 overflow-x-auto sm:flex-wrap sm:overflow-visible">
-            {tabs.map((t) => (
-              <button key={t.v} type="button" aria-pressed={view === t.v} onClick={() => pick(t.v)} className={tab(view === t.v)}>
-                {t.call && <span aria-hidden="true" className={`size-2 ${SQUARE[t.call]}`} />}{t.label}<span className={`font-mono tabular-nums ${view === t.v ? "text-background/70" : ""}`}>{t.n ?? "–"}</span>
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-1">
-            <button type="button" aria-pressed={fresh} onClick={() => setFresh(!fresh)} className={tab(fresh)}>Last hour</button>
-            <div role="group" aria-label="Order" className={`flex gap-0.5 ${R} bg-white/[0.05] p-0.5`}>
-              {([[false, "Newest"], [true, "By original"]] as const).map(([on, label]) => <button key={label} type="button" aria-pressed={byOriginal === on} onClick={() => group(on)} className={`inline-flex h-10 items-center ${R} px-3 text-sm font-medium whitespace-nowrap transition-colors ${byOriginal === on ? "bg-white/[0.14] text-foreground" : "text-muted-foreground hover:text-foreground"} ${focus}`}>{label}</button>)}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            <span aria-live="polite" className="mr-auto font-mono tabular-nums">{byOriginal ? `${groups.length} ${groups.length === 1 ? "original" : "originals"} · ${rows.length} ${rows.length === 1 ? "copy" : "copies"}` : `${rows.length} ${rows.length === 1 ? "launch" : "launches"}`}</span>
+            {filtered && <button type="button" onClick={() => { setView(home); setFresh(false); setQ(""); setBy(false); }} className={`${quiet} text-muted-foreground hover:text-foreground`}>Clear filters</button>}
+            <button type="button" aria-pressed={fresh} onClick={() => setFresh(!fresh)} className={`${quiet} ${fresh ? "bg-white/[0.12] text-foreground" : "hover:text-foreground"}`}>Last hour</button>
+            <div role="group" aria-label="Order" className="flex">
+              {([[false, "Newest"], [true, "By original"]] as const).map(([on, label]) => <button key={label} type="button" aria-pressed={byOriginal === on} onClick={() => group(on)} className={`${quiet} ${byOriginal === on ? "bg-white/[0.12] text-foreground" : "hover:text-foreground"}`}>{label}</button>)}
             </div>
           </div>
         </div>
 
-        <div className="grid items-start gap-4 min-[900px]:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
-          <section aria-label="Launches" className={`overflow-hidden ${R} bg-white/[0.035]`}>
-            <div className="flex min-h-11 items-center gap-3 px-3 text-xs text-muted-foreground">
-              <span aria-live="polite" className="min-w-0 truncate font-mono tabular-nums">{byOriginal ? `${groups.length} ${groups.length === 1 ? "original" : "originals"} · ${rows.length} ${rows.length === 1 ? "copy" : "copies"}` : `${rows.length} ${rows.length === 1 ? "launch" : "launches"}`}</span>
-              {filtered && <button type="button" onClick={() => { setView(home); setFresh(false); setQ(""); setBy(false); }} className={`ml-auto min-h-11 shrink-0 ${R} px-2 hover:bg-white/[0.06] hover:text-foreground ${focus}`}>Clear filters</button>}
-            </div>
-            {rows.length ? byOriginal ? (
-              groups.map((g) => {
+        <section aria-label="Launches">
+          {rows.length ? byOriginal ? (
+            <div className="space-y-14">
+              {groups.map((g) => {
                 const o = g[0].original!, t = top.find((x) => x.key === g[0].of);
                 return (
-                  <div key={o.href} className="pb-1">
-                    <div className="flex items-center gap-3 px-3 pt-3 pb-1">
-                      <Logo src={o.logo} name={o.name} size={28} className="ring-1 ring-emerald-400/60" />
-                      <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">{o.name}</h3>
-                      <span className="shrink-0 font-mono text-xs text-muted-foreground">{t ? `${t.copies} in 7d` : `${g.length} ${g.length === 1 ? "copy" : "copies"}`}</span>
+                  <div key={o.href} className="space-y-5">
+                    <div className="flex items-center gap-4">
+                      <Logo src={o.logo} name={o.name} size={56} className="ring-2 ring-emerald-400/60" />
+                      <h2 className="min-w-0 flex-1 truncate text-4xl leading-none" style={serif}>{o.name}</h2>
+                      <span className="shrink-0 font-mono text-xs text-muted-foreground">{t ? `${t.copies} copies in 7d` : `${g.length} ${g.length === 1 ? "copy" : "copies"}`}</span>
                     </div>
-                    <ul>{g.map((i) => <Row key={i.token} i={i} on={i.token === current?.token} now={now} onPick={pickRow(i)} />)}</ul>
+                    {cards(g)}
                   </div>
                 );
-              })
-            ) : (
-              <ul>{rows.slice(0, limit).map((i) => <Row key={i.token} i={i} on={i.token === current?.token} now={now} onPick={pickRow(i)} />)}</ul>
-            ) : (
-              <p className="px-3 py-8 text-sm text-muted-foreground">
-                {items.length ? "No launch here matches these filters. " : "Nothing here yet. New launches are checked every 5 minutes. "}
-                {needle && <>Press Search to look through older launches, or <Link className="text-foreground underline underline-offset-2" href={`/check?q=${encodeURIComponent(q.trim())}`}>run a brand check on it</Link>.</>}
-              </p>
-            )}
-            {!byOriginal && rows.length > limit && <button type="button" onClick={() => setLimit(limit + PAGE)} className={`min-h-11 w-full text-sm text-muted-foreground hover:bg-white/[0.05] hover:text-foreground ${focus}`}>Show {Math.min(PAGE, rows.length - limit)} more</button>}
-          </section>
-
-          {/* Wide screen: the case file stays beside the list. */}
-          {current && <aside aria-label="Case file" className={`sticky top-4 hidden ${R} bg-white/[0.035] p-6 min-[900px]:block`}><CaseFile i={current} now={now} /></aside>}
-        </div>
+              })}
+            </div>
+          ) : (
+            <>
+              {cards(rows.slice(0, limit))}
+              {rows.length > limit && <button type="button" onClick={() => setLimit(limit + PAGE)} className={`mt-10 min-h-11 w-full ${R} bg-white/[0.05] text-sm text-muted-foreground transition-colors hover:bg-white/[0.09] hover:text-foreground ${focus}`}>Show {Math.min(PAGE, rows.length - limit)} more</button>}
+            </>
+          ) : (
+            <p className="py-12 text-sm text-muted-foreground">
+              {items.length ? "No launch here matches these filters. " : "Nothing here yet. New launches are checked every 5 minutes. "}
+              {needle && <>Press Search to look through older launches, or <Link className="text-foreground underline underline-offset-2" href={`/check?q=${encodeURIComponent(q.trim())}`}>run a brand check on it</Link>.</>}
+            </p>
+          )}
+        </section>
       </div>
 
-      {/* Narrow screen: the picked launch opens as a sheet over the list. */}
-      {picked && (
-        <div className="min-[900px]:hidden">
-          <button type="button" aria-label="Close" tabIndex={-1} onClick={close} className="fixed inset-0 z-40 bg-black/60" />
-          <aside role="dialog" aria-label={`${picked.name || picked.symbol}: case file`} className="fixed inset-x-0 bottom-0 z-50 max-h-[88vh] overflow-y-auto rounded-t-[6px] bg-[#161413] p-4 shadow-2xl"><CaseFile i={picked} now={now} onClose={close} /></aside>
-        </div>
+      {/* The picked launch opens as a case file: a drawer on the right of a wide screen, a sheet over the list on a narrow one. */}
+      {current && (
+        <>
+          <button type="button" aria-label="Close" tabIndex={-1} onClick={close} className="fixed inset-0 z-40 cursor-default bg-black/65" />
+          <aside role="dialog" aria-labelledby="case-title" className="fixed inset-x-0 bottom-0 z-50 max-h-[88vh] overflow-y-auto rounded-t-[6px] bg-[#141211] p-5 shadow-2xl min-[900px]:inset-y-0 min-[900px]:right-0 min-[900px]:left-auto min-[900px]:max-h-none min-[900px]:w-[560px] min-[900px]:rounded-none min-[900px]:p-8"><CaseFile i={current} now={now} onClose={close} /></aside>
+        </>
       )}
     </>
   );
