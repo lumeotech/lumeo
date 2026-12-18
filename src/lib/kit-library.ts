@@ -17,7 +17,7 @@ import { cleanKit, MAX_KITS, newId, readStore, type StoredKit, type StoredLogo }
 export const STORE_BUDGET = 4_500_000;
 export const LIBRARY_VERSION = 1;
 
-const kitFields = (k: StoredKit) => ({ name: k.name, colors: k.colors, useExtra: k.useExtra, logo: k.logo, display: k.display, body: k.body, ...(k.rules ? { rules: k.rules } : {}), ...(k.scene ? { scene: k.scene } : {}) });
+const kitFields = (k: StoredKit) => ({ name: k.name, colors: k.colors, useExtra: k.useExtra, logo: k.logo, display: k.display, body: k.body, ...(k.rules ? { rules: k.rules } : {}), ...(k.scene ? { scene: k.scene } : {}), ...(k.chain ? { chain: k.chain } : {}) });
 
 /** Every kit in one file the person can keep or hand to a teammate (logos included). */
 export const libraryFile = (kits: StoredKit[]) => JSON.stringify({ lumeoKitLibrary: LIBRARY_VERSION, kits: kits.map(kitFields) }, null, 2);

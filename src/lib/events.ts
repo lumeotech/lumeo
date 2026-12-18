@@ -1,5 +1,6 @@
 import { FORMATS as ALL_FORMATS } from "./formats.ts";
 import { TEXT_VARIANTS } from "./layout.ts";
+import { COUNTED } from "./token-link.ts";
 
 /**
  * The shape of an opt-in studio event (POST /api/events): every allowed field has a type and a size, so a stored row
@@ -34,6 +35,8 @@ const CHECKS: Record<string, (v: unknown) => boolean> = {
   colors: (v) => int(v, 0, 16),
   textLength: (v) => int(v, 0, 5000),
   figures: (v) => int(v, 0, 100),
+  /** The chain of the contract address the kit was read from, for the chain trial; left out for every other kit. */
+  chain: (v) => typeof v === "string" && [...COUNTED, "other"].includes(v),
 };
 
 /** The event as stored, or what is wrong with it. */

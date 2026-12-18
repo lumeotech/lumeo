@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /**
- * "Paste your link" (update 39): a website, an X handle or a GitHub repo. In Studio it opens the review right there
+ * "Paste your link" (update 39): a website, an X handle, a GitHub repo or a token's contract address. In Studio it opens the review right there
  * (onRead); on other pages it goes to Studio with the link in the address fragment, which never reaches the server.
  * `stacked` puts the button under the field.
  */
@@ -24,9 +24,9 @@ export default function LinkKitForm({ onRead, className, size = "md", stacked }:
   );
   const input = (
     <>
-      <label htmlFor={id} className="sr-only">Your website, X handle or GitHub repo</label>
+      <label htmlFor={id} className="sr-only">Your website, X handle, GitHub repo or contract address</label>
       <LuLink aria-hidden="true" className={cn("ml-2.5 shrink-0 text-muted-foreground", sm ? "size-3.5" : "size-4")} />
-      <input id={id} value={v} onChange={(e) => setV(e.target.value)} placeholder={sm ? "Site, @handle or repo" : "yoursite.com, @handle or GitHub repo"} autoComplete="url" autoCapitalize="off" spellCheck={false} maxLength={300}
+      <input id={id} value={v} onChange={(e) => setV(e.target.value)} placeholder={sm ? "Site, @handle, repo or CA" : "yoursite.com, @handle, repo or contract"} autoComplete="url" autoCapitalize="off" spellCheck={false} maxLength={300}
         className={cn("min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground/70", sm ? "h-8 text-xs" : "h-9 text-sm")} />
     </>
   );

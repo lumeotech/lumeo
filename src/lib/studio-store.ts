@@ -4,6 +4,7 @@ import type { FontKey, LogoInk, OwnRules } from "./kit.ts";
 import { BG_STYLES, type BgStyle } from "./layout.ts";
 import { cleanOwnRules } from "./own-rules.ts";
 import { parseShader } from "./shader-scene.ts";
+import { countedChain } from "./token-link.ts";
 
 /**
  * What the studio remembers in the browser: a list of brand kits (logo, colors, typefaces) and the working document
@@ -12,8 +13,11 @@ import { parseShader } from "./shader-scene.ts";
  */
 
 export type StoredLogo = { src: string; aspect: number; name: string; ink?: LogoInk };
-/** `rules`: the team's own rules (update 40), and `scene`: the kit's own scene. Each is left out when there is none. */
-export type StoredKit = { id: string; name: string; colors: string[]; useExtra: boolean; logo: StoredLogo; display: FontKey; body: FontKey; rules?: OwnRules; scene?: string };
+/**
+ * `rules`: the team's own rules (update 40), `scene`: the kit's own scene, and `chain`: the chain of the contract address
+ * the kit was read from (robinhood, base, bsc, solana or other). Each is left out when there is none.
+ */
+export type StoredKit = { id: string; name: string; colors: string[]; useExtra: boolean; logo: StoredLogo; display: FontKey; body: FontKey; rules?: OwnRules; scene?: string; chain?: string };
 export type Doc = { text: string; formatId: FormatId; style: BgStyle };
 export type Store = { kits: StoredKit[]; activeId: string; doc: Doc };
 
@@ -50,6 +54,7 @@ export function cleanKit(v: unknown, fallbackLogo: StoredLogo): StoredKit | null
     body: isFont(k.body) ? k.body : "text",
     ...(rules ? { rules } : {}),
     ...(typeof k.scene === "string" && parseShader(k.scene) ? { scene: k.scene } : {}),
+    ...(typeof k.chain === "string" && k.chain ? { chain: countedChain(k.chain) } : {}),
   };
 }
 
@@ -89,7 +94,7 @@ export function openStarter(s: Store, k: Pick<StoredKit, "name" | "colors" | "lo
 }
 
 /** A kit as a file the person can keep or hand to a teammate. */
-export const kitFile = (k: StoredKit) => JSON.stringify({ lumeoKit: 1, name: k.name, colors: k.colors, useExtra: k.useExtra, logo: k.logo, display: k.display, body: k.body, ...(k.rules ? { rules: k.rules } : {}), ...(k.scene ? { scene: k.scene } : {}) }, null, 2);
+export const kitFile = (k: StoredKit) => JSON.stringify({ lumeoKit: 1, name: k.name, colors: k.colors, useExtra: k.useExtra, logo: k.logo, display: k.display, body: k.body, ...(k.rules ? { rules: k.rules } : {}), ...(k.scene ? { scene: k.scene } : {}), ...(k.chain ? { chain: k.chain } : {}) }, null, 2);
 
 export function parseKitFile(text: string, fallbackLogo: StoredLogo): StoredKit | null {
   try {

@@ -804,7 +804,7 @@ export default function Studio() {
       toast.success("Downloaded", { id, description: isVideo ? `${videoSize(l, depth3d ? "3d" : "flat").width} × ${videoSize(l, depth3d ? "3d" : "flat").height} ${file.ext.toUpperCase()}${depth3d ? " 3D" : ""} · ${motion.seconds} s` : `${l.width * exportOpts.scale} × ${l.height * exportOpts.scale} ${ext.toUpperCase()}` });
       if (consent && sel && l.format === format.id) {
         const changes = edited ? editsOf(sel, edited) : [];
-        sendEvent({ kind: "download", format: format.id, variants: layouts.map((x) => x.variant), shown: layouts.map(features), chosen: layouts.indexOf(sel), edited: changes.length > 0, edits: changes, fonts: [k.display, k.body], colors: kit.colors.length, textLength: text.length, figures: parsed.value?.figures.length ?? 0 });
+        sendEvent({ kind: "download", format: format.id, variants: layouts.map((x) => x.variant), shown: layouts.map(features), chosen: layouts.indexOf(sel), edited: changes.length > 0, edits: changes, fonts: [k.display, k.body], colors: kit.colors.length, ...(k.chain ? { chain: k.chain } : {}), textLength: text.length, figures: parsed.value?.figures.length ?? 0 });
       }
     } catch (e) {
       toast.error(`Export failed: ${(e as Error).message}`);
@@ -845,7 +845,7 @@ export default function Studio() {
   }
 
   function downloadAll() {
-    if (consent) sendEvent({ kind: "download-all", formats: allFormats.filter((x) => x.layout?.pass).map((x) => x.f.id), fonts: [k.display, k.body], colors: kit.colors.length, textLength: text.length });
+    if (consent) sendEvent({ kind: "download-all", formats: allFormats.filter((x) => x.layout?.pass).map((x) => x.f.id), fonts: [k.display, k.body], colors: kit.colors.length, ...(k.chain ? { chain: k.chain } : {}), textLength: text.length });
     void downloadZip(allFormats.flatMap((x) => (x.layout?.pass ? [{ name: `${x.f.id}-${x.layout.variant}`, layout: x.layout }] : [])), "all-formats");
   }
   // The content calendar (update 21): the batch's lines become a week in /design, one day per line.

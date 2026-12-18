@@ -6,13 +6,14 @@
 import { proposeKit, readColors, readFonts, readManifest, readPage, readXProfile, toneHint, xHandleOf, type FoundColor, type FoundFonts, type LogoRef } from "../lib/link-kit.ts";
 import { repoOf, type RepoRead } from "../lib/repo-posts.ts";
 import { LinkError, safeFetch, type Resolve } from "../lib/safe-fetch.ts";
+import { chainName, contractOf, tokenFromPairs } from "../lib/token-link.ts";
 import { readRepo } from "./github.ts";
 
 export type Deps = { fetchImpl?: typeof fetch; resolve?: Resolve; githubToken?: string | null };
 
 export type LinkLogo = { src: string; label: string; aspect: number | null };
 export type LinkKit = {
-  kind: "site" | "x" | "repo";
+  kind: "site" | "x" | "repo" | "token";
   source: string;
   name: string;
   description: string | null;
@@ -26,6 +27,8 @@ export type LinkKit = {
   notes: string[];
   /** For a GitHub link: the repo, with its newest changes as posts. */
   repo?: RepoRead;
+  /** For a contract address: the DEX Screener chain id it was found on. */
+  chain?: string;
 };
 
 export const LIMITS = { pageBytes: 1_500_000, cssBytes: 400_000, manifestBytes: 100_000, imageBytes: 600_000, stylesheets: 3, images: 6, pageMs: 8000, assetMs: 6000 };
@@ -152,10 +155,43 @@ async function readGithub(name: string, deps: Deps): Promise<LinkKit> {
   };
 }
 
-/** A website link, an X handle (@name, x.com/name) or a GitHub repo into kit candidates. Throws LinkError with a message for the visitor. */
+/**
+ * A contract address on any chain DEX Screener lists: the token's own website (or X account) read as usual, with the
+ * token's picture first among the logos.
+ */
+async function readToken(address: string, deps: Deps): Promise<LinkKit> {
+  let answer: unknown = null;
+  try {
+    const r = await safeFetch(`https://api.dexscreener.com/latest/dex/tokens/${address}`, { maxBytes: 600_000, timeoutMs: LIMITS.pageMs, accept: "application/json", ...deps });
+    if (r.status >= 200 && r.status < 300) answer = JSON.parse(td.decode(r.bytes));
+  } catch { /* below */ }
+  if (!answer) throw new LinkError("DEX Screener did not answer. Try again in a minute, or paste the project's website.", 502);
+  const t = tokenFromPairs(answer, address);
+  if (!t) throw new LinkError("No pool lists that contract on DEX Screener yet. Paste the project's website or X handle instead.", 422);
+  const on = `${t.symbol ? `$${t.symbol}` : t.name} on ${chainName(t.chain)}`;
+  let from: LinkKit | null = null;
+  if (t.website) from = await readSite(t.website, deps).catch(() => null);
+  if (!from && t.x) from = await readX(t.x, deps);
+  const pic = t.image ? await image(t.image, "Token picture", deps, new Map()) : null;
+  const logos = [...(pic ? [pic] : []), ...(from?.logos ?? [])].filter((l, i, all) => all.findIndex((o) => o.src === l.src) === i);
+  const notes = [
+    from ? `Found ${on}. Logo, colors and fonts come from ${from.source}, the link its listing gives.` : pic ? `Found ${on}. Its listing names no website or X account, so the colors come from the token's picture.` : `Found ${on}, but its listing has no picture, website or X account. Upload your logo, or paste the project's website.`,
+    // The token picture is a logo, so the page's "no logo" note does not apply.
+    ...(from?.notes ?? []).filter((n) => !/^From X:/.test(n) && !(pic && /^No logo/.test(n))),
+  ];
+  if (!logos.length && from) notes.push("No picture could be read. Upload your logo.");
+  return {
+    kind: "token", source: on, name: t.name || from?.name || t.symbol, description: from?.description ?? null, headings: from?.headings ?? [], tone: from?.tone ?? null,
+    logos, colors: from?.colors ?? [], fonts: from?.fonts ?? null, proposal: from?.proposal ?? proposeKit([]), notes, chain: t.chain,
+  };
+}
+
+/** A website link, an X handle (@name, x.com/name), a GitHub repo or a contract address into kit candidates. Throws LinkError with a message for the visitor. */
 export async function readLink(input: string, deps: Deps = {}): Promise<LinkKit> {
   const s = input.trim().slice(0, 500);
-  if (!s) throw new LinkError("Paste your website, like example.com, your X handle, like @name, or your GitHub repo.");
+  if (!s) throw new LinkError("Paste your website, like example.com, your X handle, like @name, your GitHub repo or your token's contract address.");
+  const contract = contractOf(s);
+  if (contract) return readToken(contract, deps);
   const handle = xHandleOf(s);
   if (handle) return readX(handle, deps);
   if (/^@/.test(s)) throw new LinkError("An X handle has 1 to 15 letters, numbers or underscores.");

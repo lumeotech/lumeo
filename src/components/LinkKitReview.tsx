@@ -157,8 +157,8 @@ export default function LinkKitReview({ link, onClose, onSave }: { link: string;
   const logo = logos[logoIdx] ?? null;
   const stored = useMemo((): StoredKit | null => (logo ? {
     id: "", name: name.trim().slice(0, 40) || "My brand", colors: colors.map((c) => c.toUpperCase()), useExtra,
-    logo: { src: tinted(logo.src, colors[2]), aspect: logo.aspect, name: `${data?.source ?? "site"} ${logo.label.toLowerCase()}`.slice(0, 80), ...(logo.own ? { ink: [] } : {}) }, display, body,
-  } : null), [logo, name, colors, useExtra, display, body, data?.source]);
+    logo: { src: tinted(logo.src, colors[2]), aspect: logo.aspect, name: `${data?.source ?? "site"} ${logo.label.toLowerCase()}`.slice(0, 80), ...(logo.own ? { ink: [] } : {}) }, display, body, ...(data?.chain ? { chain: data.chain } : {}),
+  } : null), [logo, name, colors, useExtra, display, body, data?.source, data?.chain]);
   const kit = useMemo(() => (stored ? kitFromStored(stored) : null), [stored]);
   const health = useMemo(() => (kit ? kitHealth(kit) : null), [kit]);
   const [push, setPush] = useState(0);
@@ -328,7 +328,7 @@ export default function LinkKitReview({ link, onClose, onSave }: { link: string;
                 </div>
                 {(data.tone || data.description) && (
                   <div className="space-y-1 rounded-2xl bg-white/[0.03] p-3 ring-1 ring-white/10">
-                    <p className="text-xs font-semibold">How {data.kind === "x" ? "the profile" : data.kind === "repo" ? "the project" : "the site"} talks</p>
+                    <p className="text-xs font-semibold">How {data.kind === "x" ? "the profile" : data.kind === "repo" ? "the project" : data.kind === "token" ? "the listing" : "the site"} talks</p>
                     {data.tone && <p className="text-xs text-foreground/90">{data.tone}</p>}
                     {data.description && <p className="text-xs leading-snug text-muted-foreground">“{data.description}”</p>}
                   </div>
@@ -362,7 +362,7 @@ export default function LinkKitReview({ link, onClose, onSave }: { link: string;
                 </div>
                 {chips.length > 0 && (
                   <div>
-                    <p className="text-[11px] text-muted-foreground">Found on {data.kind === "x" ? "the profile" : data.kind === "repo" ? "the project" : "the site"}: solid ring = exact, dashed = sampled from pixels. Click one to set the {ROLE_ROWS.find((r) => r.i === role)!.label.toLowerCase()}.</p>
+                    <p className="text-[11px] text-muted-foreground">Found on {data.kind === "x" ? "the profile" : data.kind === "repo" ? "the project" : data.kind === "token" ? "the listing" : "the site"}: solid ring = exact, dashed = sampled from pixels. Click one to set the {ROLE_ROWS.find((r) => r.i === role)!.label.toLowerCase()}.</p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {chips.map((c) => (
                         <button key={c.hex} type="button" onClick={() => { setColor(role, c.hex); if (role === 3) setUseExtra(true); }} title={`${c.hex}, ${sourceOf(c.hex, found).text}`} aria-label={`Use ${c.hex} (${c.from === "pixels" ? "sampled" : "exact"})`}
