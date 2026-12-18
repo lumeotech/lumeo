@@ -5,6 +5,7 @@ import RefreshEvery from "@/components/RefreshEvery";
 import RadarList, { type Item, type Original, type Show } from "@/components/radar/RadarList";
 import { projectPath } from "@/lib/chain-hub";
 import { CALL_LABEL, mostCopied, radarAsk, type Call, type Checked, type Launch } from "@/lib/radar";
+import { radarQuery } from "@/lib/radar-paste";
 import { radarStore } from "@/server/radar/store";
 
 export const metadata: Metadata = {
@@ -39,10 +40,10 @@ function reason(l: Checked, o: Original | null): string {
 }
 
 export default async function RadarPage({ searchParams }: { searchParams: Promise<{ show?: string; q?: string; t?: string }> }) {
-  const sp = await searchParams, find = (sp.q ?? "").trim().slice(0, 200);
+  const sp = await searchParams, find = radarQuery((sp.q ?? "").trim().slice(0, 200)); // a pasted token link from GMGN or Pons becomes its contract
   // One box for every question: accounts, sites and posts are the brand check's.
   if (find && radarAsk(find) === "check") redirect(`/check?q=${encodeURIComponent(find)}`);
-  const start = SHOWS.find((s) => s === sp.show) ?? (find ? "all" : "flagged"), open = /^0x[0-9a-f]{40}$/i.test(sp.t ?? "") ? sp.t!.toLowerCase() : null;
+  const start = SHOWS.find((s) => s === sp.show) ?? (find ? "all" : "flagged"), open = /^0x[0-9a-f]{40}$/i.test(sp.t ?? "") ? sp.t!.toLowerCase() : /^0x[0-9a-f]{40}$/.test(find) ? find : null; // a pasted contract opens its case file
   const store = radarStore(), none = () => null;
   // The page filters these in the browser, so each tab has launches to show without asking again.
   const [latest, flagged, official, found, counts, week, picked] = store ? await Promise.all([

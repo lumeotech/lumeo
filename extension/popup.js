@@ -1,4 +1,4 @@
-const { PALETTE, BADGE } = LumeoWidget;
+const { PALETTE, TONE } = LumeoWidget;
 const p = PALETTE.dark;
 for (const [k, v] of Object.entries({ bg: p.bg, line: p.line, text: p.text, muted: p.muted, link: p.link, chip: p.chip })) document.documentElement.style.setProperty("--" + k, v);
 
@@ -9,11 +9,14 @@ async function draw() {
   const { enabled, recent = [] } = await chrome.storage.local.get(["enabled", "recent"]);
   on.checked = enabled !== false;
   list.replaceChildren(...recent.map((r) => {
-    const tone = r.found ? r.call : "none", [bg, fg] = BADGE.dark[tone] || BADGE.dark.none;
-    const li = el("li"), who = el("div", "who"), badge = el("span", "badge", r.found ? r.label : "Not checked yet");
-    badge.style.background = bg; badge.style.color = fg; badge.className += " " + tone;
-    who.append(el("div", "h", "@" + r.handle), el("div", "s", r.found ? (r.original ? "Looks like " + r.original : r.name || r.symbol) : "No launch on record"));
-    li.append(who, badge);
+    // Accounts have a handle; trading-page results have a contract and the API's own call names.
+    const checked = r.found && r.call, tone = checked ? (r.call === "unconfirmed" ? "unclear" : r.call) : "none";
+    const li = el("li"), who = el("div", "who"), dot = el("span", "dot");
+    dot.style.background = TONE.dark[tone];
+    const title = r.handle ? "@" + r.handle : r.key.slice(0, 6) + "\u2026" + r.key.slice(-4);
+    const sub = checked ? (r.original ? "Copy of " + r.original : r.label) : r.status === "unknown" ? "Not on the radar" : "Not checked yet";
+    who.append(el("div", "h", title), el("div", "s", sub));
+    li.append(dot, who);
     return li;
   }));
   empty.hidden = recent.length > 0;

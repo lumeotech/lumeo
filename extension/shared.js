@@ -25,36 +25,100 @@
     return null;
   }
 
+  // ---- trading terminals: the pages that list Robinhood Chain tokens ----------------------------------------------------
+  // Checked read-only on the real sites (see README): GMGN and Pons put the token's contract in the address; Dexscreener puts
+  // the pool in it, so the contract is read from the page's own explorer and swap links. Birdeye has no Robinhood Chain, DEXTools
+  // lists it but shows no contract on the page, Axiom could not be opened to check; none of the three is supported.
+  const TOKEN = /^0x[0-9a-f]{40}$/i;
+  const TERMINALS = [
+    { site: "gmgn", host: /^(?:www\.)?gmgn\.ai$/i, path: /^\/robinhood\/token\/(0x[0-9a-f]{40})\/?$/i, kind: "token" },
+    { site: "pons", host: /^(?:www\.)?ponsfamily\.com$/i, path: /^\/launchpad\/(0x[0-9a-f]{40})\/?$/i, kind: "token" },
+    { site: "dexscreener", host: /^(?:www\.)?dexscreener\.com$/i, path: /^\/robinhood\/(0x(?:[0-9a-f]{40}|[0-9a-f]{64}))\/?$/i, kind: "pair" },
+  ];
   /**
-   * What a card shows, from the API's answer (the same call, reason and wording as the /radar page, since the server
-   * words them). Nothing is added here: a launch the radar has not seen is "Not checked yet", never a guess.
+   * What a trading-terminal address is about: { site, token } (the contract is in the address), { site, pair } (only the pool
+   * is; read the contract with tokenFromLinks), or null for any other page or chain. Reads the address only.
+   */
+  function parseTerminalUrl(href) {
+    let u;
+    try { u = new URL(href); } catch { return null; }
+    if (u.protocol !== "https:") return null;
+    for (const t of TERMINALS) {
+      const m = t.host.test(u.hostname) && t.path.exec(u.pathname);
+      if (m) return { site: t.site, [t.kind]: m[1].toLowerCase() };
+    }
+    return null;
+  }
+  /**
+   * The token contract of a Dexscreener pool page, from the page's links: its explorer link for this pool must be there (so a
+   * page that has not redrawn yet after a navigation gives nothing), then the swap link's output token, else the first token
+   * link that is not the zero address (the chain's own coin).
+   */
+  function tokenFromLinks(hrefs, pair) {
+    const own = "/address/" + pair.toLowerCase();
+    if (!hrefs.some((h) => /^https:\/\/robin\.etherscan\.io\//i.test(h) && h.toLowerCase().includes(own))) return null;
+    for (const h of hrefs) { const m = /^https:\/\/app\.uniswap\.org\/.*[?&]outputCurrency=(0x[0-9a-f]{40})(?:&|$)/i.exec(h); if (m) return m[1].toLowerCase(); }
+    for (const h of hrefs) { const m = /^https:\/\/robin\.etherscan\.io\/token\/(0x[0-9a-f]{40})(?:[#?]|$)/i.exec(h); if (m && !/^0x0{40}$/i.test(m[1])) return m[1].toLowerCase(); }
+    return null;
+  }
+
+  const TONES = ["official", "lifted", "copycat", "unclear", "none"];
+  const STATUS = { official: "Official", lifted: "Borrowed logo", copycat: "Copycat", unclear: "Not confirmed", none: "Not checked yet" };
+  const headline = (tone, original) => (tone === "copycat" && original ? "Copy of " + original : tone === "lifted" && original ? "Logo borrowed from " + original : tone === "official" ? "Official" : tone === "copycat" || tone === "lifted" ? STATUS[tone] : tone === "unclear" ? "Not confirmed" : "Not checked yet");
+
+  /**
+   * What a card shows, from the widget API's answer for an X account (the same call, reason and wording as the /radar page,
+   * since the server words them). Nothing is added here: a launch the radar has not seen is "Not checked yet", never a guess.
+   * The shape is shared with tokenView: { tone, headline, status, logo, original: {label, logo}|null, reason, links }.
    */
   function view(card) {
     if (!card || !card.found) {
       const handle = card && card.handle;
       return {
-        tone: "none", badge: "Not checked yet", title: handle ? "@" + handle : "", symbol: "", logo: null, original: null, looks: null,
+        tone: "none", headline: "Not checked yet", status: STATUS.none, subject: handle ? "@" + handle : "", logo: null, original: null,
         reason: "The radar has no launch on record for this account.",
         links: handle ? [{ label: "Brand check", url: SITE + "/check?q=" + encodeURIComponent("@" + handle) }] : [],
       };
     }
-    const links = [{ label: "Radar row", url: card.radarUrl }];
+    const links = [{ label: "Case file", url: card.radarUrl }];
     if (card.reportUrl) links.push({ label: "Report", url: card.reportUrl });
+    const original = card.original ? { label: card.original.label, logo: card.original.logo } : null;
     return {
-      tone: card.call, badge: card.label, title: card.name || card.symbol, symbol: card.symbol, logo: card.logo, original: card.original,
-      looks: card.original ? "Looks like " + card.original.label : null, reason: card.reason, links,
+      tone: card.call, headline: headline(card.call, original && original.label), status: STATUS[card.call] || card.label, subject: [card.name, card.symbol ? "$" + card.symbol : ""].filter(Boolean).join(" "),
+      logo: card.logo, original, reason: card.reason, links,
     };
   }
 
-  // ---- colors: Lumeo's warm dark (as on the site) and a light twin for X's light theme --------------------------------
+  const API_TONE = { official: "official", lifted: "lifted", copycat: "copycat", unconfirmed: "unclear" };
+  /**
+   * The same card for a token contract, from /api/radar/check's answer (a result plus the logos the service worker inlined:
+   * result.logo and result.originalLogo). A contract the radar has not checked is "Not checked yet" or "Not on the radar",
+   * never "safe".
+   */
+  function tokenView(res) {
+    const links = [{ label: "Case file", url: res.radarUrl }];
+    if (res.status !== "checked") {
+      const unknown = res.status !== "pending";
+      return {
+        tone: "none", headline: unknown ? "Not on the radar" : "Not checked yet", status: unknown ? "No record" : STATUS.none, subject: "", logo: null, original: null,
+        reason: unknown ? "The radar has no record of this contract. It may be too new, or not a Pons launch." : "The radar has seen this launch and has not checked it yet. Checks run every 5 minutes.", links,
+      };
+    }
+    const tone = API_TONE[res.call] || "unclear", o = res.original;
+    const label = o ? (o.ticker ? "$" + o.ticker : o.name || (o.x ? "@" + o.x : null)) : null;
+    if (tone === "copycat" || tone === "lifted") links.push({ label: "Report", url: SITE + "/watch" });
+    return { tone, headline: headline(tone, label), status: STATUS[tone], subject: "", logo: res.logo || null, original: label ? { label, logo: res.originalLogo || null } : null, reason: res.reason, links };
+  }
+
+  // ---- colors: Lumeo's warm dark (as on the site) and a light twin for light pages --------------------------------------
+  // The card has no border and no pills: a surface, and one color per call that colors the dot and the logo ring.
   const PALETTE = {
-    dark: { bg: "#141211", line: "#2f2b28", text: "#f4f1ea", muted: "#a29d95", link: "#ff8a5c", chip: "#24201d" },
-    light: { bg: "#fffaf4", line: "#e3d8cc", text: "#1c1917", muted: "#57534e", link: "#a8390a", chip: "#f1e8dd" },
+    dark: { bg: "#1b1816", line: "#2f2b28", text: "#f4f1ea", muted: "#a8a29a", link: "#ff8a5c", chip: "#27221f" },
+    light: { bg: "#f6f0e8", line: "#e3d8cc", text: "#1c1917", muted: "#57534e", link: "#a8390a", chip: "#ece3d8" },
   };
-  // Badge colors per call, same solid colors as the radar page; "official" and "none" differ by theme.
-  const BADGE = {
-    dark: { copycat: ["#e11d48", "#ffffff"], lifted: ["#fbbf24", "#0b0a0a"], official: ["#022c22", "#6ee7b7"], unclear: ["#24201d", "#f4f1ea"], none: ["#24201d", "#f4f1ea"] },
-    light: { copycat: ["#e11d48", "#ffffff"], lifted: ["#fbbf24", "#0b0a0a"], official: ["#d1fae5", "#065f46"], unclear: ["#f1e8dd", "#1c1917"], none: ["#f1e8dd", "#1c1917"] },
+  const TONE = {
+    dark: { copycat: "#fb4f6f", lifted: "#fbbf24", official: "#34d399", unclear: "#a8a29a", none: "#a8a29a" },
+    light: { copycat: "#be123c", lifted: "#b45309", official: "#047857", unclear: "#6b6560", none: "#6b6560" },
   };
 
   function luminance(hex) {
@@ -67,7 +131,7 @@
     return (hi + 0.05) / (lo + 0.05);
   }
 
-  const api = { SITE, API, parseXUrl, view, PALETTE, BADGE, contrast };
+  const api = { SITE, API, CHECK: SITE + "/api/radar/check", LOGO: SITE + "/api/radar/widget/logo", TOKEN, TONES, parseXUrl, parseTerminalUrl, tokenFromLinks, view, tokenView, PALETTE, TONE, contrast };
   root.LumeoWidget = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
