@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { LuBox, LuCheck, LuDownload, LuFileArchive, LuFilm, LuLoaderCircle, LuShieldCheck } from "react-icons/lu";
-import { X_FORMATS } from "@/lib/design/adapt";
+import { LuBox, LuCheck, LuDownload, LuFileArchive, LuFilm, LuLoaderCircle, LuRefreshCw, LuShieldCheck } from "react-icons/lu";
+import { MORE_SIZES, SIZES, sizeFamily, sizeFiles, sizeLabel, sizePlan, tweakedIn } from "@/lib/design/sizes";
 import type { FrameReport } from "@/lib/design/checks";
 import { flattenFrame, kitPalette } from "@/lib/design/flatten";
 import { rootFrameOf, type ChainSource, type Doc, type FrameNode, type TextNode } from "@/lib/design/model";
-import { formatById } from "@/lib/formats";
+import { formatById, type FormatId } from "@/lib/formats";
 import type { Kit } from "@/lib/kit";
 import type { Layout } from "@/lib/layout";
 import { makeReceipt, shortHash, type Receipt } from "@/lib/receipt";
@@ -58,7 +58,7 @@ async function dataUrl(src: string): Promise<string> {
 
 // ---- export ----------------------------------------------------------------------------------------------------
 
-export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEveryFormat, onVideo }: { doc: Doc; kit: Kit; frameId: string | null; report: FrameReport | null; reports: Record<string, FrameReport>; onFix: () => void; onEveryFormat: () => void; onVideo?: () => void }) {
+export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEverySize, onUpdateSizes, onVideo }: { doc: Doc; kit: Kit; frameId: string | null; report: FrameReport | null; reports: Record<string, FrameReport>; onFix: () => void; onEverySize: (formats: FormatId[]) => void; onUpdateSizes: (reset: boolean) => void; onVideo?: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
@@ -135,6 +135,48 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEvery
   }
 
   const failing = doc.roots.filter((id) => reports[id] && !reports[id].pass).length;
+  // One design in every size: the selected frame's family (its source and the copies made from it).
+  const family = useMemo(() => (frameId && doc.nodes[frameId]?.type === "frame" && !doc.nodes[frameId].parent ? sizeFamily(doc, frameId) : null), [doc, frameId]);
+  const members = family ? [family.source, ...family.copies] : [];
+  const have = new Set(members.map((id) => (doc.nodes[id] as FrameNode).format));
+  const [pick, setPick] = useState<FormatId[]>(SIZES);
+  const [keepMoves, setKeepMoves] = useState(true);
+  // On when the design already has a timeline; anyone can still ask for the video in every size.
+  const [withVideo, setWithVideo] = useState(!!doc.video);
+  const [status, setStatus] = useState<string | null>(null);
+  const moved = family ? family.copies.reduce((n, c) => n + tweakedIn(doc, c).length, 0) : 0;
+  const missing = pick.filter((f) => !have.has(f));
+  const videoToo = videoOk.flat && withVideo;
+
+  async function sizesZip() {
+    if (!family) return;
+    setBusy("sizes"); setError(null);
+    try {
+      const { png, mp4, texts } = sizeFiles(doc, family.source, { video: videoToo });
+      const out: { name: string; blob: Blob }[] = [];
+      for (const [i, p] of png.filter((x) => reports[x.frame]?.pass).entries()) {
+        setStatus(`PNG ${i + 1} of ${png.length}`);
+        out.push({ name: p.name, blob: await layoutToBlob(checkedLayout(doc, kit, p.frame, reports[p.frame]), kit.logo.src, bg) });
+      }
+      for (const t of texts) out.push({ name: t.name, blob: new Blob([t.text], { type: "text/plain" }) });
+      if (mp4.length) {
+        const v = await import("./video-render");
+        const voice = doc.video?.voice ? await v.loadVoice(doc.video.voice.url) : null;
+        for (const m of mp4) {
+          const plan = sizePlan(doc, doc.video, m.frame);
+          // A size whose scenes do not all pass is left out, as its PNG is.
+          if (!plan?.scenes?.length || plan.scenes.some((s) => !reports[s.frame]?.pass)) continue;
+          const label = sizeLabel((doc.nodes[m.frame] as FrameNode).w, (doc.nodes[m.frame] as FrameNode).h).replace("x", ":");
+          const player = await v.openPlayer(doc, kit, plan, m.frame);
+          const made = await v.renderVideo(player, await v.mixSound(plan, player, voice), (p) => setStatus(`Video ${label} ${Math.round(p * 100)}%`));
+          out.push({ name: m.name.replace(/mp4$/, made.ext), blob: made.blob });
+        }
+      }
+      saveBlob(await zipBlobs(out), `${slug(doc.name)}-sizes.zip`);
+    } catch (e) {
+      setError((e as Error).message || "The export failed.");
+    } finally { setBusy(null); setStatus(null); }
+  }
   // The frame's words for its post text: the largest text is the headline, the next one the supporting line.
   const words = frame ? spokenTexts(Object.values(doc.nodes).filter((n): n is TextNode => n.type === "text" && !n.hidden && rootFrameOf(doc, n.id) === frame.id && !!n.text.trim())).sort((a, b) => b.size - a.size) : [];
   const fmt = frame?.format ? formatById(frame.format) : null;
@@ -204,10 +246,56 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEvery
           <p className="text-xs text-muted-foreground">One folder per day with a PNG of each passing frame and its post and alt text, and week.csv listing what goes out when. Frames that fail a check are left out until they pass.</p>
         </Section>
       )}
-      {frame?.format && (
-        <Section title="Every format">
-          <Btn onClick={onEveryFormat}>Make this frame in every X format</Btn>
-          <p className="text-xs text-muted-foreground">Adds {X_FORMATS.filter((f) => f !== frame.format).map((f) => formatById(f)!.name).join(", ")}, each checked and auto-fixed.</p>
+      {family && (
+        <Section title="Every size" aside={family.copies.length > 0 ? <span className="font-mono text-[11px] text-muted-foreground">{members.length} sizes</span> : undefined}>
+          <div role="group" aria-label="Sizes to make" className="grid grid-cols-3 gap-1.5">
+            {[...SIZES, ...MORE_SIZES].map((id) => {
+              const fm = formatById(id)!, made = have.has(id), on = made || pick.includes(id);
+              return (
+                <button key={id} type="button" aria-pressed={on} disabled={made} title={made ? `${fm.name} is on the canvas` : fm.name}
+                  onClick={() => setPick((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))}
+                  className={cn("flex min-h-11 flex-col items-center justify-center rounded-md px-1 py-1 text-center ring-1 transition md:min-h-10",
+                    on ? "bg-primary/15 text-foreground ring-primary/60" : "bg-white/[0.04] text-muted-foreground ring-white/10 hover:bg-white/[0.08]", made && "opacity-60")}>
+                  <span className="flex items-center gap-1 font-mono text-xs font-semibold">{made && <LuCheck aria-hidden="true" className="size-3" />}{sizeLabel(fm.width, fm.height).replace("x", ":")}</span>
+                  <span className="text-[11px] leading-tight">{fm.name}</span>
+                </button>
+              );
+            })}
+          </div>
+          <Btn primary disabled={!missing.length} onClick={() => onEverySize(missing)}>{missing.length ? `Make ${missing.length} size${missing.length > 1 ? "s" : ""}` : "Every picked size is made"}</Btn>
+          {family.copies.length > 0 && (
+            <>
+              <ul className="space-y-0.5">
+                {members.map((id) => {
+                  const f = doc.nodes[id] as FrameNode, r = reports[id];
+                  return (
+                    <li key={id} className="flex items-center justify-between gap-2 text-xs">
+                      <span className="truncate"><span className="font-mono">{sizeLabel(f.w, f.h).replace("x", ":")}</span> {f.name}{id === family.source ? " (original)" : ""}</span>
+                      <span className={cn("shrink-0 font-mono text-[11px]", r?.pass ? "text-emerald-300" : "text-amber-300")}>{r ? `${r.passed}/${r.checks.length}` : "…"}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+              {members.some((id) => reports[id] && !reports[id].pass) && <p className="text-xs text-amber-200/90">A size below 6/6 is left out of the download until it passes. Open it and use Auto-fix, or shorten its words.</p>}
+              <Btn onClick={() => onUpdateSizes(!keepMoves)}><LuRefreshCw className="size-3.5" />Update sizes from the original</Btn>
+              {moved > 0 && (
+                <label className="flex min-h-11 items-center gap-2 text-xs md:min-h-0">
+                  <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={keepMoves} onChange={(e) => setKeepMoves(e.target.checked)} />
+                  Keep the {moved} layer{moved > 1 ? "s" : ""} you moved by hand
+                </label>
+              )}
+              <Btn primary busy={busy === "sizes"} disabled={!members.some((id) => reports[id]?.pass)} onClick={sizesZip}><LuFileArchive className="size-3.5" />{busy === "sizes" && status ? status : "Download every size (ZIP)"}</Btn>
+              {videoOk.flat && (
+                <label className="flex min-h-11 items-center gap-2 text-xs md:min-h-0">
+                  <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={withVideo} onChange={(e) => setWithVideo(e.target.checked)} />
+                  With the video as an MP4 in each size
+                </label>
+              )}
+            </>
+          )}
+          <p className="text-xs text-muted-foreground">{family.copies.length
+            ? `Edit the original, then Update sizes to push its words to every size. The ZIP has a PNG per size, named by its shape, and the post text once${videoToo ? ", plus the video in each size" : ""}.`
+            : "Each size is laid out again for its shape, keeps the kit and the words, and is checked and auto-fixed. They stay linked to this frame."}</p>
         </Section>
       )}
       <Section title="All frames">

@@ -6,7 +6,8 @@ import {
   LuChevronDown, LuCircle, LuClapperboard, LuFrame, LuHand, LuImagePlus, LuLock, LuMousePointer2, LuPanelLeft, LuRedo2, LuSearch, LuShapes, LuSquare, LuType, LuUndo2, LuX,
 } from "react-icons/lu";
 import { decodeRemake } from "@/lib/audit";
-import { adaptToAll, layoutToFrame, nextSpot, planFrame, X_FORMATS } from "@/lib/design/adapt";
+import { layoutToFrame, nextSpot, planFrame, X_FORMATS } from "@/lib/design/adapt";
+import { adaptToAll, sourceOf, updateSizes as updateSizesOf, type SizeResult } from "@/lib/design/sizes";
 import { cleanTemplate, exampleSentence, fillPhotoSlot, templateToFrame } from "@/lib/my-templates";
 import { loadTemplates, TEMPLATE_HANDOFF } from "../account/local";
 import { autoFixFrame, checkFrame, type FrameReport } from "@/lib/design/checks";
@@ -547,12 +548,25 @@ export default function DesignEditor() {
   };
   const nudge = (dx: number, dy: number) => { if (selection.length) change(moveNodes(doc, kit, selection, dx, dy), "nudge"); };
   const align = (a: Align) => { if (selection.length) change(alignNodes(doc, kit, selection, a)); };
-  const everyFormat = () => {
-    if (!focusFrame) return flash("Select a frame first: every format starts from one frame.");
-    const r = adaptToAll(doc, kit, focusFrame);
-    change(r.doc, undefined, "Every format");
+  // A size that still fails after Auto-fix is named, never hidden.
+  const failed = (rs: SizeResult[]) => rs.filter((x) => !x.pass).map((x) => `${formatById(x.format)?.name ?? x.format} (${x.failing.join(", ")})`);
+  const everySize = (formats?: FormatId[]) => {
+    if (!focusFrame) return flash("Select a frame first: every size starts from one frame.");
+    const r = adaptToAll(doc, kit, focusFrame, formats);
+    if (!r.ids.length) return flash("Those sizes are already on the canvas. Update sizes lays them out again from the original.");
+    change(r.doc, undefined, "Every size");
     setSelection(r.ids);
-    pendingFocus.current = [focusFrame, ...r.ids];
+    pendingFocus.current = [sourceOf(doc, focusFrame), ...r.ids];
+    const bad = failed(r.results);
+    flash(bad.length ? `Added ${r.ids.length} sizes. Still failing a check: ${bad.join("; ")}.` : `Added ${r.ids.length} sizes, each passing all six checks.`);
+  };
+  const updateSizes = (reset: boolean) => {
+    if (!focusFrame) return;
+    const r = updateSizesOf(doc, kit, focusFrame, { reset });
+    if (!r.results.length) return flash("This frame has no sizes yet.");
+    change(r.doc, undefined, "Update sizes");
+    const bad = failed(r.results);
+    flash(`Updated ${r.results.length} size${r.results.length > 1 ? "s" : ""}${r.kept ? `, keeping ${r.kept} layer${r.kept > 1 ? "s" : ""} you moved by hand` : ""}.${bad.length ? ` Still failing a check: ${bad.join("; ")}.` : ""}`);
   };
   const openSide = (t: Tab) => { setTab(t); setPanels(true); if (mobile) setPanel("props"); else if (tight) setPanel(null); };
   const openPanel = (p: PanelId) => {
@@ -675,7 +689,7 @@ export default function DesignEditor() {
     "view.zoomIn": () => zoomBy(1.5), "view.zoomOut": () => zoomBy(1 / 1.5), "view.zoom100": zoomTo100, "view.fit": () => fit(), "view.selection": () => fit(selection),
     "view.rulers": () => setRulers((r) => !r), "view.safe": () => setShowSafe((s) => !s), "view.panels": () => setPanels((s) => !s),
     "view.palette": () => { setMenu(null); setPalette(true); }, "view.shortcuts": () => { setMenu(null); setSheet(true); },
-    "lumeo.autofix": autoFix, "lumeo.formats": everyFormat, "lumeo.write": () => openPanel("write"), "lumeo.templates": () => openPanel("templates"), "lumeo.cards": () => openPanel("cards"), "lumeo.languages": () => openPanel("languages"), "lumeo.checks": () => openSide("checks"), "lumeo.export": () => openSide("export"),
+    "lumeo.autofix": autoFix, "lumeo.formats": () => everySize(), "lumeo.write": () => openPanel("write"), "lumeo.templates": () => openPanel("templates"), "lumeo.cards": () => openPanel("cards"), "lumeo.languages": () => openPanel("languages"), "lumeo.checks": () => openSide("checks"), "lumeo.export": () => openSide("export"),
     "file.open": () => opener.current?.click(), "file.save": saveFile,
   };
   const run = (id: string) => { if (enabled(id)) runners[id]?.(); };
@@ -786,7 +800,7 @@ export default function DesignEditor() {
       <div className="sticky top-0 z-10 bg-card px-3 pt-1 pb-2.5"><Seg label="Right panel" value={tab} onChange={setTab} options={[["design", "Design"], ["checks", "Checks"], ["export", "Export"]] as const} /></div>
       {tab === "design" && <DesignPanel doc={doc} kit={kit} selection={selection} onChange={change} />}
       {tab === "checks" && <ChecksPanel report={report} frameName={focusFrame ? doc.nodes[focusFrame]?.name ?? null : null} reports={reports} names={names} onFix={autoFix} onShow={(ids) => ids.length && setSelection(ids)} />}
-      {tab === "export" && <ExportPanel doc={doc} kit={kit} frameId={focusFrame} report={report} reports={reports} onFix={autoFix} onEveryFormat={everyFormat} onVideo={() => { setVideo({ first: focusFrame }); if (mobile) setPanel(null); }} />}
+      {tab === "export" && <ExportPanel doc={doc} kit={kit} frameId={focusFrame} report={report} reports={reports} onFix={autoFix} onEverySize={everySize} onUpdateSizes={updateSizes} onVideo={() => { setVideo({ first: focusFrame }); if (mobile) setPanel(null); }} />}
     </>
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ), [doc, kit, selection, reports, report, focusFrame, tab, names, mobile]);

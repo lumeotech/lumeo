@@ -84,7 +84,7 @@ export const COMMANDS: Command[] = [
   { id: "view.shortcuts", label: "Keyboard shortcuts", group: "View", keys: ["Shift+/"], shown: "?", words: "help keys" },
 
   { id: "lumeo.autofix", label: "Auto-fix this frame", group: "Lumeo", keys: ["Shift+F"], words: "checks brand repair" },
-  { id: "lumeo.formats", label: "Every format from this frame", group: "Lumeo", words: "adapt square story banner" },
+  { id: "lumeo.formats", label: "Every size from this frame", group: "Lumeo", words: "adapt resize format square portrait story banner 1:1 4:5 9:16 16:9" },
   { id: "lumeo.write", label: "Write a post", group: "Lumeo", words: "sentence layout ai art director chain transaction agent batch week" },
   { id: "lumeo.templates", label: "Start from a template", group: "Lumeo", words: "ad templates" },
   { id: "lumeo.cards", label: "Make a card", group: "Lumeo", words: "pnl milestone stats recap leaderboard countdown partnership wrapped chart" },

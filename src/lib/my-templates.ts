@@ -5,7 +5,7 @@ import { formatById, type FormatId } from "./formats.ts";
 import type { Kit } from "./kit.ts";
 import { BG_STYLES, statFigure, type BgStyle, type Layout } from "./layout.ts";
 import { parseAnnouncement } from "./parse.ts";
-import { adaptFrame } from "./design/adapt.ts";
+import { adaptFrame } from "./design/sizes.ts";
 import { autoFixFrame, checkFrame, minTextSize } from "./design/checks.ts";
 import { cleanNode } from "./design/file.ts";
 import { flattenFrame } from "./design/flatten.ts";

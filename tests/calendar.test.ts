@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addDays, dayLabel, isDay, linesToWeek, nextMonday, planWeek, weekCsv, weekFiles, weekFrames, weekOf } from "../src/lib/design/calendar.ts";
-import { adaptToAll } from "../src/lib/design/adapt.ts";
+import { adaptToAll } from "../src/lib/design/sizes.ts";
 import { checkAll } from "../src/lib/design/checks.ts";
 import { designFile, parseDesign } from "../src/lib/design/file.ts";
 import { emptyDoc, type FrameNode } from "../src/lib/design/model.ts";
@@ -54,7 +54,7 @@ test("the week survives save and open, and a frame made in every format keeps it
   const all = adaptToAll(opened.doc, kit, r.ids[0]);
   const days = weekFrames(all.doc);
   assert.equal(days.length, 1);
-  assert.equal(days[0].ids.length, 5, "the source and its four other X formats share the day");
+  assert.equal(days[0].ids.length, 4, "the source and its three other sizes share the day");
   // A broken day in a file is dropped, not kept.
   const raw = JSON.parse(designFile(r.doc));
   raw.doc.nodes[r.ids[0]].day = "2026-13-40";

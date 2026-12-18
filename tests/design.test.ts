@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { adaptFrame, adaptToAll, layoutToFrame, planFrame, X_FORMATS } from "../src/lib/design/adapt.ts";
+import { layoutToFrame, planFrame, X_FORMATS } from "../src/lib/design/adapt.ts";
+import { adaptFrame, adaptToAll } from "../src/lib/design/sizes.ts";
 import { kitChoices } from "../src/lib/design/kits.ts";
 import { autoFixFrame, checkFrame, textOverlaps } from "../src/lib/design/checks.ts";
 import { designFile, parseDesign } from "../src/lib/design/file.ts";
@@ -246,11 +247,11 @@ test("a planned studio layout becomes an editable frame that still passes", () =
   }
 });
 
-test("one design adapts to every X format and each copy passes the six checks", () => {
+test("one design adapts to every size and each copy passes the six checks", () => {
   const l = planLayouts(kit, formatById("post-16x9")!, parseAnnouncement("Community call this Friday"), 2)[0];
   const { doc, id } = layoutToFrame(emptyDoc(), kit, l, { x: 0, y: 0 });
   const all = adaptToAll(doc, kit, id);
-  assert.equal(all.ids.length, 4);
+  assert.equal(all.ids.length, 3);
   for (const fid of all.ids) {
     const fr = all.doc.nodes[fid] as FrameNode;
     const rep = checkFrame(all.doc, kit, fid);

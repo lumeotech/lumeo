@@ -64,7 +64,15 @@ export type FrameNode = Base & {
   /** The post that goes out with this frame on its day, one per language (the first is the main one), and its alt text. */
   posts?: { lang: string; text: string }[];
   alt?: string;
+  /** A copy made by "Every size" (sizes.ts): its source frame and how its layers map to the source's. */
+  size?: SizeLink;
 };
+/**
+ * The link from a sized copy to its source: `ids` maps a copy layer to the source layer it came from, `at` is where
+ * the last reflow put each copy layer ([x, y, w, h]), so a layer moved by hand since then can be told apart.
+ * `variant` is the engine layout the copy was planned in, or null when it was flowed.
+ */
+export type SizeLink = { of: string; variant: string | null; ids: Record<string, string>; at: Record<string, number[]> };
 export type TextNode = Base & {
   type: "text";
   text: string;

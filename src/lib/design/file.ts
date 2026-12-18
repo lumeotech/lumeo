@@ -6,7 +6,7 @@ import { MAX_TEXT } from "../parse.ts";
 import { isLang } from "../translate.ts";
 import { cleanPlan } from "./timeline.ts";
 import { MATERIAL_LOOKS, kindOf, validGpuSrc } from "./materials.ts";
-import { WEIGHTS, type AutoLayout, type ChainSource, type Doc, type Fade, type MaterialLook, type Stroke, type Node, type Paint } from "./model.ts";
+import { WEIGHTS, type AutoLayout, type ChainSource, type Doc, type Fade, type MaterialLook, type SizeLink, type Stroke, type Node, type Paint } from "./model.ts";
 
 /**
  * Saving and opening designs. A `.lumeo` file is JSON: the document and, optionally, the kit it was made with (the
@@ -67,6 +67,16 @@ function source(v: unknown): ChainSource | undefined {
   return { tx: s.tx.toLowerCase(), exact: s.exact, figure: s.figure.slice(0, 40), mustRead: str(s.mustRead, 80, s.figure), block: typeof s.block === "number" ? s.block : null, ...(isAddress(s.token) ? { token: s.token } : {}), kind: s.kind === "proof" ? "proof" : "figure" };
 }
 
+/** A sized copy's link to its source (sizes.ts): ids only, at most 2000 layers, boxes as four finite numbers. */
+function sizeLink(v: unknown): SizeLink | undefined {
+  const l = v as Record<string, unknown>;
+  if (!l || typeof l !== "object" || !isId(l.of) || !l.ids || typeof l.ids !== "object" || !l.at || typeof l.at !== "object") return undefined;
+  const ids = Object.fromEntries(Object.entries(l.ids as Record<string, unknown>).slice(0, 2000).filter((e): e is [string, string] => isId(e[0]) && isId(e[1])));
+  const at = Object.fromEntries(Object.entries(l.at as Record<string, unknown>).slice(0, 2000)
+    .filter((e): e is [string, number[]] => isId(e[0]) && Array.isArray(e[1]) && e[1].length === 4 && e[1].every((x) => typeof x === "number" && Number.isFinite(x))));
+  return { of: l.of, variant: typeof l.variant === "string" && /^[a-z]{1,16}$/.test(l.variant) ? l.variant : null, ids, at };
+}
+
 /** One stored node, checked field by field (also how a template's nodes are read back, update 37). */
 export function cleanNode(id: string, v: unknown): Node | null {
   const n = v as Record<string, unknown>;
@@ -91,6 +101,7 @@ export function cleanNode(id: string, v: unknown): Node | null {
         ...(typeof n.sentence === "string" && n.sentence ? { sentence: n.sentence.slice(0, MAX_TEXT) } : {}),
         ...(Array.isArray(n.posts) ? { posts: (n.posts as { lang?: unknown; text?: unknown }[]).filter((p) => isLang(p?.lang) && typeof p.text === "string" && !!p.text.trim()).slice(0, 8).map((p) => ({ lang: p.lang as string, text: (p.text as string).slice(0, 1000) })) } : {}),
         ...(typeof n.alt === "string" && n.alt.trim() ? { alt: n.alt.slice(0, 1000) } : {}),
+        ...(sizeLink(n.size) ? { size: sizeLink(n.size) } : {}),
       };
     case "text": {
       const src = source(n.source);
