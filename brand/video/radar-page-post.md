@@ -31,4 +31,9 @@ CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 ## Check before posting
 
 - Every project name on screen was compared by eye with the logo it is said to copy. If the radar flagged a launch that does not look like a copy, it was left out of the video.
+- Flagged names in the video, each checked by eye (recorded 19 Dec 2026):
+  - Live trace: Cubby Cloud (same logo as Cubby) and Bot The Trencher (two copies, same logo as the original). The other rows in the frame are "Not confirmed", so they accuse no one.
+  - Latest catch and the case file: Sterling (the same "sl" mark, the same X account and site).
+  - By original: the BTCFORGE group (BTC FORGE and three BTCFORGE launches, the same "BF" mark) and the Lethe group (Sethee, Sethe, ethe, Lethee, the same engraving).
+- Left out on purpose: the Lystra and Float groups (copies with different logos), Minerva and RobinWood (flagged for the name only, the logos differ), and a launch with a profane name. The clips start past them, are cropped, or have the row faded out.
 - Do not tag any of the flagged projects in the post or the reply. Name them without the @ if you mention them at all.

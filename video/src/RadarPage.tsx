@@ -74,8 +74,9 @@ const Scan: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   );
 };
 
-type Ch = { n: number; kicker: string; a: string; b: string; notes: [string, string][]; file: string; from: number; rate: number; frames: number; zoom: number; origin: string };
-const Chapter: React.FC<Ch> = ({ n, kicker, a, b, notes, file, from, rate, frames, zoom, origin }) => {
+type Ch = { n: number; kicker: string; a: string; b: string; notes: [string, string][]; file: string; from: number; rate: number; frames: number; zoom: number; origin: string; fade?: number };
+// fade: the bottom part of the recording (a share of its height) goes dark, for a row that must stay out of the picture.
+const Chapter: React.FC<Ch> = ({ n, kicker, a, b, notes, file, from, rate, frames, zoom, origin, fade }) => {
   const f = useCurrentFrame(), p = Math.min(1, pop(f, 4, 20));
   const rise = (d: number) => ({ opacity: io(f, d, d + 14), transform: `translateY(${(1 - io(f, d, d + 18)) * 26}px)` });
   return (
@@ -88,6 +89,7 @@ const Chapter: React.FC<Ch> = ({ n, kicker, a, b, notes, file, from, rate, frame
       </At>
       <div style={{ position: "absolute", left: 560, top: 316, width: 1250, height: 703, borderRadius: 14, overflow: "hidden", background: "#0B0A0A", boxShadow: "0 50px 90px -34px rgba(20,18,17,.55)", transform: `translateY(${(1 - p) * 60}px)`, opacity: Math.min(1, f / 6) }}>
         <OffthreadVideo src={staticFile(`radar-page/${file}.mp4`)} trimBefore={from} trimAfter={from + Math.ceil(frames * rate) + 2} playbackRate={rate} muted style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${zoom})`, transformOrigin: origin }} />
+        {fade ? <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: `${fade * 100}%`, background: "linear-gradient(to top, #0B0A0A 0%, #0B0A0A 55%, rgba(11,10,10,0) 100%)" }} /> : null}
       </div>
       <div style={{ position: "absolute", left: 110, top: 340, width: 400, display: "flex", flexDirection: "column", gap: 30 }}>
         {notes.map(([c, t], i) => (
@@ -132,10 +134,10 @@ const End: React.FC = () => {
 
 /** Clip timing: the frame each recording starts from and the speed that fits it in its chapter (set after recording). */
 export const CLIPS = {
-  trace: { file: "p-trace", from: 120, rate: 1, zoom: 1.55, origin: "100% 16%" },
-  latest: { file: "p-latest", from: 6, rate: 0.77, zoom: 1.3, origin: "38% 24%" },
-  case: { file: "p-case", from: 6, rate: 0.96, zoom: 1.3, origin: "100% 3%" },
-  byorig: { file: "p-byorig", from: 6, rate: 0.88, zoom: 1.18, origin: "0% 30%" },
+  trace: { file: "p-trace", from: 226, rate: 0.8, zoom: 1.8, origin: "100% 10%" },
+  latest: { file: "p-latest", from: 6, rate: 1, zoom: 1.3, origin: "0% 24%", fade: 0.24 },
+  case: { file: "p-case", from: 0, rate: 0.96, zoom: 1.4, origin: "100% 0%" },
+  byorig: { file: "p-byorig", from: 6, rate: 0.9, zoom: 1.3, origin: "0% 0%" },
 };
 
 export const RadarPage: React.FC<{ music?: boolean }> = ({ music = true }) => {
@@ -151,8 +153,8 @@ export const RadarPage: React.FC<{ music?: boolean }> = ({ music = true }) => {
       {seq(T.open, <Opening />, true)}
       {seq(T.trace, <Chapter n={1} kicker="Live trace" a="Every launch, as it lands." b="The next check, counting down." notes={[[SQ.ok, "Every Pons launch, newest first"], [SQ.copy, "New ones slide in while you watch"], [SQ.gray, "Checked every 5 minutes, on the clock"]]} frames={T.trace} {...CLIPS.trace} />)}
       {seq(T.latest, <Chapter n={2} kicker="Latest catch" a="The newest copy" b="waits at the top." notes={[[SQ.copy, "The last flagged launch"], [SQ.ok, "Next to what it copied"], [SQ.gray, "One click opens the case"]]} frames={T.latest} {...CLIPS.latest} />)}
-      {seq(T.case, <Chapter n={3} kicker="Case file" a="The verdict in big type." b="Both logos side by side." notes={[[SQ.copy, "Copy of …, or Borrows …'s logo"], [SQ.ok, "X, site, Pons and contract"], [SQ.gray, "Report it from the same view"]]} frames={T.case} {...CLIPS.case} />)}
-      {seq(T.byorig, <Chapter n={4} kicker="By original" a="Every copy, grouped" b="under what it copied." notes={[[SQ.copy, "The most copied first"], [SQ.lift, "Logos lifted from X too"], [SQ.gray, "Counts from the last 7 days"]]} frames={T.byorig} {...CLIPS.byorig} />)}
+      {seq(T.case, <Chapter n={3} kicker="Case file" a="The verdict in big type." b="Both logos side by side." notes={[[SQ.copy, "Copy of …, or Borrows …'s logo"], [SQ.ok, "Its X, site and Pons links"], [SQ.gray, "Report it from the same view"]]} frames={T.case} {...CLIPS.case} />)}
+      {seq(T.byorig, <Chapter n={4} kicker="By original" a="Every copy, grouped" b="under what it copied." notes={[[SQ.copy, "Same logo, a new contract"], [SQ.copy, "Same name, a new contract"], [SQ.gray, "Counts from the last 7 days"]]} frames={T.byorig} {...CLIPS.byorig} />)}
       {seq(T.end, <End />)}
     </AbsoluteFill>
   );

@@ -17,7 +17,9 @@ import path from "node:path";
 
 const [pw, exe, ffmpeg, out, stills, base = "https://lumeo.technology", addUrl] = process.argv.slice(2);
 const WAIT_MIN = Number(process.env.WAIT_MIN ?? 20);
-const { CASE, GROUP, ONLY } = process.env;
+const { CASE, GROUP, ONLY, AVOID } = process.env;
+// AVOID=a,b: names that must not be in the first rows of the trace (a doubtful flag, a name unfit for a brand video).
+const avoid = (AVOID ?? "").split(",").map((x) => x.trim()).filter(Boolean);
 const want = (name) => !ONLY || ONLY.split(",").includes(name);
 const { chromium } = createRequire(import.meta.url)(pw);
 fs.mkdirSync(out, { recursive: true });
@@ -106,7 +108,19 @@ await wait(2000);
 await glide(1000, 700, 4);
 await still("page-top.jpg");
 
-// 1. The trace, until a launch arrives while the page is open (the page reads the radar again every 60 s).
+// 1. The trace, until a launch arrives while the page is open (the page reads the radar again every 60 s). With AVOID,
+// first waits (reloading each minute) until none of those names is in the first 10 rows.
+if (want("p-trace") && avoid.length) {
+  const deadline = Date.now() + WAIT_MIN * 60_000;
+  for (;;) {
+    const names = await page.locator(`${TRACE} ol > li`).evaluateAll((ls) => ls.slice(0, 10).map((l) => l.innerText));
+    if (!names.some((t) => avoid.some((a) => t.includes(a)))) break;
+    if (Date.now() > deadline) throw new Error("the avoided names stayed in the trace");
+    await wait(60_000);
+    await page.reload({ waitUntil: "networkidle" }); await wait(2000); await glide(1000, 700, 4);
+  }
+  console.log("trace clear of", avoid.join(", "));
+}
 let arrived = false;
 await record("p-trace", async () => {
   await glide(1380, 420, 40);
@@ -149,18 +163,26 @@ await record("p-case", async () => {
   await page.keyboard.press("Escape"); await wait(1000);
 });
 
-// 4. By original: the copies under what they copied.
-await record("p-byorig", async () => {
+// 4. By original: the copies under what they copied. With GROUP the switch and the scroll happen off camera, so only
+// that group (and what follows it) is ever in the picture.
+if (GROUP && want("p-byorig")) {
   await press(page.getByRole("button", { name: "By original" }), 1600);
-  await glide(700, 640, 30);
+  const by = await page.evaluate((g) => {
+    const h = [...document.querySelectorAll("main h2")].find((x) => x.textContent.trim() === g);
+    return h ? h.getBoundingClientRect().top - document.querySelector("main").getBoundingClientRect().top - 24 : null;
+  }, GROUP);
+  if (by == null) throw new Error(`no group named ${GROUP}`);
+  await page.evaluate((by) => document.querySelector("main").scrollBy({ top: by }), by); await wait(1500);
+}
+await record("p-byorig", async () => {
   if (GROUP) {
-    const by = await page.evaluate((g) => {
-      const h = [...document.querySelectorAll("main h2, main h3")].find((x) => x.textContent.trim() === g);
-      return h ? h.getBoundingClientRect().top - document.querySelector("main").getBoundingClientRect().top - 24 : null;
-    }, GROUP);
-    if (by == null) throw new Error(`no group named ${GROUP}`);
-    await wait(500); await scrollMain(by, 2600); await wait(1500);
+    await glide(300, 420, 30); await wait(900);
+    await glide(900, 420, 40); await wait(900);
+    await glide(560, 560, 40); await wait(1200);
+    await glide(1100, 560, 40); await wait(1400);
   } else {
+    await press(page.getByRole("button", { name: "By original" }), 1600);
+    await glide(700, 640, 30);
     await scrollMain(520, 1900);
     await scrollMain(560, 1900);
   }
