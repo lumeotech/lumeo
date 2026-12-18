@@ -4,8 +4,10 @@
 // p-trace: the page at rest; waits (up to WAIT_MIN minutes) until a launch arrives in the Live trace while the page is
 //          open, and keeps the 8 s before and the 6 s after it ("1 new", the row sliding in, the countdown).
 // p-latest: the pointer over Latest catch.
-// p-case: Latest catch opened as a case file (the verdict and both logos), then closed.
-// p-byorig: By original, the gallery scrolled through the groups.
+// p-case: a case file (the verdict and both logos), then closed: Latest catch, or the card named CASE.
+// p-byorig: By original, the gallery scrolled to the group named GROUP (or just down the groups).
+// Every real name in the picture is checked by eye before use: verify/ gets each flagged card of the first screens
+// (both logos side by side). ONLY=p-latest,p-case records just those clips.
 // Usage: node record-radar-page.mjs <playwright-core dir> <browser exe> <ffmpeg exe> <out dir> <stills dir> [base url] [add url]
 // [add url] is for a timing test on a local server with sample data only: it is called once to make a launch arrive.
 import { execFileSync } from "node:child_process";
@@ -15,6 +17,8 @@ import path from "node:path";
 
 const [pw, exe, ffmpeg, out, stills, base = "https://lumeo.technology", addUrl] = process.argv.slice(2);
 const WAIT_MIN = Number(process.env.WAIT_MIN ?? 20);
+const { CASE, GROUP, ONLY } = process.env;
+const want = (name) => !ONLY || ONLY.split(",").includes(name);
 const { chromium } = createRequire(import.meta.url)(pw);
 fs.mkdirSync(out, { recursive: true });
 fs.mkdirSync(stills, { recursive: true });
@@ -59,6 +63,7 @@ const scrollMain = async (by, ms) => { await page.evaluate((by) => document.quer
 
 /** Screencast `run`; with `keep` = [from, to] seconds (negative = from the end), only that stretch is written. */
 async function record(name, run, keep) {
+  if (!want(name)) return;
   const cdp = await ctx.newCDPSession(page);
   let frames = [];
   cdp.on("Page.screencastFrame", (f) => {
@@ -116,7 +121,19 @@ await record("p-trace", async () => {
 console.log(arrived ? "a launch arrived during the take" : `no launch arrived in ${WAIT_MIN} min: p-trace shows the countdown only`);
 await still("page-trace.jpg");
 
-// 2. Latest catch, 3. its case file.
+// What the trace and Latest catch show, for the check by eye.
+const verify = path.join(stills, "verify");
+fs.mkdirSync(verify, { recursive: true });
+fs.writeFileSync(path.join(verify, "hero.txt"), await page.locator(HERO).innerText());
+await page.locator(HERO).screenshot({ path: path.join(verify, "00-hero.png") });
+const cards = page.locator("main ul > li");
+for (let i = 0; i < Math.min(16, await cards.count()); i++) {
+  await cards.nth(i).scrollIntoViewIfNeeded(); await wait(250);
+  await cards.nth(i).screenshot({ path: path.join(verify, `card-${String(i + 1).padStart(2, "0")}.png`) });
+}
+await page.evaluate(() => document.querySelector("main").scrollTo({ top: 0 })); await wait(800);
+
+// 2. Latest catch, 3. a case file.
 await record("p-latest", async () => {
   await glide(900, 700, 20); await wait(600);
   const bb = await page.locator(HERO).boundingBox();
@@ -125,7 +142,7 @@ await record("p-latest", async () => {
   await glide(bb.x + bb.width * 0.62, bb.y + bb.height * 0.62, 30); await wait(1600);
 });
 await record("p-case", async () => {
-  await press(page.locator(HERO), 2600);
+  await press(CASE ? page.locator("main ul > li button").filter({ hasText: CASE }).first() : page.locator(HERO), 2600);
   await glide(1250, 380, 40); await wait(1500);
   await glide(1450, 380, 30); await wait(1500);
   await still("page-case.jpg");
@@ -136,8 +153,17 @@ await record("p-case", async () => {
 await record("p-byorig", async () => {
   await press(page.getByRole("button", { name: "By original" }), 1600);
   await glide(700, 640, 30);
-  await scrollMain(520, 1900);
-  await scrollMain(560, 1900);
+  if (GROUP) {
+    const by = await page.evaluate((g) => {
+      const h = [...document.querySelectorAll("main h2, main h3")].find((x) => x.textContent.trim() === g);
+      return h ? h.getBoundingClientRect().top - document.querySelector("main").getBoundingClientRect().top - 24 : null;
+    }, GROUP);
+    if (by == null) throw new Error(`no group named ${GROUP}`);
+    await wait(500); await scrollMain(by, 2600); await wait(1500);
+  } else {
+    await scrollMain(520, 1900);
+    await scrollMain(560, 1900);
+  }
   await wait(900);
   await still("page-byorig.jpg");
 });
