@@ -9,17 +9,21 @@ import { Coin, full, mix, Pic, pow, sp } from "./WeekRecap";
 /**
  * Multichain launch: paste a token's contract address from Base, BNB Chain or Solana and Lumeo builds its kit from the
  * DEX Screener listing. Its own look, apart from the build recap: an ink ground, three chain-colored lanes, shutter
- * wipes in those three colors, a three-panel split for the chains and a dark end card.
+ * wipes in those three colors, a three-panel split for the chains and a dark end card. Chains show their real logos (Base its official lockup), Lumeo its own mark and wordmark.
  * The field is the live /for/base page (scripts/record-multichain.mjs) with a made-up address, so no other project's brand
  * shows; the posts are Lumeo's own sample kits, exported from the live Studio (record-week-recap.mjs). 120 BPM.
  */
 export const LAUNCH_FRAMES = 930;
 const PASTE = 180, BASE = 390, BNB = 480, SOL = 570, ANY = 660, END = 780;
 const CHAINS = [
-  { name: "Base", color: "#0052FF", ink: "#FFF8EC", at: BASE, row: ["ocean-sq", "cast-signal", "lime-st", "mono-sq", "cast-paper", "sunset-st"] },
-  { name: "BNB Chain", color: "#F0B90B", ink: "#141211", at: BNB, row: ["midnight-sq", "forest-st", "cast-lime", "candy-sq", "neon-st", "paper-sq"] },
-  { name: "Solana", color: "#9945FF", ink: "#FFF8EC", at: SOL, row: ["neon-st", "cast-neon", "lumeo-sq", "signal-st", "cast-forest", "ocean-sq"] },
+  { name: "Base", color: "#0000FF", ink: "#FFF8EC", logo: "base-square-blue", on: "base-square-blue", lockup: "base-lockup-white", at: BASE, row: ["ocean-sq", "cast-signal", "lime-st", "mono-sq", "cast-paper", "sunset-st"] },
+  { name: "BNB Chain", color: "#F0B90B", ink: "#141211", logo: "bnb", on: "bnb-ink", lockup: "", at: BNB, row: ["midnight-sq", "forest-st", "cast-lime", "candy-sq", "neon-st", "paper-sq"] },
+  { name: "Solana", color: "#9945FF", ink: "#FFF8EC", logo: "solana", on: "solana-white", lockup: "", at: SOL, row: ["neon-st", "cast-neon", "lumeo-sq", "signal-st", "cast-forest", "ocean-sq"] },
 ];
+/** A chain's real logo (video/public/chains: Base from its brand kit, BNB Chain and Solana from @web3icons/core). */
+const Logo: React.FC<{ file: string; size: number; style?: React.CSSProperties }> = ({ file, size, style }) => <Img src={staticFile(`chains/${file}.svg`)} style={{ width: size, height: size, display: "block", ...style }} />;
+/** Base's official lockup (its square and wordmark, white) stands in for logo + name: the square alone reads as a blank tile. */
+const Lockup: React.FC<{ h: number; style?: React.CSSProperties }> = ({ h, style }) => <Img src={staticFile("chains/base-lockup-white.svg")} style={{ height: h, width: h * 3.953, display: "block", ...style }} />;
 const INK = "#0B0A0A", CREAM = "#FFF8EC", MUTE = "#9A948C";
 /** A post and its size at `base` px wide (stories a little narrower so they are not too tall). */
 const post = (id: string): [string, number] => [`week-recap/${id}.jpg`, id.endsWith("-st") ? 16 / 9 : id.startsWith("cast-") ? 9 / 16 : 1];
@@ -58,7 +62,8 @@ const Hook: React.FC<{ f: number }> = ({ f }) => (
         );
       })}
     </svg>
-    {CHAINS.map((c, i) => <div key={c.name} style={{ position: "absolute", left: 96, top: 480 + i * 190 - 56, fontFamily: MONO, fontWeight: 600, fontSize: 30, letterSpacing: "0.12em", color: c.color }}>{c.name.toUpperCase()}</div>)}
+    {CHAINS.map((c, i) => <div key={c.name} style={{ position: "absolute", left: 96, top: 480 + i * 190 - 92, display: "flex", alignItems: "center", gap: 18, fontFamily: MONO, fontWeight: 600, fontSize: 30, letterSpacing: "0.12em", color: c.color === "#0000FF" ? "#6E7BFF" : c.color }}>{c.lockup ? <Lockup h={50} /> : <><Logo file={c.logo} size={58} />{c.name.toUpperCase()}</>}</div>)}
+    <Img src={staticFile("series/lumeo-logo-on-dark.svg")} style={{ position: "absolute", left: 1440 - 0.655 * 901 * 0.5, top: 940, width: 901 * 0.5 }} />
     <Coin x={1440} y={660} r={250} turn={-0.9 + f / 160} shadow="0 40px 50px rgba(0,0,0,.6)" />
     <div style={{ position: "absolute", left: 96, top: 70, opacity: 1 - io(f, PASTE - 40, PASTE - 20) }}>
       <Type size={112} color={CREAM}>Your token lives</Type>
@@ -92,7 +97,7 @@ const Paste: React.FC<{ f: number }> = ({ f }) => {
         <Line f={f} at={120}>It finds the listing, then reads the logo and colors.</Line>
       </div>
       <div style={{ position: "absolute", left: 96, top: 140, fontFamily: MONO, fontWeight: 600, fontSize: 32, letterSpacing: "0.12em", color: C.amber }}>
-        <Line f={f} at={4}>PASTE THE CONTRACT ADDRESS</Line>
+        <Line f={f} at={4}><span style={{ display: "inline-flex", alignItems: "center", gap: 14 }}>PASTE THE CONTRACT ADDRESS{CHAINS.map((c) => (c.lockup ? <Lockup key={c.name} h={30} style={{ marginLeft: 8 }} /> : <Logo key={c.name} file={c.logo} size={40} style={{ marginLeft: 8 }} />))}</span></Line>
       </div>
     </AbsoluteFill>
   );
@@ -114,11 +119,15 @@ const Chains: React.FC<{ f: number }> = ({ f }) => {
               const { w: pw, h } = size(ratio, 320), y = 300 + k * 360 - local * 3.2 - 120;
               return <div key={src + k} style={{ position: "absolute", left: 40 + ((k * 0.37) % 1) * Math.max(0, w - 420), top: y, width: pw, height: h, borderRadius: 20, overflow: "hidden", boxShadow: "0 26px 50px -18px rgba(0,0,0,.55)", transform: `rotate(${k % 2 ? 4 : -4}deg)` }}><Pic src={src} /></div>;
             })}
-            <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 300, background: `linear-gradient(180deg, transparent, ${c.color} 55%)` }} />
+            <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 470, background: `linear-gradient(180deg, transparent, ${c.color} 45%)` }} />
             <div style={{ position: "absolute", left: 48, top: 44, fontFamily: MONO, fontWeight: 600, fontSize: 28, letterSpacing: "0.12em", color: c.ink, opacity: 0.8 }}>0{i + 1} / 03</div>
+            {c.lockup ? (
+              <div style={{ position: "absolute", left: 50, bottom: 60 }}><Line f={f} at={c.at - BASE + 6}><Lockup h={118} /></Line></div>
+            ) : <>
+            <Logo file={c.on} size={120} style={{ position: "absolute", left: 50, bottom: c.name.length > 6 ? 190 : 210, transform: `scale(${Math.min(1, sp(f, c.at - BASE + 2, 15, 160))})`, transformOrigin: "0 100%" }} />
             <div style={{ position: "absolute", left: 44, bottom: 44, fontFamily: LIGHT, fontWeight: 600, fontSize: c.name.length > 6 ? 104 : 128, letterSpacing: "-0.05em", color: c.ink, whiteSpace: "nowrap" }}>
               <Line f={f} at={c.at - BASE + 6}>{c.name}</Line>
-            </div>
+            </div></>}
           </div>
         );
       })}
@@ -154,10 +163,10 @@ const End: React.FC<{ f: number }> = ({ f }) => {
   return (
     <AbsoluteFill style={{ background: INK }}>
       <Coin x={mix(960, 1460, t)} y={540} r={mix(220, 330, t)} turn={0.4 + (1 - t) * 6 + f / 200} shadow="0 50px 60px rgba(0,0,0,.65)" />
-      <Img src={staticFile("series/lumeo-logo-on-dark.svg")} style={{ position: "absolute", left: 110 - 0.31 * 901 * WORD, top: 150, width: 901 * WORD, clipPath: `inset(0 ${(1 - word) * 69}% 0 31%)` }} />
+      <Img src={staticFile("series/lumeo-logo-on-dark.svg")} style={{ position: "absolute", left: 110 - 0.07 * 901 * WORD, top: 150, width: 901 * WORD, clipPath: `inset(0 ${(1 - word) * 93}% 0 0)` }} />
       <div style={{ position: "absolute", left: 120, top: 470, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 30 }}>
         <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
-          {CHAINS.map((c, i) => <span key={c.name} style={{ ...rise(24 + i * 5), fontFamily: LIGHT, fontWeight: 600, fontSize: 46, letterSpacing: "-0.03em", color: c.ink, background: c.color, borderRadius: 999, padding: "12px 34px" }}>{c.name}</span>)}
+          {CHAINS.map((c, i) => <span key={c.name} style={{ ...rise(24 + i * 5), display: "inline-flex", alignItems: "center", gap: 14, fontFamily: LIGHT, fontWeight: 600, fontSize: 46, letterSpacing: "-0.03em", color: c.ink, background: c.color, borderRadius: 999, padding: c.lockup ? "16px 34px" : "12px 34px 12px 16px" }}>{c.lockup ? <Lockup h={44} /> : <><Logo file={c.on} size={52} />{c.name}</>}</span>)}
           <span style={{ ...rise(40), fontFamily: MONO, fontWeight: 600, fontSize: 36, color: CREAM, marginLeft: 10 }}>live now</span>
         </div>
         <span style={{ ...rise(48), fontFamily: MONO, fontWeight: 600, fontSize: 54, color: INK, background: CREAM, borderRadius: 999, padding: "20px 48px" }}>lumeo.technology</span>

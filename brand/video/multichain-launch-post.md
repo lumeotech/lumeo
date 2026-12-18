@@ -27,4 +27,4 @@ CA: 0x5be717bedbd31be918e7ba830da24b851055454d
 - Tried on the live site on December 18 with three public tokens, one per chain: $BRETT on Base (kit read in 3.0 s, logo, colors and fonts from its site, passes the six brand checks in all 5 X formats), $Bonk on Solana (read in 3.0 s, same result) and $Cake on BNB Chain (found in 0.8 s; its listing has no picture or website, so Lumeo asks for a logo upload instead of guessing).
 - None of those tokens appear in the video. The page in the video is the live /for/base, recorded with a made-up address (`0x8f3a92b1e7d40c95b3e6f21d8a7c4b90e15ac41d`), and nothing was submitted.
 - The posts in the video are Lumeo's own sample kits, exported from the live Studio on December 14.
-- Chains appear by name and in their own color, never with their logos.
+- Chains show their real logos: Base from its own brand kit (github.com/base/brand-kit, The Square), BNB Chain and Solana from @web3icons/core. Lumeo shows its own mark and wordmark.

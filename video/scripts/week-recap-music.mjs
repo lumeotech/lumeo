@@ -1,14 +1,15 @@
 // An original track for the build recap (WeekRecap.tsx), synthesized here so it is ours to use: 120 BPM, A minor, 23 s.
 // The beat drops out where the film holds its breath (one beat before each cut named in CUTS) and comes back on the cut.
 // Run: node scripts/week-recap-music.mjs  ->  public/audio/lumeo-week-recap.wav (16-bit stereo, 44.1 kHz)
-// The multichain launch video uses the same track, shorter: node scripts/week-recap-music.mjs launch
+// The multichain launch and the brand meta explainer use the same track, shorter: node scripts/week-recap-music.mjs launch|meta
 import { mkdirSync, writeFileSync } from "node:fs";
 
 const TRACKS = {
   "lumeo-week-recap": { BEATS: 46, CUTS: [3.5, 5.5, 8.5, 11, 13.5, 16.5, 19.5], END: 19.5 },
   "lumeo-multichain-launch": { BEATS: 31, CUTS: [3, 6.5, 8, 9.5, 11, 13], END: 13 },
+  "lumeo-brand-meta": { BEATS: 30, CUTS: [2.5, 5.5, 8, 10.5, 13], END: 13 },
 };
-const NAME = process.argv[2] === "launch" ? "lumeo-multichain-launch" : "lumeo-week-recap", { BEATS, CUTS, END } = TRACKS[NAME];
+const NAME = { launch: "lumeo-multichain-launch", meta: "lumeo-brand-meta" }[process.argv[2]] ?? "lumeo-week-recap", { BEATS, CUTS, END } = TRACKS[NAME];
 const SR = 44100, BEAT = 0.5, LEN = BEATS * BEAT * SR;
 const L = new Float32Array(LEN), R = new Float32Array(LEN), S = new Float32Array(LEN); // S: reverb send
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);
