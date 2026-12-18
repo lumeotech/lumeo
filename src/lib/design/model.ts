@@ -1,6 +1,7 @@
 import { formatById, type FormatId } from "../formats.ts";
 import type { ColorRole, FontKey, Kit } from "../kit.ts";
 import { measure, wrap, type BgStyle, type Rect } from "../layout.ts";
+import type { VideoPlan } from "./timeline.ts";
 
 /**
  * Lumeo Design: the document model of the canvas editor (/design). An infinite canvas holds frames; a frame is one
@@ -95,7 +96,8 @@ export type QrNode = Base & { type: "qr"; data: string };
 export type Node = FrameNode | TextNode | ShapeNode | ImageNode | LogoNode | QrNode;
 export type NodeType = Node["type"];
 
-export type Doc = { version: 1; name: string; nodes: Record<string, Node>; roots: string[] };
+/** video: how the frames play as a video (lib/design/timeline.ts); absent until someone edits it. */
+export type Doc = { version: 1; name: string; nodes: Record<string, Node>; roots: string[]; video?: VideoPlan };
 
 export const emptyDoc = (name = "Untitled design"): Doc => ({ version: 1, name, nodes: {}, roots: [] });
 

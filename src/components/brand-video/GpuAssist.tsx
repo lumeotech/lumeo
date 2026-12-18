@@ -6,13 +6,10 @@ import { toast } from "sonner";
 import type { BvFormatId, BvTemplate } from "@/lib/brand-video";
 import { cn } from "@/lib/utils";
 import { SCENE_FORMAT, VOICES, acceptShorter, type VoiceId } from "@/lib/video-assist";
+import { accessHeaders, assist, until } from "./assist-jobs";
 
 type Part = "picture" | "voice" | "shorter";
 type Done = { explorer: string | null; receipt?: string | null };
-const POLL_MS = 2_500, POLL_MAX_MS = 150_000;
-/** A scene job with no picture after this long (no node online) is drawn on the labelled fallback instead, as in the studio. */
-const FALLBACK_AFTER_MS = 45_000;
-const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 const LABEL: Record<Part, string> = { picture: "Scene", voice: "Voice-over", shorter: "Shorter sentence" };
 
 /**
@@ -30,26 +27,8 @@ export default function GpuAssist(props: {
   const [done, setDone] = useState<Partial<Record<Part, Done>>>({});
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  const headers = () => ({ "content-type": "application/json", ...(props.access.trim() ? { "x-lumeo-access": props.access.trim() } : {}) });
-
-  /** Polls a job route until it is done; answers its last read. `slow` runs once after FALLBACK_AFTER_MS and may end the wait. */
-  async function until<T extends { done?: boolean; error?: string; retry?: string }>(url: (id: string) => string, first: string, slow?: () => Promise<T | null>): Promise<T & { id: string }> {
-    const start = Date.now();
-    let id = first, asked = !slow;
-    while (alive.current && Date.now() - start < POLL_MAX_MS) {
-      if (!asked && Date.now() - start >= FALLBACK_AFTER_MS) {
-        asked = true;
-        const r = await slow!();
-        if (r) return { ...r, id };
-      }
-      await sleep(POLL_MS);
-      const s = (await (await fetch(url(id), { cache: "no-store" })).json()) as T;
-      if (s.error) throw new Error(s.error);
-      if (s.retry) id = s.retry;
-      else if (s.done) return { ...s, id };
-    }
-    throw new Error("The GPU nodes did not finish in time. Try again.");
-  }
+  const headers = () => accessHeaders(props.access);
+  const isAlive = () => alive.current;
 
   async function run(part: Part) {
     if (busy) return;
@@ -62,7 +41,7 @@ export default function GpuAssist(props: {
         if (j.provider === "workers-ai" && j.imageUrl) { props.onPicture(j.imageUrl); setDone((d) => ({ ...d, picture: { explorer: null } })); toast("GPU nodes were busy", { description: "This scene came from the labelled fallback renderer." }); return; }
         if (j.mode !== "live" || !j.id) throw new Error("GPU nodes are not set up here.");
         type Scene = { done?: boolean; error?: string; retry?: string; imageUrl?: string | null; explorer?: string | null; receipt?: string | null; status?: string; fallback?: boolean };
-        const s = await until<Scene>((id) => `/api/generate/${id}`, j.id, async () => {
+        const s = await until<Scene>((id) => `/api/generate/${id}`, j.id, isAlive, async () => {
           const r = await fetch("/api/generate", { method: "POST", headers: headers(), body: JSON.stringify({ format: SCENE_FORMAT[props.format], text: props.sentence, seed: Math.floor(Math.random() * 0xffff_ffff), fallback: true }) });
           const f = await r.json().catch(() => ({}));
           return r.ok && f.imageUrl ? { done: true, imageUrl: f.imageUrl, fallback: true } : null;
@@ -73,10 +52,7 @@ export default function GpuAssist(props: {
         setDone((d) => ({ ...d, picture: { explorer: s.explorer ?? null, receipt: s.receipt ?? null } }));
         return;
       }
-      const res = await fetch("/api/video/assist", { method: "POST", headers: headers(), body: JSON.stringify({ kind: part, sentence: props.sentence, template: props.template, voice: voiceId }) });
-      const j = await res.json();
-      if (!res.ok) throw new Error(j.error ?? `assist answered ${res.status}`);
-      const s = await until<{ done?: boolean; error?: string; status?: string; text?: string | null; audioUrl?: string | null; explorer?: string | null; note?: string | null }>((id) => `/api/video/assist/${id}`, j.id);
+      const s = await assist({ kind: part, sentence: props.sentence, template: props.template, voice: voiceId }, props.access, isAlive);
       if (part === "voice") {
         if (!s.audioUrl) throw new Error(`The voice job ended ${s.status}${s.note ? `: ${s.note}` : ""}.`);
         props.onVoice(s.audioUrl);
@@ -85,7 +61,7 @@ export default function GpuAssist(props: {
         if ("refused" in a) throw new Error(a.refused);
         setOffer(a.text);
       }
-      setDone((d) => ({ ...d, [part]: { explorer: s.explorer ?? j.explorer ?? null } }));
+      setDone((d) => ({ ...d, [part]: { explorer: s.explorer ?? null } }));
     } catch (e) {
       if (alive.current) toast.error(`${LABEL[part]}: ${(e as Error).message}`);
     } finally {

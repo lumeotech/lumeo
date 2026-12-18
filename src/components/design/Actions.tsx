@@ -58,7 +58,7 @@ async function dataUrl(src: string): Promise<string> {
 
 // ---- export ----------------------------------------------------------------------------------------------------
 
-export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEveryFormat }: { doc: Doc; kit: Kit; frameId: string | null; report: FrameReport | null; reports: Record<string, FrameReport>; onFix: () => void; onEveryFormat: () => void }) {
+export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEveryFormat, onVideo }: { doc: Doc; kit: Kit; frameId: string | null; report: FrameReport | null; reports: Record<string, FrameReport>; onFix: () => void; onEveryFormat: () => void; onVideo?: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
@@ -155,10 +155,11 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEvery
               <Btn busy={busy === "svg"} onClick={() => run("svg")}>SVG</Btn>
             </div>
             <div className="grid grid-cols-2 gap-1.5">
-              <Btn busy={busy === "flat"} disabled={!wide || !videoOk.flat} onClick={() => run("flat")}><LuFilm className="size-3.5" />Video{busy === "flat" && progress !== null ? ` ${progress}%` : ""}</Btn>
+              {onVideo ? <Btn disabled={!videoOk.flat} onClick={onVideo}><LuFilm className="size-3.5" />Video</Btn>
+                : <Btn busy={busy === "flat"} disabled={!wide || !videoOk.flat} onClick={() => run("flat")}><LuFilm className="size-3.5" />Video{busy === "flat" && progress !== null ? ` ${progress}%` : ""}</Btn>}
               <Btn busy={busy === "3d"} disabled={!videoOk.d3} onClick={() => run("3d")}><LuBox className="size-3.5" />3D video{busy === "3d" && progress !== null ? ` ${progress}%` : ""}</Btn>
             </div>
-            <p className="text-xs text-muted-foreground">Videos are 16:9, 5 s, made in this browser. {wide ? "" : "Flat video needs a 16:9 frame; 3D puts any frame on a 16:9 stage."}</p>
+            <p className="text-xs text-muted-foreground">{onVideo ? "Video opens the timeline: your frames play as scenes, with motion, sound and an MP4 made in this browser. 3D puts this frame on a 16:9 stage for 5 s." : `Videos are 16:9, 5 s, made in this browser. ${wide ? "" : "Flat video needs a 16:9 frame; 3D puts any frame on a 16:9 stage."}`}</p>
           </div>
         )}
         {receipt && (

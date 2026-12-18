@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import {
-  LuChevronDown, LuCircle, LuFrame, LuHand, LuImagePlus, LuLock, LuMousePointer2, LuPanelLeft, LuRedo2, LuSearch, LuShapes, LuSquare, LuType, LuUndo2, LuX,
+  LuChevronDown, LuCircle, LuClapperboard, LuFrame, LuHand, LuImagePlus, LuLock, LuMousePointer2, LuPanelLeft, LuRedo2, LuSearch, LuShapes, LuSquare, LuType, LuUndo2, LuX,
 } from "react-icons/lu";
 import { decodeRemake } from "@/lib/audit";
 import { adaptToAll, layoutToFrame, nextSpot, planFrame, X_FORMATS } from "@/lib/design/adapt";
@@ -43,6 +43,7 @@ import { WEEK_HANDOFF_KEY, type WeekHandoff } from "@/lib/design/calendar";
 import CanvasView, { type Tool } from "./CanvasView";
 import { CommandPalette, Menu, ShortcutSheet, type MenuItem } from "./Overlays";
 import Frames from "./Frames";
+import Timeline from "./Timeline";
 import { ChecksMark, ChecksPanel, DesignPanel, HistoryGroup, IconBtn, Kbd, KitPanel, LayersPanel, Seg } from "./Panels";
 import RailPanels, { Rail, type PanelId } from "./Rail";
 import Rulers from "./Rulers";
@@ -132,6 +133,8 @@ export default function DesignEditor() {
   const [rulers, setRulers] = useState(true);
   const [panels, setPanels] = useState(true);
   const [tab, setTab] = useState<Tab>("design");
+  /** The video timeline under the canvas, open from the frame it was opened on (its first scene). */
+  const [video, setVideo] = useState<{ first: string | null } | null>(null);
   /** The open panel of the left rail; "props" is the right side, which a phone opens from the same rail. */
   const [panel, setPanel] = useState<PanelId | "props" | null>(null);
   const [lastPanel, setLastPanel] = useState<PanelId | null>(null);
@@ -760,7 +763,7 @@ export default function DesignEditor() {
       <div className="sticky top-0 z-10 bg-card px-3 pt-1 pb-2.5"><Seg label="Right panel" value={tab} onChange={setTab} options={[["design", "Design"], ["checks", "Checks"], ["export", "Export"]] as const} /></div>
       {tab === "design" && <DesignPanel doc={doc} kit={kit} selection={selection} onChange={change} />}
       {tab === "checks" && <ChecksPanel report={report} frameName={focusFrame ? doc.nodes[focusFrame]?.name ?? null : null} reports={reports} names={names} onFix={autoFix} onShow={(ids) => ids.length && setSelection(ids)} />}
-      {tab === "export" && <ExportPanel doc={doc} kit={kit} frameId={focusFrame} report={report} reports={reports} onFix={autoFix} onEveryFormat={everyFormat} />}
+      {tab === "export" && <ExportPanel doc={doc} kit={kit} frameId={focusFrame} report={report} reports={reports} onFix={autoFix} onEveryFormat={everyFormat} onVideo={mobile ? undefined : () => setVideo({ first: focusFrame })} />}
     </>
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ), [doc, kit, selection, reports, report, focusFrame, tab, names, mobile]);
@@ -957,6 +960,12 @@ export default function DesignEditor() {
           <button type="button" onClick={() => setPalette(true)} aria-label="Command menu" className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs text-muted-foreground hover:bg-white/[0.07] hover:text-foreground lg:flex">
             <LuSearch aria-hidden="true" className="size-3.5" /><span className="font-mono text-[11px]">{mac ? "⌘K" : "Ctrl K"}</span>
           </button>
+          {doc.roots.length > 0 && (
+            <button type="button" aria-pressed={!!video} onClick={() => setVideo((v) => (v ? null : { first: focusFrame }))}
+              className={cn("flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] transition-colors", video ? "bg-white/[0.12] text-foreground" : "text-muted-foreground hover:bg-white/[0.07] hover:text-foreground")}>
+              <LuClapperboard aria-hidden="true" className="size-4" />Video
+            </button>
+          )}
           {exportButton}
           {files}
         </header>
@@ -966,7 +975,7 @@ export default function DesignEditor() {
           <aside aria-label="Panel" hidden={!leftOpen} className={cn("flex shrink-0 flex-col border-r border-white/[0.07] bg-card", narrow ? "w-[256px]" : "w-72")}>{leftPanel}</aside>
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="relative flex min-h-0 flex-1">{canvas}</div>
-            {strip}
+            {!video && strip}
           </div>
           {panels && !(tight && leftOpen) && (
             <aside aria-label="Properties" className={cn("flex shrink-0 flex-col border-l border-white/[0.07] bg-card", narrow ? "w-[264px]" : "w-[296px]")}>
@@ -974,6 +983,7 @@ export default function DesignEditor() {
             </aside>
           )}
         </div>
+        {video && <Timeline doc={doc} kit={kit} reports={reports} first={video.first} onChange={change} onSeal={sealH} onPick={goToFrame} onSelect={setSelection} onClose={() => setVideo(null)} />}
         {overlays}
       </div>
     </HistoryGroup.Provider>

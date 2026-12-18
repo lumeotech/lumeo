@@ -3,6 +3,7 @@ import { formatById } from "../formats.ts";
 import { BG_STYLES, type BgStyle } from "../layout.ts";
 import { isAddress, isTxHash } from "../agent.ts";
 import { MAX_TEXT } from "../parse.ts";
+import { cleanPlan } from "./timeline.ts";
 import { WEIGHTS, type AutoLayout, type ChainSource, type Doc, type Fade, type Stroke, type Node, type Paint } from "./model.ts";
 
 /**
@@ -132,5 +133,7 @@ export function parseDesign(text: string): { doc: Doc; kit: unknown } | null {
     return true;
   };
   const keptRoots = roots.filter((id) => walk(id, null));
-  return { doc: { version: 1, name: str(d.name, 80, "Untitled design"), nodes: fixed, roots: keptRoots }, kit: raw.kit };
+  // The video plan is an optional field: an older Lumeo still opens the file and leaves it out.
+  const video = cleanPlan(d.video, fixed);
+  return { doc: { version: 1, name: str(d.name, 80, "Untitled design"), nodes: fixed, roots: keptRoots, ...(video ? { video } : {}) }, kit: raw.kit };
 }
