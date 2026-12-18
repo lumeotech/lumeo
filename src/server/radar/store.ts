@@ -12,6 +12,8 @@ export type RadarStore = {
   recent(limit: number, calls?: Call[]): Promise<Checked[]>;
   /** Checked launches by contract (exact) or by name or ticker (contains, case ignored), newest first. */
   find(q: string, limit: number): Promise<Checked[]>;
+  /** The newest checked launch that lists this X account (lowercase), for the browser extension. */
+  byHandle(handle: string): Promise<Checked | null>;
   /** These launches, checked or not: the originals that copies on the page point to. */
   byTokens(tokens: string[]): Promise<Launch[]>;
   counts(since: Date): Promise<Record<Call, number>>;
@@ -33,6 +35,7 @@ function devStore(): RadarStore {
     checked: async (t, v, now) => { const l = d.l.get(t); if (l) Object.assign(l, { verdict: v, checkedAt: now.toISOString() }); },
     recent: async (n, calls) => all().filter((l) => l.verdict && (!calls || calls.includes(l.verdict.call))).slice(0, n),
     find: async (q, n) => { const t = q.toLowerCase(); return all().filter((l) => l.verdict && (/^0x[0-9a-f]{40}$/.test(t) ? l.token === t : `${l.name} ${l.symbol}`.toLowerCase().includes(t.replace(/^\$/, "")))).slice(0, n); },
+    byHandle: async (h) => all().find((l) => l.verdict && l.x === h) ?? null,
     byTokens: async (ts) => ts.flatMap((t) => (d.l.has(t) ? [d.l.get(t)!] : [])),
     counts: async (since) => { const c: Record<Call, number> = { official: 0, lifted: 0, copycat: 0, unclear: 0 }; for (const l of all() as Checked[]) if (l.verdict && l.at >= since.toISOString()) c[l.verdict.call]++; return c; },
     logos: async (before, n) => all().filter((l) => l.at < before && l.verdict?.logo).slice(0, n).map((l) => ({ token: l.token, symbol: l.symbol, deployer: l.deployer, hash: l.verdict!.logo!, logo: l.logo })),
@@ -75,6 +78,8 @@ export function radarStore(): RadarStore | null {
       const like = `%${t.replace(/^\$/, "").replace(/[\\%_]/g, (c) => "\\" + c)}%`;
       return (await sql`select * from lumeo_radar_launches where call is not null and (data->>'name' ilike ${like} or data->>'symbol' ilike ${like}) order by at desc limit ${n}`).map(row);
     },
+    // shortcut: no index on data->>'x'; the table holds a few thousand rows, index it when a lookup takes more than ~50 ms.
+    async byHandle(h) { await ready; return (await sql`select * from lumeo_radar_launches where call is not null and data->>'x' = ${h} order by at desc limit 1`).map(row)[0] ?? null; },
     async byTokens(ts) {
       await ready;
       if (!ts.length) return [];

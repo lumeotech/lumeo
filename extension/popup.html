@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Lumeo Copycat radar</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icons/icon-48.png" alt="" width="28" height="28">
+    <h1>Copycat radar</h1>
+  </header>
+  <label class="switch" for="on">
+    <span>Show cards on x.com</span>
+    <input id="on" type="checkbox" role="switch">
+  </label>
+  <h2>Last checked</h2>
+  <ul id="list"></ul>
+  <p id="empty" hidden>Nothing yet. Open an account or a post on x.com.</p>
+  <div class="actions">
+    <a href="https://lumeo.technology/radar" target="_blank" rel="noopener noreferrer">Open the radar</a>
+    <button id="clear" type="button">Clear list</button>
+  </div>
+  <p class="privacy">Only the X account you are viewing is sent to lumeo.technology. Nothing else: no page content, no account, no cookies, no tracking. The last results stay on this device.</p>
+  <script src="shared.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

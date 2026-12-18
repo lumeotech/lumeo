@@ -121,6 +121,7 @@ function memStore(): RadarStore & { rows: Map<string, Checked> } {
     checked: async (t, v: Verdict, now) => { Object.assign(rows.get(t)!, { verdict: v, checkedAt: now.toISOString() }); },
     recent: async (n, calls) => all().filter((l) => !calls || (!!l.verdict && calls.includes(l.verdict.call))).slice(0, n),
     find: async () => [],
+    byHandle: async (h) => [...rows.values()].filter((l) => l.verdict && l.x === h).sort((a, b) => b.at.localeCompare(a.at))[0] ?? null,
     byTokens: async (ts) => ts.flatMap((t) => (rows.has(t) ? [rows.get(t)!] : [])),
     counts: async () => ({ official: 0, lifted: 0, copycat: 0, unclear: 0 }),
     logos: async (before, n) => all().filter((l) => l.at < before && l.verdict?.logo).slice(0, n).map((l) => ({ token: l.token, symbol: l.symbol, deployer: l.deployer, hash: l.verdict!.logo!, logo: l.logo })),

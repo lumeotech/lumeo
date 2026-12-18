@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Lumeo Copycat radar",
+  "version": "0.1.0",
+  "description": "On x.com, shows whether a project's account looks like a copy of someone else, using Lumeo's Copycat radar. Only the account you view is sent to Lumeo.",
+  "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
+  "action": { "default_title": "Lumeo Copycat radar", "default_popup": "popup.html" },
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["https://x.com/*", "https://twitter.com/*"], "js": ["shared.js", "content.js"], "run_at": "document_idle" }
+  ],
+  "permissions": ["storage"],
+  "host_permissions": ["https://lumeo.technology/*"]
+}
