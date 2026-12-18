@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type D
 import {
   LuAlignCenterHorizontal, LuAlignCenterVertical, LuAlignEndHorizontal, LuAlignEndVertical, LuAlignHorizontalSpaceAround, LuAlignStartHorizontal,
   LuAlignStartVertical, LuAlignVerticalSpaceAround, LuChevronDown, LuChevronRight, LuCircle, LuCircleCheck, LuCircleX, LuEye, LuEyeOff, LuFrame,
-  LuImage, LuLink, LuLock, LuLockOpen, LuQrCode, LuRotateCw, LuSearch, LuShapes, LuSquare, LuType, LuWandSparkles, LuX,
+  LuGem, LuImage, LuLink, LuLock, LuLockOpen, LuQrCode, LuRotateCw, LuSearch, LuShapes, LuSquare, LuType, LuWandSparkles, LuX,
 } from "react-icons/lu";
 import type { FrameReport } from "@/lib/design/checks";
 import { layerRows, openTo, rowRange } from "@/lib/design/layers";
@@ -16,6 +16,7 @@ import { FORMATS, type FormatId } from "@/lib/formats";
 import type { ColorRole, FontKey, Kit } from "@/lib/kit";
 import { BG_LABEL, BG_STYLES, type BgStyle } from "@/lib/layout";
 import { cn } from "@/lib/utils";
+import { MaterialProps } from "./MaterialsPanel";
 
 export const FONT_NAME: Record<FontKey, string> = { display: "Bricolage Grotesque", text: "Instrument Sans", mono: "JetBrains Mono" };
 const ROLE_NAME: Record<ColorRole, string> = { ground: "Ground", accent: "Accent", text: "Text", extra: "Extra" };
@@ -149,7 +150,7 @@ export function Swatches({ kit, value, onPick, allowNone }: { kit: Kit; value: P
   );
 }
 
-const TYPE_ICON: Record<Node["type"], typeof LuType> = { frame: LuFrame, text: LuType, rect: LuSquare, ellipse: LuCircle, image: LuImage, logo: LuShapes, qr: LuQrCode };
+const TYPE_ICON: Record<Node["type"], typeof LuType> = { frame: LuFrame, text: LuType, rect: LuSquare, ellipse: LuCircle, image: LuImage, logo: LuShapes, qr: LuQrCode, material: LuGem };
 
 // ---- layers ----------------------------------------------------------------------------------------------------
 
@@ -431,6 +432,7 @@ export function DesignPanel({ doc, kit, selection, onChange }: { doc: Doc; kit: 
           <p className="text-xs text-muted-foreground">Fills its box (cover). Stays in this browser and in your .lumeo file.</p>
         </Section>
       )}
+      {!many && n.type === "material" && <MaterialProps kit={kit} n={n} onPatch={one} />}
       {!many && n.type === "logo" && (
         <Section title="Logo">
           <p className="flex items-start gap-2 text-xs text-muted-foreground"><LuLock className="mt-0.5 size-3.5 shrink-0" />The kit&apos;s own file at its own ratio ({kit.logo.aspect.toFixed(2)}). It cannot be redrawn, recolored or stretched.</p>

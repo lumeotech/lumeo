@@ -2,7 +2,7 @@
 
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  LuArrowLeft, LuCalendarDays, LuChartColumn, LuChevronDown, LuLanguages, LuLayers, LuLayoutTemplate, LuLink2, LuListPlus, LuLoaderCircle, LuPalette, LuPencilLine, LuSlidersHorizontal, LuSparkles, LuTrophy, LuX,
+  LuArrowLeft, LuCalendarDays, LuChartColumn, LuChevronDown, LuGem, LuLanguages, LuLayers, LuLayoutTemplate, LuLink2, LuListPlus, LuLoaderCircle, LuPalette, LuPencilLine, LuSlidersHorizontal, LuSparkles, LuTrophy, LuX,
 } from "react-icons/lu";
 import type { IconType } from "react-icons";
 import { cleanSymbol } from "@/lib/agent";
@@ -26,6 +26,7 @@ import CardForm, { READY_CARDS } from "../cards/CardForm";
 import ChartPanel from "./ChartPanel";
 import LanguagePanel from "./LanguagePanel";
 import OwnKey from "../OwnKey";
+import MaterialsPanel from "./MaterialsPanel";
 import MyTemplatesPanel from "./MyTemplatesPanel";
 import { Seg } from "./Panels";
 import { Pick, Picks } from "./Pick";
@@ -38,9 +39,10 @@ import WeekPlanner from "./WeekPlanner";
  * stays as it was left: it is hidden, not thrown away, so a half-filled card or a watched token is still there.
  */
 
-export type PanelId = "write" | "kit" | "templates" | "cards" | "languages" | "layers";
+export type PanelId = "write" | "kit" | "templates" | "materials" | "cards" | "languages" | "layers";
 const RAIL: { id: PanelId; label: string; icon: IconType }[] = [
   { id: "write", label: "Write", icon: LuPencilLine }, { id: "kit", label: "Kit", icon: LuPalette }, { id: "templates", label: "Templates", icon: LuLayoutTemplate },
+  { id: "materials", label: "Materials", icon: LuGem },
   { id: "cards", label: "Cards", icon: LuTrophy }, { id: "languages", label: "Languages", icon: LuLanguages }, { id: "layers", label: "Layers", icon: LuLayers },
 ];
 
@@ -128,6 +130,7 @@ export default function RailPanels({ panel, onClose, weekHandoff, onWeekHandoffU
         <MyTemplatesPanel doc={doc} kit={kit} frameId={frameId} idea={text} onAdd={show} head={<FormatPick format={format} onFormat={setFormat} />}
           posts={<PostTemplates doc={doc} kit={kit} format={format} show={show} />} />
       );
+      case "materials": return <MaterialsPanel doc={doc} kit={kit} frameId={frameId} show={show} />;
       case "cards": return <CardsPanel {...s} format={format} onFormat={setFormat} show={show} />;
       case "languages": return <LanguagePanel doc={doc} kit={kit} frameId={frameId} ai={ai} onChange={onChange} onSelect={onSelect} onFocus={onFocus} />;
       case "layers": return layers;

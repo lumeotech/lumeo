@@ -5,7 +5,8 @@ import { isAddress, isTxHash } from "../agent.ts";
 import { MAX_TEXT } from "../parse.ts";
 import { isLang } from "../translate.ts";
 import { cleanPlan } from "./timeline.ts";
-import { WEIGHTS, type AutoLayout, type ChainSource, type Doc, type Fade, type Stroke, type Node, type Paint } from "./model.ts";
+import { MATERIAL_LOOKS, kindOf, validGpuSrc } from "./materials.ts";
+import { WEIGHTS, type AutoLayout, type ChainSource, type Doc, type Fade, type MaterialLook, type Stroke, type Node, type Paint } from "./model.ts";
 
 /**
  * Saving and opening designs. A `.lumeo` file is JSON: the document and, optionally, the kit it was made with (the
@@ -14,10 +15,15 @@ import { WEIGHTS, type AutoLayout, type ChainSource, type Doc, type Fade, type S
  * off-brand color, a remote image or a script into the editor.
  */
 
-export const FILE_VERSION = 1;
+/**
+ * 1: every design up to brand materials. 2: a design with a material layer, written as 2 only when it has one, so an
+ * editor from before materials refuses it instead of opening it with its materials silently gone. Both open here.
+ */
+export const FILE_VERSION = 2;
 export type DesignFile = { lumeoDesign: number; doc: Doc; kit?: unknown };
 
-export const designFile = (doc: Doc, kit?: unknown) => JSON.stringify({ lumeoDesign: FILE_VERSION, doc, ...(kit ? { kit } : {}) } satisfies DesignFile);
+export const fileVersionOf = (doc: Doc) => (Object.values(doc.nodes).some((n) => n.type === "material") ? 2 : 1);
+export const designFile = (doc: Doc, kit?: unknown) => JSON.stringify({ lumeoDesign: fileVersionOf(doc), doc, ...(kit ? { kit } : {}) } satisfies DesignFile);
 
 const PAINTS: Paint[] = ["ground", "accent", "text", "extra"];
 const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
@@ -106,6 +112,15 @@ export function cleanNode(id: string, v: unknown): Node | null {
       return { ...base, type: "logo" };
     case "qr":
       return typeof n.data === "string" && (PROOF.test(n.data) || CHART_URL.test(n.data)) ? { ...base, type: "qr", data: n.data } : null;
+    case "material": {
+      const look = n.look as MaterialLook;
+      if (!MATERIAL_LOOKS.includes(look) || (look === "gpu" && !validGpuSrc(n.src))) return null;
+      const angle = n.angle === "turned" || n.angle === "side" ? n.angle : "front";
+      return {
+        ...base, type: "material", look, seed: Math.round(num(n.seed, 0, 99, 0)), radius: num(n.radius, 0, 5000, 0),
+        ...(kindOf(look) === "logo3d" ? { angle } : {}), ...(look === "gpu" ? { src: n.src as string } : {}),
+      };
+    }
     default:
       return null;
   }
@@ -115,7 +130,7 @@ export function cleanNode(id: string, v: unknown): Node | null {
 export function parseDesign(text: string): { doc: Doc; kit: unknown } | null {
   let raw: DesignFile;
   try { raw = JSON.parse(text); } catch { return null; }
-  if (!raw || typeof raw !== "object" || raw.lumeoDesign !== FILE_VERSION || !raw.doc || typeof raw.doc !== "object") return null;
+  if (!raw || typeof raw !== "object" || !(raw.lumeoDesign === 1 || raw.lumeoDesign === FILE_VERSION) || !raw.doc || typeof raw.doc !== "object") return null;
   const d = raw.doc as Partial<Doc>;
   const nodes: Record<string, Node> = {};
   for (const [id, v] of Object.entries(d.nodes ?? {}).slice(0, 5000)) {

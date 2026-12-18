@@ -79,7 +79,9 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEvery
       const l = checkedLayout(doc, kit, frame.id, report);
       let blob: Blob, file: string;
       if (kind === "svg") {
-        const svg = layoutToSvg(l, { palette: bg.palette, logoHref: await dataUrl(kit.logo.src) });
+        // A brand material goes in the SVG as a picture (an SVG cannot run its shader).
+        const { inlineMaterials } = await import("./material-render");
+        const svg = layoutToSvg(await inlineMaterials(l, kit.logo.src), { palette: bg.palette, logoHref: await dataUrl(kit.logo.src) });
         blob = new Blob([svg], { type: "image/svg+xml" });
         file = `${base}.svg`;
       } else if (kind === "png" || kind === "png2") {
@@ -160,6 +162,7 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEvery
                 : <Btn busy={busy === "flat"} disabled={!wide || !videoOk.flat} onClick={() => run("flat")}><LuFilm className="size-3.5" />Video{busy === "flat" && progress !== null ? ` ${progress}%` : ""}</Btn>}
               <Btn busy={busy === "3d"} disabled={!videoOk.d3} onClick={() => run("3d")}><LuBox className="size-3.5" />3D video{busy === "3d" && progress !== null ? ` ${progress}%` : ""}</Btn>
             </div>
+            {frame.children.some((c) => doc.nodes[c]?.type === "material") && <p className="text-xs text-muted-foreground">SVG keeps each material as a picture inside the file; text and shapes stay vectors.</p>}
             <p className="text-xs text-muted-foreground">{onVideo ? "Video opens the timeline: your frames play as scenes, with motion, sound and an MP4 made in this browser. 3D puts this frame on a 16:9 stage for 5 s." : `Videos are 16:9, 5 s, made in this browser. ${wide ? "" : "Flat video needs a 16:9 frame; 3D puts any frame on a 16:9 stage."}`}</p>
           </div>
         )}

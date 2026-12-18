@@ -13,7 +13,8 @@ import { autoFixFrame, checkFrame, type FrameReport } from "@/lib/design/checks"
 import { commandById, commandForCombo, comboOf, COMMANDS, shownKeys } from "@/lib/design/commands";
 import { describeChange } from "@/lib/design/describe";
 import { designFile, parseDesign, validImageSrc } from "@/lib/design/file";
-import { flattenFrame } from "@/lib/design/flatten";
+import { flattenFrame, kitPalette } from "@/lib/design/flatten";
+import { materialNeeds } from "@/lib/design/materials";
 import { canRedo, canUndo, commit, redo, redoName, seal, startHistory, undo, undoName, type History } from "@/lib/design/history";
 import { activeKitId, carriedKit, kitChoices, kitFromStored, storedFromKit, STUDIO_STORE_KEY, type KitChoice } from "@/lib/design/kits";
 import { sameNodes, subtree } from "@/lib/design/layers";
@@ -113,7 +114,7 @@ function useMedia(q: string) {
   return on;
 }
 
-const TYPE_NAME: Record<Node["type"], string> = { frame: "Frame", text: "Text", rect: "Rectangle", ellipse: "Ellipse", image: "Image", logo: "Logo", qr: "Proof QR" };
+const TYPE_NAME: Record<Node["type"], string> = { frame: "Frame", text: "Text", rect: "Rectangle", ellipse: "Ellipse", image: "Image", logo: "Logo", qr: "Proof QR", material: "Material" };
 
 export default function DesignEditor() {
   const [choices, setChoices] = useState<KitChoice[]>([]);
@@ -269,7 +270,7 @@ export default function DesignEditor() {
 
   // ---- assets: the kit logo, pictures in the design, the kit typefaces ----
   const imageSrcs = useMemo(() => [...new Set(Object.values(doc.nodes).flatMap((n) => (n.type === "image" ? [n.src] : [])))], [doc]);
-  const imgCache = useRef(new Map<string, HTMLImageElement>());
+  const imgCache = useRef(new Map<string, HTMLImageElement | HTMLCanvasElement>());
   useEffect(() => {
     let live = true;
     (async () => {
@@ -283,6 +284,28 @@ export default function DesignEditor() {
     })();
     return () => { live = false; };
   }, [kit, imageSrcs]);
+
+  // Brand materials: drawn once per look, seed, kit and size by their own renderers (material-render.ts), then kept
+  // with the pictures, so the canvas only copies bitmaps.
+  const materialList = useMemo(() => JSON.stringify(materialNeeds(doc, kitPalette(kit), kit.logo.src)), [doc, kit]);
+  useEffect(() => {
+    let live = true;
+    const needs = JSON.parse(materialList) as [string, number][];
+    for (const k of imgCache.current.keys()) if (k.startsWith("material:") && !needs.some(([n]) => n === k)) imgCache.current.delete(k);
+    void import("./material-render").then(({ materialPicture }) => {
+      for (const [key, side] of needs) {
+        const have = imgCache.current.get(key);
+        if (have && have.width >= side) continue;
+        materialPicture(key, side, kit.logo.src).then((pic) => {
+          if (!live) return;
+          imgCache.current.set(key, pic);
+          setAssets((a) => (a ? { ...a, images: new Map(imgCache.current) } : a));
+        }, (e: Error) => { if (live) flash(`Material: ${e.message}`); });
+      }
+    });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the list carries the kit's colors and logo
+  }, [materialList]);
 
   // Words in another script (update 34): its Noto family and the kit faces' extended-Latin slices load once they are
   // on the canvas, then the canvas draws again with them.

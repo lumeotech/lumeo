@@ -50,16 +50,21 @@ type Picture = HTMLImageElement | HTMLCanvasElement;
 export type Assets = { logo: HTMLImageElement; bgImage: Picture | null; family: (f: FontKey) => string; images?: Map<string, Picture>; scene?: (t: number) => boolean };
 const sizeOf = (p: Picture) => ("naturalWidth" in p ? [p.naturalWidth, p.naturalHeight] : [p.width, p.height]);
 
-export async function loadAssets(l: Layout, logoSrc: string, bg: Background): Promise<Assets> {
+/** `scale`: the export's pixels per layout pixel, so a brand material is drawn sharp at that size. */
+export async function loadAssets(l: Layout, logoSrc: string, bg: Background, scale = 1): Promise<Assets> {
   const css = getComputedStyle(document.documentElement);
   const family = (f: FontKey) => css.getPropertyValue(FONT_VAR[f]).trim() || "sans-serif";
-  const srcs = [...new Set(l.layers.flatMap((x) => (x.type === "image" ? [x.src] : [])))];
+  const srcs = [...new Set(l.layers.flatMap((x) => (x.type === "image" && !x.src.startsWith("material:") ? [x.src] : [])))];
+  // Brand materials (Design) are drawn by code, loaded only when a layout has one.
+  const materials = l.layers.some((x) => x.type === "image" && x.src.startsWith("material:"))
+    ? import("./design/material-render").then((m) => m.materialPictures(l, logoSrc, scale))
+    : Promise.resolve(new Map<string, HTMLCanvasElement>());
   const [logo, bgImage, pics] = await Promise.all([
     loadImage(logoSrc),
     l.usesBackground && bg.imageUrl ? loadImage(bg.imageUrl) : Promise.resolve(null),
     Promise.all(srcs.map((s) => loadImage(s).then((img) => [s, img] as const).catch(() => null))),
   ]);
-  const images = new Map(pics.filter((p): p is readonly [string, HTMLImageElement] => !!p));
+  const images = new Map<string, Picture>([...pics.filter((p): p is readonly [string, HTMLImageElement] => !!p), ...(await materials)]);
   // The words themselves go with each load, so the slices that draw them (extended Latin, a Noto script) are in.
   const texts = l.layers.flatMap((x) => (x.type === "text" ? [x.block.lines.map((ln) => ln.text).join(" ")] : []));
   await loadScriptFonts(texts);
@@ -284,6 +289,6 @@ export async function layoutToBlob(l: Layout, logoSrc: string, bg: Background, o
   canvas.height = l.height * scale;
   const ctx = canvas.getContext("2d")!;
   ctx.scale(scale, scale);
-  drawLayout(ctx, l, await loadAssets(l, logoSrc, bg), bg);
+  drawLayout(ctx, l, await loadAssets(l, logoSrc, bg, scale), bg);
   return new Promise((ok, fail) => canvas.toBlob((blob) => (blob ? ok(blob) : fail(new Error("canvas export failed"))), opts.type === "jpeg" ? "image/jpeg" : "image/png", 0.92));
 }

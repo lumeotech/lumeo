@@ -4,6 +4,7 @@ import type { Kit } from "../kit.ts";
 import { fxBounds, logoLost, lostLogo, type Check, type ImageLayer, type Layer, type Layout, type Rect } from "../layout.ts";
 import { OWN_RULES, ownRulesCheck, ruleMisses } from "../own-rules.ts";
 import { flattenFrame, inflate, qrColors } from "./flatten.ts";
+import { fillsFrame, isMaterialKey } from "./materials.ts";
 import {
   absRect, ancestors, hasPaint, insideRect, overlaps, rootFrameOf, safeOf, type ChainSource, type Doc, type FrameNode, type Node, type Paint, type TextNode,
 } from "./model.ts";
@@ -95,7 +96,8 @@ export function checkFrame(d: Doc, kit: Kit, frameId: string): FrameReport {
   const idx = (t: Layer["type"]) => l.layers.map((x, i) => (x.type === t ? i : -1)).filter((i) => i >= 0);
   const texts = idx("text"), logos = idx("logo"), qrs = idx("qr");
   // The kit's own material is a background, like a drawn one; any other picture has to keep clear of the logo.
-  const images = idx("image").filter((i) => !(l.layers[i] as ImageLayer).src.startsWith("/materials/"));
+  // So is a brand material layer (materials.ts), which is drawn in the kit's colors.
+  const images = idx("image").filter((i) => { const src = (l.layers[i] as ImageLayer).src; return !src.startsWith("/materials/") && !isMaterialKey(src); });
   // A turned layer counts with the box it really covers (update 37).
   const rectOf = (i: number) => { const x = l.layers[i]; return x.type === "text" ? fxBounds(inkBox(x), x.fx) : fxBounds((x as Extract<Layer, { rect: Rect }>).rect, "fx" in x ? x.fx : undefined); };
   const checks: DesignCheck[] = [];
@@ -157,9 +159,23 @@ export function checkFrame(d: Doc, kit: Kit, frameId: string): FrameReport {
       if (strength > 0.15 && owners[j] && owners[j] !== owners[i] && overlaps(rectOf(j), x.block.box)) covered.push({ cover: owners[j]!, text: owners[i]! });
     }
   }
+  // Text that does not read over a material layer painted under it.
+  const busy: { text: string; material: string }[] = [];
+  for (const i of texts) {
+    const x = l.layers[i];
+    if (x.type !== "text" || !lowIds.includes(owners[i]!)) continue;
+    for (let j = 0; j < i; j++) {
+      const y = l.layers[j];
+      if (y.type === "image" && isMaterialKey(y.src) && y.opacity > 0.15 && owners[j] && overlaps(rectOf(j), x.block.box)) busy.push({ text: owners[i]!, material: owners[j]! });
+    }
+  }
   if (covered.length) {
     const c = d.nodes[covered[0].cover];
     checks.push(fail("Text contrast", `"${c?.name ?? "a layer"}" covers text`, [...new Set(covered.flatMap((x) => [x.cover, x.text]))], "scrim"));
+  } else if (busy.length) {
+    // A material is busy by design: no kit color reads over every part of it, so the text needs a scrim or the material moves.
+    const t = d.nodes[busy[0].text] as TextNode, m = d.nodes[busy[0].material];
+    checks.push(fail("Text contrast", `"${t.text.slice(0, 24)}" sits on the busy ${m?.name ?? "material"}: give it a scrim or move the material`, [...new Set(busy.flatMap((x) => [x.text, x.material]))], "scrim"));
   } else if (lowIds.length) {
     const t = low ? d.nodes[low.id] as TextNode : null;
     checks.push(fail("Text contrast", low ? `"${(t?.text ?? "").slice(0, 24)}" is ${low.ratio.toFixed(2)}:1 over what is under it (kit minimum ${kit.rules.minTextContrast}:1)` : "the kit's text and ground are too close for the proof QR to scan", lowIds, "scrim"));
@@ -343,7 +359,14 @@ export function autoFixFrame(d: Doc, kit: Kit, frameId: string): Doc {
       if (c.name === "Safe area") for (const id of c.nodes) out = fitInto(out, kit, id, safe);
       if (c.name === "Clear space") out = separateTexts(clearSpaceFix(out, kit, frameId, c.nodes, safe), kit, frameId, safe);
       if (c.name === "Text contrast") {
-        const covers = c.nodes.filter((id) => out.nodes[id] && out.nodes[id].type !== "text");
+        // A material block under text moves off it when there is room in the frame; a background stays and the text gets a scrim.
+        const mats = c.nodes.filter((id) => out.nodes[id]?.type === "material");
+        if (mats.length) {
+          const before = out;
+          for (const id of mats) out = moveMaterialOff(out, kit, frameId, id, c.nodes.filter((t) => out.nodes[t]?.type === "text"));
+          if (out !== before) continue;
+        }
+        const covers = c.nodes.filter((id) => out.nodes[id] && out.nodes[id].type !== "text" && out.nodes[id].type !== "material");
         if (covers.length) {
           // Layers over text go right under the text they cover (or to the back of their own frame).
           const texts = c.nodes.filter((id) => out.nodes[id]?.type === "text");
@@ -443,6 +466,26 @@ function separateTexts(d: Doc, kit: Kit, frameId: string, safe: Rect): Doc {
     }
   }
   return out;
+}
+
+/**
+ * Moves a material block clear of the texts it sits under, the shortest way that keeps it inside its frame. A
+ * material that fills its frame, or has no room to go, stays where it is (the text then gets a scrim).
+ */
+function moveMaterialOff(d: Doc, kit: Kit, frameId: string, id: string, texts: string[]): Doc {
+  const fr = absRect(d, frameId), r = absRect(d, id), m = mover(d, id);
+  if (fillsFrame(r, fr) || m !== id) return d;
+  const boxes = texts.map((t) => absRect(d, t)).filter((b) => overlaps(b, r));
+  if (!boxes.length) return d;
+  const u = { x: Math.min(...boxes.map((b) => b.x)), y: Math.min(...boxes.map((b) => b.y)), w: 0, h: 0 };
+  u.w = Math.max(...boxes.map((b) => b.x + b.w)) - u.x; u.h = Math.max(...boxes.map((b) => b.y + b.h)) - u.y;
+  const gap = 8;
+  const moves = [
+    { dx: u.x + u.w + gap - r.x, dy: 0 }, { dx: u.x - gap - (r.x + r.w), dy: 0 },
+    { dx: 0, dy: u.y + u.h + gap - r.y }, { dx: 0, dy: u.y - gap - (r.y + r.h) },
+  ].filter((v) => insideRect({ ...r, x: r.x + v.dx, y: r.y + v.dy }, fr, 1) && !texts.some((t) => overlaps(absRect(d, t), { ...r, x: r.x + v.dx, y: r.y + v.dy })))
+    .sort((a, b) => Math.hypot(a.dx, a.dy) - Math.hypot(b.dx, b.dy));
+  return moves.length ? moveNodes(d, kit, [id], moves[0].dx, moves[0].dy) : d;
 }
 
 /** A kit-ground panel right under a text block, with the text in the kit color that reads best on it. */

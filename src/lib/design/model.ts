@@ -1,6 +1,8 @@
+import type { LOOKS as CAST_LOOKS } from "../cast.ts";
 import { formatById, type FormatId } from "../formats.ts";
 import type { ColorRole, FontKey, Kit } from "../kit.ts";
 import { measure, wrap, type BgStyle, type Rect } from "../layout.ts";
+import type { ShaderLook } from "../shader-scene.ts";
 import type { VideoPlan } from "./timeline.ts";
 
 /**
@@ -96,7 +98,26 @@ export type LogoNode = Base & { type: "logo" };
 /** The proof QR: opens a proof page; drawn in the kit's text and ground pair. */
 export type QrNode = Base & { type: "qr"; data: string };
 
-export type Node = FrameNode | TextNode | ShapeNode | ImageNode | LogoNode | QrNode;
+/**
+ * A brand material (materials.ts): a shader look (shader-scene.ts), the kit logo cast in 3D in a finish (cast.ts), or a
+ * GPU node picture put in the kit's colors (finish.ts). Stored as its look and seed, never as pixels or hex values, so
+ * it is drawn again in whatever kit the design is in. Same look, seed and kit: same picture.
+ */
+export type MaterialLook = ShaderLook | (typeof CAST_LOOKS)[number] | "gpu";
+export type MaterialAngle = "front" | "turned" | "side";
+export type MaterialNode = Base & {
+  type: "material";
+  look: MaterialLook;
+  /** 0 to 99: which picture of the look. */
+  seed: number;
+  /** The 3D logo's camera. */
+  angle?: MaterialAngle;
+  /** "gpu" only: the picture's address on this site, or the fallback renderer's picture as a data URL. */
+  src?: string;
+  radius: number;
+};
+
+export type Node = FrameNode | TextNode | ShapeNode | ImageNode | LogoNode | QrNode | MaterialNode;
 export type NodeType = Node["type"];
 
 /** video: how the frames play as a video (lib/design/timeline.ts); absent until someone edits it. */
@@ -200,10 +221,10 @@ export function safeOf(f: FrameNode): Rect {
 }
 
 export const DEFAULT_SIZE: Record<Exclude<NodeType, "frame">, { w: number; h: number }> = {
-  text: { w: 600, h: 80 }, rect: { w: 240, h: 160 }, ellipse: { w: 200, h: 200 }, image: { w: 400, h: 300 }, logo: { w: 120, h: 120 }, qr: { w: 132, h: 132 },
+  text: { w: 600, h: 80 }, rect: { w: 240, h: 160 }, ellipse: { w: 200, h: 200 }, image: { w: 400, h: 300 }, logo: { w: 120, h: 120 }, qr: { w: 132, h: 132 }, material: { w: 480, h: 480 },
 };
 
-export const LABEL: Record<NodeType, string> = { frame: "Frame", text: "Text", rect: "Rectangle", ellipse: "Ellipse", image: "Image", logo: "Logo", qr: "Proof QR" };
+export const LABEL: Record<NodeType, string> = { frame: "Frame", text: "Text", rect: "Rectangle", ellipse: "Ellipse", image: "Image", logo: "Logo", qr: "Proof QR", material: "Material" };
 
 export const unionRect = (rs: Rect[]): Rect | null => {
   if (!rs.length) return null;

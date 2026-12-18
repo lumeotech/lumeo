@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId } from "react";
+import { useEffect, useId, useState } from "react";
 import { qrModule, type Fx, type GradientLayer, type Layer, type Layout } from "@/lib/layout";
 import { qrFor, qrPathD } from "@/lib/qr";
 import { cn } from "@/lib/utils";
@@ -68,6 +68,16 @@ export default function LayoutSvg({ layout: l, logoSrc, bg, showGuides = false, 
   // A script the kit faces do not draw brings in its Noto family (update 34); Latin text loads nothing.
   const words = l.layers.flatMap((x) => (x.type === "text" && !x.hidden ? [x.block.lines.map((ln) => ln.text).join(" ")] : [])).join("\n");
   useEffect(() => { void loadScriptFonts(words.split("\n")); }, [words]);
+  // Brand materials (Design) are drawn by code: a small copy of each stands in here.
+  const mats = [...new Set(l.layers.flatMap((x) => (x.type === "image" && x.src.startsWith("material:") ? [x.src] : [])))].join("\n");
+  const [matUrls, setMatUrls] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!mats) return;
+    let live = true;
+    void import("./design/material-render").then((m) => Promise.all(mats.split("\n").map((k) => m.materialThumb(k, logoSrc).then((u) => [k, u] as const, () => null))))
+      .then((r) => { if (live) setMatUrls(Object.fromEntries(r.filter((x) => x !== null))); });
+    return () => { live = false; };
+  }, [mats, logoSrc]);
   const back = backgroundLayers(l, bg);
   const all: Layer[] = [...(back === "image" ? [] : back), ...l.layers];
   const gid = (i: number) => `g${uid}-${i}`;
@@ -75,12 +85,13 @@ export default function LayoutSvg({ layout: l, logoSrc, bg, showGuides = false, 
   const draw = (layer: Layer, i: number) => {
     if (layer.type === "fill" || layer.type === "gradient") return <FxG key={i} fx={layer.fx} id={gid(i)}><Paint x={layer} id={gid(i)} /></FxG>;
     if (layer.type === "image") {
-      const r = layer.rect;
+      const r = layer.rect, href = layer.src.startsWith("material:") ? matUrls[layer.src] : layer.src;
+      if (!href) return null;
       return (
         // Keyed by its source: while a new picture loads, the old brand's one must not stay in its place.
         <FxG key={layer.src.slice(-60)} fx={layer.fx} id={gid(i)}>
           <clipPath id={`${gid(i)}c`}><rect x={r.x} y={r.y} width={r.w} height={r.h} rx={layer.radius} /></clipPath>
-          <image href={layer.src} x={r.x} y={r.y} width={r.w} height={r.h} opacity={layer.opacity} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${gid(i)}c)`} />
+          <image href={href} x={r.x} y={r.y} width={r.w} height={r.h} opacity={layer.opacity} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${gid(i)}c)`} />
           {layer.fx?.stroke && <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={layer.radius} fill="none" {...strokeProps(layer.fx)} />}
         </FxG>
       );
