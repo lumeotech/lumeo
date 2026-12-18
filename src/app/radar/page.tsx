@@ -72,7 +72,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
   return (
     <div className="relative min-h-screen">
       <SiteHeader here="radar" />
-      <main className="mx-auto max-w-6xl space-y-3 px-4 pt-4 pb-20 sm:px-6">
+      <main className="mx-auto max-w-7xl space-y-3 px-4 pt-4 pb-20 sm:px-6">
         {!store ? <p className="text-sm text-muted-foreground">The radar is not running here.</p>
           : <RadarList items={items} stats={stats} top={top} start={start} find={find} openToken={open} now={Date.now()} />}
         <p className="max-w-3xl pt-2 text-xs leading-relaxed text-muted-foreground">

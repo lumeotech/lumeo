@@ -150,12 +150,43 @@ function CaseFile({ i, now, onClose }: { i: Item; now: number; onClose: () => vo
   );
 }
 
+/** The live trace: every launch the radar saw, newest first, whatever the filters say. The ones that came in since the page opened are marked. */
+function Trace({ items, seen, now, onPick }: { items: Item[]; seen: Set<string>; now: number; onPick: (i: Item, el: HTMLElement) => void }) {
+  const list = [...items].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 40), fresh = list.filter((i) => !seen.has(i.token)).length;
+  return (
+    <aside aria-label="Live trace" className={`${R} bg-white/[0.035] [grid-area:trace] lg:sticky lg:top-4 lg:flex lg:max-h-[calc(100vh-2rem)] lg:flex-col lg:self-start`}>
+      <div className="flex min-h-14 items-center gap-3 px-4">
+        <span aria-hidden="true" className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping bg-emerald-400 opacity-60 motion-reduce:hidden" /><span className="relative inline-flex size-2 bg-emerald-400" /></span>
+        <h2 className="font-heading text-base font-extrabold tracking-tight">Live trace</h2>
+        <span aria-live="polite" className="ml-auto font-mono text-xs text-muted-foreground">{fresh ? <span className="text-emerald-300">{fresh} new</span> : "every launch"}</span>
+      </div>
+      <ol className="scrollbar-thin pb-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+        {list.map((i, n) => {
+          const isNew = !seen.has(i.token);
+          return (
+            <li key={i.token} className={`${n >= 5 ? "max-lg:hidden" : ""} ${isNew ? "animate-in fade-in slide-in-from-top-2 duration-500 motion-reduce:animate-none" : ""}`}>
+              <button type="button" onClick={(e) => onPick(i, e.currentTarget)} className={`grid min-h-14 w-full grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2 text-left transition-colors hover:bg-white/[0.05] ${focus} focus-visible:ring-inset ${isNew ? "bg-emerald-400/[0.06]" : ""}`}>
+                <Logo src={i.logo} name={i.name || i.symbol} size={32} />
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold tracking-tight">{i.name || i.symbol}</span>
+                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span aria-hidden="true" className={`size-1.5 shrink-0 ${SQUARE[i.call]}`} /><span className="truncate">{i.label}</span></span>
+                </span>
+                <span className={`font-mono text-xs tabular-nums ${isNew ? "text-emerald-300" : "text-muted-foreground"}`}>{ago(i.at, now)}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </aside>
+  );
+}
+
 const tab = (on: boolean) => `inline-flex h-11 shrink-0 items-center gap-2 border-b-2 px-0.5 text-sm font-medium whitespace-nowrap transition-colors ${on ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"} ${focus} ${R}`;
 const quiet = `inline-flex h-11 shrink-0 items-center ${R} px-3 text-sm font-medium whitespace-nowrap transition-colors ${focus}`;
 
 export default function RadarList({ items, stats, top, start, find, openToken, now: serverNow }: { items: Item[]; stats: Stat[]; top: Top[]; start: Show; find: string; openToken: string | null; now: number }) {
   const [view, setView] = useState<Show>(start), [q, setQ] = useState(find), [fresh, setFresh] = useState(false), [open, setOpen] = useState(openToken), [byOriginal, setBy] = useState(false);
-  const [limit, setLimit] = useState(PAGE), [now, setNow] = useState(serverNow), opener = useRef<HTMLElement | null>(null), box = useRef<HTMLInputElement>(null);
+  const [seen] = useState(() => new Set(items.map((i) => i.token))), [limit, setLimit] = useState(PAGE), [now, setNow] = useState(serverNow), opener = useRef<HTMLElement | null>(null), box = useRef<HTMLInputElement>(null);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
   const home: Show = find ? "all" : "flagged";
   // The view and the open launch live in the address, so a link shares them; the search box stays out of it (a reload would send it to the server).
@@ -188,12 +219,13 @@ export default function RadarList({ items, stats, top, start, find, openToken, n
   const tabs: { v: Show; label: string; n: number | null; call?: Call }[] = [{ v: "flagged", label: "Flagged", n: n(["copycat", "lifted"]) }, ...stats.map((s) => ({ v: s.call as Show, label: s.label, n: s.n, call: s.call })), { v: "all", label: "All", n: n(["copycat", "lifted", "official", "unclear"]) }];
   const filtered = view !== home || fresh || needle !== "" || byOriginal;
   const pickCard = (i: Item) => (el: HTMLElement) => { opener.current = el; setOpen(i.token); };
-  const cards = (list: Item[]) => <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">{list.map((i) => <Card key={i.token} i={i} now={now} onPick={pickCard(i)} />)}</ul>;
+  const pickTrace = (i: Item, el: HTMLElement) => pickCard(i)(el);
+  const cards = (list: Item[]) => <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 xl:grid-cols-3">{list.map((i) => <Card key={i.token} i={i} now={now} onPick={pickCard(i)} />)}</ul>;
 
   return (
     <>
-      <div className="space-y-10">
-        <header className="space-y-5 pt-6">
+      <div className="grid gap-x-10 gap-y-10 [grid-template-areas:'head'_'trace'_'main'] lg:grid-cols-[minmax(0,1fr)_300px] lg:[grid-template-areas:'head_trace'_'main_trace']">
+        <header className="min-w-0 space-y-5 pt-6 [grid-area:head]">
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"><span className="font-semibold text-foreground">Copycat radar</span><span className="inline-flex items-center gap-2 font-semibold text-foreground"><span aria-hidden="true" className="size-2 bg-emerald-400" />Live</span>Robinhood Chain · Pons · checked every 5 min</p>
           <h1 className="font-heading text-5xl leading-[0.98] font-extrabold tracking-tight sm:text-6xl">Who copied<br /><span className="text-sunset">whom.</span></h1>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -202,6 +234,9 @@ export default function RadarList({ items, stats, top, start, find, openToken, n
           </div>
         </header>
 
+        <Trace items={items} seen={seen} now={now} onPick={pickTrace} />
+
+        <div className="min-w-0 space-y-10 [grid-area:main]">
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-white/10">
             <div role="group" aria-label="Launches of the last 24 hours, by call" className="scrollbar-thin flex max-w-full items-center gap-5 overflow-x-auto">
@@ -260,6 +295,7 @@ export default function RadarList({ items, stats, top, start, find, openToken, n
             </p>
           )}
         </section>
+        </div>
       </div>
 
       {/* The picked launch opens as a case file: a drawer on the right of a wide screen, a sheet over the list on a narrow one. */}
