@@ -102,6 +102,7 @@ function Compare({ i, now, onClose }: { i: Item; now: number; onClose?: () => vo
       <div className="flex min-h-11 items-center gap-3">
         <Tag call={i.call} label={i.label} />
         <span className="font-mono text-xs text-muted-foreground">launched {ago(i.at, now)} ago</span>
+        {flagged && <Link className={`${pill} ml-auto text-foreground max-[899px]:hidden`} href="/watch">Report it</Link>}
         {onClose && <button ref={shut} type="button" onClick={onClose} aria-label="Close" className={`ml-auto grid size-11 place-items-center ${R} bg-white/[0.08] hover:bg-white/[0.14] ${focus}`}><LuX aria-hidden="true" className="size-4" /></button>}
       </div>
       <div className={`grid items-start gap-3 ${o ? "grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]" : "grid-cols-2 gap-6"}`}>
@@ -128,7 +129,7 @@ function Compare({ i, now, onClose }: { i: Item; now: number; onClose?: () => vo
         )}
       </div>
       <p className="border-l-[3px] border-border pl-3 text-sm leading-relaxed text-foreground/90">{i.text}</p>
-      {flagged && <Link className={`${pill} text-foreground`} href="/watch">Report it</Link>}
+      {flagged && <Link className={`${pill} text-foreground min-[900px]:hidden`} href="/watch">Report it</Link>}
       <p className="text-xs leading-relaxed text-muted-foreground">A flag is not proof. A team can post its contract after launch, and Lumeo reads only the bio of the X account and the home page of the site a launch lists.</p>
     </div>
   );
