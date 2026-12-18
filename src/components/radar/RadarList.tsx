@@ -21,10 +21,9 @@ export type Top = { key: string; name: string; copies: number; logo: string | nu
 export type Show = "flagged" | "all" | Call;
 
 const MATCH: Record<Show, Call[]> = { flagged: ["copycat", "lifted"], copycat: ["copycat"], lifted: ["lifted"], official: ["official"], unclear: ["unclear"], all: ["copycat", "lifted", "official", "unclear"] };
-/** One shape for every control, tag and logo: a small corner, never a capsule. */
+/** One shape for every control, tag and logo: a small corner, never a capsule. Surfaces are told apart by tone and space, not by lines. */
 const R = "rounded-[5px]";
-/** One marker per verdict, a color square beside the label and a color edge on the tag; the words carry the meaning, the color only helps. */
-const EDGE: Record<Call, string> = { copycat: "border-l-rose-500", lifted: "border-l-amber-400", official: "border-l-emerald-400", unclear: "border-l-zinc-400" };
+/** One marker per verdict, a color square beside the label; the words carry the meaning, the color only helps. */
 const SQUARE: Record<Call, string> = { copycat: "bg-rose-500", lifted: "bg-amber-400", official: "bg-emerald-400", unclear: "bg-zinc-400" };
 const RING: Record<Call, string> = { copycat: "ring-rose-400/70", lifted: "ring-amber-300/70", official: "ring-emerald-400/70", unclear: "ring-white/15" };
 const focus = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
@@ -46,9 +45,9 @@ function Logo({ src, name, size, className = "" }: { src: string | null; name: s
   if (src && !bad) return <img ref={img} src={src} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} className={box} style={{ width: size, height: size }} />;
   return <span aria-hidden="true" className={`${box} grid place-items-center font-mono text-white/60`} style={{ width: size, height: size, fontSize: Math.max(10, size / 4) }}>{name.replace(/^[@$]/, "").slice(0, 2).toUpperCase()}</span>;
 }
-/** The call as a small tag: a square corner, a color edge, the word. */
+/** The call as a small tag: a color square and the word. */
 const Tag = ({ call, label }: { call: Call; label: string }) => (
-  <span className={`inline-flex h-6 shrink-0 items-center gap-1.5 ${R} border border-l-[3px] border-border bg-black/30 px-2 text-xs font-semibold whitespace-nowrap ${EDGE[call]}`}>{label}</span>
+  <span className={`inline-flex h-6 shrink-0 items-center gap-2 ${R} bg-white/[0.08] px-2 text-xs font-semibold whitespace-nowrap`}><span aria-hidden="true" className={`size-2 ${SQUARE[call]}`} />{label}</span>
 );
 
 /** One launch in the list: picture, name, the call and the reason in a line. The whole row picks it. */
@@ -56,8 +55,8 @@ function Row({ i, on, now, onPick }: { i: Item; on: boolean; now: number; onPick
   const fresh = now - Date.parse(i.at) < 10 * 60_000;
   return (
     <li>
-      <button type="button" aria-pressed={on} onClick={onPick} className={`grid min-h-14 w-full grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 border-b border-l-2 border-b-border px-3 py-2 text-left transition-colors hover:bg-white/[0.05] ${focus} focus-visible:ring-inset ${on ? "border-l-foreground bg-white/[0.08]" : "border-l-transparent"}`}>
-        <Logo src={i.logo} name={i.name || i.symbol} size={36} className={`row-span-2 ring-2 ${RING[i.call]}`} />
+      <button type="button" aria-pressed={on} onClick={onPick} className={`grid min-h-14 w-full grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-3 py-2 text-left transition-colors hover:bg-white/[0.05] ${focus} focus-visible:ring-inset ${on ? "bg-white/[0.09]" : ""}`}>
+        <Logo src={i.logo} name={i.name || i.symbol} size={36} className="row-span-2" />
         <span className="flex min-w-0 items-baseline gap-1.5"><span className="truncate text-sm font-semibold tracking-tight">{i.name || i.symbol}</span><span className="truncate font-mono text-xs text-muted-foreground">{i.symbol}</span></span>
         <span className={`font-mono text-xs tabular-nums ${fresh ? "text-emerald-300" : "text-muted-foreground"}`}>{ago(i.at, now)}</span>
         <span className="col-span-2 flex min-w-0 items-center gap-2"><span className={`size-2 shrink-0 ${SQUARE[i.call]}`} aria-hidden="true" /><span className="shrink-0 text-xs font-semibold">{i.label}</span><span className="truncate text-xs text-muted-foreground">{i.reason}</span></span>
@@ -66,7 +65,7 @@ function Row({ i, on, now, onPick }: { i: Item; on: boolean; now: number; onPick
   );
 }
 
-const pill = `inline-flex min-h-11 items-center gap-1.5 ${R} border border-border bg-card px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-white/[0.08] hover:text-foreground ${focus}`;
+const pill = `inline-flex min-h-11 items-center gap-1.5 ${R} bg-white/[0.06] px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-white/[0.11] hover:text-foreground ${focus}`;
 const out = { rel: "noopener noreferrer nofollow", target: "_blank" } as const;
 function CopyTag({ ca }: { ca: string }) {
   const [done, setDone] = useState<boolean | null>(null);
@@ -128,16 +127,16 @@ function Compare({ i, now, onClose }: { i: Item; now: number; onClose?: () => vo
           </div>
         )}
       </div>
-      <p className="border-l-[3px] border-border pl-3 text-sm leading-relaxed text-foreground/90">{i.text}</p>
+      <p className={`${R} bg-white/[0.05] p-4 text-sm leading-relaxed text-foreground/90`}>{i.text}</p>
       {flagged && <Link className={`${pill} text-foreground min-[900px]:hidden`} href="/watch">Report it</Link>}
       <p className="text-xs leading-relaxed text-muted-foreground">A flag is not proof. A team can post its contract after launch, and Lumeo reads only the bio of the X account and the home page of the site a launch lists.</p>
     </div>
   );
 }
 
-/** One height, corner, border and type for every control. */
-const ctl = `h-11 ${R} border border-border text-sm font-medium transition-colors`;
-const tone = (on: boolean) => (on ? "bg-foreground text-background" : "bg-card text-muted-foreground hover:bg-white/[0.08] hover:text-foreground");
+/** One height, corner and type for every control. */
+const ctl = `h-11 ${R} text-sm font-medium transition-colors`;
+const tone = (on: boolean) => (on ? "bg-foreground text-background" : "bg-white/[0.05] text-muted-foreground hover:bg-white/[0.1] hover:text-foreground");
 
 export default function RadarList({ items, stats, top, start, find, openToken, now: serverNow }: { items: Item[]; stats: Stat[]; top: Top[]; start: Show; find: string; openToken: string | null; now: number }) {
   const [view, setView] = useState<Show>(start), [q, setQ] = useState(find), [fresh, setFresh] = useState(false), [open, setOpen] = useState(openToken), [of, setOf] = useState<string | null>(null);
@@ -179,17 +178,17 @@ export default function RadarList({ items, stats, top, start, find, openToken, n
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="font-heading text-2xl font-extrabold tracking-tight whitespace-nowrap">Copycat radar</h1>
-            <span className={`inline-flex items-center gap-1.5 ${R} border border-l-[3px] border-border border-l-emerald-400 bg-black/30 px-2 py-0.5 text-xs font-semibold`}>Live</span>
+            <span className="inline-flex items-center gap-2 text-xs font-semibold"><span aria-hidden="true" className="size-2 bg-emerald-400" />Live</span>
             <span className="text-xs text-muted-foreground">Robinhood Chain · Pons · checked every 5 min</span>
           </div>
           <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2 max-lg:basis-full max-lg:justify-start">
             <button type="button" aria-pressed={fresh} onClick={() => setFresh(!fresh)} className={`${ctl} ${tone(fresh)} px-4 ${focus}`}>Last hour</button>
-            <form action="/radar" role="search" className={`relative flex h-11 flex-1 items-center gap-2 overflow-hidden ${R} bg-card pl-3 outline -outline-offset-1 outline-border focus-within:outline-white/40 min-w-56 sm:max-w-80 max-lg:max-w-none`}>
+            <form action="/radar" role="search" className={`relative flex h-11 flex-1 items-center gap-2 overflow-hidden ${R} bg-white/[0.05] pl-3 focus-within:bg-white/[0.09] focus-within:ring-2 focus-within:ring-ring min-w-56 sm:max-w-80 max-lg:max-w-none`}>
               <LuSearch aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
               <label htmlFor="radar-q" className="sr-only">Filter by name, ticker or contract. Press Enter to search older launches, an X account or a site.</label>
               <input ref={box} id="radar-q" name="q" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} maxLength={200} autoComplete="off" spellCheck={false} placeholder="Name or contract"
                 className="h-full min-w-0 flex-1 bg-transparent text-base placeholder:text-muted-foreground focus:outline-none sm:text-sm" />
-              <kbd aria-hidden="true" className="hidden rounded-[3px] border border-border px-1.5 font-mono text-xs text-muted-foreground sm:block">/</kbd>
+              <kbd aria-hidden="true" className="hidden rounded-[3px] bg-white/[0.08] px-1.5 font-mono text-xs text-muted-foreground sm:block">/</kbd>
               <button type="submit" className={`self-stretch bg-foreground px-4 text-sm font-medium text-background hover:opacity-90 ${focus}`}>Search</button>
             </form>
             <Link href="/hub/robinhood" className={`${ctl} ${tone(false)} inline-flex items-center gap-2 px-4 ${focus}`}><LuBell aria-hidden="true" className="size-4" />Alert me when I&apos;m copied</Link>
@@ -197,9 +196,9 @@ export default function RadarList({ items, stats, top, start, find, openToken, n
         </div>
 
         {/* The last 24 hours as one thin bar; each part also filters the list. */}
-        <div role="group" aria-label="Launches of the last 24 hours, by call" className={`grid grid-cols-2 gap-px sm:grid-cols-3 overflow-hidden ${R} bg-border outline -outline-offset-1 outline-border lg:grid-cols-6`}>
+        <div role="group" aria-label="Launches of the last 24 hours, by call" className={`grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-6`}>
           {segs.map((s) => (
-            <button key={s.v} type="button" aria-pressed={view === s.v} onClick={() => pick(s.v)} className={`flex h-11 min-w-0 items-center justify-between gap-2 px-3 text-sm font-medium transition-colors ${view === s.v ? "bg-foreground text-background" : "bg-card text-muted-foreground hover:bg-white/[0.08] hover:text-foreground"} ${focus} focus-visible:ring-inset`}>
+            <button key={s.v} type="button" aria-pressed={view === s.v} onClick={() => pick(s.v)} className={`flex h-11 min-w-0 items-center justify-between gap-2 px-3 text-sm font-medium transition-colors ${view === s.v ? "bg-foreground text-background" : "bg-white/[0.05] text-muted-foreground hover:bg-white/[0.1] hover:text-foreground"} ${focus}`}>
               <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">{s.call && <span aria-hidden="true" className={`size-2 shrink-0 ${SQUARE[s.call]}`} />}{s.label}</span>
               <span className="font-mono tabular-nums">{s.n ?? "–"}</span>
             </button>
@@ -218,8 +217,8 @@ export default function RadarList({ items, stats, top, start, find, openToken, n
         )}
 
         <div className="grid items-start gap-3 min-[900px]:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
-          <section aria-label="Launches" className={`overflow-hidden ${R} border border-border bg-card`}>
-            <div className="flex min-h-11 items-center gap-3 border-b border-border px-3 text-xs text-muted-foreground">
+          <section aria-label="Launches" className={`overflow-hidden ${R} bg-white/[0.035]`}>
+            <div className="flex min-h-11 items-center gap-3 px-3 text-xs text-muted-foreground">
               <span aria-live="polite" className="min-w-0 truncate font-mono tabular-nums">{rows.length} {rows.length === 1 ? "launch" : "launches"}{copied && <> copying {copied.name}</>}</span>
               {filtered && <button type="button" onClick={() => { setView(home); setFresh(false); setQ(""); setOf(null); }} className={`ml-auto min-h-11 shrink-0 ${R} px-2 hover:bg-white/[0.06] hover:text-foreground ${focus}`}>Clear filters</button>}
             </div>
@@ -235,7 +234,7 @@ export default function RadarList({ items, stats, top, start, find, openToken, n
           </section>
 
           {/* Wide screen: the comparison stays beside the list. */}
-          {current && <aside aria-label="Comparison" className={`sticky top-4 hidden ${R} border border-border bg-card p-5 min-[900px]:block`}><Compare i={current} now={now} /></aside>}
+          {current && <aside aria-label="Comparison" className={`sticky top-4 hidden ${R} bg-white/[0.035] p-6 min-[900px]:block`}><Compare i={current} now={now} /></aside>}
         </div>
       </div>
 
@@ -243,7 +242,7 @@ export default function RadarList({ items, stats, top, start, find, openToken, n
       {picked && (
         <div className="min-[900px]:hidden">
           <button type="button" aria-label="Close" tabIndex={-1} onClick={close} className="fixed inset-0 z-40 bg-black/60" />
-          <aside role="dialog" aria-label={`${picked.name || picked.symbol} compared with what it copied`} className="fixed inset-x-0 bottom-0 z-50 max-h-[88vh] overflow-y-auto rounded-t-[6px] border border-border bg-card p-4 shadow-2xl"><Compare i={picked} now={now} onClose={close} /></aside>
+          <aside role="dialog" aria-label={`${picked.name || picked.symbol} compared with what it copied`} className="fixed inset-x-0 bottom-0 z-50 max-h-[88vh] overflow-y-auto rounded-t-[6px] bg-[#161413] p-4 shadow-2xl"><Compare i={picked} now={now} onClose={close} /></aside>
         </div>
       )}
     </>
