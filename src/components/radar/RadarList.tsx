@@ -196,7 +196,7 @@ function Trace({ items, seen, now, onPick, max, className }: { items: Item[]; se
         <h2 className="font-heading text-base font-extrabold tracking-tight">Live trace</h2>
         <span aria-live="polite" className="ml-auto font-mono text-xs text-muted-foreground">{fresh ? <><span className="text-emerald-300">{fresh} new</span> · </> : null}<NextCheck /></span>
       </div>
-      <ol className="scrollbar-thin min-h-0 flex-1 overflow-y-auto pb-2">
+      <ol className="scrollbar-thin relative min-h-0 flex-1 overflow-y-auto pb-2">
         {list.map((i) => {
           const isNew = !seen.has(i.token);
           return (
@@ -260,7 +260,8 @@ export default function RadarList({ items, stats, top, start, find, openToken, n
   const cards = (list: Item[]) => <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">{list.map((i) => <Card key={i.token} i={i} now={now} onPick={pickCard(i)} />)}</ul>;
 
   return (
-    <div className="flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
+    <div className="relative flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
+      {/* relative here, on main and on the trace list: screen-reader-only text is placed absolutely and must stay inside the columns that scroll, not stretch the page. */}
       {/* An app bar of its own: the mark, the radar's name, the search and the alert. No site menu and no footer here. */}
       <header className="sticky top-0 z-30 flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 bg-[#0c0b0a]/95 px-4 py-2 backdrop-blur sm:px-6 lg:static">
         <Link href="/" aria-label="Lumeo home" className={`group flex min-h-11 shrink-0 items-center gap-2 ${R} ${focus}`}>
@@ -281,7 +282,7 @@ export default function RadarList({ items, stats, top, start, find, openToken, n
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_340px]">
-        <main className="scrollbar-thin min-w-0 space-y-8 px-4 pt-6 pb-16 sm:px-6 lg:overflow-y-auto">
+        <main className="scrollbar-thin relative min-w-0 space-y-8 px-4 pt-6 pb-16 sm:px-6 lg:overflow-y-auto">
           <div className="space-y-2">
             <h1 className="font-heading text-3xl leading-tight font-extrabold tracking-tight sm:text-4xl">Who copied <span className="text-sunset">whom.</span></h1>
             <p className="max-w-2xl text-[15px] leading-snug text-muted-foreground">Every new launch on Robinhood Chain (Pons), checked every 5 minutes against the logos and names it might be copying.</p>
