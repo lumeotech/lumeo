@@ -59,6 +59,9 @@ export type FrameNode = Base & {
   day?: string;
   /** The sentence the layout engine laid this frame out from, so Write can show it and lay it out another way. */
   sentence?: string;
+  /** The post that goes out with this frame on its day, one per language (the first is the main one), and its alt text. */
+  posts?: { lang: string; text: string }[];
+  alt?: string;
 };
 export type TextNode = Base & {
   type: "text";

@@ -18,6 +18,10 @@ import { allowAi } from "@/server/holders/access";
  *
  * POST /api/ai/brief {kind: "slots", idea, brand?} → the slots of one brand video series video (update 49b). A row is
  * kept only when its value is in the sentence character for character; a slot that brings in a new figure is emptied.
+ *
+ * POST /api/ai/brief {kind: "week", brief, angles, langs, maxChars, tags?, keep?, brand?} → the days asked for of a week
+ * from one brief (the /design week planner): image words and a post per language. A day that changes a figure, repeats
+ * an opener or breaks the voice comes back written from the brief's own lines, and is counted in `dropped`.
  */
 export const maxDuration = 30;
 

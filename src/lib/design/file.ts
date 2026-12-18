@@ -3,6 +3,7 @@ import { formatById } from "../formats.ts";
 import { BG_STYLES, type BgStyle } from "../layout.ts";
 import { isAddress, isTxHash } from "../agent.ts";
 import { MAX_TEXT } from "../parse.ts";
+import { isLang } from "../translate.ts";
 import { cleanPlan } from "./timeline.ts";
 import { WEIGHTS, type AutoLayout, type ChainSource, type Doc, type Fade, type Stroke, type Node, type Paint } from "./model.ts";
 
@@ -82,6 +83,8 @@ export function cleanNode(id: string, v: unknown): Node | null {
         children: Array.isArray(n.children) ? n.children.filter(isId) : [],
         ...(typeof n.day === "string" && isDay(n.day) ? { day: n.day } : {}),
         ...(typeof n.sentence === "string" && n.sentence ? { sentence: n.sentence.slice(0, MAX_TEXT) } : {}),
+        ...(Array.isArray(n.posts) ? { posts: (n.posts as { lang?: unknown; text?: unknown }[]).filter((p) => isLang(p?.lang) && typeof p.text === "string" && !!p.text.trim()).slice(0, 8).map((p) => ({ lang: p.lang as string, text: (p.text as string).slice(0, 1000) })) } : {}),
+        ...(typeof n.alt === "string" && n.alt.trim() ? { alt: n.alt.slice(0, 1000) } : {}),
       };
     case "text": {
       const src = source(n.source);

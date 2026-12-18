@@ -70,6 +70,6 @@ test("the week's ZIP: a folder per day, passing frames only, and a CSV that sche
   assert.deepEqual(left, [r.ids[0]]);
   assert.deepEqual(files.map((f) => f.path), ["2026-12-15-tue/01-post-image.png", "2026-12-15-tue/02-square-post.png"]);
   const csv = weekCsv(all.doc, files).trim().split("\n");
-  assert.equal(csv[0], "date,weekday,file,format,words");
+  assert.equal(csv[0], "date,weekday,file,format,words,post,alt,video");
   assert.match(csv[1], /^2026-12-15,Tue,2026-12-15-tue\/01-post-image\.png,Post image,Community call this Friday/);
 });

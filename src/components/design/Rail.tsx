@@ -2,7 +2,7 @@
 
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  LuArrowLeft, LuChartColumn, LuChevronDown, LuLanguages, LuLayers, LuLayoutTemplate, LuLink2, LuListPlus, LuLoaderCircle, LuPalette, LuPencilLine, LuSlidersHorizontal, LuSparkles, LuTrophy, LuX,
+  LuArrowLeft, LuCalendarDays, LuChartColumn, LuChevronDown, LuLanguages, LuLayers, LuLayoutTemplate, LuLink2, LuListPlus, LuLoaderCircle, LuPalette, LuPencilLine, LuSlidersHorizontal, LuSparkles, LuTrophy, LuX,
 } from "react-icons/lu";
 import type { IconType } from "react-icons";
 import { cleanSymbol } from "@/lib/agent";
@@ -206,9 +206,11 @@ function WritePanel({ doc, kit, frameId, own, text, onText, format, onFormat, ai
       </div>
       <Fold title="AI art director" icon={LuSparkles}><ArtDirector kit={kit} format={format} ai={ai} add={add} /></Fold>
       <Fold title="From the chain" icon={LuLink2}><FromChain format={format} ai={ai} add={add} /></Fold>
-      <Fold title="Several at once" icon={LuListPlus} open={!!weekHandoff}>
-        <SeveralLines doc={doc} kit={kit} format={format} onAdd={(r) => { onChange(r.doc, undefined, `Add ${r.ids.length} frames`); onSelect(r.ids); onFocus(r.ids); }} />
+      <Fold title="A week of posts" icon={LuCalendarDays} open={!!weekHandoff}>
         <WeekPlanner doc={doc} kit={kit} format={format} handoff={weekHandoff} onHandoffUsed={onWeekHandoffUsed} onChange={onChange} onSelect={onSelect} onFocus={onFocus} />
+      </Fold>
+      <Fold title="Several at once" icon={LuListPlus}>
+        <SeveralLines doc={doc} kit={kit} format={format} onAdd={(r) => { onChange(r.doc, undefined, `Add ${r.ids.length} frames`); onSelect(r.ids); onFocus(r.ids); }} />
       </Fold>
     </>
   );

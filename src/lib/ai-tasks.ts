@@ -5,6 +5,7 @@ import { acceptAlt, acceptCaptions, CaptionSchema, plainAlt, visualText, type Ca
 import { formatById } from "./formats.ts";
 import { AiError } from "./openrouter.ts";
 import { acceptRepoWrites, type RepoWrite } from "./repo-posts.ts";
+import { acceptWeek, WEEK_SYSTEM, WeekSchema, weekPrompt, weekRequest, type WeekAnswer } from "./design/week-brief.ts";
 import { acceptParts, acceptTranslations, hasWords, heldIn, isLang, langName, MAX_LANGS, MAX_PART, MAX_PARTS, PartsSchema, TranslateSchema, type LangId, type PartsAnswer, type TranslateAnswer } from "./translate.ts";
 
 /**
@@ -18,7 +19,8 @@ export type Answer = { status: number; body: unknown };
 const json = (body: unknown, status = 200): Answer => ({ status, body });
 
 /** One request body of /api/ai/brief answered: directions, captions, translations or video slots. */
-export async function briefAnswer(ask: Ask, body: { kind?: unknown; idea?: unknown; format?: unknown; brand?: unknown; headline?: unknown; support?: unknown; proof?: unknown; langs?: unknown; parts?: unknown; names?: unknown }): Promise<Answer> {
+export async function briefAnswer(ask: Ask, body: { kind?: unknown; idea?: unknown; format?: unknown; brand?: unknown; headline?: unknown; support?: unknown; proof?: unknown; langs?: unknown; parts?: unknown; names?: unknown; brief?: unknown; angles?: unknown; maxChars?: unknown; tags?: unknown; keep?: unknown }): Promise<Answer> {
+  if (body.kind === "week") return week(ask, body);
   if (body.kind === "caption") return caption(ask, body);
   if (body.kind === "translate") return translation(ask, body);
   if (body.kind === "slots") return slots(ask, body);
@@ -110,6 +112,20 @@ async function slots(ask: Ask, body: { idea?: unknown; brand?: unknown }) {
     const { slots, dropped } = acceptDraft(idea, out);
     if (!slots.line1 && !slots.rows.length) return json({ error: "The draft did not keep your numbers. Try again, or fill the slots yourself.", dropped }, 422);
     return json({ slots, dropped });
+  } catch (e) {
+    if (e instanceof AiError) return json({ error: e.message }, e.status);
+    return json({ error: "The AI service is unavailable right now." }, 502);
+  }
+}
+
+/** A week from one brief (the /design week planner): one call writes the days asked for; a day that fails a guard comes back plain. */
+async function week(ask: Ask, body: Parameters<typeof weekRequest>[0] & { brand?: unknown }) {
+  const r = weekRequest(body);
+  if ("error" in r) return json({ error: r.error }, 400);
+  const brand = typeof body.brand === "string" ? body.brand.trim().slice(0, 40) || null : null;
+  try {
+    const out = await ask<WeekAnswer>(WEEK_SYSTEM(r.tags), weekPrompt(r.brief, r.angles, { ...r, brand }), WeekSchema);
+    return json(acceptWeek(r.brief, r.angles, out, r));
   } catch (e) {
     if (e instanceof AiError) return json({ error: e.message }, e.status);
     return json({ error: "The AI service is unavailable right now." }, 502);

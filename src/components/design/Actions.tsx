@@ -20,7 +20,7 @@ import XPreview from "../XPreview";
 import { canMake3d, canMakeVideo, layoutToVideo } from "../video";
 import { Section } from "./Panels";
 import { kept } from "../account/local";
-import { dayLabel, weekCsv, weekFiles, weekFrames } from "@/lib/design/calendar";
+import { dayLabel, weekCsv, weekFiles, weekFrames, weekTexts } from "@/lib/design/calendar";
 
 function Btn({ onClick, disabled, children, primary, busy }: { onClick: () => void; disabled?: boolean; children: React.ReactNode; primary?: boolean; busy?: boolean }) {
   return (
@@ -124,6 +124,7 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEvery
     try {
       const out = [];
       for (const f of files) out.push({ name: f.path, blob: await layoutToBlob(checkedLayout(doc, kit, f.frame, reports[f.frame]), kit.logo.src, bg) });
+      for (const t of weekTexts(doc, files)) out.push({ name: t.path, blob: new Blob([t.text], { type: "text/plain" }) });
       out.push({ name: "week.csv", blob: new Blob([weekCsv(doc, files)], { type: "text/csv" }) });
       saveBlob(await zipBlobs(out), `${slug(doc.name)}-week-${week[0].day}.zip`);
     } catch (e) {
@@ -197,7 +198,7 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEvery
             })}
           </ul>
           <Btn primary busy={busy === "week"} disabled={!week.some((w) => w.ids.some((id) => reports[id]?.pass))} onClick={exportWeek}><LuFileArchive className="size-3.5" />Export the week (ZIP)</Btn>
-          <p className="text-xs text-muted-foreground">One folder per day with a PNG of each passing frame, and week.csv listing what goes out when. Frames that fail a check are left out until they pass.</p>
+          <p className="text-xs text-muted-foreground">One folder per day with a PNG of each passing frame and its post and alt text, and week.csv listing what goes out when. Frames that fail a check are left out until they pass.</p>
         </Section>
       )}
       {frame?.format && (
