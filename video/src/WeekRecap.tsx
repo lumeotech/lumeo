@@ -18,14 +18,14 @@ import { LIGHT } from "./StyleStudy";
 export const WEEK_FRAMES = 1380;
 const SAME = 105, COUNT = 210, SCENES = 330, LOGOS = 510, LANGS = 660, PROOF = 810, RING = 990, END = 1170;
 
-const sp = (f: number, at: number, damping = 15, stiffness = 120) => spring({ frame: f - at, fps: 60, config: { damping, stiffness } });
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-const pow = (f: number, a: number, b: number, k = 3) => Math.min(1, Math.max(0, (f - a) / (b - a))) ** k;
+export const sp = (f: number, at: number, damping = 15, stiffness = 120) => spring({ frame: f - at, fps: 60, config: { damping, stiffness } });
+export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+export const pow = (f: number, a: number, b: number, k = 3) => Math.min(1, Math.max(0, (f - a) / (b - a))) ** k;
 const sunset = (t: number) => interpolateColors(t, [0, 0.34, 0.68, 1], [C.amber, C.ember, C.rose, C.violet]);
-const full: React.CSSProperties = { position: "absolute", inset: 0 };
+export const full: React.CSSProperties = { position: "absolute", inset: 0 };
 
 /** A word whose letters drop in one after the other. */
-const Word: React.FC<{ f: number; at: number; text: string; size: number; color?: string; up?: boolean; step?: number }> = ({ f, at, text, size, color, up, step = 2 }) => (
+export const Word: React.FC<{ f: number; at: number; text: string; size: number; color?: string; up?: boolean; step?: number }> = ({ f, at, text, size, color, up, step = 2 }) => (
   <span style={{ display: "block", fontFamily: LIGHT, fontWeight: 600, fontSize: size, lineHeight: 1.1, letterSpacing: "-0.055em", whiteSpace: "pre" }}>
     {[...text].map((c, i) => {
       const t = sp(f, at + i * step, 13, 150), s = up ? 1 : -1;
@@ -33,16 +33,16 @@ const Word: React.FC<{ f: number; at: number; text: string; size: number; color?
     })}
   </span>
 );
-const Title: React.FC<{ f: number; at: number; text: string; size?: number; color?: string; top?: number; out?: number }> = ({ f, at, text, size = 230, color, top = 52, out = 0 }) => (
+export const Title: React.FC<{ f: number; at: number; text: string; size?: number; color?: string; top?: number; out?: number }> = ({ f, at, text, size = 230, color, top = 52, out = 0 }) => (
   <div style={{ position: "absolute", left: 0, right: 0, top, display: "flex", justifyContent: "center", transform: `translateY(${-out * 420}px)` }}><Word f={f} at={at} text={text} size={size} color={color} /></div>
 );
-const Note: React.FC<{ f: number; at: number; color: string; top: number; out?: number; children: React.ReactNode }> = ({ f, at, color, top, out = 0, children }) => {
+export const Note: React.FC<{ f: number; at: number; color: string; top: number; out?: number; children: React.ReactNode }> = ({ f, at, color, top, out = 0, children }) => {
   const t = sp(f, at, 18);
   return <div style={{ position: "absolute", left: 0, right: 0, top, textAlign: "center", fontFamily: LIGHT, fontWeight: 500, fontSize: 50, letterSpacing: "-0.03em", color, opacity: Math.min(1, t) * (1 - out), transform: `translateY(${(1 - t) * 40 - out * 420}px)` }}>{children}</div>;
 };
 
 /** Lumeo's mark opens over the frame: its disc and twelve rays in the next scene's color, full at `at`. */
-const Burst: React.FC<{ f: number; at: number; color: string; x?: number; y?: number }> = ({ f, at, color, x = 960, y = 540 }) => {
+export const Burst: React.FC<{ f: number; at: number; color: string; x?: number; y?: number }> = ({ f, at, color, x = 960, y = 540 }) => {
   const t = pow(f, at - 22, at, 2.6);
   if (t <= 0 || f >= at) return null;
   const far = Math.hypot(Math.max(x, 1920 - x), Math.max(y, 1080 - y)), r = far * 1.04 * t;
@@ -57,7 +57,7 @@ const Burst: React.FC<{ f: number; at: number; color: string; x?: number; y?: nu
 };
 
 /** Big squares of the next scene's color drop in column by column, full at `at`. */
-const Blocks: React.FC<{ f: number; at: number; color: string }> = ({ f, at, color }) => f < at - 22 || f >= at ? null : (
+export const Blocks: React.FC<{ f: number; at: number; color: string }> = ({ f, at, color }) => f < at - 22 || f >= at ? null : (
   <svg width={1920} height={1080} style={full}>
     {Array.from({ length: 40 }, (_, i) => {
       const c = i % 8, y = Math.floor(i / 8), t = pow(f, at - 22 + ((c * 5 + y * 3) % 8) * 1.6, at - 9 + ((c * 5 + y * 3) % 8) * 1.1, 2), w = 242 * t;
@@ -66,7 +66,7 @@ const Blocks: React.FC<{ f: number; at: number; color: string }> = ({ f, at, col
   </svg>
 );
 
-const Coin: React.FC<{ x: number; y: number; r: number; turn: number; tilt?: number; shadow?: string }> = ({ x, y, r, turn, tilt = 0.12, shadow = "0 46px 44px rgba(0,0,0,.5)" }) => (
+export const Coin: React.FC<{ x: number; y: number; r: number; turn: number; tilt?: number; shadow?: string }> = ({ x, y, r, turn, tilt = 0.12, shadow = "0 46px 44px rgba(0,0,0,.5)" }) => (
   <ThreeCanvas width={1920} height={1080} camera={CAMERA} flat gl={{ antialias: true, alpha: true }} style={{ ...full, filter: `drop-shadow(${shadow})` }}>
     <Env /><ambientLight intensity={0.25} /><directionalLight position={[-5, 7, 9]} intensity={1.5} color="#FFFFFF" />
     <group position={[x - 960, 540 - y, 0]} scale={Math.max(0.01, r) / R} rotation={[tilt, turn, 0]}><Coin3D /></group>
@@ -86,8 +86,8 @@ const orbit = (i: number, turn: number, k = 1) => {
   const inner = i < INNER.length, n = inner ? INNER.length : OUTER.length, a = ((inner ? i : i - INNER.length) / n) * Math.PI * 2 + (inner ? turn : -turn * 0.6 + 0.2);
   return { x: 960 + Math.cos(a) * (inner ? 560 : 900) * k, y: 540 + Math.sin(a) * (inner ? 335 : 560) * k, tilt: Math.cos(a) * 9 };
 };
-const ROUND = 20, LIFT = "0 24px 50px -14px rgba(0,0,0,.55)";
-const Pic: React.FC<{ src: string; style?: React.CSSProperties }> = ({ src, style }) => <Img src={staticFile(src)} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", ...style }} />;
+export const ROUND = 20, LIFT = "0 24px 50px -14px rgba(0,0,0,.55)";
+export const Pic: React.FC<{ src: string; style?: React.CSSProperties }> = ({ src, style }) => <Img src={staticFile(src)} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", ...style }} />;
 
 /* ---------- scenes ---------- */
 
@@ -262,7 +262,7 @@ const Ring: React.FC<{ f: number }> = ({ f }) => {
 };
 
 /** The coin becomes the first letter's neighbour: mark, name, address, contract. */
-const LOGO = 1.12, LX = 960 - (901 * LOGO) / 2 - 14, LY = 430;
+export const LOGO = 1.12, LX = 960 - (901 * LOGO) / 2 - 14, LY = 430;
 const End: React.FC<{ f: number }> = ({ f }) => {
   const t = sp(f, 22, 17, 70), word = io(f, 36, 64);
   const rise = (at: number): React.CSSProperties => { const u = sp(f, at, 17); return { opacity: Math.min(1, u), transform: `translateY(${(1 - u) * 50}px)` }; };

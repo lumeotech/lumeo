@@ -1,9 +1,15 @@
 // An original track for the build recap (WeekRecap.tsx), synthesized here so it is ours to use: 120 BPM, A minor, 23 s.
 // The beat drops out where the film holds its breath (one beat before each cut named in CUTS) and comes back on the cut.
 // Run: node scripts/week-recap-music.mjs  ->  public/audio/lumeo-week-recap.wav (16-bit stereo, 44.1 kHz)
+// The multichain launch video uses the same track, shorter: node scripts/week-recap-music.mjs launch
 import { mkdirSync, writeFileSync } from "node:fs";
 
-const SR = 44100, BEAT = 0.5, BEATS = 46, LEN = BEATS * BEAT * SR, CUTS = [3.5, 5.5, 8.5, 11, 13.5, 16.5, 19.5], END = 19.5;
+const TRACKS = {
+  "lumeo-week-recap": { BEATS: 46, CUTS: [3.5, 5.5, 8.5, 11, 13.5, 16.5, 19.5], END: 19.5 },
+  "lumeo-multichain-launch": { BEATS: 31, CUTS: [3, 6.5, 8, 9.5, 11, 13], END: 13 },
+};
+const NAME = process.argv[2] === "launch" ? "lumeo-multichain-launch" : "lumeo-week-recap", { BEATS, CUTS, END } = TRACKS[NAME];
+const SR = 44100, BEAT = 0.5, LEN = BEATS * BEAT * SR;
 const L = new Float32Array(LEN), R = new Float32Array(LEN), S = new Float32Array(LEN); // S: reverb send
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);
 let seed = 14;
@@ -36,7 +42,7 @@ for (let i = 0; i < END / BEAT; i++) {
   for (let s = 0; s < 4; s++) if (!quiet || s < 1) pluck(t + (s * BEAT) / 4, notes[[0, 2, 4, 1, 3, 2, 4, 3][(i * 4 + s) % 8]] + 12, s % 2 ? 0.6 : 1, s % 2 ? 0.45 : -0.45);
   if (t % 2 === 0) stab(t, notes, 1.1, 0.9);
 }
-for (const c of CUTS) { rise(c, c === 3.5 || c === END ? 1.5 : 0.5, 0.2); if (c < END) stab(c, chord(c)[1], 0.5, 1); }
+for (const c of CUTS) { rise(c, c === CUTS[0] || c === END ? 1.5 : 0.5, 0.2); if (c < END) stab(c, chord(c)[1], 0.5, 1); }
 // The last chord: the coin lands, the name stands.
 kick(END); stab(END, [45, 57, 60, 64, 67, 72], 3.5, 1.7, 0.45); kick(END + 1, 0.6);
 [0, 1, 2, 3, 4, 5, 6].forEach((k) => pluck(END + 0.25 + k * 0.25, [69, 72, 76, 79, 83, 84, 88][k], 0.9, k % 2 ? 0.4 : -0.4));
@@ -57,5 +63,5 @@ pcm.writeUInt32LE(SR, 24); pcm.writeUInt32LE(SR * 4, 28); pcm.writeUInt16LE(4, 3
 for (let i = 0; i < LEN; i++) { pcm.writeInt16LE(Math.round((L[i] / peak) * 0.89 * 32767), 44 + i * 4); pcm.writeInt16LE(Math.round((R[i] / peak) * 0.89 * 32767), 46 + i * 4); }
 const dir = new URL("../public/audio/", import.meta.url);
 mkdirSync(dir, { recursive: true });
-writeFileSync(new URL("lumeo-week-recap.wav", dir), pcm);
-console.log(`lumeo-week-recap.wav: ${LEN / SR} s, peak ${peak.toFixed(2)}`);
+writeFileSync(new URL(`${NAME}.wav`, dir), pcm);
+console.log(`${NAME}.wav: ${LEN / SR} s, peak ${peak.toFixed(2)}`);
