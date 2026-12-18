@@ -2,8 +2,10 @@
 // Free a run gets 10 ms of CPU, and the answers below went over it when many people asked at once (503, error 1102).
 // They are the same for everyone, so the first run per location is kept:
 // - the Chain Hub's directory and logos, for as long as their s-maxage says;
+// - the radar's bot API (/api/radar/check and /feed), ten seconds, one copy per query: bots poll these, and they read the database;
 // - a proof page (/p/<tx>), until the next deploy: a mined transaction never changes, but the page names this build's files.
 const SHARED = /^\/api\/chain-hub(?:\/0x[0-9a-f]{40}\/logo)?$/;
+const RADAR = /^\/api\/radar\/(?:check|feed)$/;
 const PROOF = /^\/p\/0x[0-9a-f]{64}$/;
 // The page answers 200 for an error or the rate limit too; only one that shows a figure has data-final. The title must be
 // in <head>: Next may stream it later to a browser, and the kept copy also goes to link previews, which read only <head>.
@@ -17,10 +19,15 @@ export async function withEdgeCache(request: Request, ctx: Ctx, cache: EdgeCache
   // Only the document: the router asks the same address for its own data (RSC), which depends on the page it comes from.
   // Not with a query either, because Next writes it into the page.
   const proof = PROOF.test(url.pathname) && !url.search && !request.headers.has("rsc");
-  if (request.method !== "GET" || !(proof || SHARED.test(url.pathname))) return run();
-  const key = url.origin + url.pathname + (proof ? `?build=${buildId}` : ""); // the API routes read no query
+  const radar = RADAR.test(url.pathname) && url.search.length <= 600;
+  if (request.method !== "GET" || !(proof || radar || SHARED.test(url.pathname))) return run();
+  // The directory's routes read no query; the radar's answer depends on it, so its parameters are part of the key, in a fixed order.
+  const key = url.origin + url.pathname + (proof ? `?build=${buildId}` : radar ? `?${[...url.searchParams].sort(([a, x], [b, y]) => (a + x < b + y ? -1 : 1)).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&")}` : "");
   const hit = await cache.match(key).catch(() => undefined);
   if (hit) {
+    const tag = hit.headers.get("etag");
+    // A poller that already has this copy gets the short answer.
+    if (radar && tag && request.headers.get("if-none-match")?.split(",").some((t) => t.trim() === tag)) return new Response(null, { status: 304, headers: { etag: tag, "cache-control": hit.headers.get("x-own-cache-control") ?? "", "access-control-allow-origin": "*", "access-control-expose-headers": "etag, retry-after" } });
     // Cloudflare raises max-age to 4 hours on what it returns from the cache, so browsers get the route's own header back.
     const res = new Response(hit.body, hit), own = res.headers.get("x-own-cache-control");
     if (own) res.headers.set("cache-control", own);

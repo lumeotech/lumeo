@@ -88,3 +88,34 @@ test("edge cache: a kept directory keeps its own cache-control", async () => {
   assert.equal(r.ran, false);
   assert.equal(r.res.headers.get("cache-control"), OWN);
 });
+
+test("edge cache: the radar's bot API is kept per query, in any parameter order, and answers a poller who has the copy with 304", async () => {
+  const kept = new Map<string, Response>(), wait: Promise<unknown>[] = [];
+  const cache = { match: async (k: string) => kept.get(k)?.clone(), put: async (k: string, r: Response) => { kept.set(k, r); } };
+  let runs = 0;
+  const ask = async (path: string, headers: Record<string, string> = {}, status = 200) => {
+    const r = await withEdgeCache(new Request(`https://lumeo.technology${path}`, { headers }), { waitUntil: (p) => { wait.push(p); } }, cache, "b1", async () => { runs++; return new Response(`run ${runs}`, { status, headers: { etag: 'W/"c1.2"', "cache-control": "public, max-age=5, s-maxage=10" } }); });
+    await r.text();
+    await Promise.all(wait);
+    return r;
+  };
+  await ask("/api/radar/feed?calls=copycat&limit=5");
+  await ask("/api/radar/feed?limit=5&calls=copycat");
+  assert.equal(runs, 1, "the same query in another order is the same copy");
+  await ask("/api/radar/feed?limit=6&calls=copycat");
+  await ask(`/api/radar/check?token=${T}`);
+  assert.equal(runs, 3);
+  const r = await ask("/api/radar/feed?calls=copycat&limit=5", { "if-none-match": 'W/"c1.2"' });
+  assert.equal(r.status, 304);
+  assert.equal(r.headers.get("access-control-allow-origin"), "*");
+  assert.equal(runs, 3);
+  await ask("/api/radar/feed?x=1", {}, 503);
+  await ask("/api/radar/feed?x=1", {}, 503);
+  assert.equal(runs, 5, "a failed answer is not kept");
+  const before = runs;
+  await ask(`/api/radar/feed?since=${"a".repeat(700)}`);
+  await ask(`/api/radar/feed?since=${"a".repeat(700)}`);
+  assert.equal(runs, before + 2, "a very long query is never kept");
+  await ask("/api/radar"); await ask("/api/radar");
+  assert.equal(runs, before + 4, "the older /api/radar is not part of this");
+});

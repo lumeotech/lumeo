@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 const GROUPS: DocNavGroup[] = [
   { title: "Introduction", items: [{ id: "overview", label: "Overview" }, { id: "architecture", label: "Architecture" }] },
   { title: "Product", items: [{ id: "brand-kit", label: "Brand kit" }, { id: "pipeline", label: "Generation pipeline" }, { id: "brand-lock", label: "Brand lock checks" }, { id: "formats", label: "Formats" }, { id: "studio", label: "Studio" }] },
-  { title: "Platform", items: [{ id: "api", label: "API" }, { id: "mcp", label: "AI assistants (MCP)" }, { id: "data", label: "Data and privacy" }] },
+  { title: "Platform", items: [{ id: "api", label: "API" }, { id: "radar-api", label: "Radar API" }, { id: "mcp", label: "AI assistants (MCP)" }, { id: "data", label: "Data and privacy" }] },
   { title: "Project", items: [{ id: "status", label: "Status" }] },
 ];
 
@@ -92,6 +92,29 @@ const POWERSHELL_EXAMPLE = `Invoke-WebRequest https://lumeo.technology/api/v1/la
   -OutFile post.svg`;
 
 /** The AI assistants section: the connector URL and one config for MCP clients that take a JSON file. */
+const RADAR_CURL = `curl "https://lumeo.technology/api/radar/check?token=0x0000000000000000000000000000000000000001"
+
+# Several at once (up to 20), and the newest copycats and borrowed logos
+curl "https://lumeo.technology/api/radar/check?tokens=0x…,0x…"
+curl "https://lumeo.technology/api/radar/feed?calls=copycat,lifted&since=now"`;
+const RADAR_TS = `type Result = { status: "checked" | "pending" | "unknown"; call: "official" | "lifted" | "copycat" | "unconfirmed" | null; reason: string };
+
+// True when the launch should not go through on its own.
+async function needsReview(token: string): Promise<boolean> {
+  const res = await fetch(\`https://lumeo.technology/api/radar/check?token=\${token}\`);
+  if (!res.ok) return true; // no answer is not an all clear
+  const { results } = (await res.json()) as { results: Result[] };
+  const r = results[0];
+  return r.status !== "checked" || r.call === "copycat" || r.call === "lifted";
+}`;
+const RADAR_ANSWER = json({
+  results: [{
+    token: "0x…", status: "checked", call: "copycat", label: "Copycat", reason: "Same logo as $PFR7",
+    original: { kind: "launch", token: "0x…", name: "PonsFam R7", ticker: "PFR7", x: null, site: null },
+    launchedAt: "2026-12-17T19:35:01.000Z", checkedAt: "2026-12-17T19:35:19.480Z", ageSeconds: 5400, radarUrl: "https://lumeo.technology/radar?t=0x…",
+  }],
+  note: "A call is not proof or advice. Treat pending and unknown as not known yet.",
+});
 const MCP_URL = "https://lumeo.technology/api/mcp";
 const MCP_CONFIG = json({ mcpServers: { lumeo: { type: "http", url: MCP_URL } } });
 const MCP_CLAUDE_CODE = `claude mcp add --transport http lumeo ${MCP_URL}`;
@@ -301,6 +324,31 @@ export default function Docs() {
               <p><strong>Fonts in the SVG.</strong> The SVG names the kit typefaces and imports them from Google Fonts. Browsers do not load fonts inside an SVG shown as an image, so for exact type put the SVG inline in a page, or render it where the fonts are installed.</p>
               <p><strong>Limits and keys.</strong> Without a key: 60 requests an hour per address, enough to try it and to run a small bot. Past the limit the answer is <code>429</code> with a <code>retry-after</code> header; every answer carries <code>x-ratelimit-limit</code>. With a key, sent as <code>Authorization: Bearer lk_…</code>: 1,200 an hour. Keys are handed out by hand for now: message <a href="https://x.com/lumeotechnology" className="underline underline-offset-4">@lumeotechnology</a> on X. They are checked against hashes; the keys themselves are never stored.</p>
               <p><strong>Errors.</strong> A bad request answers <code>400</code> with <code>{"{ \"error\": \"…\" }"}</code> naming the field to fix. With <code>accept: image/svg+xml</code>, a request where no layout passes every check answers <code>422</code>; ask for JSON to see which check failed.</p>
+            </Section>
+
+            <Section id="radar-api" title="Radar API (bots and automation)" state="Preview">
+              <p>The Copycat radar is open as read-only JSON, so a bot or any automation can ask about a launch on Robinhood Chain before it acts: does the radar call it a copy of something else? It is a brand check, not a market feed. It carries no prices, volumes or charts, and <strong>a call is not proof or advice</strong>. No key, CORS open to every origin.</p>
+              <CodeBlock label="macOS or Linux (curl)" code={RADAR_CURL} />
+              <p><strong>Check a launch</strong>: <code>GET /api/radar/check?token=0x…</code>, or <code>?tokens=a,b,c</code> for up to 20 contracts. Every contract you ask for comes back, in the order you asked.</p>
+              <CodeBlock label="Answer (shortened)" code={RADAR_ANSWER} />
+              <DataTable head={["status", "What it means, and what to do"]} rows={[
+                ["checked", "The radar made a call. The fields call, label, reason, original and checkedAt are filled."],
+                ["pending", "The radar has seen the launch and has not checked it yet. Checks run every 5 minutes. Treat it as not known yet: wait and ask again, or hold."],
+                ["unknown", "The radar has no record of this contract: it is too new, not a Pons launch, or it was seen and never checked. Treat it as not known yet."],
+              ]} />
+              <DataTable head={["call", "What it means"]} rows={[
+                ["copycat", "The same logo as an earlier launch from another wallet, or the name of a Hub brand whose own contract is live elsewhere. original says which."],
+                ["lifted", "Its logo is the profile picture of an X account (the one it lists, or a Hub brand's) that does not show this contract. original names the account."],
+                ["unconfirmed", "Nothing flagged, and nothing confirmed: the account or site it lists does not show its contract (yet), or it lists none."],
+                ["official", "The X account or the site it lists shows this contract. That matches the launch to its own team's words. It is not a guarantee about the project or its code."],
+              ]} />
+              <p>There is no &quot;safe&quot; value, on purpose. original is the thing it looks like: <code>{"{ kind, token, name, ticker, x, site }"}</code>, where kind is <code>launch</code>, <code>hub_brand</code> or <code>x_account</code> and fields the radar does not hold are null. <code>reason</code> is the line /radar shows. <code>radarUrl</code> opens the launch on the radar.</p>
+              <p><strong>Follow the feed</strong>: <code>GET /api/radar/feed?since=&lt;cursor&gt;&amp;calls=copycat,lifted&amp;limit=50</code> returns launches in the order the radar checked them, each shaped like a check result (without <code>ageSeconds</code>; work it out from <code>checkedAt</code>). Send the <code>nextCursor</code> you got back as <code>since</code> on the next poll: nothing is skipped and nothing repeats, even when several launches were checked at the same moment or a late check belongs to an older launch. Start with <code>since=now</code> to see only what comes next, or leave it out to begin with the newest <code>limit</code>. <code>calls</code> takes official, lifted, copycat and unconfirmed (default all four). <code>hasMore: true</code> means ask again at once.</p>
+              <p>The feed answers with an <code>ETag</code>: send it back as <code>If-None-Match</code> and a poll with no news is a bodiless <code>304</code>. Answers are cached for 10 seconds.</p>
+              <CodeBlock label="TypeScript" code={RADAR_TS} />
+              <p><strong>How to use it well.</strong> Block or flag launches whose call is <code>copycat</code> or <code>lifted</code>. Treat <code>pending</code>, <code>unknown</code> and any error as not known yet, never as clear: ask again after a few minutes, or hold. Do not read <code>official</code> or <code>unconfirmed</code> as endorsements either; they only say the radar found nothing to flag.</p>
+              <p><strong>How fresh it is.</strong> A cron runs every 5 minutes. Each run reads Pons&apos;s newest launches three times and checks up to 3 launches that were not checked yet per read, oldest first: 9 checks a run, 108 an hour. A launch is normally seen by the next run and checked in it, so expect a call within about 5 minutes of launch, plus the time the run spends on its other jobs first. When more than 9 launches arrive in one 5 minute window, the rest wait for the next run: about 5 more minutes for every further 9. Until then the answer is <code>pending</code> (or <code>unknown</code> if Pons&apos;s list did not have it yet). A launch is checked once, when the radar gets to it, and the call is not updated later: a team that posts its contract afterward still reads unconfirmed here. A launch not checked within two days is reported as unknown.</p>
+              <p><strong>Limits and errors.</strong> check: 120 requests a minute per address; feed: 60. Past that the answer is <code>429</code> with a <code>retry-after</code> header. Errors share one shape, <code>{"{ \"error\": \"…\", \"code\": \"bad_request\" }"}</code>: <code>400</code> bad_request (a malformed contract, more than 20 contracts, a bad cursor), <code>429</code> rate_limited, <code>503</code> unavailable (the radar or its storage is not reachable: treat the launch as not known yet).</p>
             </Section>
 
             <Section id="mcp" title="AI assistants (MCP)" state="Preview">

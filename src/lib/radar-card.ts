@@ -18,7 +18,7 @@ export const logoUrl = (l: Launch | undefined) => (l?.logo ? `${SITE}/api/radar/
 
 // shortcut: originalOf and reasonOf repeat src/app/radar/page.tsx word for word; make the page import them once it is free to edit.
 /** What a flagged launch copied: an earlier launch (by its ticker), a Hub brand (by name) or an X account. */
-function originalOf(l: Checked, twins: Map<string, Launch>): Original | null {
+export function originalOf(l: Checked, twins: Map<string, Launch>): Original | null {
   const v = l.verdict;
   if (!v || (v.call !== "copycat" && v.call !== "lifted")) return null;
   const twin = v.twin ? twins.get(v.twin) : undefined;
@@ -28,7 +28,7 @@ function originalOf(l: Checked, twins: Map<string, Launch>): Original | null {
   return null;
 }
 /** The verdict in a few words, for one line. */
-function reasonOf(l: Checked, o: Original | null): string {
+export function reasonOf(l: Checked, o: Original | null): string {
   const v = l.verdict!;
   if (v.call === "official") return v.handle ? `@${v.handle} posts this contract` : "Its site shows this contract";
   if (v.call === "lifted") return `Logo is ${o?.label ?? "an X account"}'s picture`;
@@ -62,3 +62,20 @@ export const usableLogo = (f: Fetched | null): f is { type: string; size: number
  * (the image proxy fails on some IPFS gateways), else none. Pure, so the choice is tested without the network.
  */
 export const pickLogo = (resized: Fetched | null, original: Fetched | null): "resized" | "original" | null => (usableLogo(resized) ? "resized" : usableLogo(original) ? "original" : null);
+
+// ---- what a flagged launch copied, as data (for the bot API) -------------------------------------------------------
+
+/** A launch's own record, a Hub brand, or an X account: whatever the call names as the original. */
+export type Origin = { kind: "launch" | "hub_brand" | "x_account"; token: string | null; name: string | null; ticker: string | null; x: string | null; site: string | null };
+/** Same precedence as `originalOf` above (an earlier launch, then a Hub brand, then an X account); null for a call that names none. */
+export function originOf(l: Checked, twins: Map<string, Launch>): Origin | null {
+  const v = l.verdict;
+  if (!v || (v.call !== "copycat" && v.call !== "lifted")) return null;
+  if (v.twin) {
+    const t = twins.get(v.twin);
+    return { kind: "launch", token: v.twin, name: t?.name || null, ticker: t?.symbol || null, x: t?.x ?? null, site: t?.site ?? null };
+  }
+  if (v.brand) return { kind: "hub_brand", token: v.brand.token, name: v.brand.name, ticker: null, x: null, site: null };
+  if (v.handle) return { kind: "x_account", token: null, name: null, ticker: null, x: v.handle, site: null };
+  return null;
+}

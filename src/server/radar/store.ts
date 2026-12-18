@@ -1,6 +1,7 @@
 import "server-only";
 import { neon } from "@neondatabase/serverless";
 import type { Call, Checked, Launch, Verdict } from "@/lib/radar";
+import { checkedAfter } from "@/lib/radar-api";
 
 export type RadarStore = {
   /** New launches; ones already kept stay as they are. */
@@ -14,6 +15,12 @@ export type RadarStore = {
   find(q: string, limit: number): Promise<Checked[]>;
   /** The newest checked launch that lists this X account (lowercase), for the browser extension. */
   byHandle(handle: string): Promise<Checked | null>;
+  /** These launches as the radar holds them, checked (with a verdict) or not; those it does not hold are left out. */
+  lookup(tokens: string[]): Promise<Checked[]>;
+  /** Checked launches of these calls after (checkedAt, token), oldest check first; with no cursor the newest `limit`, in the same order. */
+  checkedAfter(after: { at: string; token: string } | null, calls: Call[], limit: number): Promise<Checked[]>;
+  /** The cursor of the most recent check, or null when nothing was checked yet. */
+  newestCheck(): Promise<{ at: string; token: string } | null>;
   /** These launches, checked or not: the originals that copies on the page point to. */
   byTokens(tokens: string[]): Promise<Launch[]>;
   counts(since: Date): Promise<Record<Call, number>>;
@@ -36,6 +43,9 @@ function devStore(): RadarStore {
     recent: async (n, calls) => all().filter((l) => l.verdict && (!calls || calls.includes(l.verdict.call))).slice(0, n),
     find: async (q, n) => { const t = q.toLowerCase(); return all().filter((l) => l.verdict && (/^0x[0-9a-f]{40}$/.test(t) ? l.token === t : `${l.name} ${l.symbol}`.toLowerCase().includes(t.replace(/^\$/, "")))).slice(0, n); },
     byHandle: async (h) => all().find((l) => l.verdict && l.x === h) ?? null,
+    lookup: async (ts) => ts.flatMap((t) => (d.l.has(t) ? [d.l.get(t)!] : [])),
+    checkedAfter: async (after, calls, n) => checkedAfter([...d.l.values()], after, calls, n),
+    newestCheck: async () => { const l = [...d.l.values()].filter((x) => x.checkedAt).sort((a, b) => b.checkedAt!.localeCompare(a.checkedAt!) || b.token.localeCompare(a.token))[0]; return l ? { at: l.checkedAt!, token: l.token } : null; },
     byTokens: async (ts) => ts.flatMap((t) => (d.l.has(t) ? [d.l.get(t)!] : [])),
     counts: async (since) => { const c: Record<Call, number> = { official: 0, lifted: 0, copycat: 0, unclear: 0 }; for (const l of all() as Checked[]) if (l.verdict && l.at >= since.toISOString()) c[l.verdict.call]++; return c; },
     logos: async (before, n) => all().filter((l) => l.at < before && l.verdict?.logo).slice(0, n).map((l) => ({ token: l.token, symbol: l.symbol, deployer: l.deployer, hash: l.verdict!.logo!, logo: l.logo })),
@@ -77,6 +87,20 @@ export function radarStore(): RadarStore | null {
       if (/^0x[0-9a-f]{40}$/.test(t)) return (await sql`select * from lumeo_radar_launches where token = ${t} and call is not null`).map(row);
       const like = `%${t.replace(/^\$/, "").replace(/[\\%_]/g, (c) => "\\" + c)}%`;
       return (await sql`select * from lumeo_radar_launches where call is not null and (data->>'name' ilike ${like} or data->>'symbol' ilike ${like}) order by at desc limit ${n}`).map(row);
+    },
+    async lookup(ts) { await ready; return ts.length ? (await sql`select * from lumeo_radar_launches where token = any(${ts})`).map(row) : []; },
+    // shortcut: no index on checked_at; a few thousand rows scan in milliseconds, index (checked_at, token) past ~50,000.
+    async checkedAfter(after, calls, n) {
+      await ready;
+      const r = after
+        ? await sql`select * from lumeo_radar_launches where call = any(${calls}) and (checked_at, token) > (${after.at}::timestamptz, ${after.token}) order by checked_at, token limit ${n}`
+        : await sql`select * from (select * from lumeo_radar_launches where call = any(${calls}) order by checked_at desc, token desc limit ${n}) s order by checked_at, token`;
+      return r.map(row);
+    },
+    async newestCheck() {
+      await ready;
+      const r = (await sql`select token, checked_at from lumeo_radar_launches where checked_at is not null order by checked_at desc, token desc limit 1`)[0];
+      return r ? { at: new Date(r.checked_at as string).toISOString(), token: r.token as string } : null;
     },
     // shortcut: no index on data->>'x'; the table holds a few thousand rows, index it when a lookup takes more than ~50 ms.
     async byHandle(h) { await ready; return (await sql`select * from lumeo_radar_launches where call is not null and data->>'x' = ${h} order by at desc limit 1`).map(row)[0] ?? null; },

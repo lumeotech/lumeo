@@ -11,6 +11,169 @@
   "servers": [{ "url": "https://lumeo.technology" }],
   "security": [{}, { "apiKey": [] }],
   "paths": {
+      "/api/radar/check": {
+        "get": {
+          "summary": "Ask the Copycat radar about launches before acting on them",
+          "operationId": "radarCheck",
+          "description": "Read-only and public, for bots and automation. Returns one result per contract asked, in order. status is checked (the radar made a call), pending (seen, not checked yet; checks run every 5 minutes) or unknown (no record, or never checked). Treat pending, unknown and any error as not known yet. There is no safe value: official means the X account or site the launch lists shows its contract, unconfirmed means nothing was flagged and nothing confirmed. A call is not proof or advice. No prices or market data.",
+          "parameters": [
+            {
+              "name": "token",
+              "in": "query",
+              "schema": {
+                "type": "string",
+                "pattern": "^0x[0-9a-fA-F]{40}$"
+              },
+              "description": "One launch contract."
+            },
+            {
+              "name": "tokens",
+              "in": "query",
+              "schema": {
+                "type": "string"
+              },
+              "description": "Comma separated contracts, up to 20 in all with token."
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "One result per contract.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/RadarCheckResponse"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "A malformed contract, none given, or more than 20.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/RadarError"
+                  }
+                }
+              }
+            },
+            "429": {
+              "description": "More than 120 requests a minute from one address. See the retry-after header.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/RadarError"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "The radar or its storage is not reachable. Treat the launch as not known yet.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/RadarError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/radar/feed": {
+        "get": {
+          "summary": "Follow launches as the radar checks them",
+          "operationId": "radarFeed",
+          "description": "Checked launches in the order the radar checked them, shaped like check results (without ageSeconds). Send nextCursor back as since: nothing is skipped and nothing repeats. since=now starts from the present; without since the newest limit come first. Supports ETag and If-None-Match (304). Answers are cached for 10 seconds. The call is made once when a launch is checked and is not updated later. A call is not proof or advice.",
+          "parameters": [
+            {
+              "name": "since",
+              "in": "query",
+              "schema": {
+                "type": "string"
+              },
+              "description": "The nextCursor of an earlier answer, or now."
+            },
+            {
+              "name": "calls",
+              "in": "query",
+              "schema": {
+                "type": "string"
+              },
+              "description": "Comma separated: official, lifted, copycat, unconfirmed. Default all four."
+            },
+            {
+              "name": "limit",
+              "in": "query",
+              "schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "default": 50
+              }
+            },
+            {
+              "name": "If-None-Match",
+              "in": "header",
+              "schema": {
+                "type": "string"
+              },
+              "description": "The ETag of the answer you already have."
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Launches, oldest check first.",
+              "headers": {
+                "ETag": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/RadarFeedResponse"
+                  }
+                }
+              }
+            },
+            "304": {
+              "description": "Nothing new since the ETag you sent."
+            },
+            "400": {
+              "description": "A bad calls, limit or since.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/RadarError"
+                  }
+                }
+              }
+            },
+            "429": {
+              "description": "More than 60 requests a minute from one address. See the retry-after header.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/RadarError"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "The radar or its storage is not reachable. Treat launches as not known yet.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/RadarError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
     "/api/v1/layouts": {
       "get": {
         "summary": "How to call the layouts endpoint",
@@ -87,6 +250,195 @@
       "Error": { "description": "The request was refused; error names the field to fix or the limit.", "content": { "application/json": { "schema": { "type": "object", "required": ["error"], "properties": { "error": { "type": "string" } } } } } }
     },
     "schemas": {
+        "RadarError": {
+          "type": "object",
+          "required": [
+            "error",
+            "code"
+          ],
+          "properties": {
+            "error": {
+              "type": "string"
+            },
+            "code": {
+              "type": "string",
+              "enum": [
+                "bad_request",
+                "rate_limited",
+                "unavailable"
+              ]
+            }
+          }
+        },
+        "RadarResult": {
+          "type": "object",
+          "required": [
+            "token",
+            "status",
+            "call",
+            "label",
+            "reason",
+            "original",
+            "launchedAt",
+            "checkedAt",
+            "radarUrl"
+          ],
+          "properties": {
+            "token": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "checked",
+                "pending",
+                "unknown"
+              ]
+            },
+            "call": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "official",
+                "lifted",
+                "copycat",
+                "unconfirmed",
+                null
+              ],
+              "description": "Null unless status is checked."
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Official, Borrowed logo, Copycat or Not confirmed, as /radar shows it."
+            },
+            "reason": {
+              "type": "string",
+              "description": "The line /radar shows for the call."
+            },
+            "original": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "description": "What the launch looks like. kind is launch (an earlier launch), hub_brand (a Robinhood Chain Hub brand) or x_account (an X account whose profile picture it uses). Fields the radar does not hold are null. Null for a call that names no original.",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "launch",
+                    "hub_brand",
+                    "x_account"
+                  ]
+                },
+                "token": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ticker": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "x": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "site": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "launchedAt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "checkedAt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "ageSeconds": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Seconds since the check (since launch while pending). Left out of the feed."
+            },
+            "radarUrl": {
+              "type": "string",
+              "format": "uri"
+            }
+          }
+        },
+        "RadarCheckResponse": {
+          "type": "object",
+          "properties": {
+            "results": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/RadarResult"
+              }
+            },
+            "note": {
+              "type": "string"
+            },
+            "about": {
+              "type": "string"
+            }
+          }
+        },
+        "RadarFeedResponse": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/RadarResult"
+              }
+            },
+            "nextCursor": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Send it as since on the next poll."
+            },
+            "hasMore": {
+              "type": "boolean",
+              "description": "True when a full page came back: ask again at once."
+            },
+            "note": {
+              "type": "string"
+            },
+            "about": {
+              "type": "string"
+            }
+          }
+        },
       "LayoutsRequest": {
         "type": "object",
         "properties": {
