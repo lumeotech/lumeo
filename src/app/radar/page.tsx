@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import RefreshEvery from "@/components/RefreshEvery";
 import RadarList, { type Item, type Original, type Show } from "@/components/radar/RadarList";
 import { projectPath } from "@/lib/chain-hub";
@@ -70,17 +69,13 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
   const stats = CALLS.map((call) => ({ call, label: CALL_LABEL[call], n: counts?.[call] ?? null }));
 
   return (
-    <div className="relative min-h-screen">
-      <SiteHeader here="radar" />
-      <main className="mx-auto max-w-7xl space-y-3 px-4 pt-4 pb-20 sm:px-6">
-        {!store ? <p className="text-sm text-muted-foreground">The radar is not running here.</p>
-          : <RadarList items={items} stats={stats} top={top} start={start} find={find} openToken={open} now={Date.now()} />}
-        <p className="max-w-3xl pt-2 text-xs leading-relaxed text-muted-foreground">
+    <>
+      {!store ? <main className="p-6 text-sm text-muted-foreground">The radar is not running here. <Link className="underline underline-offset-2" href="/">Back to Lumeo</Link></main>
+        : <RadarList items={items} stats={stats} top={top} start={start} find={find} openToken={open} now={Date.now()} note={
+        <p className="max-w-3xl pt-4 text-xs leading-relaxed text-muted-foreground">
           A flag is not proof. An Official launch gets its page on the <Link className="underline underline-offset-2 hover:text-foreground" href="/hub/robinhood">Official Hub</Link> right away, for the team to claim; it joins the directory once it clears the activity bar. Every brand on the Hub is compared with each new launch, by name and by its X profile picture.
-        </p>
-      </main>
-      <SiteFooter />
+        </p>} />}
       <RefreshEvery seconds={60} />
-    </div>
+    </>
   );
 }

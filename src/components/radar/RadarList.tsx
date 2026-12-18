@@ -151,20 +151,20 @@ function CaseFile({ i, now, onClose }: { i: Item; now: number; onClose: () => vo
 }
 
 /** The live trace: every launch the radar saw, newest first, whatever the filters say. The ones that came in since the page opened are marked. */
-function Trace({ items, seen, now, onPick }: { items: Item[]; seen: Set<string>; now: number; onPick: (i: Item, el: HTMLElement) => void }) {
-  const list = [...items].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 40), fresh = list.filter((i) => !seen.has(i.token)).length;
+function Trace({ items, seen, now, onPick, max, className }: { items: Item[]; seen: Set<string>; now: number; onPick: (i: Item, el: HTMLElement) => void; max: number; className: string }) {
+  const list = [...items].sort((a, b) => b.at.localeCompare(a.at)).slice(0, max), fresh = list.filter((i) => !seen.has(i.token)).length;
   return (
-    <aside aria-label="Live trace" className={`${R} bg-white/[0.035] [grid-area:trace] lg:sticky lg:top-4 lg:flex lg:max-h-[calc(100vh-2rem)] lg:flex-col lg:self-start`}>
+    <aside aria-label="Live trace" className={`flex-col ${className}`}>
       <div className="flex min-h-14 items-center gap-3 px-4">
         <span aria-hidden="true" className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping bg-emerald-400 opacity-60 motion-reduce:hidden" /><span className="relative inline-flex size-2 bg-emerald-400" /></span>
         <h2 className="font-heading text-base font-extrabold tracking-tight">Live trace</h2>
         <span aria-live="polite" className="ml-auto font-mono text-xs text-muted-foreground">{fresh ? <span className="text-emerald-300">{fresh} new</span> : "every launch"}</span>
       </div>
-      <ol className="scrollbar-thin pb-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-        {list.map((i, n) => {
+      <ol className="scrollbar-thin min-h-0 flex-1 overflow-y-auto pb-2">
+        {list.map((i) => {
           const isNew = !seen.has(i.token);
           return (
-            <li key={i.token} className={`${n >= 5 ? "max-lg:hidden" : ""} ${isNew ? "animate-in fade-in slide-in-from-top-2 duration-500 motion-reduce:animate-none" : ""}`}>
+            <li key={i.token} className={`${isNew ? "animate-in fade-in slide-in-from-top-2 duration-500 motion-reduce:animate-none" : ""}`}>
               <button type="button" onClick={(e) => onPick(i, e.currentTarget)} className={`grid min-h-14 w-full grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2 text-left transition-colors hover:bg-white/[0.05] ${focus} focus-visible:ring-inset ${isNew ? "bg-emerald-400/[0.06]" : ""}`}>
                 <Logo src={i.logo} name={i.name || i.symbol} size={32} />
                 <span className="min-w-0">
@@ -184,7 +184,7 @@ function Trace({ items, seen, now, onPick }: { items: Item[]; seen: Set<string>;
 const tab = (on: boolean) => `inline-flex h-11 shrink-0 items-center gap-2 border-b-2 px-0.5 text-sm font-medium whitespace-nowrap transition-colors ${on ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"} ${focus} ${R}`;
 const quiet = `inline-flex h-11 shrink-0 items-center ${R} px-3 text-sm font-medium whitespace-nowrap transition-colors ${focus}`;
 
-export default function RadarList({ items, stats, top, start, find, openToken, now: serverNow }: { items: Item[]; stats: Stat[]; top: Top[]; start: Show; find: string; openToken: string | null; now: number }) {
+export default function RadarList({ items, stats, top, start, find, openToken, now: serverNow, note }: { items: Item[]; stats: Stat[]; top: Top[]; start: Show; find: string; openToken: string | null; now: number; note?: React.ReactNode }) {
   const [view, setView] = useState<Show>(start), [q, setQ] = useState(find), [fresh, setFresh] = useState(false), [open, setOpen] = useState(openToken), [byOriginal, setBy] = useState(false);
   const [seen] = useState(() => new Set(items.map((i) => i.token))), [limit, setLimit] = useState(PAGE), [now, setNow] = useState(serverNow), opener = useRef<HTMLElement | null>(null), box = useRef<HTMLInputElement>(null);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
@@ -219,83 +219,95 @@ export default function RadarList({ items, stats, top, start, find, openToken, n
   const tabs: { v: Show; label: string; n: number | null; call?: Call }[] = [{ v: "flagged", label: "Flagged", n: n(["copycat", "lifted"]) }, ...stats.map((s) => ({ v: s.call as Show, label: s.label, n: s.n, call: s.call })), { v: "all", label: "All", n: n(["copycat", "lifted", "official", "unclear"]) }];
   const filtered = view !== home || fresh || needle !== "" || byOriginal;
   const pickCard = (i: Item) => (el: HTMLElement) => { opener.current = el; setOpen(i.token); };
-  const pickTrace = (i: Item, el: HTMLElement) => pickCard(i)(el);
-  const cards = (list: Item[]) => <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 xl:grid-cols-3">{list.map((i) => <Card key={i.token} i={i} now={now} onPick={pickCard(i)} />)}</ul>;
+  const pickTrace = (i: Item, el: HTMLElement) => pickCard(i)(el), traceProps = { items, seen, now, onPick: pickTrace };
+  const cards = (list: Item[]) => <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">{list.map((i) => <Card key={i.token} i={i} now={now} onPick={pickCard(i)} />)}</ul>;
 
   return (
-    <>
-      <div className="grid gap-x-10 gap-y-10 [grid-template-areas:'head'_'trace'_'main'] lg:grid-cols-[minmax(0,1fr)_300px] lg:[grid-template-areas:'head_trace'_'main_trace']">
-        <header className="min-w-0 space-y-5 pt-6 [grid-area:head]">
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"><span className="font-semibold text-foreground">Copycat radar</span><span className="inline-flex items-center gap-2 font-semibold text-foreground"><span aria-hidden="true" className="size-2 bg-emerald-400" />Live</span>Robinhood Chain · Pons · checked every 5 min</p>
-          <h1 className="font-heading text-5xl leading-[0.98] font-extrabold tracking-tight sm:text-6xl">Who copied<br /><span className="text-sunset">whom.</span></h1>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <p className="max-w-xl text-lg leading-snug text-muted-foreground">Every new launch, checked within minutes against the logos and names it might be copying.</p>
-            <Link href="/hub/robinhood" className={`inline-flex min-h-11 items-center gap-2 text-sm font-medium underline underline-offset-4 decoration-white/30 hover:decoration-foreground ${R} ${focus}`}><LuBell aria-hidden="true" className="size-4" />Alert me when I&apos;m copied</Link>
+    <div className="flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
+      {/* An app bar of its own: the mark, the radar's name, the search and the alert. No site menu and no footer here. */}
+      <header className="sticky top-0 z-30 flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 bg-[#0c0b0a]/95 px-4 py-2 backdrop-blur sm:px-6 lg:static">
+        <Link href="/" aria-label="Lumeo home" className={`group flex min-h-11 shrink-0 items-center gap-2 ${R} ${focus}`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/lumeo-icon.svg" alt="" className="size-6 transition duration-500 motion-safe:group-hover:rotate-90" />
+          <span className="font-heading text-xl font-extrabold tracking-[-0.04em]">lumeo</span>
+        </Link>
+        <span className="flex shrink-0 items-center gap-2 text-sm font-semibold"><span className="text-muted-foreground/60">/</span>Copycat radar<span className="ml-1 inline-flex items-center gap-1.5 text-xs text-emerald-300"><span aria-hidden="true" className="size-1.5 bg-emerald-400" />Live</span></span>
+        <form action="/radar" role="search" className={`relative order-last flex h-11 w-full basis-full items-center gap-2 overflow-hidden ${R} bg-white/[0.05] pl-3 focus-within:bg-white/[0.09] focus-within:ring-2 focus-within:ring-ring sm:order-none sm:mx-auto sm:max-w-md sm:basis-auto sm:flex-1`}>
+          <LuSearch aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <label htmlFor="radar-q" className="sr-only">Filter by name, ticker or contract. Press Enter to search older launches, an X account or a site.</label>
+          <input ref={box} id="radar-q" name="q" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} maxLength={200} autoComplete="off" spellCheck={false} placeholder="Name or contract"
+            className="h-full min-w-0 flex-1 bg-transparent text-base placeholder:text-muted-foreground focus:outline-none sm:text-sm" />
+          <kbd aria-hidden="true" className="hidden rounded-[3px] bg-white/[0.08] px-1.5 font-mono text-xs text-muted-foreground sm:block">/</kbd>
+          <button type="submit" className={`self-stretch bg-white/[0.1] px-4 text-sm font-medium text-foreground transition-colors hover:bg-white/[0.16] ${focus}`}>Search</button>
+        </form>
+        <Link href="/hub/robinhood" className={`relative ml-auto inline-flex min-h-11 shrink-0 items-center gap-2 ${R} bg-white/[0.06] px-3 text-sm font-medium transition-colors hover:bg-white/[0.1] sm:ml-0 ${focus}`}><LuBell aria-hidden="true" className="size-4" /><span className="max-sm:sr-only">Alert me when I&apos;m copied</span></Link>
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_340px]">
+        <main className="scrollbar-thin min-w-0 space-y-8 px-4 pt-6 pb-16 sm:px-6 lg:overflow-y-auto">
+          <div className="space-y-2">
+            <h1 className="font-heading text-3xl leading-tight font-extrabold tracking-tight sm:text-4xl">Who copied <span className="text-sunset">whom.</span></h1>
+            <p className="max-w-2xl text-[15px] leading-snug text-muted-foreground">Every new launch on Robinhood Chain (Pons), checked every 5 minutes against the logos and names it might be copying.</p>
           </div>
-        </header>
 
-        <Trace items={items} seen={seen} now={now} onPick={pickTrace} />
+          {/* Phone and tablet: the newest few right under the title. */}
+          <Trace {...traceProps} max={5} className={`flex ${R} bg-white/[0.035] lg:hidden`} />
 
-        <div className="min-w-0 space-y-10 [grid-area:main]">
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-white/10">
-            <div role="group" aria-label="Launches of the last 24 hours, by call" className="scrollbar-thin flex max-w-full items-center gap-5 overflow-x-auto">
-              {tabs.map((t) => (
-                <button key={t.v} type="button" aria-pressed={view === t.v} onClick={() => pick(t.v)} className={tab(view === t.v)}>
-                  {t.call && <span aria-hidden="true" className={`size-2 ${SQUARE[t.call]}`} />}{t.label}<span className="font-mono text-xs tabular-nums text-muted-foreground">{t.n ?? "–"}</span>
-                </button>
-              ))}
+          <div className="space-y-3">
+            <div className="flex items-center border-b border-white/10">
+              <div role="group" aria-label="Launches of the last 24 hours, by call" className="scrollbar-thin flex max-w-full items-center gap-5 overflow-x-auto">
+                {tabs.map((t) => (
+                  <button key={t.v} type="button" aria-pressed={view === t.v} onClick={() => pick(t.v)} className={tab(view === t.v)}>
+                    {t.call && <span aria-hidden="true" className={`size-2 ${SQUARE[t.call]}`} />}{t.label}<span className="font-mono text-xs tabular-nums text-muted-foreground">{t.n ?? "–"}</span>
+                  </button>
+                ))}
+              </div>
             </div>
-            <form action="/radar" role="search" className={`relative mb-1 flex h-11 w-full items-center gap-2 overflow-hidden ${R} bg-white/[0.05] pl-3 focus-within:bg-white/[0.09] focus-within:ring-2 focus-within:ring-ring sm:w-72`}>
-              <LuSearch aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-              <label htmlFor="radar-q" className="sr-only">Filter by name, ticker or contract. Press Enter to search older launches, an X account or a site.</label>
-              <input ref={box} id="radar-q" name="q" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} maxLength={200} autoComplete="off" spellCheck={false} placeholder="Name or contract"
-                className="h-full min-w-0 flex-1 bg-transparent text-base placeholder:text-muted-foreground focus:outline-none sm:text-sm" />
-              <kbd aria-hidden="true" className="hidden rounded-[3px] bg-white/[0.08] px-1.5 font-mono text-xs text-muted-foreground sm:block">/</kbd>
-              <button type="submit" className={`self-stretch bg-white/[0.1] px-4 text-sm font-medium text-foreground transition-colors hover:bg-white/[0.16] ${focus}`}>Search</button>
-            </form>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-            <span aria-live="polite" className="mr-auto font-mono tabular-nums">{byOriginal ? `${groups.length} ${groups.length === 1 ? "original" : "originals"} · ${rows.length} ${rows.length === 1 ? "copy" : "copies"}` : `${rows.length} ${rows.length === 1 ? "launch" : "launches"}`}</span>
-            {filtered && <button type="button" onClick={() => { setView(home); setFresh(false); setQ(""); setBy(false); }} className={`${quiet} text-muted-foreground hover:text-foreground`}>Clear filters</button>}
-            <button type="button" aria-pressed={fresh} onClick={() => setFresh(!fresh)} className={`${quiet} ${fresh ? "bg-white/[0.12] text-foreground" : "hover:text-foreground"}`}>Last hour</button>
-            <div role="group" aria-label="Order" className="flex">
-              {([[false, "Newest"], [true, "By original"]] as const).map(([on, label]) => <button key={label} type="button" aria-pressed={byOriginal === on} onClick={() => group(on)} className={`${quiet} ${byOriginal === on ? "bg-white/[0.12] text-foreground" : "hover:text-foreground"}`}>{label}</button>)}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+              <span aria-live="polite" className="mr-auto font-mono tabular-nums">{byOriginal ? `${groups.length} ${groups.length === 1 ? "original" : "originals"} · ${rows.length} ${rows.length === 1 ? "copy" : "copies"}` : `${rows.length} ${rows.length === 1 ? "launch" : "launches"}`}</span>
+              {filtered && <button type="button" onClick={() => { setView(home); setFresh(false); setQ(""); setBy(false); }} className={`${quiet} text-muted-foreground hover:text-foreground`}>Clear filters</button>}
+              <button type="button" aria-pressed={fresh} onClick={() => setFresh(!fresh)} className={`${quiet} ${fresh ? "bg-white/[0.12] text-foreground" : "hover:text-foreground"}`}>Last hour</button>
+              <div role="group" aria-label="Order" className="flex">
+                {([[false, "Newest"], [true, "By original"]] as const).map(([on, label]) => <button key={label} type="button" aria-pressed={byOriginal === on} onClick={() => group(on)} className={`${quiet} ${byOriginal === on ? "bg-white/[0.12] text-foreground" : "hover:text-foreground"}`}>{label}</button>)}
+              </div>
             </div>
           </div>
-        </div>
 
-        <section aria-label="Launches">
-          {rows.length ? byOriginal ? (
-            <div className="space-y-14">
-              {groups.map((g) => {
-                const o = g[0].original!, t = top.find((x) => x.key === g[0].of);
-                return (
-                  <div key={o.href} className="space-y-5">
-                    <div className="flex items-center gap-4">
-                      <Logo src={o.logo} name={o.name} size={48} className="ring-1 ring-emerald-400/50" />
-                      <h2 className="min-w-0 flex-1 truncate font-heading text-2xl leading-tight font-extrabold tracking-tight">{o.name}</h2>
-                      <span className="shrink-0 font-mono text-xs text-muted-foreground">{t ? `${t.copies} copies in 7d` : `${g.length} ${g.length === 1 ? "copy" : "copies"}`}</span>
+          <section aria-label="Launches">
+            {rows.length ? byOriginal ? (
+              <div className="space-y-14">
+                {groups.map((g) => {
+                  const o = g[0].original!, t = top.find((x) => x.key === g[0].of);
+                  return (
+                    <div key={o.href} className="space-y-5">
+                      <div className="flex items-center gap-4">
+                        <Logo src={o.logo} name={o.name} size={48} className="ring-1 ring-emerald-400/50" />
+                        <h2 className="min-w-0 flex-1 truncate font-heading text-2xl leading-tight font-extrabold tracking-tight">{o.name}</h2>
+                        <span className="shrink-0 font-mono text-xs text-muted-foreground">{t ? `${t.copies} copies in 7d` : `${g.length} ${g.length === 1 ? "copy" : "copies"}`}</span>
+                      </div>
+                      {cards(g)}
                     </div>
-                    {cards(g)}
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <>
-              {cards(rows.slice(0, limit))}
-              {rows.length > limit && <button type="button" onClick={() => setLimit(limit + PAGE)} className={`mt-10 min-h-11 w-full ${R} bg-white/[0.05] text-sm text-muted-foreground transition-colors hover:bg-white/[0.09] hover:text-foreground ${focus}`}>Show {Math.min(PAGE, rows.length - limit)} more</button>}
-            </>
-          ) : (
-            <p className="py-12 text-sm text-muted-foreground">
-              {items.length ? "No launch here matches these filters. " : "Nothing here yet. New launches are checked every 5 minutes. "}
-              {needle && <>Press Search to look through older launches, or <Link className="text-foreground underline underline-offset-2" href={`/check?q=${encodeURIComponent(q.trim())}`}>run a brand check on it</Link>.</>}
-            </p>
-          )}
-        </section>
-        </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <>
+                {cards(rows.slice(0, limit))}
+                {rows.length > limit && <button type="button" onClick={() => setLimit(limit + PAGE)} className={`mt-10 min-h-11 w-full ${R} bg-white/[0.05] text-sm text-muted-foreground transition-colors hover:bg-white/[0.09] hover:text-foreground ${focus}`}>Show {Math.min(PAGE, rows.length - limit)} more</button>}
+              </>
+            ) : (
+              <p className="py-12 text-sm text-muted-foreground">
+                {items.length ? "No launch here matches these filters. " : "Nothing here yet. New launches are checked every 5 minutes. "}
+                {needle && <>Press Search to look through older launches, or <Link className="text-foreground underline underline-offset-2" href={`/check?q=${encodeURIComponent(q.trim())}`}>run a brand check on it</Link>.</>}
+              </p>
+            )}
+          </section>
+
+          {note}
+        </main>
+
+        {/* Desktop: the trace is a column of its own, as tall as the window, with its own scroll. */}
+        <Trace {...traceProps} max={60} className="hidden min-h-0 bg-white/[0.03] lg:flex" />
       </div>
 
       {/* The picked launch opens as a case file: a drawer on the right of a wide screen, a sheet over the list on a narrow one. */}
@@ -305,6 +317,6 @@ export default function RadarList({ items, stats, top, start, find, openToken, n
           <aside role="dialog" aria-labelledby="case-title" className="fixed inset-x-0 bottom-0 z-50 max-h-[88vh] overflow-y-auto rounded-t-[6px] bg-[#141211] p-5 shadow-2xl min-[900px]:inset-y-0 min-[900px]:right-0 min-[900px]:left-auto min-[900px]:max-h-none min-[900px]:w-[560px] min-[900px]:rounded-none min-[900px]:p-8"><CaseFile i={current} now={now} onClose={close} /></aside>
         </>
       )}
-    </>
+    </div>
   );
 }
