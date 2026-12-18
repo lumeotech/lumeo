@@ -763,7 +763,7 @@ export default function DesignEditor() {
       <div className="sticky top-0 z-10 bg-card px-3 pt-1 pb-2.5"><Seg label="Right panel" value={tab} onChange={setTab} options={[["design", "Design"], ["checks", "Checks"], ["export", "Export"]] as const} /></div>
       {tab === "design" && <DesignPanel doc={doc} kit={kit} selection={selection} onChange={change} />}
       {tab === "checks" && <ChecksPanel report={report} frameName={focusFrame ? doc.nodes[focusFrame]?.name ?? null : null} reports={reports} names={names} onFix={autoFix} onShow={(ids) => ids.length && setSelection(ids)} />}
-      {tab === "export" && <ExportPanel doc={doc} kit={kit} frameId={focusFrame} report={report} reports={reports} onFix={autoFix} onEveryFormat={everyFormat} onVideo={mobile ? undefined : () => setVideo({ first: focusFrame })} />}
+      {tab === "export" && <ExportPanel doc={doc} kit={kit} frameId={focusFrame} report={report} reports={reports} onFix={autoFix} onEveryFormat={everyFormat} onVideo={() => { setVideo({ first: focusFrame }); if (mobile) setPanel(null); }} />}
     </>
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ), [doc, kit, selection, reports, report, focusFrame, tab, names, mobile]);
@@ -778,7 +778,7 @@ export default function DesignEditor() {
   ), [doc, kit, reports, focusFrame, goToFrame]);
 
   // On a phone an open panel takes half the screen, so the frame moves into the half that is left.
-  const sheetOpen = mobile && panel !== null;
+  const sheetOpen = mobile && (panel !== null || !!video);
   const goFit = useRef(() => {});
   goFit.current = () => fit(focusFrame ? [focusFrame] : undefined);
   useEffect(() => { if (mobile && didFit.current) requestAnimationFrame(() => goFit.current()); }, [sheetOpen, mobile]);
@@ -903,7 +903,7 @@ export default function DesignEditor() {
   if (mobile) {
     return (
       <HistoryGroup.Provider value={historyGroup}>
-        <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+        <div className="flex h-dvh flex-col overflow-clip bg-background text-foreground">
           <header className="flex h-14 shrink-0 items-center gap-1 border-b border-white/[0.07] bg-card px-1.5">
             <button type="button" aria-label="Menu" onClick={(e) => openAt(e, mainMenu, "Lumeo menu")} className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-white/[0.06]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -913,14 +913,21 @@ export default function DesignEditor() {
               className="h-11 min-w-0 flex-1 rounded-lg bg-transparent px-1.5 text-base font-medium outline-none focus:bg-white/[0.06]" />
             <KitSwitcher align="end" className="h-11 w-24 shrink-0" activeId={kitOwn?.id ?? null} onPick={setKitId} onImport={(f) => void importKits(f)} onExport={downloadKits}
               items={allKits.map((c) => ({ id: c.id, name: c.name, kit: c.kit, group: c.own ? "Your kits" : c.id.startsWith("starter_") ? "Ready-made" : "From the open file" }))} />
+            {doc.roots.length > 0 && (
+              <button type="button" aria-label={video ? "Close the video timeline" : "Video"} aria-pressed={!!video} onClick={() => { setVideo((v) => (v ? null : { first: focusFrame })); setPanel(null); }}
+                className={cn("grid size-11 shrink-0 place-items-center rounded-lg", video ? "bg-white/[0.12] text-foreground" : "text-muted-foreground hover:bg-white/[0.06]")}>
+                <LuClapperboard aria-hidden="true" className="size-[18px]" />
+              </button>
+            )}
             {exportButton}
           </header>
           <div className="relative flex min-h-0 flex-1">{canvas}</div>
+          {video && !panel && <Timeline mobile doc={doc} kit={kit} reports={reports} first={video.first} onChange={change} onSeal={sealH} onPick={goToFrame} onSelect={setSelection} onClose={() => setVideo(null)} />}
           <section aria-label="Panel" hidden={!panel} className="z-30 h-[min(50dvh,430px)] shrink-0 border-t border-white/[0.07] bg-card">
             <div hidden={panel === "props"} className="flex h-full flex-col">{leftPanel}</div>
             {panel === "props" && <div className="h-full overflow-y-auto">{rightPanel}</div>}
           </section>
-          {!panel && strip}
+          {!panel && !video && strip}
           <Rail panel={panel} onPanel={setPanel} mobile />
           {files}
           {overlays}

@@ -26,8 +26,8 @@ const secs = (t: number) => `${t.toFixed(1)} s`;
  * layers of the open scene each have a track (their entrance, when it starts, an optional exit). Preview with play,
  * pause and scrub; the MP4 is made in this browser at 1920 × 1080 (or the frames' own shape).
  */
-export default function Timeline({ doc, kit, reports, first, onChange, onSeal, onPick, onSelect, onClose }: {
-  doc: Doc; kit: Kit; reports: Record<string, FrameReport>; first: string | null;
+export default function Timeline({ doc, kit, reports, first, mobile = false, onChange, onSeal, onPick, onSelect, onClose }: {
+  doc: Doc; mobile?: boolean; kit: Kit; reports: Record<string, FrameReport>; first: string | null;
   onChange: (d: Doc, group?: string) => void; onSeal: () => void; onPick: (frame: string) => void; onSelect: (ids: string[]) => void; onClose: () => void;
 }) {
   const plan = planOf(doc);
@@ -160,10 +160,10 @@ export default function Timeline({ doc, kit, reports, first, onChange, onSeal, o
   const over = voiceBuf ? VOICE_AT + voiceBuf.duration - total : 0;
 
   return (
-    <section aria-label="Video" className="flex h-[312px] shrink-0 border-t border-white/[0.07] bg-card">
+    <section aria-label="Video" className={cn("flex shrink-0 border-t border-white/[0.07] bg-card", mobile ? "h-[min(62dvh,560px)] flex-col overflow-y-auto" : "h-[312px]")}>
       {/* preview */}
-      <div className="flex w-[clamp(260px,30%,420px)] shrink-0 flex-col gap-2 border-r border-white/[0.07] p-3">
-        <div className="grid min-h-0 flex-1 place-items-center overflow-hidden rounded-lg bg-black/40">
+      <div className={cn("flex shrink-0 flex-col gap-2 border-white/[0.07] p-3", mobile ? "border-b" : "w-[clamp(260px,30%,420px)] border-r")}>
+        <div className={cn("grid place-items-center overflow-hidden rounded-lg bg-black/40", mobile ? "h-[26dvh]" : "min-h-0 flex-1")}>
           <canvas ref={screen} aria-label={`Video preview at ${secs(t)}`} role="img" className="max-h-full max-w-full" />
         </div>
         <div className="flex items-center gap-2">
@@ -178,7 +178,7 @@ export default function Timeline({ doc, kit, reports, first, onChange, onSeal, o
       </div>
 
       {/* scenes and the open scene's tracks */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className={cn("flex min-w-0 flex-col", !mobile && "flex-1")}>
         <div role="list" aria-label="Scenes" className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-white/[0.07] px-3 py-2 [scrollbar-width:thin]">
           {scenes.map((s, i) => (
             <div key={s.frame} role="listitem" className={cn("flex shrink-0 items-center gap-1 rounded-lg p-1 pr-1.5", i === open ? "bg-white/[0.08] ring-1 ring-orange-400/70" : "bg-white/[0.03]")}>
@@ -211,15 +211,15 @@ export default function Timeline({ doc, kit, reports, first, onChange, onSeal, o
           )}
         </div>
 
-        <div role="list" aria-label={`Layers of ${doc.nodes[scene.frame].name}`} className="min-h-0 flex-1 overflow-y-auto px-3 py-1.5 [scrollbar-width:thin]">
-          {tracks.map((n) => <Track key={n.id} n={n} m={motions[n.id]} seconds={scene.seconds} now={t - scene.start} onSelect={() => onSelect([n.id])} onSeal={onSeal}
+        <div role="list" aria-label={`Layers of ${doc.nodes[scene.frame].name}`} className={cn("px-3 py-1.5", !mobile && "min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]")}>
+          {tracks.map((n) => <Track key={n.id} mobile={mobile} n={n} m={motions[n.id]} seconds={scene.seconds} now={t - scene.start} onSelect={() => onSelect([n.id])} onSeal={onSeal}
             onChange={(m, group) => setMotion(n.id, m, group)} />)}
           {!tracks.length && <p className="py-3 text-[13px] text-muted-foreground">This frame has no layers yet.</p>}
         </div>
       </div>
 
       {/* sound and export */}
-      <div className="flex w-[272px] shrink-0 flex-col gap-2.5 overflow-y-auto border-l border-white/[0.07] p-3 [scrollbar-width:thin]">
+      <div className={cn("flex shrink-0 flex-col gap-2.5 border-white/[0.07] p-3", mobile ? "border-t" : "w-[272px] overflow-y-auto border-l [scrollbar-width:thin]")}>
         <div className="flex items-center justify-between">
           <span className="font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">Sound</span>
           <button type="button" onClick={onClose} aria-label="Close the video timeline" className={cn(iconBtn, "-mr-2 -mt-2")}><LuX aria-hidden="true" className="size-4" /></button>
@@ -260,12 +260,12 @@ export default function Timeline({ doc, kit, reports, first, onChange, onSeal, o
 }
 
 /** One layer's track: its name, a bar for its entrance (drag it, or use the arrow keys, to change when it starts), and its presets. */
-function Track({ n, m, seconds, now, onChange, onSelect, onSeal }: { n: Node; m: Motion; seconds: number; now: number; onChange: (m: Partial<Motion>, group?: string) => void; onSelect: () => void; onSeal: () => void }) {
+function Track({ n, m, seconds, now, mobile, onChange, onSelect, onSeal }: { n: Node; mobile: boolean; m: Motion; seconds: number; now: number; onChange: (m: Partial<Motion>, group?: string) => void; onSelect: () => void; onSeal: () => void }) {
   const drag = useRef<{ x: number; at: number } | null>(null);
   const len = enterSeconds(n, m), group = `video-at-${n.id}`;
   const move = (at: number) => onChange({ at: Math.max(0, Math.min(seconds - len, Math.round(at * 20) / 20)) }, group);
   return (
-    <div role="listitem" className="grid grid-cols-[120px_minmax(0,1fr)_96px_96px] items-center gap-2 py-0.5">
+    <div role="listitem" className={cn("grid items-center gap-2", mobile ? "grid-cols-[104px_minmax(0,1fr)] border-b border-white/[0.05] py-1.5 last:border-0" : "grid-cols-[120px_minmax(0,1fr)_96px_96px] py-0.5")}>
       <button type="button" onClick={onSelect} className="h-11 truncate rounded-md px-1.5 text-left text-[12.5px] hover:bg-white/[0.05] focus-visible:outline-2 focus-visible:outline-orange-400" title={n.name}>
         {n.name || NODE_LABEL[n.type]}
       </button>
@@ -281,6 +281,8 @@ function Track({ n, m, seconds, now, onChange, onSelect, onSeal }: { n: Node; m:
         {m.exit && <span aria-hidden="true" className="absolute inset-y-1.5 right-0 w-[6%] rounded bg-white/25" />}
         {now >= 0 && now <= seconds && <span aria-hidden="true" className="absolute inset-y-0 w-px bg-white" style={{ left: `${(now / seconds) * 100}%` }} />}
       </div>
+      {/* On a phone the presets go under the bar, two side by side. */}
+      <div className={mobile ? "col-span-2 grid grid-cols-2 gap-2" : "contents"}>
       <select aria-label={`${n.name} enters with`} value={m.enter} onChange={(e) => onChange({ enter: e.target.value as Motion["enter"] })} className={cn(field, "w-full px-1.5")}>
         {entersFor(n).map((x) => <option key={x} value={x}>{ENTER_LABEL[x]}</option>)}
       </select>
@@ -288,6 +290,7 @@ function Track({ n, m, seconds, now, onChange, onSelect, onSeal }: { n: Node; m:
         <option value="">Stays</option>
         {EXITS.map((x) => <option key={x} value={x}>Out: {ENTER_LABEL[x]}</option>)}
       </select>
+      </div>
     </div>
   );
 }
