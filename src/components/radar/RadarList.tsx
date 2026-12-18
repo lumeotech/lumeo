@@ -24,6 +24,8 @@ const MATCH: Record<Show, Call[]> = { flagged: ["copycat", "lifted"], copycat: [
 const R = "rounded-[5px]";
 /** One marker per call: a color square beside the words (the words carry the meaning, the color only helps). */
 const SQUARE: Record<Call, string> = { copycat: "bg-rose-500", lifted: "bg-amber-400", official: "bg-emerald-400", unclear: "bg-zinc-400" };
+/** The call as a very faint fill under a flagged card (a tint, never a line); quiet calls keep the plain surface. */
+const TINT: Record<Call, string> = { copycat: "bg-rose-500/[0.07] group-hover:bg-rose-500/[0.11]", lifted: "bg-amber-400/[0.06] group-hover:bg-amber-400/[0.1]", official: "bg-white/[0.035] group-hover:bg-white/[0.06]", unclear: "bg-white/[0.035] group-hover:bg-white/[0.06]" };
 const RING: Record<Call, string> = { copycat: "ring-rose-400/70", lifted: "ring-amber-300/70", official: "ring-emerald-400/70", unclear: "ring-white/15" };
 const focus = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 const PAGE = 24;
@@ -52,7 +54,7 @@ function Card({ i, now, onPick }: { i: Item; now: number; onPick: (e: HTMLElemen
   return (
     <li>
       <button type="button" onClick={(e) => onPick(e.currentTarget)} className={`group block w-full text-left ${R} ${focus} focus-visible:ring-offset-4 focus-visible:ring-offset-background`}>
-        <span className={`grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 ${R} bg-white/[0.035] p-3 transition-colors group-hover:bg-white/[0.06]`}>
+        <span className={`grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 ${R} ${TINT[i.call]} p-3 transition-colors`}>
           <Logo src={i.logo} name={i.name || i.symbol} size={200} fluid className={tile} />
           <LuEqual aria-hidden="true" className={`size-4 ${o ? "text-[#ff6b35]" : "invisible"}`} />
           {o ? <Logo src={o.logo} name={o.name} size={200} fluid className={tile} />
@@ -150,6 +152,40 @@ function CaseFile({ i, now, onClose }: { i: Item; now: number; onClose: () => vo
   );
 }
 
+/** The radar runs on the worker's cron, every 5 minutes on the clock (the cron in wrangler.jsonc): the time left to the next run. */
+const ROUND = 5 * 60_000;
+function NextCheck() {
+  const [left, setLeft] = useState<number | null>(null);
+  useEffect(() => { const tick = () => setLeft(ROUND - (Date.now() % ROUND)); tick(); const t = setInterval(tick, 1000); return () => clearInterval(t); }, []);
+  if (left === null) return <span>every 5 min</span>;
+  const sec = Math.ceil(left / 1000);
+  return <span>next check <span className="tabular-nums text-foreground">{Math.floor(sec / 60)}:{String(sec % 60).padStart(2, "0")}</span></span>;
+}
+
+/** The newest flagged launch the page loaded, big: its verdict and the pair. The whole block opens its case file. */
+function LatestCatch({ i, now, onPick }: { i: Item; now: number; onPick: (el: HTMLElement) => void }) {
+  const o = i.original, tile = "aspect-square w-full max-w-44 transition-transform duration-500 ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100";
+  return (
+    <section aria-label="Latest catch">
+      <button type="button" onClick={(e) => onPick(e.currentTarget)} className={`group grid w-full items-center gap-6 ${R} ${TINT[i.call]} p-5 text-left transition-colors sm:p-7 md:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] ${focus}`}>
+        <span className="min-w-0 space-y-3">
+          <span className="flex items-center gap-2 text-xs font-medium tracking-wider text-muted-foreground uppercase"><span aria-hidden="true" className={`size-2 ${SQUARE[i.call]}`} />Latest catch<span className="font-mono tracking-normal normal-case">· {i.label} · {ago(i.at, now)} ago</span></span>
+          <span className="block font-heading text-3xl leading-[1.05] font-extrabold tracking-tight break-words sm:text-4xl [&_em]:text-sunset [&_em]:not-italic">{headline(i)}</span>
+          <span className="block max-w-xl text-[15px] leading-relaxed text-muted-foreground">{i.text}</span>
+          <span className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-foreground underline decoration-white/30 underline-offset-4 group-hover:decoration-foreground">Open the case file<LuArrowUpRight aria-hidden="true" className="size-4" /></span>
+        </span>
+        {o && (
+          <span className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
+            <span className="flex flex-col items-center gap-2"><Logo src={i.logo} name={i.name || i.symbol} size={176} fluid className={tile} /><span className="w-full truncate text-center text-xs text-muted-foreground">{i.name || i.symbol}</span></span>
+            <LuEqual aria-hidden="true" className="size-5 text-[#ff6b35]" />
+            <span className="flex flex-col items-center gap-2"><Logo src={o.logo} name={o.name} size={176} fluid className={tile} /><span className="w-full truncate text-center text-xs text-muted-foreground">{o.name} · original</span></span>
+          </span>
+        )}
+      </button>
+    </section>
+  );
+}
+
 /** The live trace: every launch the radar saw, newest first, whatever the filters say. The ones that came in since the page opened are marked. */
 function Trace({ items, seen, now, onPick, max, className }: { items: Item[]; seen: Set<string>; now: number; onPick: (i: Item, el: HTMLElement) => void; max: number; className: string }) {
   const list = [...items].sort((a, b) => b.at.localeCompare(a.at)).slice(0, max), fresh = list.filter((i) => !seen.has(i.token)).length;
@@ -158,7 +194,7 @@ function Trace({ items, seen, now, onPick, max, className }: { items: Item[]; se
       <div className="flex min-h-14 items-center gap-3 px-4">
         <span aria-hidden="true" className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping bg-emerald-400 opacity-60 motion-reduce:hidden" /><span className="relative inline-flex size-2 bg-emerald-400" /></span>
         <h2 className="font-heading text-base font-extrabold tracking-tight">Live trace</h2>
-        <span aria-live="polite" className="ml-auto font-mono text-xs text-muted-foreground">{fresh ? <span className="text-emerald-300">{fresh} new</span> : "every launch"}</span>
+        <span aria-live="polite" className="ml-auto font-mono text-xs text-muted-foreground">{fresh ? <><span className="text-emerald-300">{fresh} new</span> · </> : null}<NextCheck /></span>
       </div>
       <ol className="scrollbar-thin min-h-0 flex-1 overflow-y-auto pb-2">
         {list.map((i) => {
@@ -215,6 +251,7 @@ export default function RadarList({ items, stats, top, start, find, openToken, n
   // Copies under the original they copied, the most copied first.
   const groups = byOriginal ? [...Map.groupBy(rows, (i) => i.original!.href).values()].sort((a, b) => b.length - a.length || b[0].at.localeCompare(a[0].at)) : [];
   const current = items.find((i) => i.token === open) ?? null;
+  const latest = items.filter((i) => i.call === "copycat" || i.call === "lifted").sort((a, b) => b.at.localeCompare(a.at))[0] ?? null;
   const n = (c: Call[]) => (stats.some((s) => c.includes(s.call) && s.n === null) ? null : stats.filter((s) => c.includes(s.call)).reduce((t, s) => t + (s.n ?? 0), 0));
   const tabs: { v: Show; label: string; n: number | null; call?: Call }[] = [{ v: "flagged", label: "Flagged", n: n(["copycat", "lifted"]) }, ...stats.map((s) => ({ v: s.call as Show, label: s.label, n: s.n, call: s.call })), { v: "all", label: "All", n: n(["copycat", "lifted", "official", "unclear"]) }];
   const filtered = view !== home || fresh || needle !== "" || byOriginal;
@@ -252,6 +289,8 @@ export default function RadarList({ items, stats, top, start, find, openToken, n
 
           {/* Phone and tablet: the newest few right under the title. */}
           <Trace {...traceProps} max={5} className={`flex ${R} bg-white/[0.035] lg:hidden`} />
+
+          {latest && !needle && <LatestCatch i={latest} now={now} onPick={pickCard(latest)} />}
 
           <div className="space-y-3">
             <div className="flex items-center border-b border-white/10">
