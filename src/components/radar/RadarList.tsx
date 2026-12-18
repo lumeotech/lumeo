@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LuArrowUpRight, LuBell, LuCheck, LuCopy, LuEqual, LuSearch, LuX } from "react-icons/lu";
 import { writeClipboard } from "@/components/ContractAddress";
 
@@ -38,8 +38,9 @@ const short = (t: string) => `${t.slice(0, 6)}…${t.slice(-4)}`;
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
 
 /** A launch's picture; a missing or broken one leaves the first letters of the name on a quiet tile. `fluid` sizes it by its class. */
-function Logo({ src, name, size, fluid, className = "" }: { src: string | null; name: string; size: number; fluid?: boolean; className?: string }) {
+function Logo({ src, name, size, fluid, className = "", onFail }: { src: string | null; name: string; size: number; fluid?: boolean; className?: string; onFail?: () => void }) {
   const [bad, setBad] = useState(false), img = useRef<HTMLImageElement>(null);
+  useEffect(() => { if (bad) onFail?.(); }, [bad, onFail]);
   // A picture that already failed before the page woke up fires no error any more: look at it once.
   useEffect(() => { setBad(!!img.current?.complete && img.current.naturalWidth === 0); }, [src]);
   const box = `shrink-0 overflow-hidden ${R} bg-white/[0.06] object-cover ${className}`, st = fluid ? undefined : { width: size, height: size };
@@ -162,8 +163,9 @@ function NextCheck() {
   return <span>next check <span className="tabular-nums text-foreground">{Math.floor(sec / 60)}:{String(sec % 60).padStart(2, "0")}</span></span>;
 }
 
-/** The newest flagged launch the page loaded, big: its verdict and the pair. The whole block opens its case file. */
-function LatestCatch({ i, now, onPick }: { i: Item; now: number; onPick: (el: HTMLElement) => void }) {
+/** The newest flagged launch the page loaded, big: its verdict and the pair. The whole block opens its case file. A pair
+ *  that does not show (a picture fails to load) calls onBroken, and the page moves on to the next one. */
+function LatestCatch({ i, now, onPick, onBroken }: { i: Item; now: number; onPick: (el: HTMLElement) => void; onBroken: () => void }) {
   const o = i.original, tile = "aspect-square w-full max-w-44 transition-transform duration-500 ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100";
   return (
     <section aria-label="Latest catch">
@@ -176,9 +178,9 @@ function LatestCatch({ i, now, onPick }: { i: Item; now: number; onPick: (el: HT
         </span>
         {o && (
           <span className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
-            <span className="flex flex-col items-center gap-2"><Logo src={i.logo} name={i.name || i.symbol} size={176} fluid className={tile} /><span className="w-full truncate text-center text-xs text-muted-foreground">{i.name || i.symbol}</span></span>
+            <span className="flex flex-col items-center gap-2"><Logo src={i.logo} name={i.name || i.symbol} size={176} fluid className={tile} onFail={onBroken} /><span className="w-full truncate text-center text-xs text-muted-foreground">{i.name || i.symbol}</span></span>
             <LuEqual aria-hidden="true" className="size-5 text-[#ff6b35]" />
-            <span className="flex flex-col items-center gap-2"><Logo src={o.logo} name={o.name} size={176} fluid className={tile} /><span className="w-full truncate text-center text-xs text-muted-foreground">{o.name} · original</span></span>
+            <span className="flex flex-col items-center gap-2"><Logo src={o.logo} name={o.name} size={176} fluid className={tile} onFail={onBroken} /><span className="w-full truncate text-center text-xs text-muted-foreground">{o.name} · original</span></span>
           </span>
         )}
       </button>
@@ -251,7 +253,10 @@ export default function RadarList({ items, stats, top, start, find, openToken, n
   // Copies under the original they copied, the most copied first.
   const groups = byOriginal ? [...Map.groupBy(rows, (i) => i.original!.href).values()].sort((a, b) => b.length - a.length || b[0].at.localeCompare(a[0].at)) : [];
   const current = items.find((i) => i.token === open) ?? null;
-  const latest = items.filter((i) => i.call === "copycat" || i.call === "lifted").sort((a, b) => b.at.localeCompare(a.at))[0] ?? null;
+  // Latest catch shows a pair only when both pictures are there: one with no picture, or one that fails to load, gives way to the next.
+  const [broken, setBroken] = useState<ReadonlySet<string>>(() => new Set());
+  const latest = items.filter((i) => (i.call === "copycat" || i.call === "lifted") && i.logo && i.original?.logo && !broken.has(i.token)).sort((a, b) => b.at.localeCompare(a.at))[0] ?? null;
+  const dropLatest = useCallback(() => { if (latest) setBroken((b) => new Set(b).add(latest.token)); }, [latest]);
   const n = (c: Call[]) => (stats.some((s) => c.includes(s.call) && s.n === null) ? null : stats.filter((s) => c.includes(s.call)).reduce((t, s) => t + (s.n ?? 0), 0));
   const tabs: { v: Show; label: string; n: number | null; call?: Call }[] = [{ v: "flagged", label: "Flagged", n: n(["copycat", "lifted"]) }, ...stats.map((s) => ({ v: s.call as Show, label: s.label, n: s.n, call: s.call })), { v: "all", label: "All", n: n(["copycat", "lifted", "official", "unclear"]) }];
   const filtered = view !== home || fresh || needle !== "" || byOriginal;
@@ -291,7 +296,7 @@ export default function RadarList({ items, stats, top, start, find, openToken, n
           {/* Phone and tablet: the newest few right under the title. */}
           <Trace {...traceProps} max={5} className={`flex ${R} bg-white/[0.035] lg:hidden`} />
 
-          {latest && !needle && <LatestCatch i={latest} now={now} onPick={pickCard(latest)} />}
+          {latest && !needle && <LatestCatch key={latest.token} i={latest} now={now} onPick={pickCard(latest)} onBroken={dropLatest} />}
 
           <div className="space-y-3">
             <div className="flex items-center border-b border-white/10">
