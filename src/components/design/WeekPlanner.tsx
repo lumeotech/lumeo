@@ -138,7 +138,6 @@ function BriefWeek({ doc, kit, format, start, onStart, onChange, onSelect, onFoc
     const plain = (why: string) => ({ days: angles.map((a) => plainDay(brief, a, maxChars)), why: why + english });
     if (!ai) return plain("The AI is off here, so the week is written from your own lines.");
     try {
-      // shortcut: one call writes the whole week; with three languages it can pass the AI's 25 s timeout and fall back to plain. Split it in two if that shows up.
       const r = await aiPost("brief", { kind: "week", brief, angles, langs, maxChars, tags, keep, brand: brand ?? undefined });
       const j = (await r.json()) as { days?: DayDraft[]; dropped?: number; error?: string };
       if (!r.ok || !Array.isArray(j.days) || j.days.length !== angles.length) return plain(`${j.error ?? "The AI did not answer."} The week is written from your own lines instead.`);
@@ -205,7 +204,7 @@ function BriefWeek({ doc, kit, format, start, onStart, onChange, onSelect, onFoc
       </button>
       {days.length > 0 && !review && <button type="button" onClick={() => setReview(true)} className="flex min-h-9 w-full items-center justify-center rounded-lg bg-white/[0.07] text-[13px] font-medium hover:bg-white/[0.12] max-md:min-h-11">Review the week ({days.length})</button>}
       {note && <p role="status" className="text-[13px] leading-snug text-amber-300">{note}</p>}
-      <p className={hint}>Seven days, each in its own layout with a post and alt text.{ai ? " One AI call writes the week; a day that changes a number is written from your lines instead." : ""}</p>
+      <p className={hint}>Seven days, each in its own layout with a post and alt text.{ai ? " The AI writes the week; a day that changes a number is written from your lines instead." : ""}</p>
       {review && days.length > 0 && <WeekReview doc={doc} kit={kit} days={days} start={start} busyDay={busyDay} ai={!!ai && ready} onChange={onChange}
         onEdit={(id) => { onSelect([id]); onFocus([id]); }} onRedo={(d, a) => void redo(d, a)} onClose={() => setReview(false)} />}
     </Section>

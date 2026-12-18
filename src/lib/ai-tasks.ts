@@ -5,7 +5,7 @@ import { acceptAlt, acceptCaptions, CaptionSchema, plainAlt, visualText, type Ca
 import { formatById } from "./formats.ts";
 import { AiError } from "./openrouter.ts";
 import { acceptRepoWrites, type RepoWrite } from "./repo-posts.ts";
-import { acceptWeek, WEEK_SYSTEM, WeekSchema, weekPrompt, weekRequest, type WeekAnswer } from "./design/week-brief.ts";
+import { acceptWeek, WEEK_SYSTEM, weekChunks, WeekSchema, weekPrompt, weekRequest, type WeekAnswer } from "./design/week-brief.ts";
 import { acceptParts, acceptTranslations, hasWords, heldIn, isLang, langName, MAX_LANGS, MAX_PART, MAX_PARTS, PartsSchema, TranslateSchema, type LangId, type PartsAnswer, type TranslateAnswer } from "./translate.ts";
 
 /**
@@ -123,13 +123,16 @@ async function week(ask: Ask, body: Parameters<typeof weekRequest>[0] & { brand?
   const r = weekRequest(body);
   if ("error" in r) return json({ error: r.error }, 400);
   const brand = typeof body.brand === "string" ? body.brand.trim().slice(0, 40) || null : null;
-  try {
-    const out = await ask<WeekAnswer>(WEEK_SYSTEM(r.tags), weekPrompt(r.brief, r.angles, { ...r, brand }), WeekSchema);
-    return json(acceptWeek(r.brief, r.angles, out, r));
-  } catch (e) {
+  // Seven days in one call took about 23 s for one language, close to the 25 s limit: the days go out in parallel
+  // parts instead, and a part that fails leaves its days to the plain fallback.
+  const parts = await Promise.allSettled(weekChunks(r.angles, r.langs.length).map((a) => ask<WeekAnswer>(WEEK_SYSTEM(r.tags), weekPrompt(r.brief, a, { ...r, brand }), WeekSchema)));
+  const got = parts.flatMap((p) => (p.status === "fulfilled" ? p.value.days : []));
+  if (!parts.some((p) => p.status === "fulfilled")) {
+    const e = (parts[0] as PromiseRejectedResult).reason;
     if (e instanceof AiError) return json({ error: e.message }, e.status);
     return json({ error: "The AI service is unavailable right now." }, 502);
   }
+  return json(acceptWeek(r.brief, r.angles, { days: got }, r));
 }
 
 const isRect = (r: unknown): r is LayoutSummary["safe"] => !!r && typeof r === "object" && ["x", "y", "w", "h"].every((k) => Number.isFinite((r as Record<string, number>)[k]));

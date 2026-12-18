@@ -4,7 +4,7 @@ import { buildWeek, pickVariant, redoDay, variantOf, weekCsv, weekDays, weekFile
 import { checkAll } from "../src/lib/design/checks.ts";
 import { designFile, parseDesign } from "../src/lib/design/file.ts";
 import { emptyDoc, type FrameNode } from "../src/lib/design/model.ts";
-import { acceptDay, acceptWeek, ANGLES, fitPost, opener, parseBrief, plainDay, tidyPost, weekRequest, type WeekAnswer } from "../src/lib/design/week-brief.ts";
+import { acceptDay, acceptWeek, ANGLES, weekChunks, fitPost, opener, parseBrief, plainDay, tidyPost, weekRequest, type WeekAnswer } from "../src/lib/design/week-brief.ts";
 import { SAMPLE_KIT } from "../src/lib/kit.ts";
 
 const kit = SAMPLE_KIT;
@@ -26,6 +26,7 @@ test("the plain week: seven days, every figure the brief's, no two posts open al
   }
   assert.match(days[1].sentence, /1\.2 seconds/, "One number picks a fact with a figure");
   assert.equal(fitPost(`${"word ".repeat(60)}end`).length <= 240, true);
+  assert.match(fitPost(`Intro. ${"Swaps settle in 1.2 seconds. ".repeat(9)}`), /1\.2 seconds\.$/, "never cut inside a figure");
 });
 
 test("variety rule: the wanted layout unless a neighbour has it, then the best other passing one", () => {
@@ -84,6 +85,9 @@ test("figure guard: a day whose image or post changes, rounds or adds a number i
   assert.equal(acceptDay(BRIEF, answer(["About 4.8k wallets are already in."]).days[0], o), null);
   assert.equal(acceptDay(BRIEF, answer(["4812 wallets are already in."]).days[0], o), null);
   assert.equal(acceptDay(BRIEF, answer(["Orbit v2 is live."], "Orbit v3 is live").days[0], o), null);
+  const two = { angle: 1, headline: "Swaps settle in 1.2 seconds", support: "4,812 wallets joined the beta", posts: [{ lang: "en", text: "Swaps settle in 1.2 seconds." }] };
+  assert.equal(acceptDay(BRIEF, two, o), null, "One number carries one figure");
+  assert.ok(acceptDay(BRIEF, { ...two, support: "Orbit v2 is live" }, o));
   const w = acceptWeek(BRIEF, [0, 1], answer(["Swaps in 1 second now."]), { langs: ["en"], maxChars: 64, tags: false });
   assert.equal(w.dropped, 2);
   assert.deepEqual(w.days.map((d) => d.ai), [false, false]);
@@ -92,6 +96,8 @@ test("figure guard: a day whose image or post changes, rounds or adds a number i
 test("voice guard: openers, emoji, hashtags, dashes, slogan closers, languages", () => {
   assert.equal(acceptDay(BRIEF, answer(["Orbit v2 is live. Swaps settle in 1.2 seconds."]).days[0], { ...o, openers: new Set([opener("Orbit V2 shipped today")]) }), null);
   assert.equal(acceptDay(BRIEF, answer(["Orbit v2 is live 🚀"]).days[0], o), null);
+  const long = acceptDay(BRIEF, answer([`Orbit v2 is live. ${"Swaps settle in 1.2 seconds. ".repeat(9)}`]).days[0], o)!;
+  assert.ok(long.posts[0].text.length <= 240 && long.posts[0].text.endsWith("seconds."), "a long post is cut at a sentence end");
   assert.equal(acceptDay(BRIEF, answer(["Orbit v2 is live #DeFi"]).days[0], o), null);
   assert.ok(acceptDay(BRIEF, answer(["Orbit v2 is live #DeFi"]).days[0], { ...o, tags: true }));
   assert.equal(tidyPost("Orbit v2 is live — swaps settle in 1.2 seconds. The future is here."), "Orbit v2 is live, swaps settle in 1.2 seconds.");
@@ -106,4 +112,11 @@ test("a week request is checked before any AI call", () => {
   assert.ok("error" in weekRequest({ brief: BRIEF, angles: [0], langs: ["en", "es", "pt", "fr"] }));
   const r = weekRequest({ brief: BRIEF, angles: [0, 0, 6], langs: ["en", "xx"], maxChars: 48, keep: ["a"] });
   assert.ok(!("error" in r) && r.angles.length === 2 && r.langs.length === 1 && r.maxChars === 48);
+});
+
+test("the week goes to the AI in parts that fit its time limit", () => {
+  const all = [0, 1, 2, 3, 4, 5, 6];
+  assert.deepEqual(weekChunks(all, 1), [[0, 1, 2, 3], [4, 5, 6]]);
+  assert.deepEqual(weekChunks(all, 3), [[0, 1], [2, 3], [4, 5], [6]]);
+  assert.deepEqual(weekChunks([4], 2), [[4]]);
 });

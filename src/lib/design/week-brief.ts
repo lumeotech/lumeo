@@ -16,7 +16,7 @@ export const WEEK_LANGS_MAX = 3;
 /** The seven angles of a week, in order. `template` is the post template whose layout and scene the day starts from. */
 export const ANGLES = [
   { id: "news", name: "The news", template: "release", ask: "What ships this week, said plainly." },
-  { id: "number", name: "One number", template: "speed", ask: "The fact with the strongest figure, built around that figure." },
+  { id: "number", name: "One number", template: "speed", ask: "The fact with the strongest figure. The image carries that one figure only: the headline holds it and the supporting line has no other number." },
   { id: "how", name: "How it works", template: "docs", ask: "What a person does to use it, in a sentence or two." },
   { id: "team", name: "From the team", template: "quote", ask: "One fact from the brief in the team's own first-person voice." },
   { id: "detail", name: "A detail", template: "update", ask: "One smaller fact people might miss." },
@@ -43,8 +43,9 @@ export function parseBrief(text: string): { what: string; facts: string[] } {
 export function fitPost(s: string, max = CAPTION_MAX): string {
   const t = clean(s);
   if (t.length <= max) return t;
-  const head = t.slice(0, max + 1), end = head.search(/[.?!](?=[^.?!]*$)/);
-  if (end > max * 0.5) return head.slice(0, end + 1);
+  // A sentence ends at . ? or ! followed by a space, so the dot in 1.2 is never taken for one.
+  const head = t.slice(0, max + 1), end = Math.max(...[...t.slice(0, max + 1).matchAll(/[.?!](?=\s)/g)].map((m) => m.index), -1);
+  if (end > max * 0.5) return t.slice(0, end + 1);
   return `${head.slice(0, head.lastIndexOf(" ")).replace(/[,:;]$/, "")}.`;
 }
 
@@ -122,11 +123,14 @@ export function acceptDay(brief: string, d: WeekAnswer["days"][number], o: { lan
   const sentence = support ? `${headline}: ${support}` : headline;
   if (!Number.isInteger(d.angle) || d.angle < 0 || d.angle >= ANGLES.length) return null;
   if (!headline || headline.includes(": ") || headline.length > o.maxChars || (support?.length ?? 0) > 90 || sentence.length > MAX_TEXT || !figuresMatch(sentence, figures)) return null;
+  // One number means one: a second figure (version names aside) on that image reads as if the big number belonged to the other fact.
+  if (ANGLES[d.angle].id === "number" && new Set(figuresOf(sentence.replace(/\bv\d+(\.\d+)*\b/gi, ""))).size > 1) return null;
   const posts: Post[] = [];
   for (const lang of o.langs) {
     const raw = d.posts.find((p) => p.lang === lang)?.text;
-    const text = raw ? tidyPost(raw) : "";
-    if (!text || text.length > CAPTION_MAX || !figuresMatch(text, figures) || !inScript(lang, text)) return null;
+    // A post over X's room is cut at a sentence end (as plain posts are), not thrown away.
+    const text = raw ? fitPost(tidyPost(raw)) : "";
+    if (!text || !figuresMatch(text, figures) || !inScript(lang, text)) return null;
     if (!o.tags && (EMOJI.test(text) || HASHTAG.test(text))) return null;
     posts.push({ lang, text });
   }
@@ -189,3 +193,9 @@ export function weekRequest(body: { brief?: unknown; angles?: unknown; langs?: u
 
 /** week.csv's columns per extra language (post_id, post_es); the first language is `post`. */
 export const postColumn = (lang: LangId, first: boolean) => (first ? "post" : `post_${lang}`);
+
+/** The days split into parts one AI call can write in time: four days in one language, fewer as languages add up. */
+export function weekChunks(angles: number[], langs: number): number[][] {
+  const size = [4, 3, 2][Math.min(3, Math.max(1, langs)) - 1];
+  return Array.from({ length: Math.ceil(angles.length / size) }, (_, i) => angles.slice(i * size, i * size + size));
+}
