@@ -88,7 +88,7 @@ test("old files open; a file with materials is version 2 and keeps them; bad mat
   assert.equal(parseDesign(JSON.stringify(raw))!.doc.nodes[id], undefined, "a GPU picture from another site is refused");
   raw.doc.nodes[id] = { ...raw.doc.nodes[id], look: "glass", seed: 4000, src: undefined };
   assert.equal((parseDesign(JSON.stringify(raw))!.doc.nodes[id] as MaterialNode).seed, 99);
-  assert.equal(parseDesign(JSON.stringify({ ...raw, lumeoDesign: 3 })), null, "a newer file is refused, not half opened");
+  assert.equal(parseDesign(JSON.stringify({ ...raw, lumeoDesign: 4 })), null, "a newer file is refused, not half opened");
   assert.ok(validGpuSrc("data:image/jpeg;base64,/9j/AAAA"));
 });
 

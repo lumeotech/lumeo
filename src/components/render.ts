@@ -1,6 +1,7 @@
 "use client";
 
 import type { CastSurface } from "@/lib/cast";
+import { isDeviceKey, nearDevice } from "@/lib/design/devices";
 import type { Shot } from "@/lib/shot";
 import type { FontKey } from "@/lib/kit";
 import { mockBackground, qrModule, type BgStyle, type Fx, type GradientLayer, type Layer, type Layout } from "@/lib/layout";
@@ -210,7 +211,7 @@ export function drawLayout(ctx: CanvasRenderingContext2D, l: Layout, a: Assets, 
       const [cx, cy] = centre(layer.rect);
       posed(p, cx, cy, wipe, () => { ctx.save(); paint(layer); ctx.restore(); });
     } else if (layer.type === "image") {
-      const img = a.images?.get(layer.src);
+      const img = a.images?.get(layer.src) ?? nearDevice(a.images, layer.src);
       if (!img) return;
       const [cx, cy] = centre(layer.rect);
       posed(p, cx, cy, null, () => {
@@ -223,6 +224,8 @@ export function drawLayout(ctx: CanvasRenderingContext2D, l: Layout, a: Assets, 
         const outline = () => { ctx.globalAlpha *= base; ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, layer.radius); ctx.stroke(); };
         withFx(layer.fx, () => {
           ctx.globalAlpha = base * layer.opacity;
+          // A device casts the shadow of its own outline.
+          if (isDeviceKey(layer.src)) { ctx.drawImage(img, r.x, r.y, r.w, r.h); return; }
           // The shadow is cast by the picture's own rounded rect, before the clip that would cut it off.
           if (layer.fx?.shadow) { ctx.fillStyle = layer.fx.shadow.color; ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, layer.radius); ctx.fill(); ctx.shadowColor = "transparent"; }
           ctx.save();

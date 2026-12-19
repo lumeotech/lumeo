@@ -2,6 +2,7 @@
 
 import { surfaceSrc } from "@/lib/background";
 import { openCast } from "@/lib/cast";
+import { isDeviceKey } from "@/lib/design/devices";
 import { isMaterialKey, parseMaterialKey, renderSide } from "@/lib/design/materials";
 import { openScene, type Scene } from "@/lib/finish";
 import type { Layout } from "@/lib/layout";
@@ -33,6 +34,7 @@ async function work() {
 }
 
 async function draw(key: string, side: number, logoSrc: string): Promise<HTMLCanvasElement> {
+  if (isDeviceKey(key)) return (await import("./device-render")).drawDevice(key, side, logoSrc);
   const m = parseMaterialKey(key);
   if (!m) throw new Error("This material's address is not complete");
   const { palette, spec } = m;
@@ -84,7 +86,7 @@ const thumbs = new Map<string, Promise<string>>();
 export function materialThumb(key: string, logoSrc: string): Promise<string> {
   let t = thumbs.get(key);
   if (!t) {
-    t = materialPicture(key, 512, logoSrc).then((c) => c.toDataURL("image/jpeg", 0.85));
+    t = materialPicture(key, 512, logoSrc).then((c) => (isDeviceKey(key) ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", 0.85)));
     thumbs.set(key, t);
     t.catch(() => thumbs.delete(key));
     if (thumbs.size > 48) thumbs.delete(thumbs.keys().next().value!);

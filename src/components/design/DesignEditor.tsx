@@ -15,11 +15,13 @@ import { commandById, commandForCombo, comboOf, COMMANDS, shownKeys } from "@/li
 import { describeChange } from "@/lib/design/describe";
 import { designFile, parseDesign, validImageSrc } from "@/lib/design/file";
 import { flattenFrame, kitPalette } from "@/lib/design/flatten";
+import { addDevice, deviceAt, makeDevice, putInDevice } from "@/lib/design/device-place";
+import { deviceFor, deviceName, deviceNeeds, isDeviceKey, refit as refitDevice } from "@/lib/design/devices";
 import { materialNeeds } from "@/lib/design/materials";
 import { canRedo, canUndo, commit, redo, redoName, seal, startHistory, undo, undoName, type History } from "@/lib/design/history";
 import { activeKitId, carriedKit, kitChoices, kitFromStored, storedFromKit, STUDIO_STORE_KEY, type KitChoice } from "@/lib/design/kits";
 import { sameNodes, subtree } from "@/lib/design/layers";
-import { absRect, ASCENT, emptyDoc, fontOf, paintHex, rootFrameOf, unionRect, type Doc, type FrameNode, type Node, type TextNode } from "@/lib/design/model";
+import { absRect, ASCENT, emptyDoc, fontOf, paintHex, rootFrameOf, unionRect, type DeviceNode, type Doc, type FrameNode, type Node, type TextNode } from "@/lib/design/model";
 import {
   addNode, deleteNodes, duplicateNodes, frameAt, groupNodes, makeNode, moveNodes, pasteNodes, reorder, setAutoLayout, ungroup, updateNode, updateNodes, DEFAULT_AUTO,
 } from "@/lib/design/ops";
@@ -44,6 +46,7 @@ import { drawThumb } from "./thumb";
 import { CARD_HANDOFF, type CardHandoff } from "../cards/CardStudio";
 import { WEEK_HANDOFF_KEY, type WeekHandoff } from "@/lib/design/calendar";
 import CanvasView, { type Tool } from "./CanvasView";
+import DevicesPanel, { type DevicePick } from "./DevicesPanel";
 import { CommandPalette, Menu, ShortcutSheet, type MenuItem } from "./Overlays";
 import Frames from "./Frames";
 import Timeline from "./Timeline";
@@ -72,12 +75,15 @@ async function readPicture(file: File): Promise<{ src: string; w: number; h: num
   if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 25_000_000) return null;
   const raw = await new Promise<string>((ok, fail) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => fail(r.error); r.readAsDataURL(file); });
   const img = await loadImage(raw);
-  const k = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+  // A whole page as one tall screenshot keeps its width readable: it is scaled by its area instead.
+  const long = Math.max(img.naturalWidth, img.naturalHeight), short = Math.min(img.naturalWidth, img.naturalHeight);
+  const k = Math.min(1, long > short * 2.5 ? Math.min(8000 / long, Math.sqrt(2400 * 2400 / (long * short))) : 2400 / long);
   if (k === 1 && validImageSrc(raw)) return { src: raw, w: img.naturalWidth, h: img.naturalHeight };
   const c = document.createElement("canvas");
   c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
   c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
-  return { src: c.toDataURL(file.type === "image/png" ? "image/png" : "image/jpeg", 0.9), w: c.width, h: c.height };
+  const png = file.type === "image/png" ? c.toDataURL("image/png") : "";
+  return { src: validImageSrc(png) ? png : c.toDataURL("image/jpeg", 0.9), w: c.width, h: c.height };
 }
 
 const STARTER_LINE = "One brand. Every visual.";
@@ -116,7 +122,7 @@ function useMedia(q: string) {
   return on;
 }
 
-const TYPE_NAME: Record<Node["type"], string> = { frame: "Frame", text: "Text", rect: "Rectangle", ellipse: "Ellipse", image: "Image", logo: "Logo", qr: "Proof QR", material: "Material" };
+const TYPE_NAME: Record<Node["type"], string> = { frame: "Frame", text: "Text", rect: "Rectangle", ellipse: "Ellipse", image: "Image", logo: "Logo", qr: "Proof QR", material: "Material", device: "Device" };
 
 export default function DesignEditor() {
   const [choices, setChoices] = useState<KitChoice[]>([]);
@@ -294,22 +300,26 @@ export default function DesignEditor() {
 
   // Brand materials: drawn once per look, seed, kit and size by their own renderers (material-render.ts), then kept
   // with the pictures, so the canvas only copies bitmaps.
-  const materialList = useMemo(() => JSON.stringify(materialNeeds(doc, kitPalette(kit), kit.logo.src)), [doc, kit]);
+  const materialList = useMemo(() => JSON.stringify([...materialNeeds(doc, kitPalette(kit), kit.logo.src), ...deviceNeeds(doc, kit, kitPalette(kit))]), [doc, kit]);
+  const drawing = useRef<Promise<void>>(Promise.resolve());
   useEffect(() => {
     let live = true;
     const needs = JSON.parse(materialList) as [string, number][];
     for (const k of imgCache.current.keys()) if (k.startsWith("material:") && !needs.some(([n]) => n === k)) imgCache.current.delete(k);
-    void import("./material-render").then(({ materialPicture }) => {
-      for (const [key, side] of needs) {
-        const have = imgCache.current.get(key);
-        if (have && have.width >= side) continue;
-        materialPicture(key, side, kit.logo.src, true).then((pic) => {
-          if (!live) return;
+    // One at a time, and a picture nobody needs any more (a scroll slider on the move) is never drawn.
+    for (const [key, side] of needs) {
+      const have = imgCache.current.get(key);
+      if (have && Math.max(have.width, have.height) >= side) continue;
+      drawing.current = drawing.current.then(async () => {
+        if (!live) return;
+        try {
+          const pic = await (await import("./material-render")).materialPicture(key, side, kit.logo.src, true);
+          // A step of a scroll in progress still shows: it stands in for the next one (nearDevice).
           imgCache.current.set(key, pic);
           setAssets((a) => (a ? { ...a, images: new Map(imgCache.current) } : a));
-        }, (e: Error) => { if (live) flash(`A material was not drawn: ${e.message}.`, { label: "Try again", run: () => setTries((n) => n + 1) }); });
-      }
-    });
+        } catch (e) { if (live) flash(`A ${isDeviceKey(key) ? "device" : "material"} was not drawn: ${(e as Error).message}.`, { label: "Try again", run: () => setTries((n) => n + 1) }); }
+      });
+    }
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the list carries the kit's colors and logo
   }, [materialList, tries]);
@@ -621,23 +631,66 @@ export default function DesignEditor() {
     change(addNode(doc, kit, node), undefined, `Add ${node.name}`);
     setSelection([node.id]);
   }
+  const center = () => ({ x: (canvasBox.current!.clientWidth / 2 - view.x) / view.zoom, y: (canvasBox.current!.clientHeight / 2 - view.y) / view.zoom });
   const addLogo = () => insert((parent, at) => makeNode(kit, { type: "logo", w: 140 }, at.x, at.y, parent));
   async function addPictures(files: FileList | File[], at?: { x: number; y: number }) {
-    let d = doc;
-    const ids: string[] = [];
+    let d = doc, name: string | undefined;
+    const ids: string[] = [], images: string[] = [];
+    // A picture dropped on a device, or added while one is selected, goes onto its screen.
+    let screen = at ? deviceAt(d, at.x, at.y) : sel1?.type === "device" ? sel1.id : null;
     for (const file of [...files].slice(0, 12)) {
       const pic = await readPicture(file);
       if (!pic) { flash(`${file.name}: use a PNG, JPEG, WebP or GIF under 25 MB.`); continue; }
+      if (screen) {
+        d = updateNode(d, kit, screen, { src: pic.src, scroll: 0 } as Partial<DeviceNode>);
+        name = `Screenshot on ${d.nodes[screen].name}`;
+        ids.push(screen);
+        screen = null;
+        continue;
+      }
+      // With Devices open, a picture is a screenshot: it lands in the device it most likely came from.
+      if (panel === "devices") {
+        const spec = { device: deviceFor(pic.w, pic.h), src: pic.src }, under = at ? frameAt(d, at.x, at.y) : null, root = at ? under && rootFrameOf(d, under) : focusFrame;
+        const o = root ? absRect(d, root) : null, c = at ?? center();
+        const r = root && o ? addDevice(d, kit, root, spec, at && { x: at.x - o.x, y: at.y - o.y }) : null;
+        const loose = r ? null : makeDevice(spec, { x: c.x - 300, y: c.y - 300, w: 600 }, null);
+        d = r ? r.doc : addNode(d, kit, loose!);
+        ids.push(r ? r.id : loose!.id);
+        name = `Add ${deviceName(spec.device)}`;
+        continue;
+      }
       const parent = at ? frameAt(d, at.x, at.y) : selection[0] && d.nodes[selection[0]]?.type === "frame" ? selection[0] : null;
       const pr = parent ? absRect(d, parent) : null;
       const k = Math.min(1, (pr ? Math.min(pr.w, pr.h) * 0.6 : 800) / Math.max(pic.w, pic.h));
       const w = pic.w * k, h = pic.h * k;
-      const base = at ?? (pr ? { x: pr.x + pr.w / 2, y: pr.y + pr.h / 2 } : { x: (canvasBox.current!.clientWidth / 2 - view.x) / view.zoom, y: (canvasBox.current!.clientHeight / 2 - view.y) / view.zoom });
+      const base = at ?? (pr ? { x: pr.x + pr.w / 2, y: pr.y + pr.h / 2 } : center());
       const node = makeNode(kit, { type: "image", src: pic.src, w, h, name: file.name.replace(/\.[a-z]+$/i, "").slice(0, 60) || "Image" }, base.x - w / 2 - (pr?.x ?? 0) + ids.length * 24, base.y - h / 2 - (pr?.y ?? 0) + ids.length * 24, parent);
       d = addNode(d, kit, node);
-      ids.push(node.id);
+      ids.push(node.id); images.push(node.id);
     }
-    if (ids.length) { change(d); setSelection(ids); }
+    if (!ids.length) return;
+    change(d, undefined, name);
+    setSelection(ids);
+    if (ids.length === 1 && images.length === 1) flash("Placed as a picture. Is it a screenshot?", { label: "Put in a device", run: () => intoDevice.current(images[0]) });
+  }
+  /** Puts a picture on the canvas into a device, the likeliest one for its shape unless one was picked. */
+  function toDevice(id: string, pick?: DevicePick) {
+    const now = live.current.doc, img = now.nodes[id];
+    if (img?.type !== "image") return;
+    const pic = imgCache.current.get(img.src), size = pic && "naturalWidth" in pic && pic.naturalWidth ? { w: pic.naturalWidth, h: pic.naturalHeight } : { w: img.w, h: img.h };
+    const r = putInDevice(now, kit, id, size, pick);
+    change(r.doc, undefined, `Put ${img.name} in a device`);
+    setSelection([id]);
+  }
+  const intoDevice = useRef(toDevice);
+  intoDevice.current = toDevice;
+  function pickDevice(pick: DevicePick) {
+    if (sel1?.type === "image") return toDevice(sel1.id, pick);
+    if (sel1?.type === "device") return change(updateNode(doc, kit, sel1.id, { ...refitDevice(sel1, pick), name: sel1.name === deviceName(sel1.device) ? deviceName(pick.device) : sel1.name } as Partial<DeviceNode>));
+    if (!focusFrame) return;
+    const r = addDevice(doc, kit, focusFrame, { ...pick, src: null });
+    change(r.doc, undefined, `Add ${deviceName(pick.device)}`);
+    setSelection([r.id]);
   }
   /** A new frame of a format, laid out in the kit so it starts on-brand, next to what is there. */
   function startFormat(format: FormatId) {
@@ -709,7 +762,7 @@ export default function DesignEditor() {
     "view.zoomIn": () => zoomBy(1.5), "view.zoomOut": () => zoomBy(1 / 1.5), "view.zoom100": zoomTo100, "view.fit": () => fit(), "view.selection": () => fit(selection),
     "view.rulers": () => setRulers((r) => !r), "view.safe": () => setShowSafe((s) => !s), "view.panels": () => setPanels((s) => !s),
     "view.palette": () => { setMenu(null); setPalette(true); }, "view.shortcuts": () => { setMenu(null); setSheet(true); },
-    "lumeo.autofix": autoFix, "lumeo.formats": () => everySize(), "lumeo.write": () => openPanel("write"), "lumeo.templates": () => openPanel("templates"), "lumeo.cards": () => openPanel("cards"), "lumeo.languages": () => openPanel("languages"), "lumeo.checks": () => openSide("checks"), "lumeo.export": () => openSide("export"),
+    "lumeo.autofix": autoFix, "lumeo.formats": () => everySize(), "lumeo.write": () => openPanel("write"), "lumeo.templates": () => openPanel("templates"), "lumeo.devices": () => openPanel("devices"), "lumeo.cards": () => openPanel("cards"), "lumeo.languages": () => openPanel("languages"), "lumeo.checks": () => openSide("checks"), "lumeo.export": () => openSide("export"),
     "file.open": () => opener.current?.click(), "file.save": saveFile,
   };
   const run = (id: string) => { if (enabled(id)) runners[id]?.(); };
@@ -768,6 +821,7 @@ export default function DesignEditor() {
   function openCanvasMenu(at: { x: number; y: number; world: { x: number; y: number } }, ids = selection) {
     const any = ids.length > 0;
     const items: MenuItem[] = any ? [
+      ...(sel1?.type === "image" ? [{ label: "Put in a device", run: () => toDevice(sel1.id) }, "sep"] as MenuItem[] : []),
       item("edit.copy"), item("edit.cut"), { label: "Paste here", keys: keysOf("edit.paste"), run: () => paste(at.world), disabled: !clip.current }, item("edit.duplicate"), item("edit.delete"), "sep",
       item("object.front"), item("object.forward"), item("object.backward"), item("object.back"), "sep",
       item("object.group"), item("object.ungroup"), item("object.autoLayout", sel1?.type === "frame" && sel1.layout ? "Remove auto layout" : "Add auto layout"), "sep",
@@ -807,10 +861,13 @@ export default function DesignEditor() {
   const layers = useMemo(() => <LayersPanel doc={doc} kit={kit} selection={selection} reports={reports} renaming={renaming} onRenaming={setRenaming} onSelect={setSelection} onChange={change} onMenu={onLayerMenu} />, [doc, kit, selection, reports, renaming, change, onLayerMenu]);
   const addLogoRef = useRef(addLogo);
   addLogoRef.current = addLogo;
+  const pickDeviceRef = useRef(pickDevice);
+  pickDeviceRef.current = pickDevice;
+  const devicesPanel = useMemo(() => <DevicesPanel kit={kit} tries={tries} frame={!!focusFrame} selected={sel1} onPick={(p) => pickDeviceRef.current(p)} onScreenshot={() => picker.current?.click()} />, [kit, focusFrame, sel1, tries]);
   const leftPanel = useMemo(() => lastPanel && (
     <RailPanels panel={lastPanel} onClose={() => setPanel(null)} doc={doc} kit={kit} frameId={focusFrame} onChange={change} onSelect={setSelection} onFocus={(ids) => { pendingFocus.current = ids; }} onSeal={sealH}
-      weekHandoff={weekHandoff} onWeekHandoffUsed={() => setWeekHandoff(null)} kitPanel={<KitPanel kit={kit} onLogo={() => addLogoRef.current()} />} layers={layers} tries={tries} />
-  ), [doc, kit, focusFrame, lastPanel, weekHandoff, layers, change, sealH, tries]);
+      weekHandoff={weekHandoff} onWeekHandoffUsed={() => setWeekHandoff(null)} kitPanel={<KitPanel kit={kit} onLogo={() => addLogoRef.current()} />} devicesPanel={devicesPanel} layers={layers} tries={tries} />
+  ), [doc, kit, focusFrame, lastPanel, weekHandoff, devicesPanel, layers, change, sealH, tries]);
   const rightPanel = useMemo(() => (
     <>
       <div className="flex items-start">
@@ -818,7 +875,7 @@ export default function DesignEditor() {
         {mobile && <button type="button" aria-label="Close panel" onClick={() => setPanel(null)} className="mt-3 mr-2 grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground"><LuX aria-hidden="true" className="size-[18px]" /></button>}
       </div>
       <div className="sticky top-0 z-10 bg-card px-3 pt-1 pb-2.5"><Seg label="Right panel" value={tab} onChange={setTab} options={[["design", "Design"], ["checks", "Checks"], ["export", "Export"]] as const} /></div>
-      {tab === "design" && <DesignPanel doc={doc} kit={kit} selection={selection} onChange={change} />}
+      {tab === "design" && <DesignPanel doc={doc} kit={kit} selection={selection} onChange={change} onDevice={() => intoDevice.current(selection[0])} onScreenshot={() => picker.current?.click()} />}
       {tab === "checks" && <ChecksPanel report={report} frameName={focusFrame ? doc.nodes[focusFrame]?.name ?? null : null} reports={reports} names={names} onFix={autoFix} onShow={(ids) => ids.length && setSelection(ids)} />}
       {tab === "export" && <ExportPanel doc={doc} kit={kit} frameId={focusFrame} report={report} reports={reports} onFix={autoFix} onEverySize={everySize} onUpdateSizes={updateSizes} onVideo={() => { setVideo({ first: focusFrame }); if (mobile) setPanel(null); }} />}
     </>

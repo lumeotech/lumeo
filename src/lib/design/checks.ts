@@ -4,6 +4,7 @@ import type { Kit } from "../kit.ts";
 import { fxBounds, logoLost, lostLogo, type Check, type ImageLayer, type Layer, type Layout, type Rect } from "../layout.ts";
 import { OWN_RULES, ownRulesCheck, ruleMisses } from "../own-rules.ts";
 import { flattenFrame, inflate, qrColors } from "./flatten.ts";
+import { isDeviceKey } from "./devices.ts";
 import { fillsFrame, isMaterialKey } from "./materials.ts";
 import {
   absRect, ancestors, hasPaint, insideRect, overlaps, rootFrameOf, safeOf, type ChainSource, type Doc, type FrameNode, type Node, type Paint, type TextNode,
@@ -97,7 +98,7 @@ export function checkFrame(d: Doc, kit: Kit, frameId: string): FrameReport {
   const texts = idx("text"), logos = idx("logo"), qrs = idx("qr");
   // The kit's own material is a background, like a drawn one; any other picture has to keep clear of the logo.
   // So is a brand material layer (materials.ts), which is drawn in the kit's colors.
-  const images = idx("image").filter((i) => { const src = (l.layers[i] as ImageLayer).src; return !src.startsWith("/materials/") && !isMaterialKey(src); });
+  const images = idx("image").filter((i) => { const src = (l.layers[i] as ImageLayer).src; return isDeviceKey(src) || (!src.startsWith("/materials/") && !isMaterialKey(src)); });
   // A turned layer counts with the box it really covers (update 37).
   const rectOf = (i: number) => { const x = l.layers[i]; return x.type === "text" ? fxBounds(inkBox(x), x.fx) : fxBounds((x as Extract<Layer, { rect: Rect }>).rect, "fx" in x ? x.fx : undefined); };
   const checks: DesignCheck[] = [];
@@ -119,7 +120,7 @@ export function checkFrame(d: Doc, kit: Kit, frameId: string): FrameReport {
     for (const i of [...texts, ...qrs, ...images, ...logos]) {
       if (i === li || !overlaps(rectOf(i), clear)) continue;
       clearBad.add(owners[i]!);
-      clearWhy ||= `${l.layers[i].type === "text" ? "text" : l.layers[i].type === "qr" ? "the proof QR" : l.layers[i].type === "image" ? "an image" : "another logo"} enters the logo's clear space`;
+      clearWhy ||= `${l.layers[i].type === "text" ? "text" : l.layers[i].type === "qr" ? "the proof QR" : l.layers[i].type === "image" ? (node(i)?.type === "device" ? "a device" : "an image") : "another logo"} enters the logo's clear space`;
     }
   }
   for (const qi of qrs) for (const ti of texts) if (overlaps(rectOf(ti), rectOf(qi))) { clearBad.add(owners[ti]!); clearWhy ||= "text covers the proof QR"; }
@@ -177,7 +178,7 @@ export function checkFrame(d: Doc, kit: Kit, frameId: string): FrameReport {
   } else if (busy.length) {
     // A material is busy by design: no kit color reads over every part of it, so the text needs a scrim or the material moves.
     const t = d.nodes[busy[0].text] as TextNode, m = d.nodes[busy[0].material];
-    checks.push(fail("Text contrast", `"${t.text.slice(0, 24)}" sits on the busy ${m?.name ?? "material"}: give it a scrim or move the material`, [...new Set(busy.flatMap((x) => [x.text, x.material]))], "scrim"));
+    checks.push(fail("Text contrast", `"${t.text.slice(0, 24)}" sits on the ${m?.type === "device" ? m.name : `busy ${m?.name ?? "material"}`}: give it a scrim or move the ${m?.type === "device" ? "device" : "material"}`, [...new Set(busy.flatMap((x) => [x.text, x.material]))], "scrim"));
   } else if (lowIds.length) {
     const t = low ? d.nodes[low.id] as TextNode : null;
     checks.push(fail("Text contrast", low ? `"${(t?.text ?? "").slice(0, 24)}" is ${low.ratio.toFixed(2)}:1 over what is under it (kit minimum ${kit.rules.minTextContrast}:1)` : "the kit's text and ground are too close for the proof QR to scan", lowIds, "scrim"));
@@ -278,6 +279,7 @@ function paintsOf(n: Node): Paint[] {
   if (n.type === "frame") return [...(n.fill ? [n.fill] : []), ...(n.stroke ? [n.stroke.paint] : [])];
   if (n.type === "rect" || n.type === "ellipse") return n.stroke ? [n.fill, n.stroke.paint] : [n.fill];
   if (n.type === "text") return [n.color];
+  if (n.type === "device") return [n.paint];
   return [];
 }
 
@@ -354,6 +356,7 @@ export function autoFixFrame(d: Doc, kit: Kit, frameId: string): Doc {
           if (n.type === "frame" && n.fill) out = updateNode(out, kit, id, { fill: fix(n.fill) } as Partial<FrameNode>);
           if (n.type === "rect" || n.type === "ellipse") out = updateNode(out, kit, id, { fill: fix(n.fill) } as Partial<Node>);
           if (n.type === "text") out = updateNode(out, kit, id, { color: fix(n.color) } as Partial<TextNode>);
+          if (n.type === "device") out = updateNode(out, kit, id, { paint: fix(n.paint) } as Partial<Node>);
         }
       }
       if (c.name === OWN_RULES && kit.rules.own) out = ownRulesFix(out, kit, frameId);
@@ -362,13 +365,15 @@ export function autoFixFrame(d: Doc, kit: Kit, frameId: string): Doc {
       if (c.name === "Clear space") out = separateTexts(clearSpaceFix(out, kit, frameId, c.nodes, safe), kit, frameId, safe);
       if (c.name === "Text contrast") {
         // A material block under text moves off it when there is room in the frame; a background stays and the text gets a scrim.
-        const mats = c.nodes.filter((id) => out.nodes[id]?.type === "material");
+        const mats = c.nodes.filter((id) => out.nodes[id]?.type === "material" || out.nodes[id]?.type === "device");
         if (mats.length) {
           const before = out;
           for (const id of mats) out = moveMaterialOff(out, kit, frameId, id, c.nodes.filter((t) => out.nodes[t]?.type === "text"));
           if (out !== before) continue;
         }
-        const covers = c.nodes.filter((id) => out.nodes[id] && out.nodes[id].type !== "text" && out.nodes[id].type !== "material");
+        // A device with nowhere to go belongs under the words; once it is there, the words get the scrim.
+        const order = flattenFrame(out, kit, frameId).owners, firstText = Math.min(...c.nodes.filter((id) => out.nodes[id]?.type === "text").map((id) => order.indexOf(id)));
+        const covers = c.nodes.filter((id) => out.nodes[id] && out.nodes[id].type !== "text" && out.nodes[id].type !== "material" && (out.nodes[id].type !== "device" || order.indexOf(id) > firstText));
         if (covers.length) {
           // Layers over text go right under the text they cover (or to the back of their own frame).
           const texts = c.nodes.filter((id) => out.nodes[id]?.type === "text");

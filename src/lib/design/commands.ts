@@ -87,6 +87,7 @@ export const COMMANDS: Command[] = [
   { id: "lumeo.formats", label: "Every size from this frame", group: "Lumeo", words: "adapt resize format square portrait story banner 1:1 4:5 9:16 16:9" },
   { id: "lumeo.write", label: "Write a post", group: "Lumeo", words: "sentence layout ai art director chain transaction agent batch week" },
   { id: "lumeo.templates", label: "Start from a template", group: "Lumeo", words: "ad templates" },
+  { id: "lumeo.devices", label: "Put a screenshot in a device", group: "Lumeo", words: "mockup phone laptop browser screen app site" },
   { id: "lumeo.cards", label: "Make a card", group: "Lumeo", words: "pnl milestone stats recap leaderboard countdown partnership wrapped chart" },
   { id: "lumeo.languages", label: "Copy into other languages", group: "Lumeo", words: "translate language" },
   { id: "lumeo.checks", label: "Brand checks", group: "Lumeo", words: "pass fail measured" },

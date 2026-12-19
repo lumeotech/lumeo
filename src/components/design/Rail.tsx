@@ -2,7 +2,7 @@
 
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  LuArrowLeft, LuCalendarDays, LuChartColumn, LuChevronDown, LuGem, LuLanguages, LuLayers, LuLayoutTemplate, LuLink2, LuListPlus, LuLoaderCircle, LuPalette, LuPencilLine, LuSlidersHorizontal, LuSparkles, LuTrophy, LuX,
+  LuArrowLeft, LuCalendarDays, LuChartColumn, LuChevronDown, LuGem, LuLanguages, LuLayers, LuLayoutTemplate, LuLink2, LuListPlus, LuLoaderCircle, LuPalette, LuPencilLine, LuSlidersHorizontal, LuSmartphone, LuSparkles, LuTrophy, LuX,
 } from "react-icons/lu";
 import type { IconType } from "react-icons";
 import { cleanSymbol } from "@/lib/agent";
@@ -39,10 +39,10 @@ import WeekPlanner from "./WeekPlanner";
  * stays as it was left: it is hidden, not thrown away, so a half-filled card or a watched token is still there.
  */
 
-export type PanelId = "write" | "kit" | "templates" | "materials" | "cards" | "languages" | "layers";
+export type PanelId = "write" | "kit" | "templates" | "materials" | "devices" | "cards" | "languages" | "layers";
 const RAIL: { id: PanelId; label: string; icon: IconType }[] = [
   { id: "write", label: "Write", icon: LuPencilLine }, { id: "kit", label: "Kit", icon: LuPalette }, { id: "templates", label: "Templates", icon: LuLayoutTemplate },
-  { id: "materials", label: "Materials", icon: LuGem },
+  { id: "materials", label: "Materials", icon: LuGem }, { id: "devices", label: "Devices", icon: LuSmartphone },
   { id: "cards", label: "Cards", icon: LuTrophy }, { id: "languages", label: "Languages", icon: LuLanguages }, { id: "layers", label: "Layers", icon: LuLayers },
 ];
 
@@ -103,8 +103,8 @@ function FormatPick({ format, onFormat }: { format: FormatId; onFormat: (f: Form
 type Change = (d: Doc, group?: string, name?: string) => void;
 type Shared = { doc: Doc; kit: Kit; frameId: string | null; onChange: Change; onSelect: (ids: string[]) => void; onFocus: (ids: string[]) => void; onSeal: () => void };
 
-export default function RailPanels({ panel, onClose, weekHandoff, onWeekHandoffUsed, kitPanel, layers, tries, ...s }: Shared & {
-  panel: PanelId; onClose: () => void; weekHandoff: WeekHandoff | null; onWeekHandoffUsed: () => void; kitPanel: ReactNode; layers: ReactNode; tries: number;
+export default function RailPanels({ panel, onClose, weekHandoff, onWeekHandoffUsed, kitPanel, devicesPanel, layers, tries, ...s }: Shared & {
+  panel: PanelId; onClose: () => void; weekHandoff: WeekHandoff | null; onWeekHandoffUsed: () => void; kitPanel: ReactNode; devicesPanel: ReactNode; layers: ReactNode; tries: number;
 }) {
   const { doc, kit, frameId, onChange, onSelect, onFocus } = s;
   const [seen, setSeen] = useState<PanelId[]>([panel]);
@@ -131,6 +131,7 @@ export default function RailPanels({ panel, onClose, weekHandoff, onWeekHandoffU
           posts={<PostTemplates doc={doc} kit={kit} format={format} show={show} />} />
       );
       case "materials": return <MaterialsPanel doc={doc} kit={kit} frameId={frameId} show={show} tries={tries} />;
+      case "devices": return devicesPanel;
       case "cards": return <CardsPanel {...s} format={format} onFormat={setFormat} show={show} />;
       case "languages": return <LanguagePanel doc={doc} kit={kit} frameId={frameId} ai={ai} onChange={onChange} onSelect={onSelect} onFocus={onFocus} />;
       case "layers": return layers;

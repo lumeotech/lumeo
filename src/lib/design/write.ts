@@ -37,7 +37,7 @@ export function frameSentence(d: Doc, frameId: string): string | null {
 /** May Write replace this frame's layers? Not when that would throw away a picture, a chain figure or a proof QR. */
 export const canRelay = (d: Doc, frameId: string) => {
   const f = d.nodes[frameId];
-  return f?.type === "frame" && f.parent === null && !!f.format && !!formatById(f.format)?.text && !inside(d, frameId).some((n) => n.type === "qr" || n.type === "image" || (n.type === "text" && !!n.source));
+  return f?.type === "frame" && f.parent === null && !!f.format && !!formatById(f.format)?.text && !inside(d, frameId).some((n) => n.type === "qr" || n.type === "image" || n.type === "device" || (n.type === "text" && !!n.source));
 };
 
 /** The passing layouts for a sentence; empty when it is blank, too long or fits none. */

@@ -155,7 +155,7 @@ export function flowFrame(d: Doc, kit: Kit, id: string, src: FrameNode): Doc {
   const edges = (n: Node) => [n.x <= 1, n.y <= 1, n.x + n.w >= sw - 1, n.y + n.h >= sh - 1].filter(Boolean).length;
   // Backdrop: big fills, edge panels, and anything running edge to edge (guide lines, rules, ribbons off the frame).
   const spans = (n: Node) => (n.x <= 1 && n.x + n.w >= sw - 1) || (n.y <= 1 && n.y + n.h >= sh - 1);
-  const back = (n: Node) => n.type !== "text" && n.type !== "logo" && n.type !== "qr" && (n.w * n.h >= area * 0.6 || spans(n) || (edges(n) >= 2 && n.w * n.h >= area * 0.15) || (n.type === "material" && fillsFrame(n, { x: 0, y: 0, w: sw, h: sh })));
+  const back = (n: Node) => n.type !== "text" && n.type !== "device" && n.type !== "logo" && n.type !== "qr" && (n.w * n.h >= area * 0.6 || spans(n) || (edges(n) >= 2 && n.w * n.h >= area * 0.15) || (n.type === "material" && fillsFrame(n, { x: 0, y: 0, w: sw, h: sh })));
   const stretched: string[] = [];
   for (const n of kids) {
     if (n.hidden || back(n)) { put({ ...n, x: n.x * sx, y: n.y * sy, w: n.w * sx, h: n.h * sy } as Node); stretched.push(n.id); }
@@ -190,7 +190,7 @@ export function flowFrame(d: Doc, kit: Kit, id: string, src: FrameNode): Doc {
   }
   const units: Unit[] = groups.map((ns) => ({
     ids: ns.map((n) => n.id), box: unionRect(ns)!, text: ns.length === 1 && ns[0].type === "text" ? ns[0] : null,
-    visual: ns.some((n) => (n.type === "material" || n.type === "image" || n.type === "frame") && n.w * n.h >= area * 0.04),
+    visual: ns.some((n) => (n.type === "material" || n.type === "device" || n.type === "image" || n.type === "frame") && n.w * n.h >= area * 0.04),
   }));
   if (!units.length) return normalize({ ...d, nodes }, kit);
   // Reading order: top to bottom; side by side (overlapping in height), left to right, pictures first.
@@ -267,7 +267,7 @@ export function flowFrame(d: Doc, kit: Kit, id: string, src: FrameNode): Doc {
  */
 function scaleFrame(d: Doc, kit: Kit, id: string, src: FrameNode): Doc {
   const f = d.nodes[id] as FrameNode, sx = f.w / src.w, sy = f.h / src.h, S = safeOf(src), T = safeOf(f);
-  const bleeds = (n: Node) => n.type !== "text" && n.type !== "logo" && n.type !== "qr" && n.w * n.h >= src.w * src.h * 0.6;
+  const bleeds = (n: Node) => n.type !== "text" && n.type !== "device" && n.type !== "logo" && n.type !== "qr" && n.w * n.h >= src.w * src.h * 0.6;
   const kids = f.children.map((c) => d.nodes[c]), content = kids.filter((n) => !bleeds(n));
   const nodes = { ...d.nodes };
   for (const n of kids.filter(bleeds)) nodes[n.id] = { ...n, x: n.x * sx, y: n.y * sy, w: n.w * sx, h: n.h * sy } as Node;

@@ -398,7 +398,7 @@ export default function CanvasView(p: CanvasProps) {
       return;
     }
     if (drag.kind === "resize") {
-      const r = resized(drag.rect, drag.handle, pt.x - drag.start.x, pt.y - drag.start.y, e.shiftKey || doc.nodes[drag.id]?.type === "logo" || doc.nodes[drag.id]?.type === "qr");
+      const r = resized(drag.rect, drag.handle, pt.x - drag.start.x, pt.y - drag.start.y, e.shiftKey || ["logo", "qr", "device"].includes(doc.nodes[drag.id]?.type));
       // Snap the moving edges.
       const parent = drag.base.nodes[drag.id].parent;
       const ex = drag.handle.includes("w") ? [r.x] : drag.handle.includes("e") ? [r.x + r.w] : [];

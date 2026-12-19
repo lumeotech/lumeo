@@ -125,7 +125,27 @@ export type MaterialNode = Base & {
   radius: number;
 };
 
-export type Node = FrameNode | TextNode | ShapeNode | ImageNode | LogoNode | QrNode | MaterialNode;
+/**
+ * A screenshot inside a device (devices.ts): the kind, the angle, the finish, the body's kit color and the picture on its
+ * screen. Drawn in 3D in whatever kit the design is in; it always keeps the device's own ratio.
+ */
+export type DeviceKind = "phone" | "laptop" | "browser";
+export type DeviceAngle = "front" | "left" | "right";
+export type DeviceNode = Base & {
+  type: "device";
+  device: DeviceKind;
+  angle: DeviceAngle;
+  finish: "chrome" | "satin";
+  paint: Paint;
+  /** The screenshot as a data URL, or null: the screen then shows the kit's logo. */
+  src: string | null;
+  /** fill covers the screen; fit shows the whole picture. */
+  fit: "fill" | "fit";
+  /** How far down a tall screenshot is scrolled, 0 to 1. */
+  scroll: number;
+};
+
+export type Node = FrameNode | TextNode | ShapeNode | ImageNode | LogoNode | QrNode | MaterialNode | DeviceNode;
 export type NodeType = Node["type"];
 
 /** video: how the frames play as a video (lib/design/timeline.ts); absent until someone edits it. */
@@ -229,10 +249,10 @@ export function safeOf(f: FrameNode): Rect {
 }
 
 export const DEFAULT_SIZE: Record<Exclude<NodeType, "frame">, { w: number; h: number }> = {
-  text: { w: 600, h: 80 }, rect: { w: 240, h: 160 }, ellipse: { w: 200, h: 200 }, image: { w: 400, h: 300 }, logo: { w: 120, h: 120 }, qr: { w: 132, h: 132 }, material: { w: 480, h: 480 },
+  text: { w: 600, h: 80 }, rect: { w: 240, h: 160 }, ellipse: { w: 200, h: 200 }, image: { w: 400, h: 300 }, logo: { w: 120, h: 120 }, qr: { w: 132, h: 132 }, material: { w: 480, h: 480 }, device: { w: 480, h: 480 },
 };
 
-export const LABEL: Record<NodeType, string> = { frame: "Frame", text: "Text", rect: "Rectangle", ellipse: "Ellipse", image: "Image", logo: "Logo", qr: "Proof QR", material: "Material" };
+export const LABEL: Record<NodeType, string> = { frame: "Frame", text: "Text", rect: "Rectangle", ellipse: "Ellipse", image: "Image", logo: "Logo", qr: "Proof QR", material: "Material", device: "Device" };
 
 export const unionRect = (rs: Rect[]): Rect | null => {
   if (!rs.length) return null;

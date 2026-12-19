@@ -18,11 +18,12 @@ import { WEIGHTS, type AutoLayout, type ChainSource, type Doc, type Fade, type M
 /**
  * 1: every design up to brand materials. 2: a design with a material layer, written as 2 only when it has one, so an
  * editor from before materials refuses it instead of opening it with its materials silently gone. Both open here.
+ * 3: the same for a design with a device mockup.
  */
-export const FILE_VERSION = 2;
+export const FILE_VERSION = 3;
 export type DesignFile = { lumeoDesign: number; doc: Doc; kit?: unknown };
 
-export const fileVersionOf = (doc: Doc) => (Object.values(doc.nodes).some((n) => n.type === "material") ? 2 : 1);
+export const fileVersionOf = (doc: Doc) => { const has = (t: Node["type"]) => Object.values(doc.nodes).some((n) => n.type === t); return has("device") ? 3 : has("material") ? 2 : 1; };
 export const designFile = (doc: Doc, kit?: unknown) => JSON.stringify({ lumeoDesign: fileVersionOf(doc), doc, ...(kit ? { kit } : {}) } satisfies DesignFile);
 
 const PAINTS: Paint[] = ["ground", "accent", "text", "extra"];
@@ -132,6 +133,12 @@ export function cleanNode(id: string, v: unknown): Node | null {
         ...(kindOf(look) === "logo3d" ? { angle } : {}), ...(look === "gpu" ? { src: n.src as string } : {}),
       };
     }
+    case "device":
+      return {
+        ...base, type: "device", device: n.device === "laptop" || n.device === "browser" ? n.device : "phone", angle: n.angle === "left" || n.angle === "right" ? n.angle : "front",
+        finish: n.finish === "satin" ? "satin" : "chrome", paint: paint(n.paint, "text"), src: validImageSrc(n.src) || validSvgSrc(n.src) ? n.src : null,
+        fit: n.fit === "fit" ? "fit" : "fill", scroll: num(n.scroll, 0, 1, 0),
+      };
     default:
       return null;
   }
@@ -141,7 +148,7 @@ export function cleanNode(id: string, v: unknown): Node | null {
 export function parseDesign(text: string): { doc: Doc; kit: unknown } | null {
   let raw: DesignFile;
   try { raw = JSON.parse(text); } catch { return null; }
-  if (!raw || typeof raw !== "object" || !(raw.lumeoDesign === 1 || raw.lumeoDesign === FILE_VERSION) || !raw.doc || typeof raw.doc !== "object") return null;
+  if (!raw || typeof raw !== "object" || ![1, 2, FILE_VERSION].includes(raw.lumeoDesign) || !raw.doc || typeof raw.doc !== "object") return null;
   const d = raw.doc as Partial<Doc>;
   const nodes: Record<string, Node> = {};
   for (const [id, v] of Object.entries(d.nodes ?? {}).slice(0, 5000)) {

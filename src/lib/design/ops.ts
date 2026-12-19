@@ -1,6 +1,7 @@
 import { formatById, type FormatId } from "../formats.ts";
 import type { Kit } from "../kit.ts";
 import type { Rect } from "../layout.ts";
+import { deviceAspect } from "./devices.ts";
 import {
   absRect, ancestors, childrenOf, DEFAULT_SIZE, descendants, LABEL, newNodeId, parentOrigin, textHeight, textLines, textNaturalWidth,
   type AutoLayout, type Doc, type FrameNode, type Node, type NodeType, type TextNode,
@@ -58,6 +59,10 @@ export function normalize(d: Doc, kit: Kit): Doc {
     }
     if (n.type === "logo") {
       const h = n.w / kit.logo.aspect;
+      if (Math.abs(h - n.h) > 0.01) nodes[n.id] = { ...n, h };
+    }
+    if (n.type === "device") {
+      const h = n.w / deviceAspect(n);
       if (Math.abs(h - n.h) > 0.01) nodes[n.id] = { ...n, h };
     }
     if (n.type === "qr" && n.h !== n.w) nodes[n.id] = { ...n, h: n.w };

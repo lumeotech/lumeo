@@ -3,6 +3,7 @@ import { contrast, hexToRgb, luminance } from "../color.ts";
 import type { Kit } from "../kit.ts";
 import { measure, mockBackground, translatePath, turnPoint, type Fx, type Layer, type Layout, type Rect } from "../layout.ts";
 import { isRtl } from "../scripts.ts";
+import { deviceKey } from "./devices.ts";
 import { materialKey } from "./materials.ts";
 import { ASCENT, absRect, fontOf, paintHex, safeOf, sweepPaints, textLines, type Doc, type FrameNode, type Node, type Stroke, type TextNode } from "./model.ts";
 
@@ -98,6 +99,9 @@ export function flattenFrame(d: Doc, kit: Kit, frameId: string, opts: { skip?: S
       case "material":
         // Drawn as a picture in the kit's colors: its key names the look, the seed and the kit (materials.ts).
         push({ type: "image", rect: r, src: materialKey(n, palette, kit.logo.src), radius: Math.min(n.radius, r.w / 2, r.h / 2), opacity: n.opacity, ...fx({ shadow: true }) }, id);
+        return;
+      case "device":
+        push({ type: "image", rect: r, src: deviceKey(n, paintHex(kit, n.paint), palette, kit.logo.src), radius: 0, opacity: n.opacity, ...fx({ shadow: true }) }, id);
         return;
       case "logo":
         push({ type: "logo", rect: upright() }, id);

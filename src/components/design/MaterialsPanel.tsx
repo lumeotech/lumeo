@@ -23,7 +23,7 @@ const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
 let gl2: boolean | null = null;
 /** Whether this browser can draw materials at all. */
-function canDraw(): boolean {
+export function canDraw(): boolean {
   if (gl2 === null) {
     const gl = document.createElement("canvas").getContext("webgl2");
     gl2 = !!gl;
@@ -32,8 +32,8 @@ function canDraw(): boolean {
   return gl2;
 }
 
-/** A material's real render, drawn into a tile. */
-function Thumb({ k, logo, label, can }: { k: string; logo: string; label: string; can: boolean }) {
+/** A material's or a device's real render, drawn whole into a square tile. */
+export function Thumb({ k, logo, label, can, ground }: { k: string; logo: string; label: string; can: boolean; ground?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [state, setState] = useState<"busy" | "ok" | "bad">("busy");
   useEffect(() => {
@@ -43,14 +43,15 @@ function Thumb({ k, logo, label, can }: { k: string; logo: string; label: string
     import("./material-render").then((m) => m.materialPicture(k, 512, logo)).then((pic) => {
       const c = ref.current;
       if (!live || !c) return;
-      c.width = c.height = 192;
-      c.getContext("2d")!.drawImage(pic, 0, 0, 192, 192);
+      c.width = c.height = 256;
+      const s = (ground ? 224 : 256) / Math.max(pic.width, pic.height), w = pic.width * s, h = pic.height * s;
+      c.getContext("2d")!.drawImage(pic, (256 - w) / 2, (256 - h) / 2, w, h);
       setState("ok");
     }, () => { if (live) setState("bad"); });
     return () => { live = false; };
   }, [k, logo, can]);
   return (
-    <span className="relative block aspect-square overflow-hidden rounded-md bg-white/[0.05]">
+    <span className="relative block aspect-square overflow-hidden rounded-md bg-white/[0.05]" style={{ backgroundColor: ground }}>
       <canvas ref={ref} role="img" aria-label={label} className={cn("block size-full transition-opacity duration-200", state !== "ok" && "opacity-0")} />
       {can && state === "busy" && <LuLoaderCircle aria-hidden="true" className="absolute inset-0 m-auto size-4 animate-spin text-muted-foreground motion-reduce:animate-none" />}
       {(!can || state === "bad") && <span className="absolute inset-0 grid place-items-center p-2 text-center text-[11px] text-muted-foreground">{can ? "No preview" : "Needs WebGL 2"}</span>}

@@ -489,7 +489,7 @@ export function frameToTemplate(d: Doc, kit: Kit, frameId: string, name: string,
         // A slot on the frame itself may grow into the free space beside and below it; one inside a card keeps its box.
         room_[tid] = parent === null && !n.rotate ? (({ w, h }) => ({ w, h }))(room(rel(n), n.align, obstacles.filter((x) => x.n !== n).map((x) => x.r), safe)) : { w: n.w, h: n.h * 1.1 };
       }
-    } else nodes[tid] = { ...n, id: tid, parent } as Node;
+    } else nodes[tid] = { ...n, id: tid, parent, ...(n.type === "device" ? { src: null } : {}) } as Node;
     return tid;
   };
   const children = frame.children.map((c) => copy(c, null)).filter((c): c is string => !!c);
@@ -534,6 +534,7 @@ export function cleanTemplate(v: unknown): MyTemplate | null {
     const n = cleanNode(id, v);
     // Templates hold no pictures, no proof QR and no chain figures: those belong to one post.
     if (!n || n.type === "image" || n.type === "qr") continue;
+    if (n.type === "device") n.src = null;
     if (n.type === "text") { delete n.source; delete n.signal; }
     if (n.type === "frame") delete n.day;
     raw[id] = n;

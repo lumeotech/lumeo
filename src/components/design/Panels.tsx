@@ -4,9 +4,10 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type D
 import {
   LuAlignCenterHorizontal, LuAlignCenterVertical, LuAlignEndHorizontal, LuAlignEndVertical, LuAlignHorizontalSpaceAround, LuAlignStartHorizontal,
   LuAlignStartVertical, LuAlignVerticalSpaceAround, LuChevronDown, LuChevronRight, LuCircle, LuCircleCheck, LuCircleX, LuEye, LuEyeOff, LuFrame,
-  LuGem, LuImage, LuLink, LuLock, LuLockOpen, LuQrCode, LuRotateCw, LuSearch, LuShapes, LuSquare, LuType, LuWandSparkles, LuX,
+  LuGem, LuImage, LuLink, LuLock, LuLockOpen, LuQrCode, LuRotateCw, LuSearch, LuShapes, LuSmartphone, LuSquare, LuType, LuWandSparkles, LuX,
 } from "react-icons/lu";
 import type { FrameReport } from "@/lib/design/checks";
+import { deviceAspect } from "@/lib/design/devices";
 import { layerRows, openTo, rowRange } from "@/lib/design/layers";
 import { DEFAULT_AUTO, inAutoLayout, reparent, setAutoLayout, setFrameFormat, updateNode, updateNodes, type Patch } from "@/lib/design/ops";
 import { alignNodes, distributeNodes, type Align } from "@/lib/design/snap";
@@ -16,6 +17,7 @@ import { FORMATS, type FormatId } from "@/lib/formats";
 import type { ColorRole, FontKey, Kit } from "@/lib/kit";
 import { BG_LABEL, BG_STYLES, type BgStyle } from "@/lib/layout";
 import { cn } from "@/lib/utils";
+import { DeviceProps } from "./DevicesPanel";
 import { MaterialProps } from "./MaterialsPanel";
 
 export const FONT_NAME: Record<FontKey, string> = { display: "Bricolage Grotesque", text: "Instrument Sans", mono: "JetBrains Mono" };
@@ -150,7 +152,7 @@ export function Swatches({ kit, value, onPick, allowNone }: { kit: Kit; value: P
   );
 }
 
-const TYPE_ICON: Record<Node["type"], typeof LuType> = { frame: LuFrame, text: LuType, rect: LuSquare, ellipse: LuCircle, image: LuImage, logo: LuShapes, qr: LuQrCode, material: LuGem };
+const TYPE_ICON: Record<Node["type"], typeof LuType> = { frame: LuFrame, text: LuType, rect: LuSquare, ellipse: LuCircle, image: LuImage, logo: LuShapes, qr: LuQrCode, material: LuGem, device: LuSmartphone };
 
 // ---- layers ----------------------------------------------------------------------------------------------------
 
@@ -351,7 +353,7 @@ export function ChecksPanel({ report, frameName, reports, names, onFix, onShow }
 
 const canTurn = (n: Node) => n.type !== "logo" && n.type !== "qr" && n.parent !== null;
 
-export function DesignPanel({ doc, kit, selection, onChange }: { doc: Doc; kit: Kit; selection: string[]; onChange: (d: Doc, group?: string) => void }) {
+export function DesignPanel({ doc, kit, selection, onChange, onDevice, onScreenshot }: { doc: Doc; kit: Kit; selection: string[]; onChange: (d: Doc, group?: string) => void; onDevice: () => void; onScreenshot: () => void }) {
   const nodes = selection.map((id) => doc.nodes[id]).filter(Boolean);
   if (!nodes.length) {
     return (
@@ -429,10 +431,12 @@ export function DesignPanel({ doc, kit, selection, onChange }: { doc: Doc; kit: 
       {!many && n.type === "image" && (
         <Section title="Image">
           <div className="grid grid-cols-2 gap-1.5"><Num label="Radius" value={n.radius} min={0} onCommit={(v) => one({ radius: v })} /></div>
+          <button type="button" onClick={onDevice} className="flex min-h-9 w-full items-center justify-center gap-2 rounded-lg bg-white/[0.07] px-3 text-[13px] font-medium transition-colors hover:bg-white/[0.12] max-md:min-h-11"><LuSmartphone aria-hidden="true" className="size-4" />Put in a device</button>
           <p className="text-xs text-muted-foreground">Fills its box (cover). Stays in this browser and in your .lumeo file.</p>
         </Section>
       )}
       {!many && n.type === "material" && <MaterialProps kit={kit} n={n} onPatch={one} />}
+      {!many && n.type === "device" && <DeviceProps kit={kit} n={n} onPatch={one} onScreenshot={onScreenshot} />}
       {!many && n.type === "logo" && (
         <Section title="Logo">
           <p className="flex items-start gap-2 text-xs text-muted-foreground"><LuLock className="mt-0.5 size-3.5 shrink-0" />The kit&apos;s own file at its own ratio ({kit.logo.aspect.toFixed(2)}). It cannot be redrawn, recolored or stretched.</p>
@@ -454,6 +458,7 @@ function sizePatch(kit: Kit, n: Node, key: "x" | "y" | "w" | "h", v: number): Pa
     const w = Math.max(1, v);
     if (n.type === "logo") return key === "w" ? { w, h: w / kit.logo.aspect } : ({} as Patch);
     if (n.type === "qr") return { w, h: w };
+    if (n.type === "device") return { w: key === "w" ? w : w * deviceAspect(n) };
     if (n.type === "text" && key === "h") return {} as Patch;
     return { [key]: w } as Patch;
   }
