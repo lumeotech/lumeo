@@ -7,7 +7,7 @@
 - [Docs](https://lumeo.technology/docs): brand kit, pipeline, brand checks, formats, API and MCP
 - [API v1](https://lumeo.technology/docs#api): one request in, on-brand layouts out, no key needed
 - [OpenAPI](https://lumeo.technology/openapi.json): the OpenAPI 3.1 description of API v1 and the MCP endpoint
-- [Radar API](https://lumeo.technology/docs#radar-api): read-only JSON for bots and automation: GET /api/radar/check?token=0x… says whether the Copycat radar calls a launch on Robinhood Chain a copy, and /api/radar/feed follows new calls. A call is not proof or advice; treat pending and unknown as not known yet. No key.
+- [Radar API](https://lumeo.technology/docs#radar-api): read-only JSON for bots and automation: GET /api/radar/check?token=0x... says whether the Copycat radar calls a launch on Robinhood Chain a copy, and /api/radar/feed follows new calls. A call is not proof or advice; treat pending and unknown as not known yet. No key.
 - [MCP server](https://lumeo.technology/docs#mcp): connector URL https://lumeo.technology/api/mcp for Claude, ChatGPT and other MCP clients
 
 ## Source
