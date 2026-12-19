@@ -8,6 +8,7 @@ import { addMaterial, fillsFrame } from "./materials.ts";
 import { absRect, descendants, emptyDoc, newNodeId, safeOf, textHeight, textLines, unionRect, type Doc, type FrameNode, type MaterialNode, type Node, type SizeLink, type TextNode } from "./model.ts";
 import { deleteNodes, normalize } from "./ops.ts";
 import { scenesOf, type VideoPlan } from "./timeline.ts";
+import { templateOf, videoCopy } from "./video-templates.ts";
 import { engineVariant, frameSentence, layoutsFor } from "./write.ts";
 import type { Rect } from "../layout.ts";
 
@@ -26,6 +27,7 @@ export { engineVariant };
  *   flows into a column (or a words column and a pictures column on a wide frame) whose text is re-wrapped to it.
  *   When a flow cannot pass even after Auto-fix (decor turned across the whole frame), the source's arrangement is
  *   scaled into the new safe area instead, if that passes; a size that passes neither is reported, never hidden.
+ * A scene of a video template (video-templates.ts) has a third way: its template lays it out for the new shape.
  */
 
 /** The sizes "Every size" offers: 1:1, 4:5, 9:16 and 16:9 (the X post image) first, then two more X places. */
@@ -291,6 +293,10 @@ function scaleFrame(d: Doc, kit: Kit, id: string, src: FrameNode): Doc {
 
 // ---- copies ----------------------------------------------------------------------------------------------------
 
+/** The link's layout name for a video template's scene. */
+const VIDEO = "video";
+const variantOf = (d: Doc, kit: Kit, id: string) => (templateOf(id) ? VIDEO : engineVariant(d, kit, id));
+
 export type SizeResult = { format: FormatId; id: string; pass: boolean; failing: string[] };
 
 /**
@@ -300,9 +306,14 @@ export type SizeResult = { format: FormatId; id: string; pass: boolean; failing:
 function build(d: Doc, kit: Kit, srcId: string, format: FormatId, id: string, variant: string | null): { doc: Doc; link: SizeLink } {
   const src = d.nodes[srcId] as FrameNode, fm = formatById(format)!;
   let made: { doc: Doc; ids: Record<string, string>; variant: string | null };
-  const e = variant ? engineCopy(d, kit, srcId, format, variant) : null;
+  const t = variant === VIDEO ? videoCopy(d, kit, srcId, format) : null;
+  const e = variant && variant !== VIDEO ? engineCopy(d, kit, srcId, format, variant) : null;
   let doc: Doc;
-  if (e) {
+  if (t) {
+    made = { doc: renameNodes({ ...emptyDoc(), nodes: { ...t.nodes, [t.frame.id]: t.frame }, roots: [t.frame.id] }, new Map([[t.frame.id, id]])), ids: t.ids, variant: VIDEO };
+    const base = normalize(made.doc, kit);
+    doc = checkFrame(base, kit, id).pass ? base : autoFixFrame(base, kit, id);
+  } else if (e) {
     made = { doc: renameNodes(e.doc, new Map([[e.id, id]])), ids: e.ids, variant: e.variant };
     doc = autoFixFrame(made.doc, kit, id);
   } else {
@@ -336,7 +347,7 @@ const report = (d: Doc, kit: Kit, id: string, format: FormatId): SizeResult => {
 /** The same design in another format, as a new linked frame at `at` (beside the canvas by default), checked and auto-fixed. */
 export function adaptFrame(d: Doc, kit: Kit, frameId: string, format: FormatId, at?: { x: number; y: number }): { doc: Doc; id: string } {
   const srcId = sourceOf(d, frameId), id = newNodeId();
-  const b = build(d, kit, srcId, format, id, engineVariant(d, kit, srcId));
+  const b = build(d, kit, srcId, format, id, variantOf(d, kit, srcId));
   return { doc: normalize(place(d, b.doc, id, b.link, at ?? nextSpot(d)), kit), id };
 }
 
@@ -348,7 +359,7 @@ export function adaptFrame(d: Doc, kit: Kit, frameId: string, format: FormatId, 
 export function adaptToAll(d: Doc, kit: Kit, frameId: string, formats: FormatId[] = SIZES): { doc: Doc; ids: string[]; results: SizeResult[] } {
   const srcId = sourceOf(d, frameId), src = d.nodes[srcId] as FrameNode;
   const have = new Set([src.format, ...sizeFamily(d, srcId).copies.map((c) => (d.nodes[c] as FrameNode).format)]);
-  const variant = engineVariant(d, kit, srcId);
+  const variant = variantOf(d, kit, srcId);
   let out = d, x = nextSpot(d).x;
   const y = absRect(d, srcId).y, ids: string[] = [], results: SizeResult[] = [];
   for (const fmt of formats) {
@@ -435,6 +446,43 @@ export function refitForKit(d: Doc, from: Kit, to: Kit): { doc: Doc; fitted: num
     fitted++;
   }
   return { doc: out, fitted, left };
+}
+
+/** The frames that take a size together: every scene of a video someone put together, or the frame alone. */
+function together(d: Doc, frameId: string): string[] {
+  const id = sourceOf(d, frameId), scenes = d.video?.scenes?.map((s) => s.frame) ?? [];
+  return scenes.includes(id) ? scenes.filter((x) => isFrameNode(d.nodes[x])) : [id];
+}
+
+/**
+ * "Every size" for a video: each of its scenes in each format, so the 9:16 and 1:1 videos have all of them. The copies
+ * go under the scenes, one row per format in the order they play. A frame that is no scene gets adaptToAll.
+ */
+export function adaptScenes(d: Doc, kit: Kit, frameId: string, formats: FormatId[] = SIZES): { doc: Doc; ids: string[]; results: SizeResult[] } {
+  const scenes = together(d, frameId);
+  if (scenes.length < 2) return adaptToAll(d, kit, frameId, formats);
+  let out = d, y = Math.max(...d.roots.map((id) => { const r = absRect(d, id); return r.y + r.h; })) + 160;
+  const x0 = Math.min(...scenes.map((id) => d.nodes[id].x)), ids: string[] = [], results: SizeResult[] = [];
+  for (const fmt of formats) {
+    let row = 0;
+    scenes.forEach((id, i) => {
+      const r = adaptToAll(out, kit, id, [fmt]);
+      out = r.doc;
+      for (const c of r.ids) {
+        const n = out.nodes[c];
+        out = { ...out, nodes: { ...out.nodes, [c]: { ...n, x: x0 + i * (n.w + 120), y } as Node } };
+        row = n.h + 120;
+      }
+      ids.push(...r.ids); results.push(...r.results);
+    });
+    y += row;
+  }
+  return { doc: out, ids, results };
+}
+
+/** "Update sizes" for a video: the copies of every scene. */
+export function updateScenes(d: Doc, kit: Kit, frameId: string, opts: { reset?: boolean } = {}): { doc: Doc; results: SizeResult[]; kept: number } {
+  return together(d, frameId).reduce((a, id) => { const r = updateSizes(a.doc, kit, id, opts); return { doc: r.doc, results: [...a.results, ...r.results], kept: a.kept + r.kept }; }, { doc: d, results: [] as SizeResult[], kept: 0 });
 }
 
 // ---- export ----------------------------------------------------------------------------------------------------

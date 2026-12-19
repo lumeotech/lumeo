@@ -7,7 +7,7 @@ import {
 } from "react-icons/lu";
 import { decodeRemake } from "@/lib/audit";
 import { layoutToFrame, nextSpot, planFrame, X_FORMATS } from "@/lib/design/adapt";
-import { adaptToAll, refitForKit, sourceOf, updateSizes as updateSizesOf, type SizeResult } from "@/lib/design/sizes";
+import { adaptScenes, refitForKit, sourceOf, updateScenes, type SizeResult } from "@/lib/design/sizes";
 import { cleanTemplate, exampleSentence, fillPhotoSlot, templateToFrame } from "@/lib/my-templates";
 import { loadTemplates, TEMPLATE_HANDOFF } from "../account/local";
 import { fixCaptions, withCaptionChecks } from "@/lib/design/caption-look";
@@ -585,18 +585,18 @@ export default function DesignEditor() {
   const failed = (rs: SizeResult[]) => rs.filter((x) => !x.pass).map((x) => `${formatById(x.format)?.name ?? x.format} (${x.failing.join(", ")})`);
   const everySize = (formats?: FormatId[]) => {
     if (!focusFrame) return flash("Select a frame first: every size starts from one frame.");
-    const r = adaptToAll(doc, kit, focusFrame, formats);
+    const r = adaptScenes(doc, kit, focusFrame, formats);
     if (!r.ids.length) return flash("Those sizes are already on the canvas. Update sizes lays them out again from the original.");
     change(r.doc, undefined, "Every size");
     // The original stays selected: Write and the canvas change it, and Update sizes carries that to the copies.
     setSelection([sourceOf(doc, focusFrame)]);
     pendingFocus.current = [sourceOf(doc, focusFrame), ...r.ids];
-    const bad = failed(r.results);
-    flash(bad.length ? `Added ${r.ids.length} sizes. Still failing a check: ${bad.join("; ")}.` : `Added ${r.ids.length} sizes, each passing all six checks.`);
+    const bad = failed(r.results), n = new Set(r.results.map((x) => x.format)).size, made = `Added ${n} size${n > 1 ? "s" : ""}${r.ids.length > n ? ` of all ${r.ids.length / n} scenes` : ""}`;
+    flash(bad.length ? `${made}. Still failing a check: ${bad.join("; ")}.` : `${made}, each passing all six checks.`);
   };
   const updateSizes = (reset: boolean) => {
     if (!focusFrame) return;
-    const r = updateSizesOf(doc, kit, focusFrame, { reset });
+    const r = updateScenes(doc, kit, focusFrame, { reset });
     if (!r.results.length) return flash("This frame has no sizes yet.");
     change(r.doc, undefined, "Update sizes");
     const bad = failed(r.results);
@@ -869,9 +869,9 @@ export default function DesignEditor() {
   pickDeviceRef.current = pickDevice;
   const devicesPanel = useMemo(() => <DevicesPanel kit={kit} tries={tries} frame={!!focusFrame} selected={sel1} onPick={(p) => pickDeviceRef.current(p)} onScreenshot={() => picker.current?.click()} />, [kit, focusFrame, sel1, tries]);
   const leftPanel = useMemo(() => lastPanel && (
-    <RailPanels panel={lastPanel} onClose={() => setPanel(null)} doc={doc} kit={kit} frameId={focusFrame} onChange={change} onSelect={setSelection} onFocus={(ids) => { pendingFocus.current = ids; }} onSeal={sealH}
+    <RailPanels panel={lastPanel} onClose={() => setPanel(null)} doc={doc} kit={kit} frameId={focusFrame} onChange={change} onSelect={setSelection} onFocus={(ids) => { pendingFocus.current = ids; }} onSeal={sealH} onVideo={(first) => { setVideo({ first }); if (mobile) setPanel(null); }}
       weekHandoff={weekHandoff} onWeekHandoffUsed={() => setWeekHandoff(null)} kitPanel={<KitPanel kit={kit} onLogo={() => addLogoRef.current()} />} devicesPanel={devicesPanel} layers={layers} tries={tries} />
-  ), [doc, kit, focusFrame, lastPanel, weekHandoff, devicesPanel, layers, change, sealH, tries]);
+  ), [doc, kit, focusFrame, lastPanel, weekHandoff, devicesPanel, layers, change, sealH, tries, mobile]);
   const rightPanel = useMemo(() => (
     <>
       <div className="flex items-start">

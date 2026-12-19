@@ -15,14 +15,14 @@ import { canMakeVideo, encode, type VideoResult } from "../video";
 /**
  * Draws a design's video at any time: each scene is its frame flattened exactly as the PNG export (so the six checks
  * hold for it), with every layer at its pose, and the scene before it under a transition. One drawer for the preview
- * in the editor and for the MP4.
+ * in the editor and for the MP4. `scale` asks for smaller material pictures (the template thumbnails).
  */
 export type Player = { scenes: TimedScene[]; total: number; width: number; height: number; draw: (ctx: CanvasRenderingContext2D, t: number, still?: boolean) => void };
 
 type Shot = { layout: Layout; owners: (string | null)[]; assets: Assets; motions: Record<string, Motion>; caption: CaptionLook | null };
 
-/** `voice`: the loaded voice-over, so the captions keep to its speech. Null while it loads (their times are estimated); left out, it is loaded here. */
-export async function openPlayer(doc: Doc, kit: Kit, plan: VideoPlan | undefined, first: string | null, voice?: AudioBuffer | null): Promise<Player> {
+/** `voice`: the loaded voice-over, so the captions keep to its speech. Null while it loads (their times are estimated); left out, it is loaded here. `scale`: how large the materials are drawn. */
+export async function openPlayer(doc: Doc, kit: Kit, plan: VideoPlan | undefined, first: string | null, voice?: AudioBuffer | null, scale = 1): Promise<Player> {
   const { scenes, total } = timeline(doc, plan, first);
   const bg: Background = { imageUrl: null, palette: kitPalette(kit), seed: 1 };
   if (voice === undefined && plan?.captions && plan.voice) voice = await loadVoice(plan.voice.url);
@@ -30,7 +30,7 @@ export async function openPlayer(doc: Doc, kit: Kit, plan: VideoPlan | undefined
   const shots: Shot[] = await Promise.all(scenes.map(async (s, i) => {
     const flat = flattenFrame(doc, kit, s.frame), { layout, owners } = flat;
     const caption = track[i] ? captionLook(doc, kit, plan!.captions!, s.frame, track[i].words, s.seconds, flat) : null;
-    const assets = await loadAssets(layout, kit.logo.src, bg);
+    const assets = await loadAssets(layout, kit.logo.src, bg, scale);
     if (caption) await loadCaptionFont(caption, assets.family);
     return { layout, owners, assets, motions: motionsOf(doc, plan, s.frame), caption };
   }));

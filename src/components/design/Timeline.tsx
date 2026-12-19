@@ -110,12 +110,15 @@ export default function Timeline({ doc, kit, reports, first, mobile = false, onC
   // ---- voice-over from GPU nodes ----
   const [voiceId, setVoiceId] = useState<VoiceId>(plan.voice?.voice ?? VOICES[0].id);
   const headlines = useMemo(() => scenes.map((s) => {
-    // The biggest words of each scene (a quote mark or a lone figure is not a sentence), one sentence each.
-    const words = Object.values(doc.nodes).filter((n): n is TextNode => n.type === "text" && !n.hidden && /\p{L}{2,}/u.test(n.text) && rootFrameOf(doc, n.id) === s.frame).sort((a, b) => b.size - a.size);
-    const line = words[0]?.text.replace(/\s+/g, " ").trim() ?? "";
+    // The biggest words of each scene (a quote mark or a lone figure is not a sentence), one sentence each; a big figure
+    // goes with the words under it ("12 days to go").
+    const words = Object.values(doc.nodes).filter((n): n is TextNode => n.type === "text" && !n.hidden && rootFrameOf(doc, n.id) === s.frame).sort((a, b) => b.size - a.size);
+    const said = words.find((n) => /\p{L}{2,}/u.test(n.text)), figure = words[0] !== said && /\d/.test(words[0].text) ? `${words[0].text} ` : "";
+    const line = said ? `${figure}${said.text}`.replace(/\s+/g, " ").trim() : "";
     return line && !/[.!?]$/.test(line) ? `${line}.` : line;
   }).filter(Boolean).join(" ").slice(0, MAX_TEXT), [doc, scenes]);
-  const [script, setScript] = useState(plan.voice?.text ?? headlines);
+  // Follows the scenes' words until someone types their own.
+  const [typed, setScript] = useState<string | null>(plan.voice?.text ?? null), script = typed ?? headlines;
   const [busy, setBusy] = useState<"voice" | "export" | null>(null);
   const [progress, setProgress] = useState(0);
   const alive = useRef(true);

@@ -18,9 +18,9 @@ export type Transition = (typeof TRANSITIONS)[number];
 export const TRANSITION_LABEL: Record<Transition, string> = { cut: "Cut", fade: "Fade", slide: "Slide", pixel: "Pixel wipe" };
 export const TRANSITION_SECONDS: Record<Transition, number> = { cut: 0, fade: 0.5, slide: 0.6, pixel: 0.7 };
 
-export const ENTERS = ["rise", "fade", "scale", "type", "draw"] as const;
+export const ENTERS = ["rise", "fade", "scale", "type", "draw", "zoom"] as const;
 export type Enter = (typeof ENTERS)[number];
-export const ENTER_LABEL: Record<Enter, string> = { rise: "Rise", fade: "Fade", scale: "Scale", type: "Type on", draw: "Draw" };
+export const ENTER_LABEL: Record<Enter, string> = { rise: "Rise", fade: "Fade", scale: "Scale", type: "Type on", draw: "Draw", zoom: "Slow zoom" };
 export const EXITS = ["fade", "rise", "scale"] as const;
 export type Exit = (typeof EXITS)[number];
 
@@ -80,8 +80,8 @@ export function videoSizeFor(w: number, h: number) {
 export const tracksOf = (d: Doc, frame: string): Node[] =>
   ((d.nodes[frame] as FrameNode | undefined)?.children ?? []).map((id) => d.nodes[id]).filter((n) => n && !n.hidden).reverse();
 
-/** The presets a layer can enter with: type on for text, draw for the logo. */
-export const entersFor = (n: Node): Enter[] => ENTERS.filter((e) => (e === "type" ? n.type === "text" : e === "draw" ? n.type === "logo" : true));
+/** The presets a layer can enter with: type on for text, draw (a wipe from the left) for everything else, and for pictures a slow zoom: there from the first moment, easing back to their place. */
+export const entersFor = (n: Node): Enter[] => ENTERS.filter((e) => (e === "type" ? n.type === "text" : e === "draw" ? n.type !== "text" : e === "zoom" ? n.type === "material" || n.type === "image" : true));
 
 /** Motion for a layer nobody set: shapes and pictures first, the logo, then the words biggest first, the QR last. */
 export function defaultMotion(d: Doc, frame: string): Record<string, Motion> {
@@ -117,6 +117,7 @@ export function motionsOf(d: Doc, plan: VideoPlan | undefined, frame: string): R
 /** How long a layer takes to enter: type on goes by the number of letters. */
 export function enterSeconds(n: Node | undefined, m: Motion) {
   if (m.enter === "type" && n?.type === "text") return clamp(n.text.length * 0.03, 0.5, 2.2);
+  if (m.enter === "zoom") return 2.4;
   return m.enter === "draw" ? 1 : n?.type === "text" ? ENTER_SECONDS + SPREAD : ENTER_SECONDS;
 }
 
@@ -177,6 +178,7 @@ export const REST: LayerPose = { alpha: 1, dx: 0, dy: 0, scale: 1, wipe: 1 };
 
 function enterPose(e: Enter, p: number, dist: number): LayerPose {
   if (p >= 1) return REST;
+  if (e === "zoom") return { ...REST, scale: 1.12 - 0.12 * Math.max(0, p) };
   if (p <= 0) return { ...REST, alpha: 0 };
   switch (e) {
     case "rise": return { ...REST, alpha: p, dy: (1 - p) * dist };

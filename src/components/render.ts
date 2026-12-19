@@ -214,7 +214,7 @@ export function drawLayout(ctx: CanvasRenderingContext2D, l: Layout, a: Assets, 
       const img = a.images?.get(layer.src) ?? nearDevice(a.images, layer.src);
       if (!img) return;
       const [cx, cy] = centre(layer.rect);
-      posed(p, cx, cy, null, () => {
+      posed(p, cx, cy, wipe, () => {
         // Saved like a fill, so the picture's opacity (the grain's 0.14) does not carry over to the layers above it.
         ctx.save();
         // object-fit: cover inside the rect, clipped to its rounded corners.
@@ -242,7 +242,7 @@ export function drawLayout(ctx: CanvasRenderingContext2D, l: Layout, a: Assets, 
       posed(p, cx, cy, wipe, () => drawPath(layer));
     } else if (layer.type === "logo") {
       const [cx, cy] = centre(layer.rect);
-      posed(p, cx, cy, null, () => { if (layer.mark) { ctx.save(); drawMark(layer); ctx.restore(); } else ctx.drawImage(a.logo, layer.rect.x, layer.rect.y, layer.rect.w, layer.rect.h); });
+      posed(p, cx, cy, wipe, () => { if (layer.mark) { ctx.save(); drawMark(layer); ctx.restore(); } else ctx.drawImage(a.logo, layer.rect.x, layer.rect.y, layer.rect.w, layer.rect.h); });
     } else if (layer.type === "qr") {
       // The tile and its modules on whole pixels (the tile is a whole number of modules), so the code stays sharp.
       const [cx, cy] = centre(layer.rect);

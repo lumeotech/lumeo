@@ -13,6 +13,8 @@ import { CARD_LABEL, planCard, type CardSpec, type CardType } from "@/lib/cards"
 import { layoutToFrame, nextSpot, planFrame } from "@/lib/design/adapt";
 import type { WeekHandoff } from "@/lib/design/calendar";
 import type { ChainSource, Doc, FrameNode } from "@/lib/design/model";
+import { sourceOf } from "@/lib/design/sizes";
+import { templateOf } from "@/lib/design/video-templates";
 import { canRelay, engineVariant, frameSentence, layoutsFor, MAX_LINES, planLines, relayFrame, rewordFrame } from "@/lib/design/write";
 import { FORMATS, formatById, type FormatId } from "@/lib/formats";
 import { textPair, type Kit } from "@/lib/kit";
@@ -28,6 +30,7 @@ import LanguagePanel from "./LanguagePanel";
 import OwnKey from "../OwnKey";
 import MaterialsPanel from "./MaterialsPanel";
 import MyTemplatesPanel from "./MyTemplatesPanel";
+import VideoTemplatesPanel from "./VideoTemplatesPanel";
 import { Seg } from "./Panels";
 import { Pick, Picks } from "./Pick";
 import WeekPlanner from "./WeekPlanner";
@@ -103,8 +106,8 @@ function FormatPick({ format, onFormat }: { format: FormatId; onFormat: (f: Form
 type Change = (d: Doc, group?: string, name?: string) => void;
 type Shared = { doc: Doc; kit: Kit; frameId: string | null; onChange: Change; onSelect: (ids: string[]) => void; onFocus: (ids: string[]) => void; onSeal: () => void };
 
-export default function RailPanels({ panel, onClose, weekHandoff, onWeekHandoffUsed, kitPanel, devicesPanel, layers, tries, ...s }: Shared & {
-  panel: PanelId; onClose: () => void; weekHandoff: WeekHandoff | null; onWeekHandoffUsed: () => void; kitPanel: ReactNode; devicesPanel: ReactNode; layers: ReactNode; tries: number;
+export default function RailPanels({ panel, onClose, onVideo, weekHandoff, onWeekHandoffUsed, kitPanel, devicesPanel, layers, tries, ...s }: Shared & {
+  panel: PanelId; onClose: () => void; onVideo: (first: string) => void; weekHandoff: WeekHandoff | null; onWeekHandoffUsed: () => void; kitPanel: ReactNode; devicesPanel: ReactNode; layers: ReactNode; tries: number;
 }) {
   const { doc, kit, frameId, onChange, onSelect, onFocus } = s;
   const [seen, setSeen] = useState<PanelId[]>([panel]);
@@ -119,16 +122,27 @@ export default function RailPanels({ panel, onClose, weekHandoff, onWeekHandoffU
   // The sentence box says what the selected frame says, and keeps its words when nothing is selected.
   const own = useMemo(() => (frameId ? frameSentence(doc, frameId) : null), [doc, frameId]);
   const [text, setText] = useState("");
-  useEffect(() => { if (own !== null) setText(own); }, [own, frameId]);
+  // The words of a video template's scene: they are not news for the next template.
+  const [scene, setScene] = useState("");
+  useEffect(() => { if (own !== null) { setText(own); setScene(templateOf(sourceOf(doc, frameId!)) ? own : ""); } }, [own, frameId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [kind, setKind] = useState<"posts" | "video">("posts");
   const show = (r: { doc: Doc; id: string }, name?: string) => { onChange(r.doc, undefined, name); onSelect([r.id]); onFocus([r.id]); };
   const body = (id: PanelId): ReactNode => {
     switch (id) {
       case "write": return <WritePanel {...s} own={own} text={text} onText={setText} format={format} onFormat={setFormat} ai={ai} weekHandoff={weekHandoff} onWeekHandoffUsed={onWeekHandoffUsed} show={show} />;
       case "kit": return kitPanel;
       case "templates": return (
-        <MyTemplatesPanel doc={doc} kit={kit} frameId={frameId} idea={text} onAdd={show} head={<FormatPick format={format} onFormat={setFormat} />}
-          posts={<PostTemplates doc={doc} kit={kit} format={format} show={show} />} />
+        <>
+          <div className="px-4 pt-1 pb-4"><Seg label="Kind of template" value={kind} onChange={setKind} options={[["posts", "Posts"], ["video", "Video"]] as const} /></div>
+          {kind === "video" ? (
+            <VideoTemplatesPanel doc={doc} kit={kit} frameId={frameId} idea={text === scene ? "" : text} tries={tries} onChange={onChange} onSeal={s.onSeal}
+              onAdd={(d, frames, name) => { onChange(d, undefined, name); onSelect([frames[0]]); onFocus(frames); onVideo(frames[0]); }} />
+          ) : (
+            <MyTemplatesPanel doc={doc} kit={kit} frameId={frameId} idea={text} onAdd={show} head={<FormatPick format={format} onFormat={setFormat} />}
+              posts={<PostTemplates doc={doc} kit={kit} format={format} show={show} />} />
+          )}
+        </>
       );
       case "materials": return <MaterialsPanel doc={doc} kit={kit} frameId={frameId} show={show} tries={tries} />;
       case "devices": return devicesPanel;
