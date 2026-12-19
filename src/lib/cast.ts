@@ -164,11 +164,13 @@ void main() { vec2 v = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Positio
 
 const FRAG = /* glsl */ `#version 300 es
 precision highp float;
-uniform sampler2D uShape, uSkin, uBack; uniform vec2 uSize; uniform vec3 uGround, uAccent, uExtra; uniform float uAt, uLight, uWide, uDeep, uRound, uBump, uFar; uniform int uLook;
+uniform sampler2D uShape, uSkin, uBack; uniform vec2 uSize; uniform vec3 uGround, uAccent, uExtra; uniform float uAt, uLight, uWide, uDeep, uRound, uBump, uFar; uniform int uLook; uniform bool uClear;
 out vec4 color;
 const int SATIN = 2, HOLO = 3;
 const float PUFF = 0.11, SCALE = 0.62, WALL = -0.4;
 mat3 turn;
+/** 1 where the last look met the object, 0 where it passed by. */
+float met;
 /** At a point of the logo: the distance to its outline, and how far it puffs up there. */
 vec2 shape(vec2 p) {
   vec2 q = vec2(p.x, -p.y) + 0.5, n = vec2(${FIELD}.0);
@@ -239,7 +241,9 @@ vec3 look(vec2 px) {
   const vec2 e = vec2(0.004, 0.0);
   float t = march(ro, rd, 2.4, 3.9);
   vec3 c;
+  met = t < 0.0 ? 0.0 : 1.0;
   if (t < 0.0) {
+    if (uClear) return vec3(0.0);
     vec3 q = eye + ray * ((WALL - eye.z) / ray.z);
     c = backdrop(uv, reach(back * q, key, 2.2));
   } else {
@@ -272,10 +276,13 @@ void main() {
   // It turns from its right side to its left and never shows its back, where a letter would read mirrored.
   float s = 1.0 - uAt; s = s * s * s;
   float y = mix(-0.5, -0.24, uWide) + s * mix(1.45, 0.95, uWide), x = mix(0.2, 0.12, uWide) + s * 0.25;
+  // See-through (a sticker): it sways evenly about its front, uAt from -1 to 1.
+  if (uClear) { y = uAt * mix(0.62, 0.45, uWide); x = 0.12; }
   turn = mat3(1.0, 0.0, 0.0, 0.0, cos(x), sin(x), 0.0, -sin(x), cos(x)) * mat3(cos(y), 0.0, -sin(y), 0.0, 1.0, 0.0, sin(y), 0.0, cos(y));
   vec3 c = vec3(0.0);
-  for (int i = 0; i < 4; i++) c += look(gl_FragCoord.xy + vec2(float(i & 1) - 0.5, float(i >> 1) - 0.5) * 0.5 + vec2(float(i >> 1) - 0.5, 0.5 - float(i & 1)) * 0.2);
-  color = vec4(c / 4.0, 1.0);
+  float a = 0.0;
+  for (int i = 0; i < 4; i++) { c += look(gl_FragCoord.xy + vec2(float(i & 1) - 0.5, float(i >> 1) - 0.5) * 0.5 + vec2(float(i >> 1) - 0.5, 0.5 - float(i & 1)) * 0.2); a += met; }
+  color = vec4(c / 4.0, uClear ? a / 4.0 : 1.0);
 }`;
 
 /** A wordmark: more than twice and a half as wide as it is high. */
@@ -322,8 +329,8 @@ async function readLogo(src: string): Promise<{ field: Float32Array; wide: boole
   return { field: blur(field, FIELD, FIELD, Math.max(1, Math.min(3, Math.round(thick / 8)), Math.min(6, Math.round(Math.min(step, thick / 3) * 0.6)))), wide: wideOf(shape, n) };
 }
 
-/** The cast before a wall of the same surface, `size` pixels square, with the logo in the middle half, or smaller by `far` before the same wall. `draw(at)`: 0 turned the other way, 1 at rest. Throws when the logo has no shape or WebGL 2 is missing. */
-export async function openCast(logo: string, surface: CastSurface, palette: string[], size = 1600, far = 1): Promise<Scene> {
+/** The cast before a wall of the same surface, `size` pixels square, with the logo in the middle half, or smaller by `far` before the same wall. `draw(at)`: 0 turned the other way, 1 at rest. `clear`: no wall, the logo alone on a see-through ground, and `draw` takes its turn from -1 to 1. Throws when the logo has no shape or WebGL 2 is missing. */
+export async function openCast(logo: string, surface: CastSurface, palette: string[], size = 1600, far = 1, clear = false): Promise<Scene> {
   const [read, skin] = await Promise.all([readLogo(logo), picture(surface.src)]);
   if (!read) throw new Error("This logo has no outline to cast");
   const { field: shape, wide } = read;
@@ -383,10 +390,11 @@ export async function openCast(logo: string, surface: CastSurface, palette: stri
     gl.uniform1f(at("uFar"), far);
     gl.uniform1f(at("uBump"), BUMP[surface.look] / Math.max(steep, 1));
     gl.uniform1i(at("uLook"), LOOKS.indexOf(surface.look));
+    gl.uniform1i(at("uClear"), clear ? 1 : 0);
     gl.uniform1f(at("uRound"), Math.min(0.026, thick * 0.4));
     gl.viewport(0, 0, size, size);
     const uAt = at("uAt"), uLight = at("uLight");
-    return { canvas, close, draw: (v) => { gl.uniform1f(uAt, v); gl.uniform1f(uLight, v); gl.drawArrays(gl.TRIANGLES, 0, 3); } };
+    return { canvas, close, draw: (v) => { gl.uniform1f(uAt, v); gl.uniform1f(uLight, clear ? (v + 1) / 2 : v); gl.drawArrays(gl.TRIANGLES, 0, 3); } };
   } catch (e) {
     close();
     throw e;

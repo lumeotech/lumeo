@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { LuBox, LuCheck, LuDownload, LuFileArchive, LuFilm, LuLoaderCircle, LuRefreshCw, LuShieldCheck } from "react-icons/lu";
 import { MORE_SIZES, SIZES, sizeFamily, sizeFiles, sizeLabel, sizePlan, tweakedIn } from "@/lib/design/sizes";
 import type { FrameReport } from "@/lib/design/checks";
+import { GIF_DEFAULT } from "@/lib/design/gif";
 import { flattenFrame, kitPalette } from "@/lib/design/flatten";
 import { rootFrameOf, type ChainSource, type Doc, type FrameNode, type TextNode } from "@/lib/design/model";
 import { formatById, type FormatId } from "@/lib/formats";
@@ -18,6 +19,7 @@ import { layoutToBlob, type Background } from "../render";
 import CaptionPanel from "../CaptionPanel";
 import XPreview from "../XPreview";
 import { canMake3d, canMakeVideo, layoutToVideo } from "../video";
+import { GifPanel, StickerPanel } from "./MotionExport";
 import { Section } from "./Panels";
 import { kept } from "../account/local";
 import { dayLabel, weekCsv, weekFiles, weekFrames, weekTexts } from "@/lib/design/calendar";
@@ -143,6 +145,7 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEvery
   const [keepMoves, setKeepMoves] = useState(true);
   // On when the design already has a timeline; anyone can still ask for the video in every size.
   const [withVideo, setWithVideo] = useState(!!doc.video);
+  const [withGif, setWithGif] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const moved = family ? family.copies.reduce((n, c) => n + tweakedIn(doc, c).length, 0) : 0;
   const missing = pick.filter((f) => !have.has(f));
@@ -152,7 +155,7 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEvery
     if (!family) return;
     setBusy("sizes"); setError(null);
     try {
-      const { png, mp4, texts } = sizeFiles(doc, family.source, { video: videoToo });
+      const { png, mp4, texts } = sizeFiles(doc, family.source, { video: videoToo || withGif });
       const out: { name: string; blob: Blob }[] = [];
       for (const [i, p] of png.filter((x) => reports[x.frame]?.pass).entries()) {
         setStatus(`PNG ${i + 1} of ${png.length}`);
@@ -168,8 +171,15 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEvery
           if (!plan?.scenes?.length || plan.scenes.some((s) => !reports[s.frame]?.pass)) continue;
           const label = sizeLabel((doc.nodes[m.frame] as FrameNode).w, (doc.nodes[m.frame] as FrameNode).h).replace("x", ":");
           const player = await v.openPlayer(doc, kit, plan, m.frame);
-          const made = await v.renderVideo(player, await v.mixSound(plan, player, voice), (p) => setStatus(`Video ${label} ${Math.round(p * 100)}%`));
-          out.push({ name: m.name.replace(/mp4$/, made.ext), blob: made.blob });
+          if (videoToo) {
+            const made = await v.renderVideo(player, await v.mixSound(plan, player, voice), (p) => setStatus(`Video ${label} ${Math.round(p * 100)}%`));
+            out.push({ name: m.name.replace(/mp4$/, made.ext), blob: made.blob });
+          }
+          if (withGif) {
+            const { videoGif } = await import("./gif-render");
+            const made = await videoGif(player, GIF_DEFAULT.width, GIF_DEFAULT.fps, (p) => setStatus(`GIF ${label} ${Math.round(p * 100)}%`), true);
+            out.push({ name: m.name.replace(/mp4$/, "gif"), blob: made.blob });
+          }
         }
       }
       saveBlob(await zipBlobs(out), `${slug(doc.name)}-sizes.zip`);
@@ -217,6 +227,8 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEvery
         )}
         {error && <p className="text-xs text-rose-300">{error}</p>}
       </Section>
+      <GifPanel doc={doc} kit={kit} frameId={frameId} reports={reports} />
+      <StickerPanel kit={kit} />
       {frame && report?.pass && words.length > 0 && (
         <Section title="Post text">
           <CaptionPanel className="bg-transparent p-0 ring-0" headline={words[0].text.replace(/\s+/g, " ")} support={words[1]?.text.replace(/\s+/g, " ") ?? null}
@@ -291,10 +303,14 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEvery
                   With the video as an MP4 in each size
                 </label>
               )}
+              <label className="flex min-h-11 items-center gap-2 text-xs md:min-h-0">
+                <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={withGif} onChange={(e) => setWithGif(e.target.checked)} />
+                With a GIF in each size, up to {GIF_DEFAULT.width} px wide
+              </label>
             </>
           )}
           <p className="text-xs text-muted-foreground">{family.copies.length
-            ? `Edit the original, then Update sizes to push its words to every size. The ZIP has a PNG per size, named by its shape, and the post text once${videoToo ? ", plus the video in each size" : ""}.`
+            ? `Edit the original, then Update sizes to push its words to every size. The ZIP has a PNG per size, named by its shape, and the post text once${videoToo || withGif ? `, plus the ${[videoToo && "video", withGif && "GIF"].filter(Boolean).join(" and the ")} in each size` : ""}.`
             : "Each size is laid out again for its shape, keeps the kit and the words, and is checked and auto-fixed. They stay linked to this frame."}</p>
         </Section>
       )}

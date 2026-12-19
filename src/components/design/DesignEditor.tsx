@@ -979,7 +979,7 @@ export default function DesignEditor() {
             {exportButton}
           </header>
           <div className="relative flex min-h-0 flex-1">{canvas}</div>
-          {video && !panel && <Timeline mobile doc={doc} kit={kit} reports={reports} first={video.first} onChange={change} onSeal={sealH} onPick={goToFrame} onSelect={setSelection} onClose={() => setVideo(null)} />}
+          {video && !panel && <Timeline mobile doc={doc} kit={kit} reports={reports} first={video.first} onChange={change} onSeal={sealH} onPick={goToFrame} onSelect={setSelection} onClose={() => setVideo(null)} onGif={() => openSide("export")} />}
           <section aria-label="Panel" hidden={!panel} className="z-30 h-[min(50dvh,430px)] shrink-0 border-t border-white/[0.07] bg-card">
             <div hidden={panel === "props"} className="flex h-full flex-col">{leftPanel}</div>
             {panel === "props" && <div className="h-full overflow-y-auto">{rightPanel}</div>}
@@ -1047,7 +1047,7 @@ export default function DesignEditor() {
             </aside>
           )}
         </div>
-        {video && <Timeline doc={doc} kit={kit} reports={reports} first={video.first} onChange={change} onSeal={sealH} onPick={goToFrame} onSelect={setSelection} onClose={() => setVideo(null)} />}
+        {video && <Timeline doc={doc} kit={kit} reports={reports} first={video.first} onChange={change} onSeal={sealH} onPick={goToFrame} onSelect={setSelection} onClose={() => setVideo(null)} onGif={() => openSide("export")} />}
         {overlays}
       </div>
     </HistoryGroup.Provider>

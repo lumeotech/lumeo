@@ -26,9 +26,9 @@ const secs = (t: number) => `${t.toFixed(1)} s`;
  * layers of the open scene each have a track (their entrance, when it starts, an optional exit). Preview with play,
  * pause and scrub; the MP4 is made in this browser at 1920 × 1080 (or the frames' own shape).
  */
-export default function Timeline({ doc, kit, reports, first, mobile = false, onChange, onSeal, onPick, onSelect, onClose }: {
+export default function Timeline({ doc, kit, reports, first, mobile = false, onChange, onSeal, onPick, onSelect, onClose, onGif }: {
   doc: Doc; mobile?: boolean; kit: Kit; reports: Record<string, FrameReport>; first: string | null;
-  onChange: (d: Doc, group?: string) => void; onSeal: () => void; onPick: (frame: string) => void; onSelect: (ids: string[]) => void; onClose: () => void;
+  onChange: (d: Doc, group?: string) => void; onSeal: () => void; onPick: (frame: string) => void; onSelect: (ids: string[]) => void; onClose: () => void; onGif: () => void;
 }) {
   const plan = planOf(doc);
   const { scenes, total } = useMemo(() => timeline(doc, doc.video, first), [doc, first]);
@@ -249,10 +249,13 @@ export default function Timeline({ doc, kit, reports, first, mobile = false, onC
           {failing.length > 0
             ? <p className="text-[12px] text-rose-200/90">{failing.map((s) => doc.nodes[s.frame].name).join(", ")} {failing.length > 1 ? "break" : "breaks"} the kit&apos;s rules. Fix {failing.length > 1 ? "them" : "it"} in Checks to export.</p>
             : <p className="text-[11px] text-muted-foreground">{player ? `${player.width} × ${player.height}` : ""} · {secs(total)} · every scene passes its checks</p>}
+          <div className="flex gap-2">
           <button type="button" disabled={!player || !!busy || failing.length > 0} onClick={() => void exportMp4()}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary text-[13px] font-semibold text-primary-foreground hover:bg-white disabled:opacity-40">
+            className="flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg bg-primary text-[13px] font-semibold text-primary-foreground hover:bg-white disabled:opacity-40">
             {busy === "export" ? <LuLoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : <LuDownload aria-hidden="true" className="size-4" />}{busy === "export" ? `Making the video ${progress}%` : "Export MP4"}
           </button>
+          <button type="button" disabled={!!busy} onClick={onGif} aria-label="Export a GIF" className={cn(field, "shrink-0 px-3.5 font-medium hover:bg-white/[0.09] disabled:opacity-40")}>GIF…</button>
+          </div>
         </div>
       </div>
     </section>
