@@ -8,8 +8,10 @@ import { addMaterial, fillsFrame } from "./materials.ts";
 import { absRect, descendants, emptyDoc, newNodeId, safeOf, textHeight, textLines, unionRect, type Doc, type FrameNode, type MaterialNode, type Node, type SizeLink, type TextNode } from "./model.ts";
 import { deleteNodes, normalize } from "./ops.ts";
 import { scenesOf, type VideoPlan } from "./timeline.ts";
-import { frameSentence, layoutOf, layoutsFor } from "./write.ts";
+import { engineVariant, frameSentence, layoutsFor } from "./write.ts";
 import type { Rect } from "../layout.ts";
+
+export { engineVariant };
 
 /**
  * One design in every size: a frame becomes linked copies in other formats, each laid out again for its own shape
@@ -82,16 +84,6 @@ function cloneInto(d: Doc, srcId: string, id: string, W: number, H: number, form
 }
 
 // ---- engine ----------------------------------------------------------------------------------------------------
-
-/** Which engine layout the source still is (its materials aside), or null when someone moved, restyled or added layers. */
-export function engineVariant(d: Doc, kit: Kit, srcId: string): string | null {
-  const f = d.nodes[srcId];
-  if (!isFrameNode(f) || !f.format) return null;
-  const sentence = frameSentence(d, srcId);
-  if (!sentence) return null;
-  const mats = f.children.filter((c) => d.nodes[c]?.type === "material");
-  return layoutOf(mats.length ? deleteNodes(d, kit, mats) : d, kit, srcId, layoutsFor(kit, f.format, sentence, f.seed));
-}
 
 /** The source planned again by the engine in `format` (same layout if it passes there), its materials put back. Null when its words fit no layout there. */
 function engineCopy(d: Doc, kit: Kit, srcId: string, format: FormatId, variant: string): { doc: Doc; id: string; ids: Record<string, string>; variant: string } | null {

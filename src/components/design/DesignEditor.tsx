@@ -555,7 +555,8 @@ export default function DesignEditor() {
     const r = adaptToAll(doc, kit, focusFrame, formats);
     if (!r.ids.length) return flash("Those sizes are already on the canvas. Update sizes lays them out again from the original.");
     change(r.doc, undefined, "Every size");
-    setSelection(r.ids);
+    // The original stays selected: Write and the canvas change it, and Update sizes carries that to the copies.
+    setSelection([sourceOf(doc, focusFrame)]);
     pendingFocus.current = [sourceOf(doc, focusFrame), ...r.ids];
     const bad = failed(r.results);
     flash(bad.length ? `Added ${r.ids.length} sizes. Still failing a check: ${bad.join("; ")}.` : `Added ${r.ids.length} sizes, each passing all six checks.`);

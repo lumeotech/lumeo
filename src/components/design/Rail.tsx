@@ -13,7 +13,7 @@ import { CARD_LABEL, planCard, type CardSpec, type CardType } from "@/lib/cards"
 import { layoutToFrame, nextSpot, planFrame } from "@/lib/design/adapt";
 import type { WeekHandoff } from "@/lib/design/calendar";
 import type { ChainSource, Doc, FrameNode } from "@/lib/design/model";
-import { canRelay, frameSentence, layoutOf, layoutsFor, MAX_LINES, planLines, relayFrame } from "@/lib/design/write";
+import { canRelay, engineVariant, frameSentence, layoutsFor, MAX_LINES, planLines, relayFrame, rewordFrame } from "@/lib/design/write";
 import { FORMATS, formatById, type FormatId } from "@/lib/formats";
 import { textPair, type Kit } from "@/lib/kit";
 import { VARIANT_LABEL, type Layout } from "@/lib/layout";
@@ -154,9 +154,9 @@ function WritePanel({ doc, kit, frameId, own, text, onText, format, onFormat, ai
 }) {
   const frame = frameId ? (doc.nodes[frameId] as FrameNode) : null;
   const open = !!frameId && own !== null && canRelay(doc, frameId);
-  // Is the frame still one of the layouts? Then typing and picking change it; if someone edited it, they add a frame.
-  const its = useMemo(() => (open && frame ? layoutsFor(kit, frame.format!, own!, frame.seed) : []), [open, kit, frame?.format, own, frame?.seed]); // eslint-disable-line react-hooks/exhaustive-deps
-  const variant = useMemo(() => (frameId ? layoutOf(doc, kit, frameId, its) : null), [doc, kit, frameId, its]);
+  // Is the frame still one of the layouts (a material block or background aside)? Then typing lays it out again; a frame
+  // edited by hand adds a frame unless This frame is picked, and then typing changes its words in place.
+  const variant = useMemo(() => (open && frameId ? engineVariant(doc, kit, frameId) : null), [open, doc, kit, frameId]);
   const [asked, setAsked] = useState<"this" | "new" | null>(null);
   useEffect(() => setAsked(null), [frameId]);
   const here = open && (asked ?? (variant ? "this" : "new")) === "this";
@@ -169,7 +169,7 @@ function WritePanel({ doc, kit, frameId, own, text, onText, format, onFormat, ai
 
   function type(v: string) {
     onText(v);
-    const d = here && variant ? relayFrame(doc, kit, frameId!, v, variant) : null;
+    const d = !here ? null : variant ? relayFrame(doc, kit, frameId!, v, variant) : rewordFrame(doc, kit, frameId!, v);
     if (d) onChange(d, `write-${frameId}`, "Edit sentence");
   }
   function pick(v: Layout["variant"]) {
@@ -198,7 +198,7 @@ function WritePanel({ doc, kit, frameId, own, text, onText, format, onFormat, ai
           </p>
         </div>
         {open && <Seg label="Where a layout goes" value={here ? "this" : "new"} onChange={setAsked} options={[["this", "This frame"], ["new", "New frame"]] as const} />}
-        {here && !variant && <p className={hint}>You edited this frame by hand. Picking a layout replaces its layers; Undo brings them back.</p>}
+        {here && !variant && <p className={hint}>You edited this frame by hand. Typing changes its words where they are; picking a layout replaces its layers (materials stay), and Undo brings them back.</p>}
         {!here && <FormatPick format={format} onFormat={onFormat} />}
         {drawn.length > 0 && (
           <Picks>

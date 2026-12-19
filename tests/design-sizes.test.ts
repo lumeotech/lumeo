@@ -8,7 +8,7 @@ import { absRect, emptyDoc, safeOf, textLines, type Doc, type FrameNode, type Te
 import { moveNodes, updateNode } from "../src/lib/design/ops.ts";
 import { adaptToAll, engineVariant, MORE_SIZES, sizeFamily, sizeFiles, sizeLabel, sizePlan, SIZES, tweakedIn, updateSizes } from "../src/lib/design/sizes.ts";
 import { emptyPlan } from "../src/lib/design/timeline.ts";
-import { layoutsFor } from "../src/lib/design/write.ts";
+import { layoutsFor, relayFrame, rewordFrame } from "../src/lib/design/write.ts";
 import { SAMPLE_KIT } from "../src/lib/kit.ts";
 
 const kit = SAMPLE_KIT;
@@ -130,4 +130,39 @@ test("the video in each size: the copies play as the scenes, each layer with its
   // A size only one scene has: just that scene.
   d = adaptToAll(d, kit, a.id, ["square"]).doc;
   assert.equal(sizePlan(d, d.video, copyIn(d, a.id, "square"))!.scenes!.length, 1);
+});
+
+test("after every size, Write rewrites the original in place and Update sizes carries it to the copies", () => {
+  // The original keeps its 3D logo block: Write still sees the engine layout, so it lays the frame out again, not a new frame.
+  const { doc, id } = design("stack", { material: true });
+  const all = adaptToAll(doc, kit, id);
+  assert.equal(engineVariant(all.doc, kit, id), "stack");
+  const f0 = all.doc.nodes[id] as FrameNode, mat = f0.children.find((c) => all.doc.nodes[c].type === "material")!;
+  const NEW = "Every size in one click: the post, the story and the square";
+  const w = relayFrame(all.doc, kit, id, NEW, "stack")!;
+  assert.ok(w, "the new words fit the same layout");
+  assert.equal(w.roots.length, all.doc.roots.length, "no frame was added");
+  const f1 = w.nodes[id] as FrameNode;
+  assert.equal(f1.sentence, NEW);
+  assert.ok(f1.children.includes(mat), "the material stays in the frame");
+  assert.deepEqual(absRect(w, mat), absRect(all.doc, mat), "and where it was");
+  assert.equal(headline(w, id).id, headline(all.doc, id).id, "the headline keeps its id, so the copies still follow it");
+  assert.equal(headline(w, id).text, "Every size in one click");
+  assert.equal(engineVariant(w, kit, id), "stack", "still the layout, so the next keystroke lays it out again too");
+  const up = updateSizes(w, kit, id);
+  for (const r of up.results) assert.equal(r.pass, true, `${r.format}: ${r.failing.join(", ")}`);
+  for (const c of sizeFamily(up.doc, id).copies) assert.equal(headline(up.doc, c).text, "Every size in one click");
+});
+
+test("This frame on a frame edited by hand changes its words where they are", () => {
+  const { doc, id } = design("stack", { material: true, moved: true });
+  assert.equal(engineVariant(doc, kit, id), null);
+  const h = headline(doc, id);
+  const w = rewordFrame(doc, kit, id, "Ship day: three sizes from one design")!;
+  assert.equal(w.roots.length, 1);
+  assert.equal(headline(w, id).text, "Ship day");
+  assert.equal(texts(w, id)[1].text, "three sizes from one design");
+  assert.equal(headline(w, id).x, h.x, "nothing moves");
+  assert.equal((w.nodes[id] as FrameNode).sentence, "Ship day: three sizes from one design");
+  assert.equal(texts(rewordFrame(doc, kit, id, "Ship day")!, id).filter((t) => !t.hidden).length, 1, "no supporting line hides it");
 });

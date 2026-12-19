@@ -4,7 +4,7 @@ import { planLayouts, type Layout, type Variant } from "../layout.ts";
 import { MAX_TEXT, parseAnnouncement } from "../parse.ts";
 import { rank } from "../ranker.ts";
 import { layoutToFrame, planFrame } from "./adapt.ts";
-import { frameWordsOf } from "./languages.ts";
+import { frameCopy, frameWordsOf } from "./languages.ts";
 import { descendants, emptyDoc, type Doc, type FrameNode, type Node, type TextNode } from "./model.ts";
 import { deleteNodes, normalize } from "./ops.ts";
 
@@ -59,17 +59,71 @@ export function layoutOf(d: Doc, kit: Kit, frameId: string, layouts: Layout[]): 
   return layouts.find((l) => lookOfLayout(kit, l) === now)?.variant ?? null;
 }
 
-/** Lays a frame out again from a sentence, in place: it keeps its id, name, spot, background and day. Null when that layout has no room for the words. */
+const isMaterial = (d: Doc, id: string) => d.nodes[id]?.type === "material";
+
+/** Which engine layout a frame still is, its materials aside (a 3D logo block or a material background); null once someone moved, restyled or added another layer. */
+export function engineVariant(d: Doc, kit: Kit, frameId: string): Variant | null {
+  const f = d.nodes[frameId];
+  if (f?.type !== "frame" || !f.format) return null;
+  const sentence = frameSentence(d, frameId);
+  if (!sentence) return null;
+  const mats = f.children.filter((c) => isMaterial(d, c));
+  return layoutOf(mats.length ? deleteNodes(d, kit, mats) : d, kit, frameId, layoutsFor(kit, f.format, sentence, f.seed));
+}
+
+/** The frame's visible words, largest first: how a new layout's texts find the ids of the old ones. */
+const textsBySize = (d: Doc, frameId: string) => inside(d, frameId).filter((n): n is TextNode => n.type === "text" && !n.hidden).sort((a, b) => b.size - a.size);
+
+/**
+ * Lays a frame out again from a sentence, in place: it keeps its id, name, spot, background, day and materials. The new
+ * words and logo take the ids of the old ones, so sized copies (Update sizes) and the video still follow them. Null when
+ * that layout has no room for the words.
+ */
 export function relayFrame(d: Doc, kit: Kit, frameId: string, sentence: string, variant: string): Doc | null {
   if (!canRelay(d, frameId)) return null;
   const f = d.nodes[frameId] as FrameNode;
   const l = layoutsFor(kit, f.format!, sentence, f.seed).find((x) => x.variant === variant);
   if (!l) return null;
-  const cleared = deleteNodes(d, kit, f.children), made = layoutToFrame(emptyDoc(), kit, l, { x: 0, y: 0 });
+  const first = f.children.findIndex((c) => !isMaterial(d, c));
+  const below = f.children.filter((c, i) => isMaterial(d, c) && (first < 0 || i < first)), above = f.children.filter((c) => isMaterial(d, c) && !below.includes(c));
+  const made = layoutToFrame(emptyDoc(), kit, l, { x: 0, y: 0 });
+  const ids = new Map<string, string>();
+  const old = textsBySize(d, frameId);
+  textsBySize(made.doc, made.id).forEach((t, i) => { if (old[i]) ids.set(t.id, old[i].id); });
+  const logoOf = (doc: Doc, id: string) => descendants(doc, id).find((x) => doc.nodes[x].type === "logo");
+  const ml = logoOf(made.doc, made.id), ol = logoOf(d, frameId);
+  if (ml && ol) ids.set(ml, ol);
+  const to = (id: string) => ids.get(id) ?? id;
+  const cleared = deleteNodes(d, kit, f.children.filter((c) => !isMaterial(d, c)));
   const root = made.doc.nodes[made.id] as FrameNode, nodes = { ...cleared.nodes };
-  for (const n of Object.values(made.doc.nodes)) if (n.id !== made.id) nodes[n.id] = n.parent === made.id ? ({ ...n, parent: frameId } as Node) : n;
-  nodes[frameId] = { ...f, fill: root.fill, layout: null, children: root.children, sentence };
+  for (const n of Object.values(made.doc.nodes)) {
+    if (n.id === made.id) continue;
+    const m = { ...n, id: to(n.id), parent: n.parent === made.id ? frameId : to(n.parent!) } as Node;
+    if (m.type === "frame") m.children = m.children.map(to);
+    nodes[m.id] = m;
+  }
+  nodes[frameId] = { ...f, fill: root.fill, layout: null, children: [...below, ...root.children.map(to), ...above], sentence };
   return normalize({ ...cleared, nodes }, kit);
+}
+
+/**
+ * A frame edited by hand gets new words in place: the headline and supporting line change, nothing moves. A sentence
+ * without a supporting line hides it; one with a supporting line and nowhere to put it goes whole into the headline.
+ */
+export function rewordFrame(d: Doc, kit: Kit, frameId: string, sentence: string): Doc | null {
+  const f = d.nodes[frameId];
+  if (f?.type !== "frame" || inside(d, frameId).some((n) => n.type === "qr" || (n.type === "text" && !!n.source))) return null;
+  const { headline, support } = frameCopy(d, frameId);
+  if (!headline) return null;
+  let p: ReturnType<typeof parseAnnouncement>;
+  try { p = parseAnnouncement(sentence); } catch { return null; }
+  const nodes = { ...d.nodes };
+  if (support) {
+    nodes[headline.id] = { ...headline, text: p.headline };
+    nodes[support.id] = p.support ? { ...support, text: p.support } : { ...support, hidden: true };
+  } else nodes[headline.id] = { ...headline, text: p.support ? sentence.replace(/\s+/g, " ").trim() : p.headline };
+  nodes[frameId] = { ...f, sentence };
+  return normalize({ ...d, nodes }, kit);
 }
 
 export const MAX_LINES = 12;
