@@ -1,0 +1,20 @@
+[
+  {
+    "cmd": "curl -s \"https://lumeo.technology/api/radar/check?tokens=0x6f46a28b787fa9e1fc78ae23d73b83aa81dad809,0xb8572ed2fee7b4433f5ecaab1b223bb82afa6176,0x0000000000000000000000000000000000000001\" | json_pp -json_opt canonical,pretty",
+    "out": "{\n   \"about\" : \"https://lumeo.technology/docs#radar-api\",\n   \"note\" : \"A call is not proof or advice. Treat pending and unknown as not known yet.\",\n   \"results\" : [\n      {\n         \"ageSeconds\" : 43657,\n         \"call\" : \"copycat\",\n         \"checkedAt\" : \"2026-12-18T16:15:49.492Z\",\n         \"label\" : \"Copycat\",\n         \"launchedAt\" : \"2026-12-18T16:12:38.000Z\",\n         \"original\" : {\n            \"kind\" : \"launch\",\n            \"name\" : \"Limen\",\n            \"site\" : \"https://limen.systems\",\n            \"ticker\" : \"LIMEN\",\n            \"token\" : \"0xdb2a29e07f808f44fc0b6bf4bdcb932648c9e650\",\n            \"x\" : \"limenxy_z\"\n         },\n         \"radarUrl\" : \"https://lumeo.technology/radar?t=0x6f46a28b787fa9e1fc78ae23d73b83aa81dad809\",\n         \"reason\" : \"Same logo as $LIMEN\",\n         \"status\" : \"checked\",\n         \"token\" : \"0x6f46a28b787fa9e1fc78ae23d73b83aa81dad809\"\n      },\n      {\n         \"ageSeconds\" : 8290,\n         \"call\" : \"official\",\n         \"checkedAt\" : \"2026-12-19T02:05:16.381Z\",\n         \"label\" : \"Official\",\n         \"launchedAt\" : \"2026-12-19T02:01:28.000Z\",\n         \"original\" : null,\n         \"radarUrl\" : \"https://lumeo.technology/radar?t=0xb8572ed2fee7b4433f5ecaab1b223bb82afa6176\",\n         \"reason\" : \"Its site shows this contract\",\n         \"status\" : \"checked\",\n         \"token\" : \"0xb8572ed2fee7b4433f5ecaab1b223bb82afa6176\"\n      },\n      {\n         \"ageSeconds\" : null,\n         \"call\" : null,\n         \"checkedAt\" : null,\n         \"label\" : null,\n         \"launchedAt\" : null,\n         \"original\" : null,\n         \"radarUrl\" : \"https://lumeo.technology/radar?t=0x0000000000000000000000000000000000000001\",\n         \"reason\" : \"The radar has no record of this contract: it may be too new (launches are seen within about 5 minutes), or not a Pons launch. Treat it as not known yet.\",\n         \"status\" : \"unknown\",\n         \"token\" : \"0x0000000000000000000000000000000000000001\"\n      }\n   ]\n}",
+    "ms": 5548,
+    "at": "2026-12-19T04:23:20.626Z"
+  },
+  {
+    "cmd": "curl -sI \"https://lumeo.technology/api/radar/check?token=0x6f46a28b787fa9e1fc78ae23d73b83aa81dad809\" | grep -i -E \"^HTTP|^access-control-allow-origin\"",
+    "out": "HTTP/1.1 200 OK\nAccess-Control-Allow-Origin: *",
+    "ms": 3393,
+    "at": "2026-12-19T04:23:26.174Z"
+  },
+  {
+    "cmd": "curl -s https://lumeo.technology/llms.txt | grep \"Radar API\"",
+    "out": "- [Radar API](https://lumeo.technology/docs#radar-api): read-only JSON for bots and automation: GET /api/radar/check?token=0x… says whether the Copycat radar calls a launch on Robinhood Chain a copy, and /api/radar/feed follows new calls. A call is not proof or advice; treat pending and unknown as not known yet. No key.",
+    "ms": 381,
+    "at": "2026-12-19T04:23:29.567Z"
+  }
+]
