@@ -10,6 +10,7 @@ import { layoutToFrame, nextSpot, planFrame, X_FORMATS } from "@/lib/design/adap
 import { adaptToAll, refitForKit, sourceOf, updateSizes as updateSizesOf, type SizeResult } from "@/lib/design/sizes";
 import { cleanTemplate, exampleSentence, fillPhotoSlot, templateToFrame } from "@/lib/my-templates";
 import { loadTemplates, TEMPLATE_HANDOFF } from "../account/local";
+import { fixCaptions, withCaptionChecks } from "@/lib/design/caption-look";
 import { autoFixFrame, checkFrame, type FrameReport } from "@/lib/design/checks";
 import { commandById, commandForCombo, comboOf, COMMANDS, shownKeys } from "@/lib/design/commands";
 import { describeChange } from "@/lib/design/describe";
@@ -350,6 +351,9 @@ export default function DesignEditor() {
     return out;
   }, [doc, kit]);
 
+  // With captions on, the video's frames have a row for them. The PNGs carry no captions, so they go by `reports`.
+  const videoReports = useMemo(() => withCaptionChecks(doc, kit, reports), [doc, kit, reports]);
+
   // Once something is on the canvas, an emptied canvas offers the sizes again.
   useEffect(() => { if (doc.roots.length) setIncoming(null); }, [doc.roots.length]);
 
@@ -544,7 +548,7 @@ export default function DesignEditor() {
   const duplicate = () => { if (!selection.length) return; const r = duplicateNodes(doc, kit, selection); change(r.doc, undefined, r.ids.length === 1 ? `Duplicate ${doc.nodes[selection[0]]?.name ?? "layer"}` : `Duplicate ${r.ids.length} layers`); setSelection(r.ids); };
   const group = () => { const r = groupNodes(doc, kit, selection); if (r.id) { change(r.doc, undefined, `Group ${selection.length} layers`); setSelection([r.id]); } };
   const unGroup = () => { const id = selection[0]; if (doc.nodes[id]?.type === "frame" && doc.nodes[id].parent) { const r = ungroup(doc, kit, id); change(r.doc, undefined, `Ungroup ${doc.nodes[id].name}`); setSelection(r.ids); } };
-  const autoFix = () => { if (focusFrame) { change(autoFixFrame(doc, kit, focusFrame), undefined, `Auto-fix ${doc.nodes[focusFrame]?.name ?? "frame"}`); flash("Auto-fix applied: the frame is re-checked against the kit."); } };
+  const autoFix = () => { if (focusFrame) { change(fixCaptions(autoFixFrame(doc, kit, focusFrame), kit, focusFrame), undefined, `Auto-fix ${doc.nodes[focusFrame]?.name ?? "frame"}`); flash("Auto-fix applied: the frame is re-checked against the kit."); } };
   const toggleAuto = () => {
     const id = selection[0];
     const n = doc.nodes[id];
@@ -871,16 +875,16 @@ export default function DesignEditor() {
   const rightPanel = useMemo(() => (
     <>
       <div className="flex items-start">
-        <div className="grid min-w-0 flex-1"><ChecksMark report={report} reports={reports} onOpen={() => setTab("checks")} /></div>
+        <div className="grid min-w-0 flex-1"><ChecksMark report={focusFrame ? videoReports[focusFrame] ?? null : null} reports={videoReports} onOpen={() => setTab("checks")} /></div>
         {mobile && <button type="button" aria-label="Close panel" onClick={() => setPanel(null)} className="mt-3 mr-2 grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground"><LuX aria-hidden="true" className="size-[18px]" /></button>}
       </div>
       <div className="sticky top-0 z-10 bg-card px-3 pt-1 pb-2.5"><Seg label="Right panel" value={tab} onChange={setTab} options={[["design", "Design"], ["checks", "Checks"], ["export", "Export"]] as const} /></div>
       {tab === "design" && <DesignPanel doc={doc} kit={kit} selection={selection} onChange={change} onDevice={() => intoDevice.current(selection[0])} onScreenshot={() => picker.current?.click()} />}
-      {tab === "checks" && <ChecksPanel report={report} frameName={focusFrame ? doc.nodes[focusFrame]?.name ?? null : null} reports={reports} names={names} onFix={autoFix} onShow={(ids) => ids.length && setSelection(ids)} />}
+      {tab === "checks" && <ChecksPanel report={focusFrame ? videoReports[focusFrame] ?? null : null} frameName={focusFrame ? doc.nodes[focusFrame]?.name ?? null : null} reports={videoReports} names={names} onFix={autoFix} onShow={(ids) => ids.length && setSelection(ids)} />}
       {tab === "export" && <ExportPanel doc={doc} kit={kit} frameId={focusFrame} report={report} reports={reports} onFix={autoFix} onEverySize={everySize} onUpdateSizes={updateSizes} onVideo={() => { setVideo({ first: focusFrame }); if (mobile) setPanel(null); }} />}
     </>
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [doc, kit, selection, reports, report, focusFrame, tab, names, mobile]);
+  ), [doc, kit, selection, reports, videoReports, report, focusFrame, tab, names, mobile]);
 
   const goRef = useRef<(id: string) => void>(() => {});
   goRef.current = (id) => { setSelection([id]); fit([id]); };
@@ -1036,7 +1040,7 @@ export default function DesignEditor() {
             {exportButton}
           </header>
           <div className="relative flex min-h-0 flex-1">{canvas}</div>
-          {video && !panel && <Timeline mobile doc={doc} kit={kit} reports={reports} first={video.first} onChange={change} onSeal={sealH} onPick={goToFrame} onSelect={setSelection} onClose={() => setVideo(null)} onGif={() => openSide("export")} />}
+          {video && !panel && <Timeline mobile doc={doc} kit={kit} reports={videoReports} first={video.first} onChange={change} onSeal={sealH} onPick={goToFrame} onSelect={setSelection} onClose={() => setVideo(null)} onGif={() => openSide("export")} />}
           <section aria-label="Panel" hidden={!panel} className="z-30 h-[min(50dvh,430px)] shrink-0 border-t border-white/[0.07] bg-card">
             <div hidden={panel === "props"} className="flex h-full flex-col">{leftPanel}</div>
             {panel === "props" && <div className="h-full overflow-y-auto">{rightPanel}</div>}
@@ -1104,7 +1108,7 @@ export default function DesignEditor() {
             </aside>
           )}
         </div>
-        {video && <Timeline doc={doc} kit={kit} reports={reports} first={video.first} onChange={change} onSeal={sealH} onPick={goToFrame} onSelect={setSelection} onClose={() => setVideo(null)} onGif={() => openSide("export")} />}
+        {video && <Timeline doc={doc} kit={kit} reports={videoReports} first={video.first} onChange={change} onSeal={sealH} onPick={goToFrame} onSelect={setSelection} onClose={() => setVideo(null)} onGif={() => openSide("export")} />}
         {overlays}
       </div>
     </HistoryGroup.Provider>

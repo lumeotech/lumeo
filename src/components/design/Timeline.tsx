@@ -15,7 +15,8 @@ import { VOICES, type VoiceId } from "@/lib/video-assist";
 import { cn } from "@/lib/utils";
 import { assist } from "../brand-video/assist-jobs";
 import { saveBlob, slug } from "../export";
-import { VOICE_AT, loadVoice, mixSound, openPlayer, renderVideo, type Player } from "./video-render";
+import Captions from "./Captions";
+import { VOICE_AT, loadVoice, mixSound, openPlayer, renderVideo, speechOf, type Player } from "./video-render";
 
 const field = "h-11 rounded-lg bg-white/[0.05] px-2.5 text-[13px] ring-1 ring-white/10 outline-none focus-visible:ring-2 focus-visible:ring-orange-400";
 const iconBtn = "grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-white/[0.07] hover:text-foreground focus-visible:outline-2 focus-visible:outline-orange-400 disabled:opacity-30";
@@ -37,6 +38,9 @@ export default function Timeline({ doc, kit, reports, first, mobile = false, onC
   const setPlan = (p: VideoPlan, group?: string) => onChange({ ...doc, video: p }, group);
   const editScenes = (f: (s: Scene[]) => Scene[]) => setPlan(withScenes(doc, plan, f, first));
 
+  const [voiceBuf, setVoiceBuf] = useState<AudioBuffer | null>(null);
+  const speech = useMemo(() => voiceBuf && speechOf(voiceBuf), [voiceBuf]);
+
   // ---- preview ----
   const [player, setPlayer] = useState<Player | null>(null);
   const [t, setT] = useState(0);
@@ -52,9 +56,9 @@ export default function Timeline({ doc, kit, reports, first, mobile = false, onC
   }, []);
   useEffect(() => {
     let live = true;
-    const id = window.setTimeout(() => void openPlayer(doc, kit, doc.video, first).then((p) => live && setPlayer(p)), 120);
+    const id = window.setTimeout(() => void openPlayer(doc, kit, doc.video, first, voiceBuf).then((p) => live && setPlayer(p)), 120);
     return () => { live = false; window.clearTimeout(id); };
-  }, [doc, kit, first]);
+  }, [doc, kit, first, voiceBuf]);
   useEffect(() => {
     const c = screen.current;
     if (!c || !player) return;
@@ -64,7 +68,6 @@ export default function Timeline({ doc, kit, reports, first, mobile = false, onC
   }, [player, t, still]);
 
   // ---- sound ----
-  const [voiceBuf, setVoiceBuf] = useState<AudioBuffer | null>(null);
   const [voiceGone, setVoiceGone] = useState(false);
   useEffect(() => {
     let live = true;
@@ -163,7 +166,7 @@ export default function Timeline({ doc, kit, reports, first, mobile = false, onC
     <section aria-label="Video" className={cn("flex shrink-0 border-t border-white/[0.07] bg-card", mobile ? "h-[min(62dvh,560px)] flex-col overflow-y-auto" : "h-[312px]")}>
       {/* preview */}
       <div className={cn("flex shrink-0 flex-col gap-2 border-white/[0.07] p-3", mobile ? "border-b" : "w-[clamp(260px,30%,420px)] border-r")}>
-        <div className={cn("grid place-items-center overflow-hidden rounded-lg bg-black/40", mobile ? "h-[26dvh]" : "min-h-0 flex-1")}>
+        <div className={cn("grid grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center overflow-hidden rounded-lg bg-black/40", mobile ? "h-[26dvh]" : "min-h-0 flex-1")}>
           <canvas ref={screen} aria-label={`Video preview at ${secs(t)}`} role="img" className="max-h-full max-w-full" />
         </div>
         <div className="flex items-center gap-2">
@@ -210,6 +213,8 @@ export default function Timeline({ doc, kit, reports, first, mobile = false, onC
             </select>
           )}
         </div>
+
+        <Captions doc={doc} kit={kit} scenes={scenes} index={scenes.indexOf(scene)} speech={speech} now={t - scene.start} report={reports[scene.frame]} mobile={mobile} onChange={onChange} onSeal={onSeal} />
 
         <div role="list" aria-label={`Layers of ${doc.nodes[scene.frame].name}`} className={cn("px-3 py-1.5", !mobile && "min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]")}>
           {tracks.map((n) => <Track key={n.id} mobile={mobile} n={n} m={motions[n.id]} seconds={scene.seconds} now={t - scene.start} onSelect={() => onSelect([n.id])} onSeal={onSeal}
@@ -277,7 +282,7 @@ function Track({ n, m, seconds, now, mobile, onChange, onSelect, onSeal }: { n: 
           onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); drag.current = { x: e.clientX, at: m.at }; }}
           onPointerMove={(e) => { if (drag.current) move(drag.current.at + ((e.clientX - drag.current.x) / e.currentTarget.parentElement!.clientWidth) * seconds); }}
           onPointerUp={() => { drag.current = null; onSeal(); }}
-          onKeyDown={(e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); move(m.at + (e.key === "ArrowLeft" ? -0.1 : 0.1)); } }}
+          onKeyDown={(e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); e.stopPropagation(); move(m.at + (e.key === "ArrowLeft" ? -0.1 : 0.1)); } }}
           onKeyUp={onSeal}
           className="absolute inset-y-1.5 cursor-ew-resize touch-none rounded bg-orange-400/80 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white"
           style={{ left: `${(m.at / seconds) * 100}%`, width: `${Math.max(2, (len / seconds) * 100)}%` }} />

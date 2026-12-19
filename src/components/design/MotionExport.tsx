@@ -47,7 +47,8 @@ export function GifPanel({ doc, kit, frameId, reports }: { doc: Doc; kit: Kit; f
   const plan = useMemo<VideoPlan | undefined>(() => {
     if (play === "all" || !frameId) return doc.video;
     const own = scenesOf(doc, doc.video, frameId).find((s) => s.frame === frameId);
-    return { ...planOf(doc), scenes: [{ frame: frameId, seconds: own?.seconds ?? null, transition: "cut" }] };
+    // On its own, a frame's captions are its own words: the voice-over tells the whole story from its start.
+    return { ...planOf(doc), voice: null, scenes: [{ frame: frameId, seconds: own?.seconds ?? null, transition: "cut" }] };
   }, [doc, frameId, play]);
   const { scenes, total } = useMemo(() => timeline(doc, plan, frameId), [doc, plan, frameId]);
   const failing = scenes.filter((s) => !reports[s.frame]?.pass);

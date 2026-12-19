@@ -1,6 +1,7 @@
 import { easeOut, type Frame, type LayerPose } from "../motion.ts";
 import { isVoice, type VoiceId } from "../video-assist.ts";
 import { MAX_TEXT } from "../parse.ts";
+import { captionSeconds, cleanCaptions, type Captions } from "./captions.ts";
 import { ancestors, descendants, type Doc, type FrameNode, type Node, type TextNode } from "./model.ts";
 
 /**
@@ -33,7 +34,7 @@ export type Motion = { enter: Enter; at: number; exit: Exit | null };
 export type Scene = { frame: string; seconds: number | null; transition: Transition };
 /** A voice-over from GPU nodes: the words it says, the voice, and where its audio is served (our own output route). */
 export type VoiceOver = { url: string; text: string; voice: VoiceId };
-export type VideoPlan = { v: 1; scenes: Scene[] | null; motion: Record<string, Motion>; music: Music; voice: VoiceOver | null };
+export type VideoPlan = { v: 1; scenes: Scene[] | null; motion: Record<string, Motion>; music: Music; voice: VoiceOver | null; captions?: Captions };
 
 export const emptyPlan = (): VideoPlan => ({ v: 1, scenes: null, motion: {}, music: "none", voice: null });
 
@@ -128,7 +129,7 @@ export type TimedScene = Scene & { start: number; seconds: number; auto: number;
 /**
  * When each scene starts and how long it lasts. A scene with no length set lasts until its last layer is in, plus the
  * time to read its words (about 3.5 words a second), between 2.5 and 12 seconds. No scene is shorter than its
- * entrances, its exits and MIN_HOLD seconds at rest between them.
+ * entrances, its exits and MIN_HOLD seconds at rest between them. Captions may ask for longer, to read at an easy pace.
  */
 export function timeline(d: Doc, plan: VideoPlan | undefined, first?: string | null): { scenes: TimedScene[]; total: number } {
   let start = 0;
@@ -137,7 +138,7 @@ export function timeline(d: Doc, plan: VideoPlan | undefined, first?: string | n
     const enterEnd = Math.max(0, ...Object.entries(ms).map(([id, m]) => m.at + enterSeconds(d.nodes[id], m)));
     const exits = Object.values(ms).some((m) => m.exit);
     const min = Math.ceil((enterEnd + MIN_HOLD + (exits ? EXIT_SECONDS : 0)) * 10 - 1e-6) / 10;
-    const auto = clamp(round(enterEnd + Math.max(1.5, wordsIn(d, s.frame) / 3.5), 0.5), 2.5, 12);
+    const auto = clamp(round(Math.max(enterEnd + Math.max(1.5, wordsIn(d, s.frame) / 3.5), captionSeconds(d, plan, s.frame)), 0.5), 2.5, 12);
     const seconds = Math.max(min, s.seconds ?? auto);
     const t: TimedScene = { ...s, transition: i === 0 ? "cut" : s.transition, start, seconds, auto, min, enterEnd, exitAt: exits ? seconds - EXIT_SECONDS : seconds };
     start += seconds;
@@ -288,5 +289,6 @@ export function cleanPlan(v: unknown, nodes: Record<string, Node>): VideoPlan | 
   const vo = p.voice as Record<string, unknown> | null;
   const voice = vo && typeof vo === "object" && typeof vo.url === "string" && VOICE_URL.test(vo.url) && isVoice(vo.voice) && typeof vo.text === "string"
     ? { url: vo.url, text: vo.text.slice(0, MAX_TEXT), voice: vo.voice } : null;
-  return { v: 1, scenes: scenes?.length ? scenes : null, motion, music: oneOf(MUSIC, p.music, "none"), voice };
+  const captions = cleanCaptions(p.captions, nodes);
+  return { v: 1, scenes: scenes?.length ? scenes : null, motion, music: oneOf(MUSIC, p.music, "none"), voice, ...(captions ? { captions } : {}) };
 }

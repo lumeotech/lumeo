@@ -1,5 +1,7 @@
 "use client";
 
+import { captionLook, type CaptionLook } from "@/lib/design/caption-look";
+import { VOICE_AT, captionTrack, speechParts, type Speech } from "@/lib/design/captions";
 import { flattenFrame, kitPalette } from "@/lib/design/flatten";
 import type { Doc } from "@/lib/design/model";
 import { musicBed } from "@/lib/design/music";
@@ -7,6 +9,7 @@ import { motionsOf, pixelCells, sceneAt, sceneFrame, timeline, videoSizeFor, typ
 import type { Kit } from "@/lib/kit";
 import type { Layout } from "@/lib/layout";
 import { drawLayout, loadAssets, type Assets, type Background } from "../render";
+import { drawCaption, loadCaptionFont } from "./caption-draw";
 import { canMakeVideo, encode, type VideoResult } from "../video";
 
 /**
@@ -16,14 +19,20 @@ import { canMakeVideo, encode, type VideoResult } from "../video";
  */
 export type Player = { scenes: TimedScene[]; total: number; width: number; height: number; draw: (ctx: CanvasRenderingContext2D, t: number, still?: boolean) => void };
 
-type Shot = { layout: Layout; owners: (string | null)[]; assets: Assets; motions: Record<string, Motion> };
+type Shot = { layout: Layout; owners: (string | null)[]; assets: Assets; motions: Record<string, Motion>; caption: CaptionLook | null };
 
-export async function openPlayer(doc: Doc, kit: Kit, plan: VideoPlan | undefined, first: string | null): Promise<Player> {
+/** `voice`: the loaded voice-over, so the captions keep to its speech. Null while it loads (their times are estimated); left out, it is loaded here. */
+export async function openPlayer(doc: Doc, kit: Kit, plan: VideoPlan | undefined, first: string | null, voice?: AudioBuffer | null): Promise<Player> {
   const { scenes, total } = timeline(doc, plan, first);
   const bg: Background = { imageUrl: null, palette: kitPalette(kit), seed: 1 };
-  const shots: Shot[] = await Promise.all(scenes.map(async (s) => {
-    const { layout, owners } = flattenFrame(doc, kit, s.frame);
-    return { layout, owners, assets: await loadAssets(layout, kit.logo.src, bg), motions: motionsOf(doc, plan, s.frame) };
+  if (voice === undefined && plan?.captions && plan.voice) voice = await loadVoice(plan.voice.url);
+  const track = captionTrack(doc, plan, scenes, voice ? speechOf(voice) : null);
+  const shots: Shot[] = await Promise.all(scenes.map(async (s, i) => {
+    const flat = flattenFrame(doc, kit, s.frame), { layout, owners } = flat;
+    const caption = track[i] ? captionLook(doc, kit, plan!.captions!, s.frame, track[i].words, s.seconds, flat) : null;
+    const assets = await loadAssets(layout, kit.logo.src, bg);
+    if (caption) await loadCaptionFont(caption, assets.family);
+    return { layout, owners, assets, motions: motionsOf(doc, plan, s.frame), caption };
   }));
   const f = doc.nodes[scenes[0]?.frame];
   const { width, height } = f ? videoSizeFor(f.w, f.h) : { width: 1920, height: 1080 };
@@ -49,6 +58,16 @@ export async function openPlayer(doc: Doc, kit: Kit, plan: VideoPlan | undefined
   const draw = (ctx: CanvasRenderingContext2D, t: number, still = false) => {
     const at = sceneAt(scenes, t);
     if (!at) return;
+    drawScenes(ctx, at, still);
+    // Captions lie over the scenes and their transitions.
+    const { caption, layout, assets } = shots[at.index];
+    if (!caption) return;
+    ctx.save();
+    ctx.setTransform(ctx.canvas.width / layout.width, 0, 0, ctx.canvas.height / layout.height, 0, 0);
+    drawCaption(ctx, caption, at.local, assets.family, still);
+    ctx.restore();
+  };
+  const drawScenes = (ctx: CanvasRenderingContext2D, at: NonNullable<ReturnType<typeof sceneAt>>, still: boolean) => {
     const W = ctx.canvas.width, H = ctx.canvas.height;
     if (at.from === null || still) return paint(ctx, at.index, at.local, still);
     const kind = scenes[at.index].transition, p = at.p;
@@ -77,8 +96,9 @@ export async function openPlayer(doc: Doc, kit: Kit, plan: VideoPlan | undefined
   return { scenes, total, width, height, draw };
 }
 
-/** When the voice-over starts, seconds into the video. */
-export const VOICE_AT = 0.3;
+export { VOICE_AT };
+/** Where the speech is in a voice-over (seconds). */
+export const speechOf = (b: AudioBuffer): Speech => speechParts(b.getChannelData(0), b.sampleRate);
 const RATE = 44100;
 
 /** Reads the voice-over's audio. Null when it is gone (a job's output does not live forever). */

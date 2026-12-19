@@ -169,7 +169,8 @@ export function parseDesign(text: string): { doc: Doc; kit: unknown } | null {
     return true;
   };
   const keptRoots = roots.filter((id) => walk(id, null));
-  // The video plan is an optional field: an older Lumeo still opens the file and leaves it out.
+  // The video plan is an optional field: an older Lumeo still opens the file and leaves it out. So are its captions
+  // (their own version, captions.ts): a file from before them opens without any.
   const video = cleanPlan(d.video, fixed);
   return { doc: { version: 1, name: str(d.name, 80, "Untitled design"), nodes: fixed, roots: keptRoots, ...(video ? { video } : {}) }, kit: raw.kit };
 }

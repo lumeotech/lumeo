@@ -18,6 +18,7 @@ import { saveBlob, slug, zipBlobs } from "../export";
 import { layoutToBlob, type Background } from "../render";
 import CaptionPanel from "../CaptionPanel";
 import XPreview from "../XPreview";
+import { captionCheck, fixCaptions, withCaptionChecks } from "@/lib/design/caption-look";
 import { canMake3d, canMakeVideo, layoutToVideo } from "../video";
 import { GifPanel, StickerPanel } from "./MotionExport";
 import { Section } from "./Panels";
@@ -136,6 +137,7 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEvery
     } finally { setBusy(null); }
   }
 
+  const videoReports = useMemo(() => withCaptionChecks(doc, kit, reports), [doc, kit, reports]);
   const failing = doc.roots.filter((id) => reports[id] && !reports[id].pass).length;
   // One design in every size: the selected frame's family (its source and the copies made from it).
   const family = useMemo(() => (frameId && doc.nodes[frameId]?.type === "frame" && !doc.nodes[frameId].parent ? sizeFamily(doc, frameId) : null), [doc, frameId]);
@@ -156,7 +158,7 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEvery
     setBusy("sizes"); setError(null);
     try {
       const { png, mp4, texts } = sizeFiles(doc, family.source, { video: videoToo || withGif });
-      const out: { name: string; blob: Blob }[] = [];
+      const out: { name: string; blob: Blob }[] = [], noRoom: string[] = [];
       for (const [i, p] of png.filter((x) => reports[x.frame]?.pass).entries()) {
         setStatus(`PNG ${i + 1} of ${png.length}`);
         out.push({ name: p.name, blob: await layoutToBlob(checkedLayout(doc, kit, p.frame, reports[p.frame]), kit.logo.src, bg) });
@@ -166,11 +168,14 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEvery
         const v = await import("./video-render");
         const voice = doc.video?.voice ? await v.loadVoice(doc.video.voice.url) : null;
         for (const m of mp4) {
-          const plan = sizePlan(doc, doc.video, m.frame);
+          const label = sizeLabel((doc.nodes[m.frame] as FrameNode).w, (doc.nodes[m.frame] as FrameNode).h).replace("x", ":");
+          const own = sizePlan(doc, doc.video, m.frame);
+          // Its captions are fitted to this size: another place or a panel where the original had none.
+          const d = own?.scenes?.reduce((x, s) => fixCaptions(x, kit, s.frame), { ...doc, video: own } as Doc) ?? doc, plan = own && d.video;
           // A size whose scenes do not all pass is left out, as its PNG is.
           if (!plan?.scenes?.length || plan.scenes.some((s) => !reports[s.frame]?.pass)) continue;
-          const label = sizeLabel((doc.nodes[m.frame] as FrameNode).w, (doc.nodes[m.frame] as FrameNode).h).replace("x", ":");
-          const player = await v.openPlayer(doc, kit, plan, m.frame);
+          if (plan.scenes.some((s) => captionCheck(d, kit, s.frame)?.pass === false)) { noRoom.push(label); continue; }
+          const player = await v.openPlayer(d, kit, plan, m.frame, voice);
           if (videoToo) {
             const made = await v.renderVideo(player, await v.mixSound(plan, player, voice), (p) => setStatus(`Video ${label} ${Math.round(p * 100)}%`));
             out.push({ name: m.name.replace(/mp4$/, made.ext), blob: made.blob });
@@ -183,6 +188,7 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEvery
         }
       }
       saveBlob(await zipBlobs(out), `${slug(doc.name)}-sizes.zip`);
+      if (noRoom.length) setError(`The ZIP has no ${noRoom.join(" or ")} ${videoToo ? "video" : "GIF"}: its captions would cover the design. Move a layer in that size to make room, then download again.`);
     } catch (e) {
       setError((e as Error).message || "The export failed.");
     } finally { setBusy(null); setStatus(null); }
@@ -227,7 +233,7 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEvery
         )}
         {error && <p className="text-xs text-rose-300">{error}</p>}
       </Section>
-      <GifPanel doc={doc} kit={kit} frameId={frameId} reports={reports} />
+      <GifPanel doc={doc} kit={kit} frameId={frameId} reports={videoReports} />
       <StickerPanel kit={kit} />
       {frame && report?.pass && words.length > 0 && (
         <Section title="Post text">

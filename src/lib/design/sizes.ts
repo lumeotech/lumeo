@@ -489,5 +489,5 @@ export function sizePlan(d: Doc, plan: VideoPlan | undefined, frame: string): Vi
     return [{ ...s, frame: copy.id }];
   });
   if (!mine.length) return null;
-  return { v: 1, scenes: mine, motion: { ...(plan?.motion ?? {}), ...motion }, music: plan?.music ?? "none", voice: plan?.voice ?? null };
+  return { v: 1, scenes: mine, motion: { ...(plan?.motion ?? {}), ...motion }, music: plan?.music ?? "none", voice: plan?.voice ?? null, ...(plan?.captions ? { captions: plan.captions } : {}) };
 }
