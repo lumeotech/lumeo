@@ -131,3 +131,21 @@ test("a placed block lands under the frame's words and does not touch the logo's
   const withLogo = addNode(d, kit, logo);
   assert.equal(checkFrame(withLogo, kit, frame).checks.find((x) => x.name === "Clear space")!.pass, true);
 });
+
+test("Text contrast names the layer right under the words, not the background below it", () => {
+  const { doc, frame, head } = post();
+  const bg = addMaterial(doc, kit, frame, { look: "silk", seed: 27 }, "background");
+  const { doc: d0, id: block } = addMaterial(bg.doc, kit, frame, { look: "chrome", seed: 27, angle: "turned" }, "block");
+  const t = absRect(d0, head), contrast = (d: Doc) => checkFrame(d, kit, frame).checks.find((x) => x.name === "Text contrast")!;
+  assert.match(contrast(d0).detail, /busy Silk/, "the block is clear of the words: only the background is under them");
+  const d = updateNode(d0, kit, block, { x: t.x, y: t.y - 60, w: 400, h: 400 });
+  assert.match(contrast(d).detail, /busy Chrome/);
+  assert.deepEqual(new Set(contrast(d).nodes), new Set([head, block]));
+  assert.equal(checkFrame(autoFixFrame(d, kit, frame), kit, frame).pass, true);
+  // On a solid shape the words do not sit on a material, whatever is behind the shape.
+  const plate = makeNode(kit, { type: "rect", w: t.w + 40, h: t.h + 40, fill: "text" }, t.x - 20, t.y - 20, frame);
+  const kids = (d.nodes[frame] as FrameNode).children;
+  const onPlate = contrast(addNode(d, kit, plate, kids.indexOf(head)));
+  assert.equal(onPlate.pass, false);
+  assert.doesNotMatch(onPlate.detail, /busy/);
+});

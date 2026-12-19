@@ -414,6 +414,29 @@ export function updateSizes(d: Doc, kit: Kit, frameId: string, opts: { reset?: b
   return { doc: normalize(out, kit), results, kept };
 }
 
+/**
+ * Another kit on the same design: its type can be wider and its colors closer, so a frame that passed in `from` and
+ * fails in `to` gets Auto-fix. A frame that already failed is left to the person, and one Auto-fix cannot save stays
+ * as it was and is counted. A sized copy remembers its new places, so Update sizes does not take the refit for a hand move.
+ */
+export function refitForKit(d: Doc, from: Kit, to: Kit): { doc: Doc; fitted: number; left: number } {
+  let out = d, fitted = 0, left = 0;
+  for (const id of d.roots) {
+    const f = d.nodes[id];
+    if (!isFrameNode(f) || checkFrame(d, to, id).pass || !checkFrame(d, from, id).pass) continue;
+    let next = autoFixFrame(out, to, id);
+    if (!checkFrame(next, to, id).pass) { left++; continue; }
+    if (f.size) {
+      const own = new Set(tweakedIn(d, id)), at = { ...f.size.at };
+      for (const x of Object.keys(at)) if (!own.has(x) && next.nodes[x]) at[x] = rectOf(next.nodes[x]);
+      next = { ...next, nodes: { ...next.nodes, [id]: { ...(next.nodes[id] as FrameNode), size: { ...f.size, at } } } };
+    }
+    out = next;
+    fitted++;
+  }
+  return { doc: out, fitted, left };
+}
+
 // ---- export ----------------------------------------------------------------------------------------------------
 
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);

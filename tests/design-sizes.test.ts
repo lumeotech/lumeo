@@ -6,7 +6,8 @@ import { designFile, parseDesign } from "../src/lib/design/file.ts";
 import { addMaterial } from "../src/lib/design/materials.ts";
 import { absRect, emptyDoc, safeOf, textLines, type Doc, type FrameNode, type TextNode } from "../src/lib/design/model.ts";
 import { moveNodes, updateNode } from "../src/lib/design/ops.ts";
-import { adaptToAll, engineVariant, MORE_SIZES, sizeFamily, sizeFiles, sizeLabel, sizePlan, SIZES, tweakedIn, updateSizes } from "../src/lib/design/sizes.ts";
+import { adaptToAll, engineVariant, MORE_SIZES, refitForKit, sizeFamily, sizeFiles, sizeLabel, sizePlan, SIZES, tweakedIn, updateSizes } from "../src/lib/design/sizes.ts";
+import { kitChoices } from "../src/lib/design/kits.ts";
 import { emptyPlan } from "../src/lib/design/timeline.ts";
 import { layoutsFor, relayFrame, rewordFrame } from "../src/lib/design/write.ts";
 import { SAMPLE_KIT } from "../src/lib/kit.ts";
@@ -165,4 +166,29 @@ test("This frame on a frame edited by hand changes its words where they are", ()
   assert.equal(headline(w, id).x, h.x, "nothing moves");
   assert.equal((w.nodes[id] as FrameNode).sentence, "Ship day: three sizes from one design");
   assert.equal(texts(rewordFrame(doc, kit, id, "Ship day")!, id).filter((t) => !t.hidden).length, 1, "no supporting line hides it");
+});
+
+test("a kit switch leaves every ready design passing, in each ready-made kit and each size", () => {
+  let fitted = 0;
+  for (const { name, kit: to } of kitChoices(null).slice(1)) for (const variant of layoutsFor(kit, "post-16x9", "One brand. Every visual.", 7).map((l) => l.variant)) {
+    const r = planFrame(emptyDoc("First"), kit, "One brand. Every visual.", "post-16x9", { variant, seed: 7 })!;
+    const { doc } = adaptToAll(addMaterial(r.doc, kit, r.id, { look: "chrome", seed: 27 }, "block").doc, kit, r.id);
+    const out = refitForKit(doc, kit, to);
+    fitted += out.fitted;
+    assert.equal(out.left, 0, `${name} ${variant}`);
+    for (const id of doc.roots) if (checkFrame(doc, kit, id).pass) assert.equal(checkFrame(out.doc, to, id).pass, true, `${name} ${variant}`);
+    for (const id of doc.roots) assert.deepEqual(tweakedIn(out.doc, id), [], "a refit is not a hand move");
+  }
+  assert.ok(fitted > 0, "some kits need it");
+});
+
+test("a kit switch refits only what it broke", () => {
+  const neon = kitChoices(null).find((c) => c.name === "Neon")!.kit;
+  const r = planFrame(emptyDoc("First"), kit, "One brand. Every visual.", "post-16x9", { variant: "stack", seed: 7 })!;
+  assert.deepEqual(checkFrame(r.doc, neon, r.id).checks.filter((c) => !c.pass).map((c) => c.name), ["Safe area"]);
+  assert.equal(refitForKit(r.doc, kit, neon).fitted, 1);
+  assert.equal(refitForKit(r.doc, kit, kit).doc, r.doc, "nothing to do, same document");
+  const bad = moveNodes(r.doc, kit, [headline(r.doc, r.id).id], -400, 0);
+  assert.equal(checkFrame(bad, kit, r.id).pass, false);
+  assert.equal(refitForKit(bad, kit, neon).doc, bad, "a frame that already failed is the person's to fix");
 });

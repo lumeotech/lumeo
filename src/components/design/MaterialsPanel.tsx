@@ -21,11 +21,23 @@ const line = "flex min-h-9 w-full items-center justify-center gap-2 rounded-lg b
 const POLL_MS = 2_500, POLL_MAX_MS = 150_000;
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
+let gl2: boolean | null = null;
+/** Whether this browser can draw materials at all. */
+function canDraw(): boolean {
+  if (gl2 === null) {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    gl2 = !!gl;
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  }
+  return gl2;
+}
+
 /** A material's real render, drawn into a tile. */
-function Thumb({ k, logo, label }: { k: string; logo: string; label: string }) {
+function Thumb({ k, logo, label, can }: { k: string; logo: string; label: string; can: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [state, setState] = useState<"busy" | "ok" | "bad">("busy");
   useEffect(() => {
+    if (!can) return;
     let live = true;
     setState("busy");
     import("./material-render").then((m) => m.materialPicture(k, 512, logo)).then((pic) => {
@@ -36,22 +48,22 @@ function Thumb({ k, logo, label }: { k: string; logo: string; label: string }) {
       setState("ok");
     }, () => { if (live) setState("bad"); });
     return () => { live = false; };
-  }, [k, logo]);
+  }, [k, logo, can]);
   return (
     <span className="relative block aspect-square overflow-hidden rounded-md bg-white/[0.05]">
       <canvas ref={ref} role="img" aria-label={label} className={cn("block size-full transition-opacity duration-200", state !== "ok" && "opacity-0")} />
-      {state === "busy" && <LuLoaderCircle aria-hidden="true" className="absolute inset-0 m-auto size-4 animate-spin text-muted-foreground motion-reduce:animate-none" />}
-      {state === "bad" && <span className="absolute inset-0 grid place-items-center p-2 text-center text-[11px] text-muted-foreground">Needs WebGL 2</span>}
+      {can && state === "busy" && <LuLoaderCircle aria-hidden="true" className="absolute inset-0 m-auto size-4 animate-spin text-muted-foreground motion-reduce:animate-none" />}
+      {(!can || state === "bad") && <span className="absolute inset-0 grid place-items-center p-2 text-center text-[11px] text-muted-foreground">{can ? "No preview" : "Needs WebGL 2"}</span>}
     </span>
   );
 }
 
-function Tile({ look, seed, angle, kit, onPick }: { look: MaterialLook; seed: number; angle: MaterialAngle; kit: Kit; onPick: () => void }) {
+function Tile({ look, seed, angle, kit, can, onPick }: { look: MaterialLook; seed: number; angle: MaterialAngle; kit: Kit; can: boolean; onPick: () => void }) {
   const name = materialName(look), key = materialKey({ look, seed, angle }, kitPalette(kit), kit.logo.src);
   return (
-    <button type="button" onClick={onPick} aria-label={`Add ${name}`} className="group/pick grid content-start gap-1.5 rounded-lg text-left text-[13px] text-muted-foreground outline-none hover:text-foreground">
+    <button type="button" onClick={onPick} disabled={!can} aria-label={can ? `Add ${name}` : `${name} needs WebGL 2`} className="group/pick disabled:cursor-not-allowed grid content-start gap-1.5 rounded-lg text-left text-[13px] text-muted-foreground outline-none hover:text-foreground">
       <span className="block rounded-md ring-white/25 ring-offset-2 ring-offset-card group-hover/pick:ring-1 group-focus-visible/pick:ring-2 group-focus-visible/pick:ring-orange-400">
-        <Thumb k={key} logo={kit.logo.src} label={`${name} in this kit`} />
+        <Thumb k={key} can={can} logo={kit.logo.src} label={`${name} in this kit`} />
       </span>
       <span className="truncate">{name}</span>
     </button>
@@ -60,11 +72,12 @@ function Tile({ look, seed, angle, kit, onPick }: { look: MaterialLook; seed: nu
 
 type Show = (r: { doc: Doc; id: string }, name?: string) => void;
 
-export default function MaterialsPanel({ doc, kit, frameId, show }: { doc: Doc; kit: Kit; frameId: string | null; show: Show }) {
+export default function MaterialsPanel({ doc, kit, frameId, show, tries }: { doc: Doc; kit: Kit; frameId: string | null; show: Show; tries: number }) {
   const frame = frameId ? (doc.nodes[frameId] as FrameNode) : null;
   const [place, setPlace] = useState<Place>("background");
   const [seed, setSeed] = useState(27);
   const [angle, setAngle] = useState<MaterialAngle>("turned");
+  const [can] = useState(canDraw);
   const add = (look: MaterialLook, src?: string, s = seed) => {
     if (!frameId) return;
     show(addMaterial(doc, kit, frameId, { look, seed: s, angle, src }, place), `Add ${materialName(look)}`);
@@ -73,7 +86,7 @@ export default function MaterialsPanel({ doc, kit, frameId, show }: { doc: Doc; 
 
   return (
     <div className="grid grid-cols-1 gap-4 px-4 pt-1 pb-6">
-      <p className={hint}>{frame ? "Drawn by Lumeo in your kit's colors. The same seed always gives the same picture." : "Select a frame first. A material lands on it as a layer."}</p>
+      <p className={hint}>{!can ? "This browser has no WebGL 2, which draws the materials. Turn on hardware acceleration or try another browser." : frame ? "Drawn by Lumeo in your kit's colors. The same seed always gives the same picture." : "Select a frame first. A material lands on it as a layer."}</p>
       <Seg label="Place as" value={place} onChange={setPlace} options={[["background", "Background"], ["block", "Block"]] as const} />
       <div className="flex items-center gap-2">
         <span className="flex-1 font-mono text-xs text-muted-foreground tabular-nums">Seed {String(seed).padStart(2, "0")}</span>
@@ -82,7 +95,7 @@ export default function MaterialsPanel({ doc, kit, frameId, show }: { doc: Doc; 
 
       <fieldset disabled={!frame} className="grid grid-cols-1 gap-2.5 disabled:opacity-50">
         <legend className="mb-2 text-[13px] font-semibold">Looks</legend>
-        <div className="grid grid-cols-3 gap-x-2.5 gap-y-3">{shaders.map((m) => <Tile key={m.look} look={m.look} seed={seed} angle={angle} kit={kit} onPick={() => add(m.look)} />)}</div>
+        <div className="grid grid-cols-3 gap-x-2.5 gap-y-3">{shaders.map((m) => <Tile key={`${m.look} ${tries}`} look={m.look} seed={seed} angle={angle} kit={kit} can={can} onPick={() => add(m.look)} />)}</div>
       </fieldset>
 
       <fieldset disabled={!frame} className="grid grid-cols-1 gap-2.5 disabled:opacity-50">
@@ -90,7 +103,7 @@ export default function MaterialsPanel({ doc, kit, frameId, show }: { doc: Doc; 
         {kit.logo.src ? (
           <>
             <Seg label="Camera" value={angle} onChange={setAngle} options={ANGLES.map((a) => [a.id, a.name] as const)} />
-            <div className="grid grid-cols-2 gap-x-2.5 gap-y-3">{casts.map((m) => <Tile key={m.look} look={m.look} seed={seed} angle={angle} kit={kit} onPick={() => add(m.look)} />)}</div>
+            <div className="grid grid-cols-2 gap-x-2.5 gap-y-3">{casts.map((m) => <Tile key={`${m.look} ${tries}`} look={m.look} seed={seed} angle={angle} kit={kit} can={can} onPick={() => add(m.look)} />)}</div>
           </>
         ) : <p className={hint}>Add a logo to this kit first.</p>}
       </fieldset>

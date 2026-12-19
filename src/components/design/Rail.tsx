@@ -103,8 +103,8 @@ function FormatPick({ format, onFormat }: { format: FormatId; onFormat: (f: Form
 type Change = (d: Doc, group?: string, name?: string) => void;
 type Shared = { doc: Doc; kit: Kit; frameId: string | null; onChange: Change; onSelect: (ids: string[]) => void; onFocus: (ids: string[]) => void; onSeal: () => void };
 
-export default function RailPanels({ panel, onClose, weekHandoff, onWeekHandoffUsed, kitPanel, layers, ...s }: Shared & {
-  panel: PanelId; onClose: () => void; weekHandoff: WeekHandoff | null; onWeekHandoffUsed: () => void; kitPanel: ReactNode; layers: ReactNode;
+export default function RailPanels({ panel, onClose, weekHandoff, onWeekHandoffUsed, kitPanel, layers, tries, ...s }: Shared & {
+  panel: PanelId; onClose: () => void; weekHandoff: WeekHandoff | null; onWeekHandoffUsed: () => void; kitPanel: ReactNode; layers: ReactNode; tries: number;
 }) {
   const { doc, kit, frameId, onChange, onSelect, onFocus } = s;
   const [seen, setSeen] = useState<PanelId[]>([panel]);
@@ -130,7 +130,7 @@ export default function RailPanels({ panel, onClose, weekHandoff, onWeekHandoffU
         <MyTemplatesPanel doc={doc} kit={kit} frameId={frameId} idea={text} onAdd={show} head={<FormatPick format={format} onFormat={setFormat} />}
           posts={<PostTemplates doc={doc} kit={kit} format={format} show={show} />} />
       );
-      case "materials": return <MaterialsPanel doc={doc} kit={kit} frameId={frameId} show={show} />;
+      case "materials": return <MaterialsPanel doc={doc} kit={kit} frameId={frameId} show={show} tries={tries} />;
       case "cards": return <CardsPanel {...s} format={format} onFormat={setFormat} show={show} />;
       case "languages": return <LanguagePanel doc={doc} kit={kit} frameId={frameId} ai={ai} onChange={onChange} onSelect={onSelect} onFocus={onFocus} />;
       case "layers": return layers;

@@ -1,5 +1,6 @@
 import { hexToRgb } from "./color.ts";
 import { lightField, stillOf, type Scene } from "./finish.ts";
+import { picture } from "./picture.ts";
 import { openShader } from "./shader-scene.ts";
 
 /**
@@ -282,13 +283,6 @@ function wideOf(mask: Uint8Array, n: number) {
   let top = n, bottom = -1;
   mask.forEach((v, i) => { if (v) { const y = (i / n) | 0; top = Math.min(top, y); bottom = Math.max(bottom, y); } });
   return boxOf(mask, n).side > (bottom - top + 1) * 2.5;
-}
-
-async function picture(src: string) {
-  const img = new Image();
-  img.src = src;
-  await img.decode();
-  return img;
 }
 
 /** The logo's distance field, read at twice its size so its edge is smooth, with its empty margins left out. Null when the logo has no shape to cast. */

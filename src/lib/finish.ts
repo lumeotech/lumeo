@@ -1,4 +1,5 @@
 import { hexToRgb, luminance, type RGB } from "./color.ts";
+import { picture } from "./picture.ts";
 import { openShader, parseShader } from "./shader-scene.ts";
 
 /**
@@ -90,9 +91,7 @@ export type Scene = {
 /** The picture in the kit's colors, at its own shape and 1600 pixels on the short side. Throws EmptyPicture for a flat picture, and where WebGL 2 is missing. A scene drawn by code (shader-scene.ts) opens the same way. */
 export async function openScene(src: string, palette: string[], size?: number): Promise<Scene> {
   if (parseShader(src)) return openShader(src, palette, size);
-  const img = new Image();
-  img.src = src;
-  await img.decode();
+  const img = await picture(src);
   const w = img.naturalWidth, h = img.naturalHeight, up = Math.max(1, 1600 / Math.min(w, h));
   const cut = document.createElement("canvas");
   cut.width = w; cut.height = h;

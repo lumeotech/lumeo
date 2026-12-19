@@ -7,7 +7,7 @@ import {
 } from "react-icons/lu";
 import { decodeRemake } from "@/lib/audit";
 import { layoutToFrame, nextSpot, planFrame, X_FORMATS } from "@/lib/design/adapt";
-import { adaptToAll, sourceOf, updateSizes as updateSizesOf, type SizeResult } from "@/lib/design/sizes";
+import { adaptToAll, refitForKit, sourceOf, updateSizes as updateSizesOf, type SizeResult } from "@/lib/design/sizes";
 import { cleanTemplate, exampleSentence, fillPhotoSlot, templateToFrame } from "@/lib/my-templates";
 import { loadTemplates, TEMPLATE_HANDOFF } from "../account/local";
 import { autoFixFrame, checkFrame, type FrameReport } from "@/lib/design/checks";
@@ -23,6 +23,7 @@ import { absRect, ASCENT, emptyDoc, fontOf, paintHex, rootFrameOf, unionRect, ty
 import {
   addNode, deleteNodes, duplicateNodes, frameAt, groupNodes, makeNode, moveNodes, pasteNodes, reorder, setAutoLayout, ungroup, updateNode, updateNodes, DEFAULT_AUTO,
 } from "@/lib/design/ops";
+import { picture } from "@/lib/picture";
 import { alignNodes, type Align } from "@/lib/design/snap";
 import { describeDesign, designHref, lookOf, nameFrom, readStart, START_SEED } from "@/lib/design/library";
 import { loadDesign, newDesignId, saveDesign } from "@/lib/design/storage";
@@ -270,6 +271,8 @@ export default function DesignEditor() {
   }, []);
 
   // ---- assets: the kit logo, pictures in the design, the kit typefaces ----
+  /** Goes up with each "Try again" after a file of the kit did not load: everything that needed it asks once more. */
+  const [tries, setTries] = useState(0);
   const imageSrcs = useMemo(() => [...new Set(Object.values(doc.nodes).flatMap((n) => (n.type === "image" ? [n.src] : [])))], [doc]);
   const imgCache = useRef(new Map<string, HTMLImageElement | HTMLCanvasElement>());
   useEffect(() => {
@@ -279,12 +282,15 @@ export default function DesignEditor() {
       const family = (f: keyof typeof FONT_VAR) => css.getPropertyValue(FONT_VAR[f]).trim() || "sans-serif";
       await Promise.all((["display", "text", "mono"] as const).flatMap((f) => [400, 500, 600, 700, 800].map((w) => document.fonts.load(`${w} 32px ${family(f)}`).catch(() => null))));
       let logo: HTMLImageElement;
-      try { logo = await loadImage(kit.logo.src); } catch { logo = await loadImage(SAMPLE_KIT.logo.src); }
+      try { logo = await picture(kit.logo.src); } catch {
+        if (live) flash(`${kit.name}'s logo did not load, so the canvas shows the sample one.`, { label: "Try again", run: () => setTries((n) => n + 1) });
+        logo = await loadImage(SAMPLE_KIT.logo.src);
+      }
       for (const s of imageSrcs) if (!imgCache.current.has(s)) { try { imgCache.current.set(s, await loadImage(s)); } catch { /* skipped */ } }
       if (live) setAssets({ logo, bgImage: null, family, images: new Map(imgCache.current) });
     })();
     return () => { live = false; };
-  }, [kit, imageSrcs]);
+  }, [kit, imageSrcs, tries, flash]);
 
   // Brand materials: drawn once per look, seed, kit and size by their own renderers (material-render.ts), then kept
   // with the pictures, so the canvas only copies bitmaps.
@@ -297,16 +303,16 @@ export default function DesignEditor() {
       for (const [key, side] of needs) {
         const have = imgCache.current.get(key);
         if (have && have.width >= side) continue;
-        materialPicture(key, side, kit.logo.src).then((pic) => {
+        materialPicture(key, side, kit.logo.src, true).then((pic) => {
           if (!live) return;
           imgCache.current.set(key, pic);
           setAssets((a) => (a ? { ...a, images: new Map(imgCache.current) } : a));
-        }, (e: Error) => { if (live) flash(`Material: ${e.message}`); });
+        }, (e: Error) => { if (live) flash(`A material was not drawn: ${e.message}.`, { label: "Try again", run: () => setTries((n) => n + 1) }); });
       }
     });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the list carries the kit's colors and logo
-  }, [materialList]);
+  }, [materialList, tries]);
 
   // Words in another script (update 34): its Noto family and the kit faces' extended-Latin slices load once they are
   // on the canvas, then the canvas draws again with them.
@@ -511,6 +517,19 @@ export default function DesignEditor() {
   }, [ready]);
 
   // ---- actions ----
+  /** Switches the kit; frames that passed and would fail in it are refitted. Kit after kit starts from the design as it was, so switching back restores it. */
+  const refit = useRef<{ base: Doc; kit: Kit; out: Doc } | null>(null);
+  const pickKit = (id: string, to = allKits.find((c) => c.id === id)?.kit) => {
+    setKitId(id);
+    if (!to || to === kit) return;
+    const from = refit.current?.out === doc ? refit.current : { base: doc, kit };
+    const r = refitForKit(from.base, from.kit, to);
+    refit.current = { ...from, out: r.doc };
+    if (r.doc !== doc) change(r.doc, undefined, `Fit to ${to.name}`);
+    const n = (k: number) => `${k} frame${k === 1 ? "" : "s"}`;
+    if (r.left) flash(`${n(r.left)} need${r.left === 1 ? "s" : ""} a fix in ${to.name}: open Checks.`);
+    else if (r.fitted) flash(`${n(r.fitted)} refitted to ${to.name}, so ${r.fitted === 1 ? "it still passes" : "they still pass"}.`);
+  };
   const remove = () => { if (selection.length) { change(deleteNodes(doc, kit, selection)); setSelection([]); } };
   const duplicate = () => { if (!selection.length) return; const r = duplicateNodes(doc, kit, selection); change(r.doc, undefined, r.ids.length === 1 ? `Duplicate ${doc.nodes[selection[0]]?.name ?? "layer"}` : `Duplicate ${r.ids.length} layers`); setSelection(r.ids); };
   const group = () => { const r = groupNodes(doc, kit, selection); if (r.id) { change(r.doc, undefined, `Group ${selection.length} layers`); setSelection([r.id]); } };
@@ -741,8 +760,8 @@ export default function DesignEditor() {
   /** Import a library, kit or design file into the kit library (shared with /studio) and switch to the first new kit. */
   async function importKits(file: File) {
     const { raw, added, said } = await addKits(file);
-    if (raw) { setChoices(kitChoices(raw)); setKitId(added!); }
     flash(said);
+    if (raw) { const next = kitChoices(raw); setChoices(next); pickKit(added!, next.find((c) => c.id === added)?.kit); }
   }
 
   // ---- menus ----
@@ -790,8 +809,8 @@ export default function DesignEditor() {
   addLogoRef.current = addLogo;
   const leftPanel = useMemo(() => lastPanel && (
     <RailPanels panel={lastPanel} onClose={() => setPanel(null)} doc={doc} kit={kit} frameId={focusFrame} onChange={change} onSelect={setSelection} onFocus={(ids) => { pendingFocus.current = ids; }} onSeal={sealH}
-      weekHandoff={weekHandoff} onWeekHandoffUsed={() => setWeekHandoff(null)} kitPanel={<KitPanel kit={kit} onLogo={() => addLogoRef.current()} />} layers={layers} />
-  ), [doc, kit, focusFrame, lastPanel, weekHandoff, layers, change, sealH]);
+      weekHandoff={weekHandoff} onWeekHandoffUsed={() => setWeekHandoff(null)} kitPanel={<KitPanel kit={kit} onLogo={() => addLogoRef.current()} />} layers={layers} tries={tries} />
+  ), [doc, kit, focusFrame, lastPanel, weekHandoff, layers, change, sealH, tries]);
   const rightPanel = useMemo(() => (
     <>
       <div className="flex items-start">
@@ -810,10 +829,10 @@ export default function DesignEditor() {
   goRef.current = (id) => { setSelection([id]); fit([id]); };
   const goToFrame = useCallback((id: string) => goRef.current(id), []);
   const strip = useMemo(() => doc.roots.length > 0 && (
-    <Frames doc={doc} kit={kit} reports={reports} current={focusFrame} onPick={goToFrame}
+    <Frames key={tries} doc={doc} kit={kit} reports={reports} current={focusFrame} onPick={goToFrame}
       onAdd={(e) => openAt(e, FORMATS.filter((f) => f.text).map((f) => ({ label: `${f.name} · ${f.width} × ${f.height}`, run: () => startFormat(f.id) })), "Add a frame")} />
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [doc, kit, reports, focusFrame, goToFrame]);
+  ), [doc, kit, reports, focusFrame, goToFrame, tries]);
 
   // On a phone an open panel takes half the screen, so the frame moves into the half that is left.
   const sheetOpen = mobile && (panel !== null || !!video);
@@ -949,7 +968,7 @@ export default function DesignEditor() {
             </button>
             <input value={doc.name} onChange={(e) => change({ ...doc, name: e.target.value.slice(0, 80) }, "rename")} onBlur={sealH} aria-label="Design name"
               className="h-11 min-w-0 flex-1 rounded-lg bg-transparent px-1.5 text-base font-medium outline-none focus:bg-white/[0.06]" />
-            <KitSwitcher align="end" className="h-11 w-24 shrink-0" activeId={kitOwn?.id ?? null} onPick={setKitId} onImport={(f) => void importKits(f)} onExport={downloadKits}
+            <KitSwitcher align="end" className="h-11 w-24 shrink-0" activeId={kitOwn?.id ?? null} onPick={pickKit} onImport={(f) => void importKits(f)} onExport={downloadKits}
               items={allKits.map((c) => ({ id: c.id, name: c.name, kit: c.kit, group: c.own ? "Your kits" : c.id.startsWith("starter_") ? "Ready-made" : "From the open file" }))} />
             {doc.roots.length > 0 && (
               <button type="button" aria-label={video ? "Close the video timeline" : "Video"} aria-pressed={!!video} onClick={() => { setVideo((v) => (v ? null : { first: focusFrame })); setPanel(null); }}
@@ -996,7 +1015,7 @@ export default function DesignEditor() {
             <span aria-hidden="true" className={cn("size-1.5 rounded-full", clash ? "bg-rose-400" : saved === "saved" ? "bg-emerald-400" : saved === "saving" ? "animate-pulse bg-amber-300" : saved === "new" ? "bg-white/30" : "bg-rose-400")} />{saveLabel}
           </span>
           <div className="flex-1" />
-          <KitSwitcher align="end" className="h-9 w-36 shrink-0 xl:w-44" activeId={kitOwn?.id ?? null} onPick={setKitId} onImport={(f) => void importKits(f)} onExport={downloadKits}
+          <KitSwitcher align="end" className="h-9 w-36 shrink-0 xl:w-44" activeId={kitOwn?.id ?? null} onPick={pickKit} onImport={(f) => void importKits(f)} onExport={downloadKits}
             items={allKits.map((c) => ({ id: c.id, name: c.name, kit: c.kit, group: c.own ? "Your kits" : c.id.startsWith("starter_") ? "Ready-made" : "From the open file" }))} />
           <button type="button" aria-haspopup="menu" aria-label={`Zoom ${Math.round(view.zoom * 100)}%`} onClick={(e) => openAt(e, zoomMenu, "Zoom", "end")}
             className="flex h-9 w-[72px] shrink-0 items-center justify-between rounded-lg px-2.5 text-[13px] tabular-nums hover:bg-white/[0.07]">

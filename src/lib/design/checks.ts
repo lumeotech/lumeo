@@ -164,9 +164,11 @@ export function checkFrame(d: Doc, kit: Kit, frameId: string): FrameReport {
   for (const i of texts) {
     const x = l.layers[i];
     if (x.type !== "text" || !lowIds.includes(owners[i]!)) continue;
-    for (let j = 0; j < i; j++) {
+    // From the words down: the first material met is the one they sit on, and a solid shape under all of them hides the rest.
+    for (let j = i - 1; j >= 0; j--) {
       const y = l.layers[j];
-      if (y.type === "image" && isMaterialKey(y.src) && y.opacity > 0.15 && owners[j] && overlaps(rectOf(j), x.block.box)) busy.push({ text: owners[i]!, material: owners[j]! });
+      if (y.type === "fill" && y.shape === "rect" && y.opacity >= 0.9 && insideRect(x.block.box, rectOf(j), 1)) break;
+      if (y.type === "image" && isMaterialKey(y.src) && y.opacity > 0.15 && owners[j] && overlaps(rectOf(j), x.block.box)) { busy.push({ text: owners[i]!, material: owners[j]! }); break; }
     }
   }
   if (covered.length) {

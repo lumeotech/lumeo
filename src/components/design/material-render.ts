@@ -5,22 +5,32 @@ import { openCast } from "@/lib/cast";
 import { isMaterialKey, parseMaterialKey, renderSide } from "@/lib/design/materials";
 import { openScene, type Scene } from "@/lib/finish";
 import type { Layout } from "@/lib/layout";
+import { picture } from "@/lib/picture";
 import { openShader } from "@/lib/shader-scene";
 
 /**
  * Turns a material key (lib/design/materials.ts) into pixels with the renderers Lumeo already has: shader-scene for
  * the looks, cast for the 3D logo, finish for a GPU picture in the kit's colors. Each picture is drawn once per key
  * and size and kept, so the canvas only copies bitmaps; renders run one at a time, a screen frame apart, so the
- * editor keeps drawing while three new materials come in.
+ * editor keeps drawing while three new materials come in. What is on the canvas is drawn before the panel's tiles.
  */
 
 type Pic = Promise<HTMLCanvasElement>;
 const kept = new Map<string, { side: number; pic: Pic }>();
 /** About 100 MB of bitmaps at most; the least recently used go first. */
 const BUDGET = 25_000_000;
-let queue: Promise<unknown> = Promise.resolve();
+type Job = { key: string; run: () => Promise<void> };
+const jobs: Job[] = [];
+let working = false;
 
 const frame = () => new Promise((ok) => requestAnimationFrame(() => ok(null)));
+
+async function work() {
+  if (working) return;
+  working = true;
+  for (let job; (job = jobs.shift()); ) { await frame(); await job.run(); }
+  working = false;
+}
 
 async function draw(key: string, side: number, logoSrc: string): Promise<HTMLCanvasElement> {
   const m = parseMaterialKey(key);
@@ -44,13 +54,24 @@ async function draw(key: string, side: number, logoSrc: string): Promise<HTMLCan
   }
 }
 
-/** The picture of a material key at least `need` pixels a side (one already kept that big is reused). */
-export function materialPicture(key: string, need: number, logoSrc: string): Pic {
-  const kind = parseMaterialKey(key)?.spec.kind ?? "shader";
-  const side = renderSide(kind, need);
+/** The picture of a material key at least `need` pixels a side (one already kept that big is reused). `first`: ahead of what waits. */
+export function materialPicture(key: string, need: number, logoSrc: string, first = false): Pic {
+  const spec = parseMaterialKey(key)?.spec, side = renderSide(spec?.kind ?? "shader", need);
   const hit = kept.get(key);
-  if (hit && hit.side >= side) { kept.delete(key); kept.set(key, hit); return hit.pic; }
-  const pic = (queue = queue.catch(() => null).then(frame).then(() => draw(key, side, logoSrc))) as Pic;
+  if (hit && hit.side >= side) {
+    kept.delete(key); kept.set(key, hit);
+    const at = first ? jobs.findIndex((j) => j.key === key) : -1;
+    if (at > 0) jobs.unshift(...jobs.splice(at, 1));
+    return hit.pic;
+  }
+  // A 3D logo reads its files while it waits, so a slow one does not hold up the others for longer than it must.
+  const files = spec?.kind === "logo3d" && logoSrc ? Promise.all([picture(logoSrc), picture(surfaceSrc(spec.look))]) : null;
+  files?.catch(() => null);
+  const pic: Pic = new Promise((ok, fail) => {
+    const job = { key, run: async () => { try { await files; ok(await draw(key, side, logoSrc)); } catch (e) { fail(e); } } };
+    if (first) jobs.unshift(job); else jobs.push(job);
+  });
+  void work();
   kept.set(key, { side, pic });
   pic.catch(() => { if (kept.get(key)?.pic === pic) kept.delete(key); });
   let px = 0;
