@@ -177,7 +177,7 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEvery
           if (plan.scenes.some((s) => captionCheck(d, kit, s.frame)?.pass === false)) { noRoom.push(label); continue; }
           const player = await v.openPlayer(d, kit, plan, m.frame, voice);
           if (videoToo) {
-            const made = await v.renderVideo(player, await v.mixSound(plan, player, voice), (p) => setStatus(`Video ${label} ${Math.round(p * 100)}%`));
+            const made = await v.renderVideo(player, await v.mixSound(plan, player, voice, kit), (p) => setStatus(`Video ${label} ${Math.round(p * 100)}%`));
             out.push({ name: m.name.replace(/mp4$/, made.ext), blob: made.blob });
           }
           if (withGif) {

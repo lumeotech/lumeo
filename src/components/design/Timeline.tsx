@@ -79,9 +79,9 @@ export default function Timeline({ doc, kit, reports, first, mobile = false, onC
   useEffect(() => {
     let live = true;
     if (!player) return;
-    void mixSound(doc.video, player, voiceBuf).then((s) => live && setSound(s)).catch(() => live && setSound(null));
+    void mixSound(doc.video, player, voiceBuf, kit).then((s) => live && setSound(s)).catch(() => live && setSound(null));
     return () => { live = false; };
-  }, [player, voiceBuf, doc.video]);
+  }, [player, voiceBuf, doc.video, kit]);
 
   // Playback: frames on the animation clock, the sound from the same point.
   const audio = useRef<{ ctx: AudioContext; src: AudioBufferSourceNode } | null>(null);
@@ -142,7 +142,7 @@ export default function Timeline({ doc, kit, reports, first, mobile = false, onC
     if (!player || failing.length) return;
     setBusy("export"); setPlaying(false); setProgress(0);
     try {
-      const v = await renderVideo(player, sound, (p) => setProgress(Math.round(p * 100)));
+      const v = await renderVideo(player, sound ?? (await mixSound(doc.video, player, voiceBuf, kit)), (p) => setProgress(Math.round(p * 100)));
       saveBlob(v.blob, `${slug(doc.name)}-video.${v.ext}`);
     } catch (e) {
       toast.error((e as Error).message || "The video could not be made.");

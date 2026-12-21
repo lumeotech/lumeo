@@ -1,5 +1,6 @@
 "use client";
 
+import { SR } from "@/lib/brand-sound-render";
 import { captionLook, type CaptionLook } from "@/lib/design/caption-look";
 import { VOICE_AT, captionTrack, speechParts, type Speech } from "@/lib/design/captions";
 import { flattenFrame, kitPalette } from "@/lib/design/flatten";
@@ -10,6 +11,7 @@ import type { Kit } from "@/lib/kit";
 import type { Layout } from "@/lib/layout";
 import { drawLayout, loadAssets, type Assets, type Background } from "../render";
 import { drawCaption, loadCaptionFont } from "./caption-draw";
+import { brandLoop } from "../sound/takes";
 import { canMakeVideo, encode, type VideoResult } from "../video";
 
 /**
@@ -113,17 +115,19 @@ export async function loadVoice(url: string): Promise<AudioBuffer | null> {
   }
 }
 
-/** The video's sound: the music bed (quieter under a voice) and the voice-over, mixed to the video's length. Null when silent. */
-export async function mixSound(plan: VideoPlan | undefined, p: Player, voice: AudioBuffer | null): Promise<AudioBuffer | null> {
+/** The video's sound: the music bed, or the loop made from the kit on /sound (quieter under a voice), and the voice-over, mixed to the video's length. Null when silent. */
+export async function mixSound(plan: VideoPlan | undefined, p: Player, voice: AudioBuffer | null, kit: Kit): Promise<AudioBuffer | null> {
   const music = plan?.music && plan.music !== "none" ? plan.music : null;
   if (!music && !voice) return null;
   const ctx = new OfflineAudioContext(2, Math.max(1, Math.round(p.total * RATE)), RATE);
   if (music) {
-    const [l, r] = musicBed(music, p.total, p.scenes.map((s) => s.start), RATE);
-    const buf = ctx.createBuffer(2, l.length, RATE);
+    const [l, r] = music === "brand" ? await brandLoop(kit) : musicBed(music, p.total, p.scenes.map((s) => s.start), RATE);
+    const buf = ctx.createBuffer(2, l.length, music === "brand" ? SR : RATE);
     buf.copyToChannel(l, 0); buf.copyToChannel(r, 1);
-    const src = ctx.createBufferSource(), gain = ctx.createGain();
-    gain.gain.value = voice ? 0.35 : 0.8;
+    const src = ctx.createBufferSource(), gain = ctx.createGain(), level = voice ? 0.35 : 0.8;
+    gain.gain.value = level;
+    // The loop goes round for as long as the video is, and leaves with it.
+    if (music === "brand") { src.loop = true; gain.gain.setValueAtTime(level, Math.max(0, p.total - 1.2)); gain.gain.linearRampToValueAtTime(0, p.total); }
     src.buffer = buf; src.connect(gain).connect(ctx.destination); src.start(0);
   }
   if (voice) { const src = ctx.createBufferSource(); src.buffer = voice; src.connect(ctx.destination); src.start(VOICE_AT); }

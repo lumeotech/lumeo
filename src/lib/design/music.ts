@@ -6,7 +6,7 @@ import type { Music } from "./timeline.ts";
  * hit on every scene start. Pulse: kick, bass and a plucked figure at 110 BPM. Air: slow pads and a bell per scene.
  * Pure: returns the left and right channels, peak 0.8.
  */
-export function musicBed(kind: Exclude<Music, "none">, seconds: number, hits: number[], sr = 44100): [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>] {
+export function musicBed(kind: Exclude<Music, "none" | "brand">, seconds: number, hits: number[], sr = 44100): [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>] {
   const n = Math.max(1, Math.round(seconds * sr)), L = new Float32Array(n), R = new Float32Array(n);
   const TAU = Math.PI * 2, hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
   /** Adds a sound starting at `at` seconds, `dur` long; f(t) is its sample, `pan` -1 to 1. */

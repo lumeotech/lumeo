@@ -24,9 +24,9 @@ export const ENTER_LABEL: Record<Enter, string> = { rise: "Rise", fade: "Fade", 
 export const EXITS = ["fade", "rise", "scale"] as const;
 export type Exit = (typeof EXITS)[number];
 
-export const MUSIC = ["none", "pulse", "air"] as const;
+export const MUSIC = ["none", "pulse", "air", "brand"] as const;
 export type Music = (typeof MUSIC)[number];
-export const MUSIC_LABEL: Record<Music, string> = { none: "No music", pulse: "Pulse", air: "Air" };
+export const MUSIC_LABEL: Record<Music, string> = { none: "No music", pulse: "Pulse", air: "Air", brand: "Your brand's loop" };
 
 /** One layer's motion: its entrance, when it starts (seconds into the scene), and an optional exit at the scene's end. */
 export type Motion = { enter: Enter; at: number; exit: Exit | null };
