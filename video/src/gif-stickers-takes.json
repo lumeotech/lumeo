@@ -1,0 +1,35 @@
+{
+  "takes": {
+    "gif": {
+      "small": 12,
+      "smallKnown": 88,
+      "big": 115,
+      "bigKnown": 237,
+      "save": 264,
+      "end": 394
+    },
+    "motions": {
+      "draw": 0,
+      "pulse": 96,
+      "turn": 190,
+      "end": 371
+    },
+    "finishes": {
+      "Chrome": 77,
+      "Liquid": 211,
+      "Satin": 332,
+      "Holo": 452,
+      "save": 509,
+      "end": 695
+    }
+  },
+  "sizes": {
+    "lumeo-sample-800x450-video.gif": 1384761,
+    "lumeo-sample-512x512-telegram-turn-holo.webm": 244730,
+    "lumeo-sample-512x512-telegram-turn-chrome.webm": 252284,
+    "lumeo-sample-512x512-telegram-turn-liquid.webm": 243210,
+    "lumeo-sample-512x512-telegram-turn-satin.webm": 204152,
+    "lumeo-sample-512x512-telegram-draw.webm": 165781,
+    "lumeo-sample-512x512-telegram-pulse.webm": 142750
+  }
+}
