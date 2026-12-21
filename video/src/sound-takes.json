@@ -1,0 +1,100 @@
+{
+ "takes": {
+  "press": {
+   "press": 47,
+   "sounds": [
+    78
+   ],
+   "end": 200
+  },
+  "switch": {
+   "open": 9,
+   "pick": 53,
+   "sounds": [
+    145.1
+   ],
+   "end": 269
+  },
+  "rows": {
+   "logo": 9,
+   "tick": 88,
+   "loop": 137,
+   "sounds": [
+    43.2,
+    109.6,
+    158.2
+   ],
+   "end": 318
+  }
+ },
+ "songs": {
+  "lumeo": {
+   "mood": "bright",
+   "seed": 1,
+   "id": 4126406453,
+   "key": "G",
+   "minor": true,
+   "says": [
+    "#FF6B35 is the key of G. A dark background makes it minor.",
+    "It plays on glass mallets.",
+    "Read left to right, its top edge rises, then falls, and so does the melody. Curves make the beat lean."
+   ],
+   "notes": [
+    {
+     "midi": 74,
+     "name": "D",
+     "at": 0.12
+    },
+    {
+     "midi": 77,
+     "name": "F",
+     "at": 0.35423700420535165
+    },
+    {
+     "midi": 79,
+     "name": "G",
+     "at": 0.4713555063080275
+    },
+    {
+     "midi": 77,
+     "name": "F",
+     "at": 0.7055925105133792
+    },
+    {
+     "midi": 74,
+     "name": "D",
+     "at": 1.0569480168214067
+    }
+   ]
+  },
+  "midnight": {
+   "mood": "bright",
+   "seed": 1,
+   "id": 3328080577,
+   "key": "B",
+   "minor": true,
+   "says": [
+    "#3DDC97 is the key of B. A dark background makes it minor.",
+    "It plays on felt piano.",
+    "Read left to right, its top edge falls, then rises, and so does the melody. Straight edges keep the beat even."
+   ],
+   "notes": [
+    {
+     "midi": 81,
+     "name": "A",
+     "at": 0.12
+    },
+    {
+     "midi": 71,
+     "name": "B",
+     "at": 0.5877493547787891
+    },
+    {
+     "midi": 83,
+     "name": "B",
+     "at": 1.055498709557578
+    }
+   ]
+  }
+ }
+}
