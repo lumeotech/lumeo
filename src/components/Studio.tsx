@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import {
-  LuArrowLeft, LuBot, LuBox, LuClapperboard, LuCalendarDays, LuCheck, LuCpu, LuCircleHelp, LuClipboardCopy, LuContrast, LuCopy, LuDownload, LuEye, LuEyeOff, LuFileDown, LuFileUp, LuGithub, LuIdCard, LuImage, LuLanguages, LuLayers,
+  LuArrowLeft, LuBot, LuBox, LuClapperboard, LuCalendarDays, LuCheck, LuCpu, LuCircleHelp, LuClipboardCopy, LuContrast, LuCopy, LuDownload, LuEye, LuEyeOff, LuFileDown, LuFileUp, LuGamepad2, LuGithub, LuIdCard, LuImage, LuLanguages, LuLayers,
   LuLayoutTemplate, LuLink, LuListChecks, LuLoaderCircle, LuMessageSquareText, LuMonitorSmartphone, LuPalette, LuPenTool, LuPlus, LuRotateCcw, LuRows3, LuShieldCheck, LuShuffle, LuSparkles, LuTrash2,
   LuTriangleAlert, LuType, LuUpload, LuVideo, LuWaves, LuX,
 } from "react-icons/lu";
@@ -1140,6 +1140,9 @@ export default function Studio() {
                   <div className="px-4 pb-6"><BrandSheet kit={kit} /></div>
                 </SheetContent>
               </Sheet>
+              <Link href="/play" className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg text-xs text-muted-foreground ring-1 ring-white/10 transition hover:bg-white/[0.06] hover:text-foreground">
+                <LuGamepad2 className="size-3.5" aria-hidden />Brand game
+              </Link>
               <div className="flex items-center justify-between gap-2">
                 <Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" onClick={resetKit}><LuRotateCcw className="size-3.5" />Reset to the sample</Button>
                 <span className="flex items-center gap-1 text-[11px] text-emerald-300"><LuCheck className="size-3" />Saved in this browser</span>

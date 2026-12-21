@@ -312,11 +312,15 @@ export function outlineOf(data: ArrayLike<number>, n: number, grain: number): Ou
   return { field: blur(field, FIELD, FIELD, Math.max(1, Math.min(3, Math.round(thick / 8)), Math.min(6, Math.round(Math.min(step, thick / 3) * 0.6)))), wide: wideOf(shape, n), cx: box.cx, cy: box.cy, zoom };
 }
 
+/** A logo ready to be drawn at any size. Without a viewBox an SVG does not grow with the box it is drawn in, so it gets one. */
+export async function logoPicture(src: string): Promise<HTMLImageElement> {
+  const file = await picture(src), bare = /^data:image\/svg\+xml;base64,(.+)$/.exec(src), text = bare ? atob(bare[1]) : "";
+  return bare && !/viewBox/i.test(text) ? picture(`data:image/svg+xml;base64,${btoa(text.replace(/<svg\b/, `<svg viewBox="0 0 ${file.naturalWidth || 300} ${file.naturalHeight || 150}"`))}`) : file;
+}
+
 /** The logo's distance field, read at twice its size so its edge is smooth, with its empty margins left out, and the logo itself in the same place (`ink`). Null when the logo has no shape to cast. */
 export async function readLogo(src: string, outline: (data: Uint8ClampedArray, n: number, grain: number) => Outline | null | Promise<Outline | null> = outlineOf): Promise<{ field: Float32Array; wide: boolean; ink: HTMLCanvasElement } | null> {
-  const file = await picture(src), bare = /^data:image\/svg\+xml;base64,(.+)$/.exec(src), n = FIELD * 2;
-  // Without a viewBox an SVG does not grow with the box it is drawn in.
-  const text = bare ? atob(bare[1]) : "", img = bare && !/viewBox/i.test(text) ? await picture(`data:image/svg+xml;base64,${btoa(text.replace(/<svg\b/, `<svg viewBox="0 0 ${file.naturalWidth || 300} ${file.naturalHeight || 150}"`))}`) : file;
+  const img = await logoPicture(src), n = FIELD * 2;
   const cut = document.createElement("canvas"), long = Math.max(img.naturalWidth, img.naturalHeight) || n, k = (n * FILL) / long;
   cut.width = cut.height = n;
   const ctx = cut.getContext("2d", { willReadFrequently: true })!, w = (img.naturalWidth || n) * k, h = (img.naturalHeight || n) * k;

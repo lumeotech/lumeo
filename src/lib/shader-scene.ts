@@ -196,16 +196,17 @@ void main() { vec2 v = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Positio
 
 const SIZE = 1600;
 
-/** Opens a scene by its address, square or as the middle of the square that covers [width, height]. In a clip it moves and comes to rest on the still picture. Throws where WebGL 2 is missing. */
-export function openShader(src: string, palette: string[], size: number | [number, number] = SIZE): Scene & { show: (src: string) => void } {
+/** Opens a scene by its address, square or as the middle of the square that covers [width, height]. In a clip it moves and comes to rest on the still picture. Throws where WebGL 2 is missing. `only`: compiles this one look, the same picture several times sooner on Windows; show() then stays in it. */
+export function openShader(src: string, palette: string[], size: number | [number, number] = SIZE, only = false): Scene & { show: (src: string) => void } {
   const canvas = document.createElement("canvas"), [w, h] = typeof size === "number" ? [size, size] : size, side = Math.max(w, h);
   canvas.width = w; canvas.height = h;
   const gl = canvas.getContext("webgl2", { antialias: false, preserveDrawingBuffer: true });
   if (!gl) throw new Error("WebGL 2 is not available");
   const close = () => gl.getExtension("WEBGL_lose_context")?.loseContext();
   try {
-    const program = gl.createProgram();
-    for (const [type, source] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]] as const) {
+    const program = gl.createProgram(), look = only ? parseShader(src)?.look : undefined;
+    const frag = look ? FRAG.replace("uniform int uLook, uAA;", `uniform int uAA; const int uLook = ${SHADER_LOOKS.indexOf(look)};`) : FRAG;
+    for (const [type, source] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, frag]] as const) {
       const shader = gl.createShader(type)!;
       gl.shaderSource(shader, source); gl.compileShader(shader); gl.attachShader(program, shader);
     }
