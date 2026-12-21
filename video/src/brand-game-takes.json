@@ -1,0 +1,138 @@
+{
+ "burst-neon": {
+  "frames": 64,
+  "hits": [
+   {
+    "frame": 24,
+    "beat": 0,
+    "miss": false
+   }
+  ]
+ },
+ "lumeo": {
+  "frames": 401,
+  "hits": [
+   {
+    "frame": 40,
+    "beat": 0,
+    "miss": false
+   },
+   {
+    "frame": 115,
+    "beat": 2.5,
+    "miss": false
+   },
+   {
+    "frame": 205,
+    "beat": 5.5,
+    "miss": true
+   },
+   {
+    "frame": 310,
+    "beat": 9,
+    "miss": false
+   },
+   {
+    "frame": 355,
+    "beat": 10.5,
+    "miss": false
+   }
+  ]
+ },
+ "signal": {
+  "frames": 371,
+  "hits": [
+   {
+    "frame": 40,
+    "beat": 0,
+    "miss": false
+   },
+   {
+    "frame": 100,
+    "beat": 2,
+    "miss": false
+   },
+   {
+    "frame": 175,
+    "beat": 4.5,
+    "miss": false
+   },
+   {
+    "frame": 250,
+    "beat": 7,
+    "miss": false
+   },
+   {
+    "frame": 325,
+    "beat": 9.5,
+    "miss": false
+   }
+  ]
+ },
+ "phone": {
+  "frames": 385,
+  "hits": [
+   {
+    "frame": 60,
+    "beat": 0,
+    "miss": false
+   },
+   {
+    "frame": 105,
+    "beat": 1.5,
+    "miss": false
+   },
+   {
+    "frame": 180,
+    "beat": 4,
+    "miss": false
+   },
+   {
+    "frame": 285,
+    "beat": 7.5,
+    "miss": false
+   },
+   {
+    "frame": 345,
+    "beat": 9.5,
+    "miss": false
+   }
+  ]
+ },
+ "burst-midnight": {
+  "frames": 64,
+  "hits": [
+   {
+    "frame": 24,
+    "beat": 0,
+    "miss": false
+   }
+  ]
+ },
+ "burst-forest": {
+  "frames": 64,
+  "hits": [
+   {
+    "frame": 24,
+    "beat": 0,
+    "miss": false
+   }
+  ]
+ },
+ "copy": {
+  "frames": 210,
+  "click": 84
+ },
+ "end": {
+  "frames": 172,
+  "hits": [
+   {
+    "frame": 1,
+    "beat": 0,
+    "miss": false
+   }
+  ],
+  "end": 2,
+  "score": 8400
+ }
+}

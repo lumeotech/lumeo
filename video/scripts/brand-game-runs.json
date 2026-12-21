@@ -1,0 +1,5 @@
+{
+ "Lumeo": {"seed":2833754027,"wrong":3,"taps":[465,550,675,1205,1499,1835,2257,2438],"hits":[{"at":1205,"miss":false,"beat":0},{"at":1499,"miss":false,"beat":2.5},{"at":1835,"miss":true,"beat":5.5},{"at":2257,"miss":false,"beat":9},{"at":2438,"miss":false,"beat":10.5}]},
+ "Signal": {"seed":540127920,"wrong":8,"taps":[523,1148,1781,2559,2901,3181,3585,3903,4074,4273,4867,5539,5789,6079,6400,6714],"hits":[{"at":5539,"miss":false,"beat":0},{"at":5789,"miss":false,"beat":2},{"at":6079,"miss":false,"beat":4.5},{"at":6400,"miss":false,"beat":7},{"at":6714,"miss":false,"beat":9.5}]},
+ "Candy": {"seed":2639697609,"wrong":8,"taps":[585,1100,1737,2501,3114,3232,3363,3905,4498,5049,5308,6021,6434,7137,7677,7837,8123,8520,8745],"hits":[{"at":7677,"miss":false,"beat":0},{"at":7837,"miss":false,"beat":1.5},{"at":8123,"miss":false,"beat":4},{"at":8520,"miss":false,"beat":7.5},{"at":8745,"miss":false,"beat":9.5}]}
+}
