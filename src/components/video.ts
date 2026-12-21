@@ -38,17 +38,17 @@ export const videoSize = (l: Layout, depth: VideoDepth = "flat") => (depth === "
 /**
  * Encodes `frames` frames drawn on `canvas` by draw(t): MP4 (H.264) where the browser can encode it, WebM (VP9)
  * otherwise. Frames are timed exactly, so the clip is the same on every machine. With `audio`, it is the sound track
- * (AAC or Opus, whichever this browser encodes), from the first frame.
+ * (AAC or Opus, whichever this browser encodes), from the first frame. `fps`: more for motion that has to keep up with music. `bitrate`: a set size, for pictures with so much small detail that a set quality would make a huge file.
  */
-export async function encode(canvas: HTMLCanvasElement, seconds: number, draw: (t: number) => void, onProgress?: (p: number) => void, audio?: AudioBuffer | null): Promise<VideoResult> {
+export async function encode(canvas: HTMLCanvasElement, seconds: number, draw: (t: number) => void, onProgress?: (p: number) => void, audio?: AudioBuffer | null, fps = VIDEO_FPS, bitrate?: number): Promise<VideoResult> {
   const { Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH, canEncodeVideo, getFirstEncodableAudioCodec } = await import("mediabunny");
   const { width, height } = canvas;
-  const mp4 = await canEncodeVideo("avc", { width, height, frameRate: VIDEO_FPS, quality: QUALITY_HIGH });
-  if (!mp4 && !(await canEncodeVideo("vp9", { width, height, frameRate: VIDEO_FPS, quality: QUALITY_HIGH }))) throw new Error(`This browser cannot encode a ${width} × ${height} video.`);
+  const mp4 = await canEncodeVideo("avc", { width, height, frameRate: fps, quality: QUALITY_HIGH });
+  if (!mp4 && !(await canEncodeVideo("vp9", { width, height, frameRate: fps, quality: QUALITY_HIGH }))) throw new Error(`This browser cannot encode a ${width} × ${height} video.`);
 
   const output = new Output({ format: mp4 ? new Mp4OutputFormat({ fastStart: "in-memory" }) : new WebMOutputFormat(), target: new BufferTarget() });
-  const source = new CanvasSource(canvas, { codec: mp4 ? "avc" : "vp9", quality: QUALITY_HIGH, keyFrameInterval: 2 });
-  output.addVideoTrack(source, { frameRate: VIDEO_FPS });
+  const source = new CanvasSource(canvas, { codec: mp4 ? "avc" : "vp9", ...(bitrate ? { bitrate } : { quality: QUALITY_HIGH }), keyFrameInterval: 2 });
+  output.addVideoTrack(source, { frameRate: fps });
   const codec = audio ? await getFirstEncodableAudioCodec(output.format.getSupportedAudioCodecs().filter((c) => c === "aac" || c === "opus"), { numberOfChannels: audio.numberOfChannels, sampleRate: audio.sampleRate }) : null;
   if (audio && !codec) throw new Error("This browser cannot encode the sound track. Try a recent Chrome or Edge.");
   const sound = codec ? new AudioBufferSource({ codec, bitrate: QUALITY_HIGH }) : null;
@@ -56,11 +56,11 @@ export async function encode(canvas: HTMLCanvasElement, seconds: number, draw: (
   await output.start();
   if (sound && audio) { await sound.add(audio); sound.close(); }
 
-  const frames = Math.round(seconds * VIDEO_FPS);
+  const frames = Math.round(seconds * fps);
   for (let i = 0; i < frames; i++) {
-    const t = i / VIDEO_FPS;
+    const t = i / fps;
     draw(t);
-    await source.add(t, 1 / VIDEO_FPS);
+    await source.add(t, 1 / fps);
     onProgress?.((i + 1) / frames);
   }
   await output.finalize();

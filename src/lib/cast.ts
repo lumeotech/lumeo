@@ -292,8 +292,28 @@ function wideOf(mask: Uint8Array, n: number) {
   return boxOf(mask, n).side > (bottom - top + 1) * 2.5;
 }
 
-/** The logo's distance field, read at twice its size so its edge is smooth, with its empty margins left out. Null when the logo has no shape to cast. */
-async function readLogo(src: string): Promise<{ field: Float32Array; wide: boolean } | null> {
+type Outline = { field: Float32Array; wide: boolean; /** Where the logo sits in the pixels it was read from. */ cx: number; cy: number; zoom: number };
+
+/** The slow part of reading a logo, from its pixels alone, so a worker can do it. `grain`: how wide one pixel of the logo's own file is here, 0 for an SVG. */
+export function outlineOf(data: ArrayLike<number>, n: number, grain: number): Outline | null {
+  const shape = logoShape(data, n);
+  if (!shape) return null;
+  const fine = outlineField(shape, n), box = boxOf(shape, n), zoom = box.side / (n * FILL);
+  const read = (x: number, y: number) => fine[Math.min(n - 1, Math.max(0, y)) * n + Math.min(n - 1, Math.max(0, x))];
+  const field = Float32Array.from({ length: FIELD * FIELD }, (_, i) => {
+    const x = box.cx + ((i % FIELD) + 0.5 - FIELD / 2) * 2 * zoom - 0.5, y = box.cy + (((i / FIELD) | 0) + 0.5 - FIELD / 2) * 2 * zoom - 0.5, a = Math.floor(x), b = Math.floor(y), u = x - a, v = y - b;
+    return ((read(a, b) * (1 - u) + read(a + 1, b) * u) * (1 - v) + (read(a, b + 1) * (1 - u) + read(a + 1, b + 1) * u) * v) / zoom;
+  });
+  // The outline was read pixel by pixel; without this its steps show as stripes down the sides.
+  // A thin mark gets less of it, or its letters would melt together.
+  const thick = -field.reduce((a, b) => Math.min(a, b), 0) * FIELD;
+  // A small PNG has steps of its own, as wide as its pixels.
+  const step = grain / zoom;
+  return { field: blur(field, FIELD, FIELD, Math.max(1, Math.min(3, Math.round(thick / 8)), Math.min(6, Math.round(Math.min(step, thick / 3) * 0.6)))), wide: wideOf(shape, n), cx: box.cx, cy: box.cy, zoom };
+}
+
+/** The logo's distance field, read at twice its size so its edge is smooth, with its empty margins left out, and the logo itself in the same place (`ink`). Null when the logo has no shape to cast. */
+export async function readLogo(src: string, outline: (data: Uint8ClampedArray, n: number, grain: number) => Outline | null | Promise<Outline | null> = outlineOf): Promise<{ field: Float32Array; wide: boolean; ink: HTMLCanvasElement } | null> {
   const file = await picture(src), bare = /^data:image\/svg\+xml;base64,(.+)$/.exec(src), n = FIELD * 2;
   // Without a viewBox an SVG does not grow with the box it is drawn in.
   const text = bare ? atob(bare[1]) : "", img = bare && !/viewBox/i.test(text) ? await picture(`data:image/svg+xml;base64,${btoa(text.replace(/<svg\b/, `<svg viewBox="0 0 ${file.naturalWidth || 300} ${file.naturalHeight || 150}"`))}`) : file;
@@ -313,20 +333,12 @@ async function readLogo(src: string): Promise<{ field: Float32Array; wide: boole
     ctx.setTransform(near, 0, 0, near, n / 2 - around.cx * near, n / 2 - around.cy * near);
     data = pixels();
   }
-  const shape = logoShape(data, n);
-  if (!shape) return null;
-  const fine = outlineField(shape, n), box = boxOf(shape, n), zoom = box.side / (n * FILL);
-  const read = (x: number, y: number) => fine[Math.min(n - 1, Math.max(0, y)) * n + Math.min(n - 1, Math.max(0, x))];
-  const field = Float32Array.from({ length: FIELD * FIELD }, (_, i) => {
-    const x = box.cx + ((i % FIELD) + 0.5 - FIELD / 2) * 2 * zoom - 0.5, y = box.cy + (((i / FIELD) | 0) + 0.5 - FIELD / 2) * 2 * zoom - 0.5, a = Math.floor(x), b = Math.floor(y), u = x - a, v = y - b;
-    return ((read(a, b) * (1 - u) + read(a + 1, b) * u) * (1 - v) + (read(a, b + 1) * (1 - u) + read(a + 1, b + 1) * u) * v) / zoom;
-  });
-  // The outline was read pixel by pixel; without this its steps show as stripes down the sides.
-  // A thin mark gets less of it, or its letters would melt together.
-  const thick = -field.reduce((a, b) => Math.min(a, b), 0) * FIELD;
-  // A small PNG has steps of its own, as wide as its pixels.
-  const step = /^data:image\/svg|\.svg$/.test(src) ? 0 : ((FIELD * FILL) / long) * near / zoom;
-  return { field: blur(field, FIELD, FIELD, Math.max(1, Math.min(3, Math.round(thick / 8)), Math.min(6, Math.round(Math.min(step, thick / 3) * 0.6)))), wide: wideOf(shape, n) };
+  const read = await outline(data, n, /^data:image\/svg|\.svg$/.test(src) ? 0 : ((FIELD * FILL) / long) * near);
+  if (!read) return null;
+  const { cx, cy, zoom, field, wide } = read, own = document.createElement("canvas"), side = n * zoom;
+  own.width = own.height = FIELD;
+  own.getContext("2d")!.drawImage(cut, cx - side / 2, cy - side / 2, side, side, 0, 0, FIELD, FIELD);
+  return { ink: own, field, wide };
 }
 
 /** The cast before a wall of the same surface, `size` pixels square, with the logo in the middle half, or smaller by `far` before the same wall. `draw(at)`: 0 turned the other way, 1 at rest. `clear`: no wall, the logo alone on a see-through ground, and `draw` takes its turn from -1 to 1. Throws when the logo has no shape or WebGL 2 is missing. */
