@@ -17,7 +17,7 @@ import { describeChange } from "@/lib/design/describe";
 import { designFile, parseDesign, validImageSrc } from "@/lib/design/file";
 import { flattenFrame, kitPalette } from "@/lib/design/flatten";
 import { addDevice, deviceAt, makeDevice, putInDevice } from "@/lib/design/device-place";
-import { deviceFor, deviceName, deviceNeeds, isDeviceKey, refit as refitDevice } from "@/lib/design/devices";
+import { deviceFor, deviceName, deviceNeeds, isDeviceKey, refit as refitDevice, sameShot } from "@/lib/design/devices";
 import { materialNeeds } from "@/lib/design/materials";
 import { canRedo, canUndo, commit, redo, redoName, seal, startHistory, undo, undoName, type History } from "@/lib/design/history";
 import { activeKitId, carriedKit, kitChoices, kitFromStored, storedFromKit, STUDIO_STORE_KEY, type KitChoice } from "@/lib/design/kits";
@@ -306,7 +306,9 @@ export default function DesignEditor() {
   useEffect(() => {
     let live = true;
     const needs = JSON.parse(materialList) as [string, number][];
-    for (const k of imgCache.current.keys()) if (k.startsWith("material:") && !needs.some(([n]) => n === k)) imgCache.current.delete(k);
+    // A device's old picture stays until the next one is drawn, as it stands in for it (nearDevice).
+    const drop = (old: (k: string) => boolean) => { for (const k of imgCache.current.keys()) if (k.startsWith("material:") && !needs.some(([n]) => n === k) && old(k)) imgCache.current.delete(k); };
+    drop((k) => !isDeviceKey(k));
     // One at a time, and a picture nobody needs any more (a scroll slider on the move) is never drawn.
     for (const [key, side] of needs) {
       const have = imgCache.current.get(key);
@@ -315,12 +317,14 @@ export default function DesignEditor() {
         if (!live) return;
         try {
           const pic = await (await import("./material-render")).materialPicture(key, side, kit.logo.src, true);
-          // A step of a scroll in progress still shows: it stands in for the next one (nearDevice).
+          // A step of a scroll in progress still shows: it stands in for the next one.
           imgCache.current.set(key, pic);
+          drop((k) => k !== key && sameShot(k, key));
           setAssets((a) => (a ? { ...a, images: new Map(imgCache.current) } : a));
         } catch (e) { if (live) flash(`A ${isDeviceKey(key) ? "device" : "material"} was not drawn: ${(e as Error).message}.`, { label: "Try again", run: () => setTries((n) => n + 1) }); }
       });
     }
+    drawing.current = drawing.current.then(() => { if (live) drop(() => true); });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the list carries the kit's colors and logo
   }, [materialList, tries]);

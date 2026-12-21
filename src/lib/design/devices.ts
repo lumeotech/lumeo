@@ -166,6 +166,12 @@ export function parseDeviceKey(key: string): DeviceSpec | null {
   };
 }
 
+/** Whether two keys show the same screenshot in the same device at the same angle (the kit, finish and scroll may differ). */
+export const sameShot = (a: string, b: string) => {
+  const p = parseDeviceKey(a), q = parseDeviceKey(b);
+  return !!p && !!q && p.device === q.device && p.angle === q.angle && p.tag === q.tag;
+};
+
 /** While a device is drawn again (a scroll, a new finish), its last picture at the same angle stands in, so it never blinks. */
 export function nearDevice<T>(images: Map<string, T> | undefined, key: string): T | undefined {
   if (!images || !isDeviceKey(key)) return undefined;

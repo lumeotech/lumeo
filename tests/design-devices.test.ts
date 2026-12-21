@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { autoFixFrame, checkFrame } from "../src/lib/design/checks.ts";
 import { addDevice, deviceAt, makeDevice, putInDevice } from "../src/lib/design/device-place.ts";
 import {
-  DEVICE_ANGLES, deviceAspect, deviceFor, deviceKey, deviceNeeds, DEVICES, isDeviceKey, nearDevice, parseDeviceKey, refit, screenCrop, screenQuad, shotOf,
+  DEVICE_ANGLES, deviceAspect, deviceFor, deviceKey, deviceNeeds, DEVICES, isDeviceKey, nearDevice, parseDeviceKey, refit, sameShot, screenCrop, screenQuad, shotOf,
 } from "../src/lib/design/devices.ts";
 import { designFile, parseDesign } from "../src/lib/design/file.ts";
 import { flattenFrame, kitPalette } from "../src/lib/design/flatten.ts";
@@ -74,6 +74,7 @@ test("while a device is redrawn, the same device at the same angle stands in", (
   const a = deviceKey(look, "#000000", p, ""), b = deviceKey({ ...look, scroll: 0.5 }, "#000000", p, ""), c = deviceKey({ ...look, angle: "front" }, "#000000", p, "");
   assert.equal(nearDevice(new Map([[a, 1]]), b), 1);
   assert.equal(nearDevice(new Map([[a, 1]]), c), undefined);
+  assert.equal(sameShot(a, b) && !sameShot(a, c) && !sameShot(a, "material:#000000|shader:silk:1"), true);
   assert.equal(nearDevice(new Map([["material:#000000|shader:silk:1", 1]]), b), undefined);
 });
 
