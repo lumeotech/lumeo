@@ -1,0 +1,71 @@
+{
+ "takes": {
+  "lead": {
+   "width": 1280,
+   "height": 800,
+   "end": 208,
+   "kit": 13,
+   "ocean": 45,
+   "type": 98,
+   "copy": 145,
+   "start": {
+    "x": 88,
+    "y": 437.78125,
+    "width": 1104,
+    "height": 168
+   }
+  },
+  "join": {
+   "width": 390,
+   "height": 844,
+   "end": 257,
+   "camera": 22,
+   "count": 103,
+   "taken": 193,
+   "circle": {
+    "x": 31.203125,
+    "y": 69.78125,
+    "width": 327.59375,
+    "height": 327.59375
+   }
+  },
+  "wall": {
+   "width": 1280,
+   "height": 800,
+   "end": 245,
+   "first": 15,
+   "rest": 64,
+   "square": 145,
+   "wide": 204,
+   "wall": {
+    "x": 88,
+    "y": 217.78125,
+    "width": 744,
+    "height": 418.5
+   }
+  }
+ },
+ "people": [
+  {
+   "name": "Ava Moreno",
+   "role": "Founder"
+  },
+  {
+   "name": "Kenji Sato",
+   "role": "Engineering"
+  },
+  {
+   "name": "Zara Okafor",
+   "role": "Design"
+  },
+  {
+   "name": "Tom Becker",
+   "role": "Community"
+  },
+  {
+   "name": "Priya Nair",
+   "role": "Growth"
+  }
+ ],
+ "join": "https://lumeo.technology/crew?kit=starter_ocean&c=Harbor+crew"
+}
