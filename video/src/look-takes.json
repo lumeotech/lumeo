@@ -1,0 +1,83 @@
+{
+ "takes": {
+  "canvas": {
+   "x": 364,
+   "y": 52,
+   "width": 780,
+   "height": 776
+  },
+  "send": {
+   "width": 1440,
+   "height": 900,
+   "end": 125,
+   "press": 97
+  },
+  "glance": {
+   "width": 1440,
+   "height": 900,
+   "end": 172,
+   "play": 33,
+   "picture": {
+    "x": 196,
+    "y": 240,
+    "width": 492,
+    "height": 277
+   }
+  },
+  "fix": {
+   "width": 1440,
+   "height": 900,
+   "end": 69,
+   "press": 42,
+   "verdict": {
+    "x": 196,
+    "y": 330,
+    "width": 492,
+    "height": 49
+   },
+   "list": {
+    "x": 196,
+    "y": 70,
+    "width": 492,
+    "height": 244
+   }
+  },
+  "applied": {
+   "width": 1440,
+   "height": 900,
+   "end": 95,
+   "canvas": {
+    "x": 364,
+    "y": 52,
+    "width": 780,
+    "height": 776
+   }
+  },
+  "after": {
+   "width": 1440,
+   "height": 900,
+   "end": 295,
+   "play": 47,
+   "save": 190,
+   "saved": 262,
+   "pictures": [
+    {
+     "x": 196,
+     "y": 240,
+     "width": 492,
+     "height": 277
+    },
+    {
+     "x": 752,
+     "y": 240,
+     "width": 492,
+     "height": 277
+    }
+   ]
+  }
+ },
+ "verdict": "In this estimate the logo comes 3rd but pulls less than half as hard as the headline and the button comes 5th, so both are easy to miss.",
+ "fix": "Raise the button's contrast: give it your text color, which stands apart from the background.",
+ "compare": "Button: 5th to 1st · Logo: 3rd to 4th",
+ "card": "post-image-first-look.png"
+}
