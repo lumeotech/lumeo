@@ -1,6 +1,7 @@
 import "server-only";
 import { neon } from "@neondatabase/serverless";
 import { hashKey, NO_RECORD, underSite, type HubContent } from "@/lib/hub";
+import { toMapHub, type MapHub } from "@/lib/map";
 import type { RemixRow, RemixStore } from "./remix";
 import type { HubStore, StoredHub } from "./service";
 
@@ -129,6 +130,28 @@ export function hubStores(): Stores | null {
 
 /** Hubs alone, for routes that need only them. */
 export const hubDb = () => hubStores()?.hubs ?? null;
+
+/**
+ * Public reads for the map (/map): every Hub without its logo file, oldest first, and one Hub's logo. Plain selects with
+ * no table setup, so they never write; null without DATABASE_URL outside development.
+ */
+export function mapReads(): { list(): Promise<MapHub[]>; logo(slug: string): Promise<string | null> } | null {
+  const url = process.env.DATABASE_URL?.trim();
+  if (!url) {
+    if (process.env.NODE_ENV !== "development") return null;
+    return {
+      list: async () => [...(await devMem()).hubs.values()].sort((a, b) => a.verifiedAt.localeCompare(b.verifiedAt)).map((h) => toMapHub(h.slug, h.domain, h)),
+      logo: async (s) => (await devMem()).hubs.get(s)?.kit.logo.src ?? null,
+    };
+  }
+  const sql = neon(url);
+  return {
+    // shortcut: one read of up to 1000 Hubs; page it once the map holds more.
+    list: async () => (await sql`select slug, domain, content #- '{kit,logo,src}' as content from lumeo_hubs order by verified_at, slug limit 1000`)
+      .map((r) => toMapHub(String(r.slug), String(r.domain), r.content as HubContent)),
+    logo: async (s) => ((await sql`select content->'kit'->'logo'->>'src' as src from lumeo_hubs where slug = ${s}`)[0]?.src as string | undefined) ?? null,
+  };
+}
 
 /**
  * Which Hub kit a Telegram chat uses (update 29). Only a SHA-256 of the chat id is stored, never the id. Without

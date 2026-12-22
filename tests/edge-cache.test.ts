@@ -21,13 +21,17 @@ test("edge cache: the directory and a logo run once, whatever the query", async 
   assert.equal(await s.get("/api/chain-hub?b=2"), "run 1");
   assert.equal(await s.get(`/api/chain-hub/${T}/logo`), "run 2");
   assert.equal(await s.get(`/api/chain-hub/${T}/logo`), "run 2");
+  assert.equal(await s.get("/api/map"), "run 3");
+  assert.equal(await s.get("/api/map?x=1"), "run 3");
+  assert.equal(await s.get("/api/hub/orbit/logo"), "run 4");
+  assert.equal(await s.get("/api/hub/orbit/logo"), "run 4");
 });
 
 test("edge cache: a failed answer is never kept, and nothing else is cached", async () => {
   const s = setup();
   await s.get("/api/chain-hub", 503);
   assert.equal(await s.get("/api/chain-hub"), "run 2");
-  for (const p of [`/api/chain-hub/${T}`, "/api/chain-hub/discover", "/api/x", "/dashboard", "/"]) { const n = s.runs(); await s.get(p); await s.get(p); assert.equal(s.runs(), n + 2, p); }
+  for (const p of [`/api/chain-hub/${T}`, "/api/chain-hub/discover", "/api/hub/orbit", "/api/map/x", "/api/x", "/dashboard", "/"]) { const n = s.runs(); await s.get(p); await s.get(p); assert.equal(s.runs(), n + 2, p); }
   const n = s.runs();
   await s.get("/api/chain-hub", 200, "POST");
   assert.equal(s.runs(), n + 1);

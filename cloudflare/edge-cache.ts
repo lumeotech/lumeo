@@ -4,7 +4,8 @@
 // - the Chain Hub's directory and logos, for as long as their s-maxage says;
 // - the radar's bot API (/api/radar/check and /feed), ten seconds, one copy per query: bots poll these, and they read the database;
 // - a proof page (/p/<tx>), until the next deploy: a mined transaction never changes, but the page names this build's files.
-const SHARED = /^\/api\/chain-hub(?:\/0x[0-9a-f]{40}\/logo)?$/;
+// - the map's list of Hubs and their logos (/api/map, /api/hub/<slug>/logo), the same way;
+const SHARED = /^\/api\/(?:chain-hub(?:\/0x[0-9a-f]{40}\/logo)?|map|hub\/[a-z0-9-]{3,32}\/logo)$/;
 const RADAR = /^\/api\/radar\/(?:check|feed)$/;
 const PROOF = /^\/p\/0x[0-9a-f]{64}$/;
 // The page answers 200 for an error or the rate limit too; only one that shows a figure has data-final. The title must be
