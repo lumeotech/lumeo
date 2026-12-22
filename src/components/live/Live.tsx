@@ -23,7 +23,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
 const store = () => { try { return localStorage.getItem(STUDIO_STORE_KEY); } catch { return null; } };
 class Stopped extends Error {}
 
-function Pills<T extends string | number>({ label, value, options, onChange, disabled }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; disabled?: boolean }) {
+export function Pills<T extends string | number>({ label, value, options, onChange, disabled }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; disabled?: boolean }) {
   return (
     <div role="radiogroup" aria-label={label} className="flex h-11 rounded-full bg-secondary p-1">
       {options.map(([v, text]) => (

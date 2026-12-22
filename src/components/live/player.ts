@@ -101,6 +101,22 @@ export async function openMic(): Promise<Mic> {
   // Music is what is listened to here, so the filters that clean up speech are off.
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
   catch (e) { throw new Error((e as Error).name === "NotFoundError" ? "No microphone was found." : "The microphone is blocked. Allow it for this site in your browser, then try again."); }
+  return hearStream(stream);
+}
+
+/** Asks for the sound of a tab or the whole screen (the browser's own picker; call it from a click or key). */
+export async function openDesktop(): Promise<Mic> {
+  if (!navigator.mediaDevices?.getDisplayMedia) throw new Error("This browser cannot share the sound of your screen.");
+  let stream: MediaStream;
+  try { stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }); }
+  catch { throw new Error("Sharing was stopped."); }
+  // Only the sound is listened to; the picture is let go at once.
+  stream.getVideoTracks().forEach((t) => { t.stop(); stream.removeTrack(t); });
+  if (!stream.getAudioTracks().length) throw new Error("No sound came with it. Share a tab or your screen with “Share audio” on.");
+  return hearStream(stream);
+}
+
+async function hearStream(stream: MediaStream): Promise<Mic> {
   const ctx = new AudioContext(), ear = ctx.createAnalyser(), listener = createListener(ctx.sampleRate), win = new Float32Array(WINDOW), frame = new Float32Array(STRIDE), past = new Float32Array(HISTORY * 2);
   ear.fftSize = WINDOW;
   ctx.createMediaStreamSource(stream).connect(ear);
