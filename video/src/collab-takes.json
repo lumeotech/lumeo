@@ -1,0 +1,97 @@
+{
+ "takes": {
+  "partner": {
+   "width": 1280,
+   "height": 800,
+   "end": 203,
+   "start": 10,
+   "done": 149,
+   "canvas": {
+    "x": 88,
+    "y": 24,
+    "width": 712,
+    "height": 400.5
+   },
+   "side": {
+    "x": 840,
+    "y": 184,
+    "width": 352,
+    "height": 132
+   }
+  },
+  "styles": {
+   "width": 1280,
+   "height": 800,
+   "end": 156,
+   "split": 10,
+   "tiles": 60,
+   "chrome": 108,
+   "canvas": {
+    "x": 88,
+    "y": 24,
+    "width": 712,
+    "height": 400.5
+   },
+   "side": {
+    "x": 840,
+    "y": 184,
+    "width": 352,
+    "height": 244
+   }
+  },
+  "sizes": {
+   "width": 1280,
+   "height": 800,
+   "end": 154,
+   "square": 9,
+   "story": 58,
+   "wide": 106,
+   "canvas": {
+    "x": 88,
+    "y": 24,
+    "width": 712,
+    "height": 400.5
+   },
+   "side": {
+    "x": 840,
+    "y": 184,
+    "width": 352,
+    "height": 244
+   }
+  },
+  "play": {
+   "width": 1280,
+   "height": 800,
+   "end": 244,
+   "play": 30,
+   "canvas": {
+    "x": 88,
+    "y": 24,
+    "width": 712,
+    "height": 400.5
+   },
+   "side": {
+    "x": 840,
+    "y": 184,
+    "width": 352,
+    "height": 244
+   }
+  },
+  "link": {
+   "width": 1280,
+   "height": 800,
+   "end": 200,
+   "top": 37,
+   "canvas": {
+    "x": 88,
+    "y": 402,
+    "width": 712,
+    "height": 400.5
+   },
+   "post": 144
+  }
+ },
+ "ca": "0x5be717bedbd31be918e7ba830da24b851055454d",
+ "clip": "lumeo-x-forest-16x9.mp4",
+ "linkLength": 3750
+}
