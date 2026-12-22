@@ -55,6 +55,8 @@ import { ChecksMark, ChecksPanel, DesignPanel, HistoryGroup, IconBtn, Kbd, KitPa
 import RailPanels, { Rail, type PanelId } from "./Rail";
 import Rulers from "./Rulers";
 import VoiceBar, { type VoiceHandle } from "./VoiceBar";
+import { applyVoice, parseVoice, targetIds, voiceFrame } from "@/lib/design/voice";
+import { LOOK_FIX, LOOK_HANDOFF, type Known, type LookFix, type Shot } from "@/lib/look";
 import "./editor.css";
 
 /**
@@ -505,6 +507,30 @@ export default function DesignEditor() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
+  // First look (/look) sends one fix back as a Talk to edit sentence: it is made here, under the same brand-check guard.
+  const sendToLookRef = useRef<() => Promise<void>>(async () => {});
+  const looked = useRef(false);
+  useEffect(() => {
+    if (!ready || looked.current) return;
+    looked.current = true;
+    let h: LookFix | null = null;
+    try {
+      const raw = sessionStorage.getItem(LOOK_FIX);
+      if (raw) { sessionStorage.removeItem(LOOK_FIX); h = JSON.parse(raw) as LookFix; }
+    } catch { /* storage blocked */ }
+    const cmd = typeof h?.say === "string" ? parseVoice(h.say) : null;
+    if (!h || !cmd || (cmd.kind !== "color" && cmd.kind !== "scale")) return;
+    const frame = h.frame && doc.nodes[h.frame]?.type === "frame" ? h.frame : voiceFrame(doc, null);
+    if (!frame) return;
+    void document.fonts.ready.then(() => {
+      const r = applyVoice(doc, kit, frame, cmd);
+      if ("error" in r) return flash(`First look's fix was not made. ${r.error}`);
+      change(r.doc, undefined, "First look fix");
+      setSelection([frame]);
+      flash(`${r.did} Send the frame to First look again to compare.`, { label: "First look", run: () => void sendToLookRef.current() });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
   // My templates (update 37): a post read in /audit (sessionStorage), or a saved template opened from the dashboard
   // (#template=<id>), arrives as a new frame with its own words, to review and save in Templates.
   const templated = useRef(false);
@@ -629,6 +655,37 @@ export default function DesignEditor() {
     } catch { flash("This browser would not copy a picture. Use the Export tab."); }
   }
 
+  /** First look (/look): the focused frame as a picture, with where its headline, logo and button sit, so the estimate knows them. */
+  async function sendToLook() {
+    const id = focusFrame;
+    if (!id || !assets) return flash("Select a frame to see what people see first in it.");
+    const f = doc.nodes[id] as FrameNode, at = absRect(doc, id);
+    const c = document.createElement("canvas");
+    c.width = Math.round(f.w); c.height = Math.round(f.h);
+    drawLayout(c.getContext("2d")!, flattenFrame(doc, kit, id).layout, assets, { imageUrl: null, palette: [], seed: 1 });
+    const known: Known[] = [];
+    for (const role of ["headline", "support", "logo", "button"] as const) {
+      const ids = targetIds(doc, id, role), r = unionRect(ids.map((n) => absRect(doc, n)));
+      if (!r) continue;
+      const lead = doc.nodes[ids[0]];
+      known.push({ role, box: { x: (r.x - at.x) / at.w, y: (r.y - at.y) / at.h, w: r.w / at.w, h: r.h / at.h }, ...(lead.type === "text" ? { text: lead.size / at.h } : {}) });
+    }
+    const shape = targetIds(doc, id, "button").map((n) => doc.nodes[n]).find((n) => n.type === "rect" || n.type === "ellipse");
+    await store();
+    const d = design.current;
+    const shot = (src: string): Shot => ({
+      src, w: c.width, h: c.height, name: f.name, known, frame: id, design: d.rev ? d.id : null,
+      paints: { ground: paintHex(kit, f.fill ?? "ground"), button: shape?.type === "rect" || shape?.type === "ellipse" ? shape.fill : null, roles: Object.fromEntries(kit.colors.map((x) => [x.role, paintHex(kit, x.role)])) },
+    });
+    try { sessionStorage.setItem(LOOK_HANDOFF, JSON.stringify(shot(c.toDataURL("image/png")))); }
+    catch {
+      // A big frame as PNG can be more than the tab's storage holds; a JPEG is a fraction of it.
+      try { sessionStorage.setItem(LOOK_HANDOFF, JSON.stringify(shot(c.toDataURL("image/jpeg", 0.9)))); } catch { return flash("This browser would not hand the frame over. Export it as a PNG and upload it on the First look page."); }
+    }
+    window.location.href = "/look";
+  }
+  sendToLookRef.current = sendToLook;
+
   /** Adds a node in the selected frame (or the frame under the view's centre), centred in it. */
   function insert(make: (parent: string | null, at: { x: number; y: number }) => ReturnType<typeof makeNode>) {
     const el = canvasBox.current!;
@@ -748,7 +805,7 @@ export default function DesignEditor() {
       case "object.group": return selection.length > 1 || (!!sel1 && sel1.parent !== null);
       case "object.ungroup": return !!sel1 && sel1.type === "frame" && sel1.parent !== null;
       case "lumeo.autofix": return !!report && !report.pass;
-      case "lumeo.formats": case "object.copyPng": return !!focusFrame;
+      case "lumeo.formats": case "object.copyPng": case "lumeo.look": return !!focusFrame;
       default: return true;
     }
   };
@@ -772,7 +829,7 @@ export default function DesignEditor() {
     "view.zoomIn": () => zoomBy(1.5), "view.zoomOut": () => zoomBy(1 / 1.5), "view.zoom100": zoomTo100, "view.fit": () => fit(), "view.selection": () => fit(selection),
     "view.rulers": () => setRulers((r) => !r), "view.safe": () => setShowSafe((s) => !s), "view.panels": () => setPanels((s) => !s),
     "view.palette": () => { setMenu(null); setPalette(true); }, "view.shortcuts": () => { setMenu(null); setSheet(true); },
-    "lumeo.autofix": autoFix, "lumeo.formats": () => everySize(), "lumeo.write": () => openPanel("write"), "lumeo.templates": () => openPanel("templates"), "lumeo.devices": () => openPanel("devices"), "lumeo.cards": () => openPanel("cards"), "lumeo.languages": () => openPanel("languages"), "lumeo.checks": () => openSide("checks"), "lumeo.voice": () => voice.current?.press(), "lumeo.rebrand": () => { void store().then(() => { window.location.href = "/rebrand"; }); }, "lumeo.export": () => openSide("export"),
+    "lumeo.autofix": autoFix, "lumeo.formats": () => everySize(), "lumeo.write": () => openPanel("write"), "lumeo.templates": () => openPanel("templates"), "lumeo.devices": () => openPanel("devices"), "lumeo.cards": () => openPanel("cards"), "lumeo.languages": () => openPanel("languages"), "lumeo.checks": () => openSide("checks"), "lumeo.voice": () => voice.current?.press(), "lumeo.rebrand": () => { void store().then(() => { window.location.href = "/rebrand"; }); }, "lumeo.export": () => openSide("export"), "lumeo.look": () => void sendToLook(),
     "file.open": () => opener.current?.click(), "file.save": saveFile,
   };
   const run = (id: string) => { if (enabled(id)) runners[id]?.(); };
@@ -836,7 +893,7 @@ export default function DesignEditor() {
       item("object.front"), item("object.forward"), item("object.backward"), item("object.back"), "sep",
       item("object.group"), item("object.ungroup"), item("object.autoLayout", sel1?.type === "frame" && sel1.layout ? "Remove auto layout" : "Add auto layout"), "sep",
       item("object.hide", ids.every((id) => doc.nodes[id]?.hidden) ? "Show" : "Hide"), item("object.lock", ids.every((id) => doc.nodes[id]?.locked) ? "Unlock" : "Lock"), item("edit.rename"), "sep",
-      item("view.selection"), item("object.copyPng", "Copy frame as PNG"),
+      item("view.selection"), item("object.copyPng", "Copy frame as PNG"), item("lumeo.look", "First look: what people see first"),
       ...(report && !report.pass ? (["sep", item("lumeo.autofix", `Auto-fix ${doc.nodes[focusFrame!]?.name ?? "frame"} (${report.passed}/${report.checks.length})`)] as MenuItem[]) : []),
     ] : [
       { label: "Paste here", keys: keysOf("edit.paste"), run: () => paste(at.world), disabled: !clip.current }, item("edit.selectAll"), "sep",
@@ -888,7 +945,7 @@ export default function DesignEditor() {
       <div className="sticky top-0 z-10 bg-card px-3 pt-1 pb-2.5"><Seg label="Right panel" value={tab} onChange={setTab} options={[["design", "Design"], ["checks", "Checks"], ["export", "Export"]] as const} /></div>
       {tab === "design" && <DesignPanel doc={doc} kit={kit} selection={selection} onChange={change} onDevice={() => intoDevice.current(selection[0])} onScreenshot={() => picker.current?.click()} />}
       {tab === "checks" && <ChecksPanel report={focusFrame ? videoReports[focusFrame] ?? null : null} frameName={focusFrame ? doc.nodes[focusFrame]?.name ?? null : null} reports={videoReports} names={names} onFix={autoFix} onShow={(ids) => ids.length && setSelection(ids)} />}
-      {tab === "export" && <ExportPanel doc={doc} kit={kit} frameId={focusFrame} report={report} reports={reports} onFix={autoFix} onEverySize={everySize} onUpdateSizes={updateSizes} onVideo={() => { setVideo({ first: focusFrame }); if (mobile) setPanel(null); }} />}
+      {tab === "export" && <ExportPanel doc={doc} kit={kit} frameId={focusFrame} report={report} reports={reports} onFix={autoFix} onEverySize={everySize} onUpdateSizes={updateSizes} onVideo={() => { setVideo({ first: focusFrame }); if (mobile) setPanel(null); }} onFirstLook={() => void sendToLookRef.current()} />}
     </>
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ), [doc, kit, selection, reports, videoReports, report, focusFrame, tab, names, mobile]);

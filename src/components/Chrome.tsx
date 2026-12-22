@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { IconType } from "react-icons";
 import { FaGithub, FaXTwitter } from "react-icons/fa6";
-import { LuAudioLines, LuBadgeCheck, LuBookOpen, LuChevronDown, LuCombine, LuFileSearch, LuGalleryVertical, LuHeartHandshake, LuKeyRound, LuLandmark, LuLayoutDashboard, LuLayoutGrid, LuMap, LuMenu, LuMusic, LuRadar, LuReplace, LuScanLine, LuShieldCheck, LuType, LuUsers, LuWandSparkles } from "react-icons/lu";
+import { LuAudioLines, LuBadgeCheck, LuBookOpen, LuChevronDown, LuCombine, LuFileSearch, LuGalleryVertical, LuHeartHandshake, LuKeyRound, LuLandmark, LuLayoutDashboard, LuLayoutGrid, LuMap, LuMenu, LuMusic, LuRadar, LuReplace, LuScanEye, LuScanLine, LuShieldCheck, LuType, LuUsers, LuWandSparkles } from "react-icons/lu";
 import ContractAddress from "@/components/ContractAddress";
 import InstallApp from "@/components/pwa/InstallApp";
 import { Button } from "@/components/ui/button";
@@ -46,6 +46,7 @@ const MORE: NavLink[] = [
   { href: "/holo", label: "Holo card", icon: LuGalleryVertical },
   { href: "/world", label: "Brand world", icon: LuLandmark },
   { href: "/rebrand", label: "Rebrand all", icon: LuReplace },
+  { href: "/look", label: "First look", icon: LuScanEye },
   { href: SITE.githubUrl, label: "GitHub", icon: FaGithub },
 ];
 const STUDIO: NavLink = { href: "/studio", label: "Open Studio", icon: LuWandSparkles };

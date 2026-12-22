@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { LuBox, LuCheck, LuDownload, LuFileArchive, LuFilm, LuLoaderCircle, LuRefreshCw, LuShieldCheck } from "react-icons/lu";
+import { LuBox, LuCheck, LuDownload, LuFileArchive, LuFilm, LuLoaderCircle, LuRefreshCw, LuScanEye, LuShieldCheck } from "react-icons/lu";
 import { MORE_SIZES, SIZES, sizeFamily, sizeFiles, sizeLabel, sizePlan, tweakedIn } from "@/lib/design/sizes";
 import type { FrameReport } from "@/lib/design/checks";
 import { GIF_DEFAULT } from "@/lib/design/gif";
@@ -61,7 +61,7 @@ async function dataUrl(src: string): Promise<string> {
 
 // ---- export ----------------------------------------------------------------------------------------------------
 
-export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEverySize, onUpdateSizes, onVideo }: { doc: Doc; kit: Kit; frameId: string | null; report: FrameReport | null; reports: Record<string, FrameReport>; onFix: () => void; onEverySize: (formats: FormatId[]) => void; onUpdateSizes: (reset: boolean) => void; onVideo?: () => void }) {
+export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEverySize, onUpdateSizes, onVideo, onFirstLook }: { doc: Doc; kit: Kit; frameId: string | null; report: FrameReport | null; reports: Record<string, FrameReport>; onFix: () => void; onEverySize: (formats: FormatId[]) => void; onUpdateSizes: (reset: boolean) => void; onVideo?: () => void; onFirstLook?: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
@@ -233,6 +233,12 @@ export function ExportPanel({ doc, kit, frameId, report, reports, onFix, onEvery
         )}
         {error && <p className="text-xs text-rose-300">{error}</p>}
       </Section>
+      {frame && onFirstLook && (
+        <Section title="First look">
+          <p className="text-xs text-muted-foreground">Estimate what people see first in this frame, and in what order, before you post it. It says when the logo or the button is buried and offers one fix.</p>
+          <Btn onClick={onFirstLook}><LuScanEye className="size-3.5" />Check what people see first</Btn>
+        </Section>
+      )}
       <GifPanel doc={doc} kit={kit} frameId={frameId} reports={videoReports} />
       <StickerPanel kit={kit} />
       {frame && report?.pass && words.length > 0 && (

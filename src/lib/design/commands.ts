@@ -93,6 +93,7 @@ export const COMMANDS: Command[] = [
   { id: "lumeo.voice", label: "Talk to edit", group: "Lumeo", keys: ["M"], shown: "Hold M", words: "voice speak say mic microphone command tell" },
   { id: "lumeo.rebrand", label: "Rebrand all designs", group: "Lumeo", words: "new kit logo colors font move every design old new" },
   { id: "lumeo.checks", label: "Brand checks", group: "Lumeo", words: "pass fail measured" },
+  { id: "lumeo.look", label: "First look: what people see first", group: "Lumeo", words: "attention eye order heatmap saliency notice buried cta button logo compare" },
   { id: "lumeo.export", label: "Export", group: "Lumeo", keys: ["Ctrl+Shift+E"], words: "png svg video download" },
 
   { id: "file.open", label: "Open a .lumeo file", group: "File", keys: ["Ctrl+O"] },
