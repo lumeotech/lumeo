@@ -137,3 +137,50 @@ export const setLook = (id: string, rev: number, look: Pick<DesignMeta, "look" |
   if (now?.rev === rev) meta.put({ ...now, ...look });
   await end;
 });
+
+// ---- rebrand (/rebrand): the designs as they were, kept until the person undoes or lets them go ----
+
+/** One "Rebrand all": what each design was before it, and the revision the rebrand wrote, so undo knows whether it was edited since. */
+export type RebrandBatch = { id: string; at: number; from: string; to: string; items: { before: Stored; rev: number }[] };
+const BATCH = "rebrand:";
+
+/** Keeps the old versions before any of them is written over. */
+export const keepBatch = (b: RebrandBatch) => orNull(async () => {
+  const tx = (await designs()).transaction("state", "readwrite"), end = settled(tx);
+  tx.objectStore("state").put(b, BATCH + b.id);
+  await end;
+  return true;
+});
+
+/** Every kept rebrand, newest first. */
+export const listBatches = () => orNull(async () => {
+  const all = await done((await designs()).transaction("state").objectStore("state").getAll(IDBKeyRange.bound(BATCH, `${BATCH}\uffff`)) as IDBRequest<RebrandBatch[]>);
+  return all.sort((a, b) => b.at - a.at);
+});
+
+export const dropBatch = (id: string) => orNull(async () => {
+  const tx = (await designs()).transaction("state", "readwrite"), end = settled(tx);
+  tx.objectStore("state").delete(BATCH + id);
+  await end;
+});
+
+/**
+ * Puts every design of a rebrand back as it was. A design edited since the rebrand is not written over: its old version
+ * comes back as a copy beside it. Returns how many came back in place and as copies; the batch is let go only when all did.
+ */
+export async function undoBatch(b: RebrandBatch): Promise<{ back: number; copies: number; failed: number }> {
+  let back = 0, copies = 0, failed = 0;
+  for (const { before, rev } of b.items) {
+    const now = await loadDesign(before.id);
+    const { meta, ...rec } = before;
+    if (!now || now.meta.rev === rev) {
+      const r = await saveDesign(rec, { ...meta, savedAt: Date.now() }, now ? rev : 0);
+      if (r.state === "saved") { back++; continue; }
+    }
+    const name = `${before.doc.name.slice(0, 60)} (before rebrand)`;
+    const r = await saveDesign({ ...rec, id: newDesignId(), doc: { ...rec.doc, name } }, { ...meta, name, savedAt: Date.now() }, 0);
+    if (r.state === "saved") copies++; else failed++;
+  }
+  if (!failed) await dropBatch(b.id);
+  return { back, copies, failed };
+}

@@ -772,7 +772,7 @@ export default function DesignEditor() {
     "view.zoomIn": () => zoomBy(1.5), "view.zoomOut": () => zoomBy(1 / 1.5), "view.zoom100": zoomTo100, "view.fit": () => fit(), "view.selection": () => fit(selection),
     "view.rulers": () => setRulers((r) => !r), "view.safe": () => setShowSafe((s) => !s), "view.panels": () => setPanels((s) => !s),
     "view.palette": () => { setMenu(null); setPalette(true); }, "view.shortcuts": () => { setMenu(null); setSheet(true); },
-    "lumeo.autofix": autoFix, "lumeo.formats": () => everySize(), "lumeo.write": () => openPanel("write"), "lumeo.templates": () => openPanel("templates"), "lumeo.devices": () => openPanel("devices"), "lumeo.cards": () => openPanel("cards"), "lumeo.languages": () => openPanel("languages"), "lumeo.checks": () => openSide("checks"), "lumeo.voice": () => voice.current?.press(), "lumeo.export": () => openSide("export"),
+    "lumeo.autofix": autoFix, "lumeo.formats": () => everySize(), "lumeo.write": () => openPanel("write"), "lumeo.templates": () => openPanel("templates"), "lumeo.devices": () => openPanel("devices"), "lumeo.cards": () => openPanel("cards"), "lumeo.languages": () => openPanel("languages"), "lumeo.checks": () => openSide("checks"), "lumeo.voice": () => voice.current?.press(), "lumeo.rebrand": () => { void store().then(() => { window.location.href = "/rebrand"; }); }, "lumeo.export": () => openSide("export"),
     "file.open": () => opener.current?.click(), "file.save": saveFile,
   };
   const run = (id: string) => { if (enabled(id)) runners[id]?.(); };
@@ -853,7 +853,8 @@ export default function DesignEditor() {
   const mainMenu: MenuItem[] = [
     { label: "All designs", run: () => { void store().then(() => { window.location.href = "/dashboard"; }); } },
     { label: "New design", run: () => { void store().then(() => { beginDesign(emptyDoc()); setSaved("new"); }); } }, "sep",
-    { label: "Edit kits in Studio", run: () => { window.location.href = "/studio"; } }, "sep",
+    { label: "Edit kits in Studio", run: () => { window.location.href = "/studio"; } },
+    { label: "Rebrand all designs", run: () => { void store().then(() => { window.location.href = "/rebrand"; }); } }, "sep",
     item("file.open"), item("file.save"), "sep",
     item("view.palette"), item("view.shortcuts"), "sep",
     { ...item("view.panels", "Panels"), checked: panels },

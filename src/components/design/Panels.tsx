@@ -279,7 +279,7 @@ export function KitPanel({ kit, onLogo }: { kit: Kit; onLogo: () => void }) {
   const row = "flex min-h-9 items-center gap-2.5 border-b border-white/[0.07] text-[13px] last:border-0", said = "ml-auto text-xs text-muted-foreground";
   return (
     <div className="grid grid-cols-1 gap-5 px-4 pt-1 pb-5">
-      <p className="text-[13px] leading-snug text-muted-foreground">Layers take every color and typeface from the kit. Switch the kit at the top and the whole design follows. <a href="/studio" className="text-orange-300 underline underline-offset-2">Edit kits in Studio</a></p>
+      <p className="text-[13px] leading-snug text-muted-foreground">Layers take every color and typeface from the kit. Switch the kit at the top and the whole design follows. <a href="/studio" className="text-orange-300 underline underline-offset-2">Edit kits in Studio</a>. New kit? <a href="/rebrand" className="text-orange-300 underline underline-offset-2">Rebrand all designs</a> at once.</p>
       <section><h3 className="mb-2 text-[13px] font-semibold">Logo</h3>
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
