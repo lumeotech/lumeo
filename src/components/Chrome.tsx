@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { IconType } from "react-icons";
 import { FaGithub, FaXTwitter } from "react-icons/fa6";
-import { LuAudioLines, LuBadgeCheck, LuBookOpen, LuChevronDown, LuCombine, LuFileSearch, LuGalleryVertical, LuHeartHandshake, LuLink, LuKeyRound, LuLandmark, LuLayoutDashboard, LuLayoutGrid, LuMap, LuMenu, LuMusic, LuPuzzle, LuRadar, LuReplace, LuScanEye, LuScanLine, LuShieldCheck, LuSparkles, LuType, LuUsers, LuUsersRound, LuWandSparkles } from "react-icons/lu";
+import { LuAudioLines, LuBadgeCheck, LuBookOpen, LuChevronDown, LuCombine, LuFileSearch, LuGalleryVertical, LuHeartHandshake, LuLink, LuKeyRound, LuLandmark, LuLayoutDashboard, LuLayoutGrid, LuMap, LuMenu, LuMusic, LuQrCode, LuPuzzle, LuRadar, LuReplace, LuScanEye, LuScanLine, LuShieldCheck, LuSparkles, LuType, LuUsers, LuUsersRound, LuWandSparkles } from "react-icons/lu";
 import ContractAddress from "@/components/ContractAddress";
 import InstallApp from "@/components/pwa/InstallApp";
 import { Button } from "@/components/ui/button";
@@ -51,6 +51,7 @@ const MORE: NavLink[] = [
   { href: "/guess", label: "Guess the logo", icon: LuPuzzle },
   { href: "/link", label: "Link in bio", icon: LuLink },
   { href: "/drones", label: "Drone show", icon: LuSparkles },
+  { href: "/qr", label: "Brand QR", icon: LuQrCode },
   { href: SITE.githubUrl, label: "GitHub", icon: FaGithub },
 ];
 const STUDIO: NavLink = { href: "/studio", label: "Open Studio", icon: LuWandSparkles };

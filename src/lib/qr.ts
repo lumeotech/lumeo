@@ -113,7 +113,8 @@ function codewords(bytes: Uint8Array, v: number, e: Ecc): number[] {
 
 // ---- the grid --------------------------------------------------------------------------------------------------
 
-function alignmentPositions(v: number, size: number): number[] {
+/** Centres of the alignment patterns along one axis. */
+export function alignmentPositions(v: number, size: number): number[] {
   if (v === 1) return [];
   const n = Math.floor(v / 7) + 2;
   // This form also gives version 32 its odd step of 26.
