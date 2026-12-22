@@ -88,8 +88,8 @@ export function fitLogo(draw: (side: number) => Pixels): { bytes: Uint8Array; si
 
 // ---- the link -------------------------------------------------------------------------------------------------
 
-const to64 = (b: Uint8Array) => btoa(Array.from(b, (v) => String.fromCharCode(v)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const from64 = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+export const to64 = (b: Uint8Array) => btoa(Array.from(b, (v) => String.fromCharCode(v)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+export const from64 = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 
 export function encodeGame(g: Game, logo: Uint8Array): string {
   const words = JSON.stringify([g.name, g.title === g.name ? "" : g.title, g.message, g.url, g.colors.map((c) => rgbToHex(hexToRgb(c)).slice(1)).join(""), FONTS.indexOf(g.display), FONTS.indexOf(g.body), g.scene ?? ""]);
