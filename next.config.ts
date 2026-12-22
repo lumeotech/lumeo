@@ -15,6 +15,11 @@ const nextConfig: NextConfig = {
       ],
     }];
   },
+  // /t/<slug>: a browser (a page load, or the router asking for the page with an rsc header) gets the faux terminal
+  // (src/app/t); curl and scripts get the text (src/app/api/t).
+  async rewrites() {
+    return { beforeFiles: [{ source: "/t/:slug", missing: [{ type: "header", key: "accept", value: ".*text/html.*" }, { type: "header", key: "rsc" }], destination: "/api/t/:slug" }], afterFiles: [], fallback: [] };
+  },
   // One address: www goes to the bare domain.
   async redirects() {
     return [{ source: "/:path*", has: [{ type: "host", value: "www.lumeo.technology" }], destination: "https://lumeo.technology/:path*", permanent: true }];

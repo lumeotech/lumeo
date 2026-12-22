@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { IconType } from "react-icons";
 import { FaGithub, FaXTwitter } from "react-icons/fa6";
-import { LuAudioLines, LuBadgeCheck, LuBookOpen, LuChevronDown, LuCombine, LuFileSearch, LuGalleryVertical, LuHeartHandshake, LuLink, LuKeyRound, LuLandmark, LuLightbulb, LuLayoutDashboard, LuLayoutGrid, LuMap, LuMenu, LuMusic, LuQrCode, LuPuzzle, LuRadar, LuReplace, LuScanEye, LuScanLine, LuShapes, LuShieldCheck, LuSparkles, LuType, LuUsers, LuUsersRound, LuWandSparkles } from "react-icons/lu";
+import { LuAudioLines, LuBadgeCheck, LuBookOpen, LuChevronDown, LuCombine, LuFileSearch, LuGalleryVertical, LuHeartHandshake, LuLink, LuKeyRound, LuLandmark, LuLightbulb, LuLayoutDashboard, LuLayoutGrid, LuMap, LuMenu, LuMusic, LuQrCode, LuPuzzle, LuRadar, LuReplace, LuScanEye, LuScanLine, LuShapes, LuShieldCheck, LuSparkles, LuTerminal, LuType, LuUsers, LuUsersRound, LuWandSparkles } from "react-icons/lu";
 import ContractAddress from "@/components/ContractAddress";
 import InstallApp from "@/components/pwa/InstallApp";
 import { Button } from "@/components/ui/button";
@@ -54,6 +54,7 @@ const MORE: NavLink[] = [
   { href: "/qr", label: "Brand QR", icon: LuQrCode },
   { href: "/morph", label: "Logo morph", icon: LuShapes },
   { href: "/neon", label: "Neon sign", icon: LuLightbulb },
+  { href: "/t/lumeo", label: "Brand in the terminal", icon: LuTerminal },
   { href: SITE.githubUrl, label: "GitHub", icon: FaGithub },
 ];
 const STUDIO: NavLink = { href: "/studio", label: "Open Studio", icon: LuWandSparkles };

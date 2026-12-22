@@ -5,12 +5,15 @@
 // - the radar's bot API (/api/radar/check and /feed), ten seconds, one copy per query: bots poll these, and they read the database;
 // - a proof page (/p/<tx>), until the next deploy: a mined transaction never changes, but the page names this build's files.
 // - the map's list of Hubs and their logos (/api/map, /api/hub/<slug>/logo), the same way;
+// - a brand in the terminal (/t/<slug> asked by curl or a script, not a browser page), one copy per color and width.
 const SHARED = /^\/api\/(?:chain-hub(?:\/0x[0-9a-f]{40}\/logo)?|map|hub\/[a-z0-9-]{3,32}\/logo)$/;
 const RADAR = /^\/api\/radar\/(?:check|feed)$/;
 const PROOF = /^\/p\/0x[0-9a-f]{64}$/;
 // The page answers 200 for an error or the rate limit too; only one that shows a figure has data-final. The title must be
 // in <head>: Next may stream it later to a browser, and the kept copy also goes to link previews, which read only <head>.
 const FINAL = /<title>Proof: .*<\/head>.* data-final="true"/s;
+
+import { termKey } from "../src/lib/term.ts";
 
 type Ctx = { waitUntil(p: Promise<unknown>): void };
 type EdgeCache = { match(key: string): Promise<Response | undefined>; put(key: string, res: Response): Promise<void> };
@@ -21,9 +24,10 @@ export async function withEdgeCache(request: Request, ctx: Ctx, cache: EdgeCache
   // Not with a query either, because Next writes it into the page.
   const proof = PROOF.test(url.pathname) && !url.search && !request.headers.has("rsc");
   const radar = RADAR.test(url.pathname) && url.search.length <= 600;
-  if (request.method !== "GET" || !(proof || radar || SHARED.test(url.pathname))) return run();
+  const term = request.method === "GET" ? termKey(url, request.headers) : null;
+  if (request.method !== "GET" || !(proof || radar || term || SHARED.test(url.pathname))) return run();
   // The directory's routes read no query; the radar's answer depends on it, so its parameters are part of the key, in a fixed order.
-  const key = url.origin + url.pathname + (proof ? `?build=${buildId}` : radar ? `?${[...url.searchParams].sort(([a, x], [b, y]) => (a + x < b + y ? -1 : 1)).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&")}` : "");
+  const key = term ?? url.origin + url.pathname + (proof ? `?build=${buildId}` : radar ? `?${[...url.searchParams].sort(([a, x], [b, y]) => (a + x < b + y ? -1 : 1)).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&")}` : "");
   const hit = await cache.match(key).catch(() => undefined);
   if (hit) {
     const tag = hit.headers.get("etag");
