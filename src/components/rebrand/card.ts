@@ -7,15 +7,16 @@ import { FONT_VAR } from "../render";
 const W = 1920, H = 1080;
 const load = (src: string) => new Promise<HTMLImageElement | null>((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
 
-/** Draws `img` to cover a rounded box (cropped from its middle), with a drop shadow under it. */
+/** Draws `img` whole inside a rounded box (a square post sits in the middle of a wide tile), with a drop shadow under the box. */
 function tile(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
-  const k = Math.max(w / img.naturalWidth, h / img.naturalHeight), sw = w / k, sh = h / k;
+  const k = Math.min(w / img.naturalWidth, h / img.naturalHeight), dw = img.naturalWidth * k, dh = img.naturalHeight * k;
   ctx.save();
   ctx.shadowColor = "rgba(0,0,0,0.35)"; ctx.shadowBlur = 28; ctx.shadowOffsetY = 12;
-  ctx.beginPath(); ctx.roundRect(x, y, w, h, 14); ctx.fillStyle = "#000"; ctx.fill();
+  x += (w - dw) / 2; y += (h - dh) / 2;
+  ctx.beginPath(); ctx.roundRect(x, y, dw, dh, 14); ctx.fillStyle = "#000"; ctx.fill();
   ctx.shadowColor = "transparent";
   ctx.clip();
-  ctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, x, y, w, h);
+  ctx.drawImage(img, x, y, dw, dh);
   ctx.restore();
 }
 

@@ -40,7 +40,8 @@ export default function Rebrand() {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [note, setNote] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const [pics, setPics] = useState<PictureResult[]>([]), [picsBusy, setPicsBusy] = useState(0);
-  const [applied, setApplied] = useState<{ before: string; after: string }[]>([]);
+  // What the last Apply moved, and the two kits as they were then: a kit changed in place reads as the new one afterwards.
+  const [applied, setApplied] = useState<{ pairs: { before: string; after: string }[]; from: Kit; to: Kit } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const readAll = useCallback(async () => {
@@ -129,7 +130,7 @@ export default function Rebrand() {
       if (res.state === "saved") written.push({ before: r.before, rev: res.rev });
     }
     await keepBatch({ ...batch, items: written });
-    setApplied(chosen.filter((r) => written.some((w) => w.before.id === r.id)).map((r) => ({ before: r.beforeThumb ?? "", after: r.afterThumb ?? "" })));
+    setApplied({ pairs: chosen.filter((r) => written.some((w) => w.before.id === r.id)).map((r) => ({ before: r.beforeThumb ?? "", after: r.afterThumb ?? "" })), from: from.kit, to: to.kit });
     const left = chosen.length - written.length;
     setNote(`${written.length} ${written.length === 1 ? "design is" : "designs are"} now in ${to.name}.${left ? ` ${left} changed in another tab meanwhile and ${left === 1 ? "was" : "were"} left as ${left === 1 ? "it was" : "they were"}.` : ""} The old versions are kept: undo below.`);
     await readAll();
@@ -149,7 +150,7 @@ export default function Rebrand() {
     const list = [...files].filter((f) => f.type.startsWith("image/")).slice(0, 12);
     setPicsBusy(list.length);
     for (const f of list) {
-      try { const r = await rebrandPicture(f, from.kit, to.kit); setPics((p) => [r, ...p]); }
+      try { const r = await rebrandPicture(f, applied?.from ?? from.kit, applied?.to ?? to.kit); setPics((p) => [r, ...p]); }
       catch { setNote(`${f.name} could not be read as a picture.`); }
       setPicsBusy((n) => n - 1);
     }
@@ -157,9 +158,9 @@ export default function Rebrand() {
 
   async function card() {
     if (!from || !to) return;
-    const pairs = [...(rows.length ? rows.map((r) => ({ before: r.beforeThumb ?? "", after: r.afterThumb ?? "" })) : applied), ...pics.map((p) => ({ before: p.before, after: p.afterUrl }))].filter((p) => p.before && p.after);
+    const pairs = [...(rows.length ? rows.map((r) => ({ before: r.beforeThumb ?? "", after: r.afterThumb ?? "" })) : applied?.pairs ?? []), ...pics.map((p) => ({ before: p.before, after: p.afterUrl }))].filter((p) => p.before && p.after);
     setBusy(true);
-    try { await deliver(await oldVsNewCard(from.kit, to.kit, pairs, { designs: rows.length || applied.length, posts: pics.length }), `${slug(to.name)}-old-vs-new.png`); }
+    try { await deliver(await oldVsNewCard(applied?.from ?? from.kit, applied?.to ?? to.kit, pairs, { designs: rows.length || applied?.pairs.length || 0, posts: pics.length }), `${slug(to.name)}-old-vs-new.png`); }
     catch { setNote("The card could not be drawn in this browser."); }
     setBusy(false);
   }
@@ -173,14 +174,14 @@ export default function Rebrand() {
       {/* The two kits */}
       <section aria-label="Kits" className="grid grid-cols-1 items-end gap-4 rounded-2xl bg-white/[0.03] p-4 ring-1 ring-white/10 sm:p-5 md:grid-cols-[1fr_auto_1fr]">
         <label className="grid gap-2 text-sm text-muted-foreground">From the kit they were made in
-          <select value={fromKey} onChange={(e) => { setFromKey(e.target.value); setNote(null); setApplied([]); }} className={field}>
+          <select value={fromKey} onChange={(e) => { setFromKey(e.target.value); setNote(null); setApplied(null); }} className={field}>
             {froms.map((f) => <option key={f.key} value={f.key}>{f.name}{f.recs.length ? ` (${f.recs.length} ${f.recs.length === 1 ? "design" : "designs"})` : ""}{changedInStudio(f) ? ", changed in Studio" : ""}</option>)}
           </select>
           {from && <KitStrip kit={from.kit} />}
         </label>
         <LuArrowRight aria-hidden="true" className="mx-auto mb-14 hidden size-6 text-muted-foreground md:block" />
         <label className="grid gap-2 text-sm text-muted-foreground">To the new kit
-          <select value={toId} onChange={(e) => { setToId(e.target.value); setNote(null); setApplied([]); }} className={field}>
+          <select value={toId} onChange={(e) => { setToId(e.target.value); setNote(null); setApplied(null); }} className={field}>
             {choices.map((c) => <option key={c.id} value={c.id}>{c.name}{c.own ? "" : " (ready-made)"}{from?.libraryId === c.id && from && changedInStudio(from) ? ", as it is in Studio now" : ""}</option>)}
           </select>
           {to && <KitStrip kit={to.kit} />}
@@ -199,7 +200,7 @@ export default function Rebrand() {
           )}
           <div className="flex flex-wrap gap-2 sm:ml-auto">
             {fails.length > 0 && <Button variant="secondary" className="h-11 rounded-full" disabled={busy} onClick={() => void fix(fails.map((r) => r.id))}><LuWandSparkles aria-hidden="true" />Fix {fails.length} that fail</Button>}
-            {(rows.length > 0 || applied.length > 0 || pics.length > 0) && <Button variant="secondary" className="h-11 rounded-full" disabled={busy || drawing} onClick={() => void card()}><LuDownload aria-hidden="true" />Old vs new card</Button>}
+            {(rows.length > 0 || !!applied?.pairs.length || pics.length > 0) && <Button variant="secondary" className="h-11 rounded-full" disabled={busy || drawing} onClick={() => void card()}><LuDownload aria-hidden="true" />Old vs new card</Button>}
             {rows.length > 0 && <Button className="h-11 rounded-full px-5" disabled={busy || drawing || !picked.size} onClick={() => void apply()}>Apply to {picked.size === rows.length ? "all" : picked.size}</Button>}
           </div>
         </div>

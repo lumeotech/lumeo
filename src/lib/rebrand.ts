@@ -54,37 +54,57 @@ export function colorPairs(from: Kit, to: Kit): { from: string; to: string; role
   return ROLES.filter((r) => from.colors.some((c) => c.role === r)).map((role) => ({ role, from: paintHex(from, role), to: paintHex(to, role) }));
 }
 
-/** How far a pixel may sit from the old kit colors (or the line between two of them) and still count as one. */
+/** How far a pixel may sit from the old kit's colors (or a mix of two or three of them) and still count as one. */
 export const COLOR_TOLERANCE = 26;
-/** A pixel this close to one end of a pair is that kit color itself. */
+/** A pixel this close to one kit color is that color itself. */
 const PURE = 0.06;
 
-type Match = { i: number; j: number; t: number; off: RGB } | null;
+/** A pixel as a mix of old kit colors: their indexes, their weights (adding to 1) and what is left over. */
+type Match = { idx: number[]; w: number[]; off: RGB };
 
-/** The nearest old kit color, or the nearest point on the line between two of them (a soft edge or a fade), within tolerance. */
-function matchOf(p: RGB, cs: RGB[], tol: number): Match {
-  let best: Match = null, bestD = tol * tol;
-  for (let i = 0; i < cs.length; i++) for (let j = i; j < cs.length; j++) {
-    const a = cs[i], b = cs[j], v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], vv = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
-    const t = vv ? Math.max(0, Math.min(1, ((p[0] - a[0]) * v[0] + (p[1] - a[1]) * v[1] + (p[2] - a[2]) * v[2]) / vv)) : 0;
-    const off: RGB = [p[0] - a[0] - t * v[0], p[1] - a[1] - t * v[1], p[2] - a[2] - t * v[2]];
-    const d = off[0] * off[0] + off[1] * off[1] + off[2] * off[2];
-    if (d <= bestD) { bestD = d; best = { i, j, t, off }; }
+const sub = (a: RGB, b: RGB): RGB => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a: RGB, b: RGB) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+/**
+ * The nearest old kit color, or the nearest mix of two (a soft edge, a fade) or of three (two glows over a ground), within
+ * tolerance. A mix of three counts only where its weights all stay between 0 and 1; past that the edges of the mix answer.
+ */
+function matchOf(p: RGB, cs: RGB[], tol: number): Match | null {
+  let best: Match | null = null, bestD = tol * tol;
+  const offer = (idx: number[], w: number[], off: RGB) => { const d = dot(off, off); if (d <= bestD) { bestD = d; best = { idx, w, off }; } };
+  for (let i = 0; i < cs.length; i++) {
+    const d = sub(p, cs[i]);
+    offer([i], [1], d);
+    for (let j = i + 1; j < cs.length; j++) {
+      const e = sub(cs[j], cs[i]), ee = dot(e, e), t = ee ? Math.max(0, Math.min(1, dot(d, e) / ee)) : 0;
+      offer([i, j], [1 - t, t], [d[0] - t * e[0], d[1] - t * e[1], d[2] - t * e[2]]);
+      for (let k = j + 1; k < cs.length; k++) {
+        const f = sub(cs[k], cs[i]), ef = dot(e, f), ff = dot(f, f), det = ee * ff - ef * ef;
+        if (Math.abs(det) < 1e-6) continue;
+        const s = (dot(d, e) * ff - dot(d, f) * ef) / det, u = (dot(d, f) * ee - dot(d, e) * ef) / det;
+        if (s < 0 || u < 0 || s + u > 1) continue;
+        offer([i, j, k], [1 - s - u, s, u], [d[0] - s * e[0] - u * f[0], d[1] - s * e[1] - u * f[1], d[2] - s * e[2] - u * f[2]]);
+      }
+    }
   }
   return best;
 }
 
-const isPure = (m: NonNullable<Match>) => m.i === m.j || m.t < PURE || m.t > 1 - PURE;
+/** The kit color a pixel is, when it is one (-1 for a mix). */
+const pureOf = (m: Match) => { const top = m.w.indexOf(Math.max(...m.w)); return m.w[top] > 1 - PURE ? m.idx[top] : -1; };
+/** A patch counts as smooth below this mean step between neighbors (summed over the three channels). */
+const SMOOTH = 6;
 
 /**
  * Recolors RGBA pixels in place from the old kit to the new one. A pixel at a kit color takes the new color of that role;
- * a pixel between two kit colors (an anti-aliased edge, a fade) takes the same mix of their new colors, but only when its
- * patch runs from one of the two to the other, so the greys of a photo that sits on a black ground are not taken for a
- * fade. Whatever is off the kit (photos, other colors) is left. Returns the share of pixels that changed.
+ * a mix of kit colors (an anti-aliased edge, a fade, a glow) takes the same mix of their new colors. Mixes come in patches,
+ * and a patch is taken only when it borders a pure kit color and is either an edge (most of it touches one) or smooth (a
+ * fade or a glow): a photo is neither, so its greys are not taken for a fade. Whatever is off the kit stays. Returns the
+ * share of pixels that changed.
  */
 export function recolor(px: Uint8ClampedArray, w: number, h: number, pairs: { from: string; to: string }[], tol = COLOR_TOLERANCE): number {
   const cs = pairs.map((p) => hexToRgb(p.from)), ns = pairs.map((p) => hexToRgb(p.to));
-  const n = w * h, ids = new Int32Array(n).fill(-1), matches: NonNullable<Match>[] = [], seen = new Map<number, number>();
+  const n = w * h, ids = new Int32Array(n).fill(-1), matches: Match[] = [], pures: number[] = [], seen = new Map<number, number>();
   for (let k = 0; k < n; k++) {
     if (px[k * 4 + 3] === 0) continue;
     const key = (px[k * 4] << 16) | (px[k * 4 + 1] << 8) | px[k * 4 + 2];
@@ -92,38 +112,38 @@ export function recolor(px: Uint8ClampedArray, w: number, h: number, pairs: { fr
     if (id === undefined) {
       const m = matchOf([px[k * 4], px[k * 4 + 1], px[k * 4 + 2]], cs, tol);
       id = m ? matches.push(m) - 1 : -1;
+      if (m) pures.push(pureOf(m));
       seen.set(key, id);
     }
     ids[k] = id;
   }
-  // Pure kit pixels are in. A patch of mixes of colors i and j is in when it touches pure i and pure j (an edge or a fade
-  // runs from one to the other); a patch that only borders one of them is a picture of its own.
-  const take = new Uint8Array(n), pureOf = (k: number) => { const m = matches[ids[k]]; return m.i === m.j || m.t < PURE ? m.i : m.j; };
-  const pure = (k: number) => ids[k] >= 0 && isPure(matches[ids[k]]);
+  const take = new Uint8Array(n), pure = (k: number) => ids[k] >= 0 && pures[ids[k]] >= 0;
   for (let k = 0; k < n; k++) if (pure(k)) take[k] = 1;
-  const done = new Uint8Array(n);
+  const done = new Uint8Array(n), step = (a: number, b: number) => Math.abs(px[a * 4] - px[b * 4]) + Math.abs(px[a * 4 + 1] - px[b * 4 + 1]) + Math.abs(px[a * 4 + 2] - px[b * 4 + 2]);
   for (let s = 0; s < n; s++) {
     if (done[s] || ids[s] < 0 || take[s]) continue;
-    const pair = matches[ids[s]], patch = [s];
-    let touches = 0;
+    const patch = [s];
+    let touches = false, edge = 0, steps = 0, links = 0;
     done[s] = 1;
     for (let q = 0; q < patch.length; q++) {
       const k = patch[q], x = k % w;
+      let byPure = false;
       for (const nb of [x > 0 ? k - 1 : -1, x < w - 1 ? k + 1 : -1, k - w, k + w]) {
         if (nb < 0 || nb >= n || ids[nb] < 0) continue;
-        if (pure(nb)) { touches |= 1 << pureOf(nb); continue; }
-        const m = matches[ids[nb]];
-        if (done[nb] || m.i !== pair.i || m.j !== pair.j) continue;
+        if (pure(nb)) { touches = byPure = true; continue; }
+        steps += step(k, nb); links++;
+        if (done[nb]) continue;
         done[nb] = 1; patch.push(nb);
       }
+      if (byPure) edge++;
     }
-    if (touches & (1 << pair.i) && touches & (1 << pair.j)) for (const k of patch) take[k] = 1;
+    if (touches && (edge * 2 >= patch.length || steps / Math.max(1, links) < SMOOTH)) for (const k of patch) take[k] = 1;
   }
   let changed = 0;
   for (let k = 0; k < n; k++) {
     if (!take[k]) continue;
-    const m = matches[ids[k]], a = ns[m.i], b = ns[m.j];
-    for (let c = 0; c < 3; c++) px[k * 4 + c] = a[c] + m.t * (b[c] - a[c]) + m.off[c];
+    const m = matches[ids[k]];
+    for (let c = 0; c < 3; c++) px[k * 4 + c] = m.idx.reduce((a, i, j) => a + m.w[j] * ns[i][c], 0) + m.off[c];
     changed++;
   }
   return n ? changed / n : 0;
@@ -132,21 +152,21 @@ export function recolor(px: Uint8ClampedArray, w: number, h: number, pairs: { fr
 // ---- pictures: the logo -------------------------------------------------------------------------------------------
 
 export type Pixels = { data: Uint8ClampedArray; w: number; h: number };
-type Spot = { u: number; v: number; c: RGB };
+type Spot = { dx: number; dy: number; c: RGB };
+type Spots = { w: number; h: number; solid: Spot[]; clear: Spot[] };
 export type Found = Rect & { error: number };
 
-/** Sample points of a logo: where it is solid (with its color) and where it is see-through (its holes and edges). */
-export function logoSpots(logo: Pixels, most = 160): { solid: Spot[]; clear: Spot[] } {
+/** Sample points of the logo drawn at one size: where it is solid (with its color) and where it is see-through. */
+export function logoSpots(logo: Pixels, most = 160): Spots {
   const solid: Spot[] = [], clear: Spot[] = [];
-  const step = Math.max(1, Math.floor(Math.sqrt((logo.w * logo.h) / (most * 2))));
-  for (let y = Math.floor(step / 2); y < logo.h; y += step) for (let x = Math.floor(step / 2); x < logo.w; x += step) {
-    const k = (y * logo.w + x) * 4, a = logo.data[k + 3];
-    const s = { u: (x + 0.5) / logo.w, v: (y + 0.5) / logo.h, c: [logo.data[k], logo.data[k + 1], logo.data[k + 2]] as RGB };
-    if (a > 230) solid.push(s); else if (a < 20) clear.push(s);
+  for (let y = 0; y < logo.h; y++) for (let x = 0; x < logo.w; x++) {
+    const k = (y * logo.w + x) * 4, a = logo.data[k + 3], s = { dx: x, dy: y, c: [logo.data[k], logo.data[k + 1], logo.data[k + 2]] as RGB };
+    if (a > 200) solid.push(s); else if (a < 10) clear.push(s);
   }
   const thin = <T>(xs: T[], m: number) => (xs.length <= m ? xs : xs.filter((_, i) => i % Math.ceil(xs.length / m) === 0));
+  // Spread out, so the first few already cover the whole logo and a wrong spot is dropped early.
   const spread = <T>(xs: T[]) => xs.map((x, i) => [x, (i * 7919) % 104729] as const).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
-  return { solid: spread(thin(solid, most)), clear: thin(clear, Math.round(most / 2)) };
+  return { w: logo.w, h: logo.h, solid: spread(thin(solid, most)), clear: thin(clear, Math.round(most / 2)) };
 }
 
 const at = (img: Pixels, x: number, y: number): RGB => {
@@ -156,28 +176,25 @@ const at = (img: Pixels, x: number, y: number): RGB => {
 const diff = (a: RGB, b: RGB) => (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2])) / 765;
 
 /**
- * How well the logo's colors match the picture in box r (0 is exact, 1 is opposite). A logo of one flat color would
- * match any patch of that color, so its see-through spots must differ from its solid ones in the picture: else 1.
+ * How well the logo's colors match the picture with its corner at (x, y) (0 is exact, 1 is opposite). A dark logo on a
+ * dark ground, or a logo of one flat color, would match any patch of that color, so the match must be far better than
+ * the picture's own ground there (read at the logo's see-through spots) would be: else 1.
  */
-function errorAt(img: Pixels, s: { solid: Spot[]; clear: Spot[] }, r: Rect, giveUp = Infinity): number {
-  const d = img.data, W = img.w, H = img.h;
-  const k = (u: number, v: number) => (Math.min(H - 1, Math.max(0, Math.round(r.y + v * r.h))) * W + Math.min(W - 1, Math.max(0, Math.round(r.x + u * r.w)))) * 4;
+function errorAt(img: Pixels, s: Spots, x: number, y: number, giveUp = Infinity): number {
+  const d = img.data, W = img.w;
   let e = 0;
   for (let i = 0; i < s.solid.length; i++) {
-    const p = s.solid[i], q = k(p.u, p.v);
+    const p = s.solid[i], q = ((y + p.dy) * W + x + p.dx) * 4;
     e += (Math.abs(d[q] - p.c[0]) + Math.abs(d[q + 1] - p.c[1]) + Math.abs(d[q + 2] - p.c[2])) / 765;
     if ((i & 7) === 7 && e / (i + 1) > giveUp) return 1;
   }
   e /= s.solid.length;
   if (s.clear.length >= 6) {
-    let apart = 0;
-    for (const p of s.clear) {
-      const here = at(img, r.x + p.u * r.w, r.y + p.v * r.h);
-      let m = 1;
-      for (let i = 0; i < Math.min(24, s.solid.length); i++) m = Math.min(m, diff(here, s.solid[i].c));
-      apart += m;
-    }
-    if (apart / s.clear.length < 0.06) return 1;
+    let ground = 0;
+    const n = Math.min(48, s.solid.length);
+    for (let i = 0; i < n; i++) { const c = s.clear[(i * 7) % s.clear.length]; ground += diff(at(img, x + c.dx, y + c.dy), s.solid[i].c); }
+    ground /= n;
+    if (ground < 0.08 || e > ground * 0.4) return 1;
   }
   return e;
 }
@@ -186,32 +203,40 @@ function errorAt(img: Pixels, s: { solid: Spot[]; clear: Spot[] }, r: Rect, give
 export const FOUND_BELOW = 0.1;
 
 /**
- * Where the old logo stands in a picture, at the kit's ratio and upright, between 5% and 50% of the picture's short
- * side: a coarse search on every 2nd pixel at sizes 10% apart, then a fine one around the best. Null when it is not there.
+ * Where the old logo stands in a picture, upright and at the kit's ratio, between 4% (and at least 16 px) and 50% of the picture's short side.
+ * `logoAt(h)` draws the logo h pixels tall, so thin strokes line up at every size. A coarse search (steps of about a
+ * 14th of the logo, sizes 10% apart), then a fine one around the best. Null when it is not there.
  */
-export function findLogo(img: Pixels, logo: Pixels, aspect: number): Found | null {
-  const s = logoSpots(logo);
-  if (s.solid.length < 8) return null;
-  const short = Math.min(img.w, img.h);
-  let best: Found | null = null;
-  const tryBox = (r: Rect) => {
-    if (r.x < 0 || r.y < 0 || r.x + r.w > img.w || r.y + r.h > img.h) return;
-    const e = errorAt(img, s, r, best ? best.error * 1.6 : 0.35);
-    if (!best || e < best.error) best = { ...r, error: e };
+export function findLogo(img: Pixels, logoAt: (h: number) => Pixels | null, aspect: number): Found | null {
+  const cache = new Map<number, Spots | null>();
+  const spots = (h: number) => {
+    const k = Math.max(4, Math.round(h));
+    if (!cache.has(k)) { const l = logoAt(k); const s = l && logoSpots(l); cache.set(k, s && s.solid.length >= 8 ? s : null); }
+    return cache.get(k)!;
   };
-  for (let h = short * 0.05; h <= short * 0.5; h *= 1.1) {
-    const w = h * aspect;
-    for (let y = 0; y + h <= img.h; y += 2) for (let x = 0; x + w <= img.w; x += 2) tryBox({ x, y, w, h });
+  const short = Math.min(img.w, img.h);
+  let best: (Found & { stride: number }) | null = null;
+  const tryAt = (s: Spots, x: number, y: number, stride: number) => {
+    if (x < 0 || y < 0 || x + s.w > img.w || y + s.h > img.h) return;
+    const e = errorAt(img, s, x, y, best ? best.error * 1.6 : 0.35);
+    if (!best || e < best.error) best = { x, y, w: s.w, h: s.h, error: e, stride };
+  };
+  // Below 16 px a logo has too few pixels to tell from a patch of its color.
+  for (let h = Math.max(16, short * 0.04); h <= short * 0.5 && h * aspect <= img.w; h *= 1.1) {
+    const s = spots(h);
+    if (!s) continue;
+    const stride = Math.max(1, Math.round(h / 14));
+    for (let y = 0; y + s.h <= img.h; y += stride) for (let x = 0; x + s.w <= img.w; x += stride) tryAt(s, x, y, stride);
   }
   if (!best) return null;
-  for (let round = 0; round < 2; round++) {
-    const b: Found = best;
-    for (const k of [0.96, 0.98, 1, 1.02, 1.04]) for (let dy = -2; dy <= 2; dy += 0.5) for (let dx = -2; dx <= 2; dx += 0.5) {
-      const h = b.h * k, w = h * aspect;
-      tryBox({ x: b.x + (b.w - w) / 2 + dx, y: b.y + (b.h - h) / 2 + dy, w, h });
-    }
+  const b = best as Found & { stride: number }, cx = b.x + b.w / 2, cy = b.y + b.h / 2, r = b.stride + 1;
+  for (let k = 0.9; k <= 1.101; k += 0.02) {
+    const s = spots(b.h * k);
+    if (!s) continue;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) tryAt(s, Math.round(cx - s.w / 2) + dx, Math.round(cy - s.h / 2) + dy, 1);
   }
-  return (best as Found).error < FOUND_BELOW ? best : null;
+  const f = best as Found & { stride: number };
+  return f.error < FOUND_BELOW ? { x: f.x, y: f.y, w: f.w, h: f.h, error: f.error } : null;
 }
 
 /**

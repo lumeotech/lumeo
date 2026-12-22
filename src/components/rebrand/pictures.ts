@@ -3,8 +3,8 @@
 import type { Kit } from "@/lib/kit";
 import { colorPairs, findLogo, fitLogo, plainAround, recolor, type Pixels } from "@/lib/rebrand";
 
-/** The longest side a post picture is worked at, so a phone keeps up; the logo is searched on a copy this small. */
-const MAX_SIDE = 2048, SEARCH_SIDE = 320;
+/** The longest side a post picture is worked at, so a phone keeps up; the logo is searched on a copy this small (a thin-line logo still has whole strokes there). */
+const MAX_SIDE = 2048, SEARCH_SIDE = 800;
 
 const loadImage = (src: string) => new Promise<HTMLImageElement>((ok, fail) => {
   const img = new Image();
@@ -43,11 +43,11 @@ export async function rebrandPicture(file: File, from: Kit, to: Kit): Promise<Pi
   const oldLogo = await loadImage(from.logo.src).catch(() => null);
   let found: ReturnType<typeof findLogo> = null;
   if (oldLogo) {
-    const lh = 64, lw = Math.max(8, Math.round(lh * from.logo.aspect));
-    const l = canvasOf(oldLogo, lw, lh);
+    // The logo drawn at each size the search tries, smoothed as it was when the post was made.
+    const logoAt = (h: number) => { const w = Math.max(1, Math.round(h * from.logo.aspect)), l = canvasOf(oldLogo, w, h); return pixelsOf(l.ctx, w, h); };
     await new Promise((r) => setTimeout(r)); // let the page paint "working" first
-    // shortcut: searched on the main thread (about half a second at 320 px); a worker if pictures get bigger.
-    found = findLogo(pixelsOf(small.ctx, small.c.width, small.c.height), pixelsOf(l.ctx, lw, lh), from.logo.aspect);
+    // shortcut: searched on the main thread (one to two seconds at 800 px); a worker if that is too slow on phones.
+    found = findLogo(pixelsOf(small.ctx, small.c.width, small.c.height), logoAt, from.logo.aspect);
   }
 
   const all = ctx.getImageData(0, 0, W, H);
