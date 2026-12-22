@@ -1,9 +1,9 @@
 "use client";
 
-import type { MapHub } from "@/lib/map";
+import { mapNote, type MapHub } from "@/lib/map";
 
 /**
- * Words over the city picture (1920×1080) for a post: "<Project> is on the map" with its logo and verified domain, or
+ * Words over the city picture (1920×1080) for a post: "<Project> is on the map" with its logo and where its Hub comes from, or
  * the whole map with how many projects stand on it, and the page's address in a light pill.
  */
 export async function composePicture(city: HTMLCanvasElement, opts: { hub: MapHub | null; logo: HTMLImageElement | null; count: number }): Promise<Blob> {
@@ -51,9 +51,9 @@ export async function composePicture(city: HTMLCanvasElement, opts: { hub: MapHu
       g.drawImage(opts.logo, L + 42 - w / 2, y - 10 - h / 2, w, h);
       g.restore();
     }
-    g.fillText(`Official Hub, verified by ${opts.hub.domain}`, L + (opts.logo ? 112 : 0), y);
+    g.fillText(opts.hub.kind === "hub" ? `Official Hub, verified by ${opts.hub.domain}` : mapNote(opts.hub), L + (opts.logo ? 112 : 0), y);
   } else {
-    g.fillText("Every official Hub on Lumeo, in its own colors.", L, y);
+    g.fillText("Every Hub on Lumeo, in its own colors.", L, y);
   }
 
   const url = opts.hub ? `lumeo.technology/map?p=${opts.hub.slug}` : "lumeo.technology/map";

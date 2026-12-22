@@ -3,8 +3,8 @@ import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import EcosystemMap from "@/components/map/EcosystemMap";
 
 export const metadata: Metadata = {
-  title: "The map · every official Hub · Lumeo",
-  description: "Every project with an official Hub on Lumeo, drawn as one 3D city in its own brand colors. Find a project, open its Hub, or save a picture of your spot.",
+  title: "The map · every Hub on Lumeo · Lumeo",
+  description: "Every project with a Hub on Lumeo, official Hubs and Robinhood Chain Hub pages, drawn as one 3D city in its own brand colors. Find a project, open its Hub, or save a picture of your spot.",
 };
 
 export default function MapPage() {

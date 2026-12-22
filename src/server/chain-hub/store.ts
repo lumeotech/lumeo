@@ -1,5 +1,5 @@
 import "server-only";
-import { neon } from "@neondatabase/serverless";
+import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 import type { Alike, Live, Why } from "@/lib/brand-alarm";
 import { DRAFT_READER, listColors, pageRepo, type ListItem } from "@/lib/chain-hub";
 import { PROVE_TOKENS, type FoundAlike } from "./alarm";
@@ -104,6 +104,23 @@ function devStore(): ChainStore {
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
 const alikeRow = (r: Record<string, unknown>): Alike => ({ token: String(r.token), name: String(r.name), symbol: String(r.symbol), why: r.why as Why[], openedAt: iso(r.openedAt), foundAt: iso(r.foundAt)!, live: (r.live as Live) ?? null });
 
+/** Listed pages, deepest pool first: one plain select, shared by the directory and the map. */
+async function listedRows(sql: NeonQueryFunction<false, false>, limit: number): Promise<ListItem[]> {
+  const rows = (await sql`select token, data->>'name' as name, data->>'symbol' as symbol, data->'market' as market, claimed, created_at, data->'team'->>'name' as team_name, data->'links'->>'x' as x, coalesce(data->'team'->'kit'->>'display', data->'draft'->'fonts'->>'display') as face,
+    data->'draft'->'colors' as found, case when data->'team'->'kit' is null then null else jsonb_build_object('colors', data->'team'->'kit'->'colors', 'useExtra', data->'team'->'kit'->'useExtra') end as team_kit,
+    (coalesce(data->'team'->'kit'->'logo'->>'src', '') <> '' or jsonb_array_length(coalesce(data->'draft'->'logos', '[]'::jsonb)) > 0) as has_logo
+    from lumeo_chain_projects where status = 'listed' order by liquidity desc limit ${limit}`) as Record<string, unknown>[];
+  return rows.map((r) => ({ token: String(r.token), name: String(r.team_name ?? r.name), symbol: String(r.symbol ?? ""), market: (r.market as ListItem["market"]) ?? null, claimed: !!r.claimed, hasLogo: !!r.has_logo, colors: listColors((r.team_kit as Parameters<typeof listColors>[0]) ?? null, (r.found as Parameters<typeof listColors>[1]) ?? null), face: (r.face as ListItem["face"]) ?? "display", x: (r.x as string) ?? null, listedAt: new Date(r.created_at as string).toISOString() }));
+}
+
+/** Listed pages for /api/map, read without the table setup chainStore() runs first, so the map only ever reads. Null where the Chain Hub is off. */
+export function chainMapList(): Promise<ListItem[]> | null {
+  const url = process.env.DATABASE_URL?.trim();
+  if (!url) return process.env.NODE_ENV === "development" ? devStore().listed(1000) : null;
+  // shortcut: one read of up to 1000 pages; page it once the directory holds more.
+  return listedRows(neon(url), 1000);
+}
+
 let ready: Promise<unknown> | null = null;
 
 export function chainStore(): ChainStore | null {
@@ -169,14 +186,7 @@ export function chainStore(): ChainStore | null {
       const r = (await sql`select data->>'name' as name, data->'links' as links, coalesce(nullif(data->'team'->'kit'->'logo'->>'src', ''), data->'draft'->'logos'->0->>'src') as src from lumeo_chain_projects where token = ${t} and status <> 'removed'`)[0];
       return r?.src ? { name: String(r.name), links: r.links as StoredProject["links"], src: String(r.src) } : null;
     },
-    async listed(limit) {
-      await ready;
-      const rows = await sql`select token, data->>'name' as name, data->>'symbol' as symbol, data->'market' as market, claimed, created_at, data->'team'->>'name' as team_name, data->'links'->>'x' as x, coalesce(data->'team'->'kit'->>'display', data->'draft'->'fonts'->>'display') as face,
-        data->'draft'->'colors' as found, case when data->'team'->'kit' is null then null else jsonb_build_object('colors', data->'team'->'kit'->'colors', 'useExtra', data->'team'->'kit'->'useExtra') end as team_kit,
-        (coalesce(data->'team'->'kit'->'logo'->>'src', '') <> '' or jsonb_array_length(coalesce(data->'draft'->'logos', '[]'::jsonb)) > 0) as has_logo
-        from lumeo_chain_projects where status = 'listed' order by liquidity desc limit ${limit}`;
-      return rows.map((r) => ({ token: String(r.token), name: String(r.team_name ?? r.name), symbol: String(r.symbol ?? ""), market: (r.market as ListItem["market"]) ?? null, claimed: !!r.claimed, hasLogo: !!r.has_logo, colors: listColors((r.team_kit as Parameters<typeof listColors>[0]) ?? null, (r.found as Parameters<typeof listColors>[1]) ?? null), face: (r.face as ListItem["face"]) ?? "display", x: (r.x as string) ?? null, listedAt: new Date(r.created_at as string).toISOString() }));
-    },
+    async listed(limit) { await ready; return listedRows(sql, limit); },
     async tokensOfX(x) {
       await ready;
       return (await sql`select token from lumeo_chain_projects where status <> 'removed' and data->'links'->>'x' = ${x} order by liquidity desc limit 10`).map((r) => String(r.token));

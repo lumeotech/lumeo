@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { NO_RECORD, type HubContent } from "../src/lib/hub.ts";
-import { KIT_PARTS, kitParts, plot, searchHubs, toMapHub, towerHeight, type MapHub } from "../src/lib/map.ts";
+import type { ListItem } from "../src/lib/chain-hub.ts";
+import { chainToMapHub, KIT_PARTS, kitParts, mapHref, mapLogo, mapNote, mapOrder, plot, searchHubs, toMapHub, towerHeight, type MapHub } from "../src/lib/map.ts";
 
 const bare: HubContent = {
   name: "Orbit", tagline: "", links: [], posts: [], remix: false, record: { ...NO_RECORD },
@@ -25,7 +26,10 @@ test("map: a bare Hub has its kit, a full one has every part", () => {
 
 test("map: a Hub on the map carries only what its page shows, never the logo file", () => {
   const h = toMapHub("orbit", "orbit.xyz", full);
-  assert.deepEqual(h, { slug: "orbit", domain: "orbit.xyz", name: "Orbit", colors: ["#0B0A0A", "#FF6B35", "#F4F1EA", "#7B3FE4"], aspect: 2, done: 8 });
+  assert.deepEqual(h, { kind: "hub", slug: "orbit", domain: "orbit.xyz", name: "Orbit", colors: ["#0B0A0A", "#FF6B35", "#F4F1EA", "#7B3FE4"], aspect: 2, done: 8, claimed: true, logo: true });
+  assert.equal(mapHref(h), "/b/orbit");
+  assert.equal(mapLogo(h), "/api/hub/orbit/logo");
+  assert.equal(mapNote(h), "Hub verified by orbit.xyz");
   // The list reads content without the logo's src.
   const noSrc = { ...bare, kit: { ...bare.kit, logo: { aspect: 2, name: "o.png" } } } as unknown as HubContent;
   assert.equal(toMapHub("orbit", "orbit.xyz", noSrc).done, 1);
@@ -62,4 +66,37 @@ test("map: search finds names first, then slugs and domains, and nothing for bla
   assert.deepEqual(searchHubs(hubs, "FAMILY").map((h) => h.slug), ["pons"]);
   assert.deepEqual(searchHubs(hubs, "  "), []);
   assert.deepEqual(searchHubs(hubs, "zzz"), []);
+});
+
+const row = (o: Partial<ListItem> & { token: string }): ListItem => ({
+  name: "Pons", symbol: "PONS", claimed: false, hasLogo: true, colors: ["#F5F5F7", "#00C805", "#0C1500", ""], face: "display", x: null, listedAt: "2026-12-12T08:00:00.000Z",
+  market: { pair: "0xp", dex: "uniswap", url: "https://dexscreener.com/robinhood/0xp", liquidityUsd: 99_000, volume24hUsd: 5_000, trades24h: 300, pairCreatedAt: 0, checkedAt: "" }, ...o,
+});
+const T = (n: number) => "0x" + String(n).repeat(40).slice(0, 40);
+
+test("map: a Robinhood Chain Hub page stands as a tower with no market figures", () => {
+  const h = chainToMapHub(row({ token: T(1) }))!;
+  assert.deepEqual(h, { kind: "chain", slug: T(1), name: "Pons", domain: "", colors: ["#F5F5F7", "#00C805", "#0C1500"], aspect: 1, claimed: false, logo: true, done: 1 });
+  assert.ok(!/liquidity|volume|trades|dexscreener|99000/i.test(JSON.stringify(h)));
+  assert.equal(mapHref(h), `/hub/robinhood/${T(1)}`);
+  assert.equal(mapLogo(h), `/api/chain-hub/${T(1)}/logo`);
+  assert.equal(mapNote(h), "Robinhood Chain Hub, not claimed yet");
+  // A page with no logo and no colors found still stands, in neutral colors with its letter.
+  const bare = chainToMapHub(row({ token: T(2), hasLogo: false, colors: [] }))!;
+  assert.equal(bare.colors.length, 3);
+  assert.ok(bare.colors.every((c) => /^#[0-9a-f]{6}$/i.test(c)));
+  assert.equal(mapLogo(bare), null);
+  assert.equal(bare.done, 0);
+  // Tokenized stocks and ETFs are not projects.
+  assert.equal(chainToMapHub(row({ token: T(3), name: "Apple Tokenized Stock" })), null);
+});
+
+test("map: official Hubs stand nearest the coin, then claimed pages, then the rest by when they were listed, never by pool size", () => {
+  const hub = toMapHub("orbit", "orbit.xyz", bare);
+  const rows = [
+    row({ token: T(4), name: "Deep", listedAt: "2026-12-14T00:00:00.000Z" }),
+    row({ token: T(5), name: "Early", listedAt: "2026-12-10T00:00:00.000Z", market: null }),
+    row({ token: T(6), name: "Claimed", claimed: true, listedAt: "2026-12-15T00:00:00.000Z" }),
+  ];
+  assert.deepEqual(mapOrder([hub], rows).map((h) => h.name), ["Orbit", "Claimed", "Early", "Deep"]);
 });

@@ -5,10 +5,37 @@
  *
  * Pure: the database read is in src/server/hub/store.ts, the drawing in src/components/map.
  */
-import type { HubContent } from "./hub.ts";
+import { isTokenizedAsset, projectPath, type ListItem } from "./chain-hub.ts";
+import { hubPath, type HubContent } from "./hub.ts";
 
-/** One project on the map. `done` of `KIT_PARTS` parts of its Hub are filled in. The logo is /api/hub/<slug>/logo. */
-export type MapHub = { slug: string; name: string; domain: string; colors: string[]; aspect: number; done: number };
+/**
+ * One project on the map. `done` of `KIT_PARTS` parts of its Hub are filled in.
+ * kind "hub": an official Hub its team published (slug, verified domain). kind "chain": a Robinhood Chain Hub page that
+ * Lumeo drew from public data (slug is the token, domain ""), claimed by its team or not yet.
+ */
+export type MapHub = { kind: "hub" | "chain"; slug: string; name: string; domain: string; colors: string[]; aspect: number; done: number; claimed: boolean; logo: boolean };
+
+/** Kit roles for a page whose draft found fewer colors: background, accent, text. */
+const NEUTRAL = ["#1b1715", "#d9d2c7", "#f5f1ea"];
+
+/** A listed Robinhood Chain Hub page as the map shows it: no market, pool or trading figures. Null for a tokenized stock or ETF. */
+export function chainToMapHub(p: ListItem): MapHub | null {
+  if (isTokenizedAsset(p.name, { website: null, x: null })) return null;
+  const colors = [0, 1, 2].map((i) => p.colors[i] || NEUTRAL[i]).concat(p.colors[3] ? [p.colors[3]] : []);
+  const found = p.colors.filter(Boolean).length;
+  return { kind: "chain", slug: p.token, name: p.name, domain: "", colors, aspect: 1, claimed: p.claimed, logo: p.hasLogo, done: Number(p.hasLogo && found >= 3) + Number(found >= 4) };
+}
+
+/** Official Hubs first (they stand nearest the coin), then claimed chain pages, then the rest in the order Lumeo listed them. */
+export function mapOrder(hubs: MapHub[], chain: ListItem[]): MapHub[] {
+  const rows = [...chain].sort((a, b) => Number(b.claimed) - Number(a.claimed) || a.listedAt.localeCompare(b.listedAt) || a.token.localeCompare(b.token));
+  return [...hubs, ...rows.map(chainToMapHub).filter((h): h is MapHub => !!h)];
+}
+
+/** Where a tower's Hub page is, its logo, and the one line under its name. */
+export const mapHref = (h: MapHub) => (h.kind === "hub" ? hubPath(h.slug) : projectPath(h.slug));
+export const mapLogo = (h: MapHub) => (!h.logo ? null : h.kind === "hub" ? `/api/hub/${h.slug}/logo` : `/api/chain-hub/${h.slug}/logo`);
+export const mapNote = (h: MapHub) => (h.kind === "hub" ? `Hub verified by ${h.domain}` : h.claimed ? "Robinhood Chain Hub, claimed by its team" : "Robinhood Chain Hub, not claimed yet");
 
 /** What a full Hub has, in the words the page uses. */
 export const KIT_PARTS = [
@@ -40,7 +67,7 @@ export function kitParts(c: Pick<HubContent, "tagline" | "kit" | "links" | "post
 /** A stored Hub as the map shows it. */
 export function toMapHub(slug: string, domain: string, c: HubContent): MapHub {
   return {
-    slug, domain, name: c.name,
+    kind: "hub", slug, domain, name: c.name, claimed: true, logo: true,
     colors: c.kit.colors.slice(0, 4),
     aspect: Number(c.kit.logo?.aspect) || 1,
     done: kitParts(c).filter(Boolean).length,

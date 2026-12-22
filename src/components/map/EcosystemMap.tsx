@@ -6,12 +6,9 @@ import { LuArrowUpRight, LuDownload, LuLink, LuPlus, LuSearch, LuX } from "react
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { hubPath } from "@/lib/hub";
-import { KIT_PARTS, searchHubs, type MapHub } from "@/lib/map";
+import { KIT_PARTS, mapHref, mapLogo, mapNote, searchHubs, type MapHub } from "@/lib/map";
 import { createCity, type City, type Pick } from "./city";
 import { composePicture } from "./picture";
-
-const logoUrl = (slug: string) => `/api/hub/${slug}/logo`;
 
 /** /map: every project with a Hub as one 3D city, a search, and a 16:9 picture to post. */
 export default function EcosystemMap() {
@@ -33,7 +30,8 @@ export default function EcosystemMap() {
   act.current.pick = (p, touch) => {
     if ("open" in p) { location.assign("/hub"); return; }
     // A mouse click opens the Hub; a tap picks the tower first, since a phone has no hover.
-    if (!touch) { location.assign(hubPath(p.slug)); return; }
+    const h = bySlug.get(p.slug);
+    if (!touch && h) { location.assign(mapHref(h)); return; }
     setSelected(p.slug);
   };
 
@@ -93,9 +91,9 @@ export default function EcosystemMap() {
   return (
     <main className="mx-auto max-w-7xl px-4 pt-10 pb-16 sm:px-6">
       <div className="max-w-3xl space-y-3">
-        <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">Map · every official Hub</p>
+        <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">Map · every Hub on Lumeo</p>
         <h1 className="font-heading text-4xl leading-[0.95] font-extrabold tracking-[-0.04em] sm:text-6xl">Every project with a Hub, <span className="text-sunset-live">on one map.</span></h1>
-        <p className="text-lg text-muted-foreground">Each tower is a project that verified its domain and published a Hub on Lumeo, in its own kit colors with its logo on top. A tower grows as its team fills in the Hub: links, checked posts, a build record.</p>
+        <p className="text-lg text-muted-foreground">Each tower is a project with a Hub on Lumeo, in its own kit colors with its logo on top: official Hubs from teams that verified their domain, and the Robinhood Chain Hub pages Lumeo drew from public data until their teams claim them. A tower grows as the Hub fills in.</p>
       </div>
 
       <section aria-label="The map" className="relative mt-8 overflow-hidden rounded-3xl bg-[#0b0a0a] ring-1 ring-white/[0.08]">
@@ -111,7 +109,7 @@ export default function EcosystemMap() {
           <label htmlFor="map-search" className="sr-only">Find a project</label>
           <div className="relative">
             <LuSearch aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input id="map-search" type="search" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={count ? `Find one of ${count} projects` : "Find a project"}
+            <Input id="map-search" type="search" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={count > 1 ? `Find one of ${count} projects` : "Find a project"}
               onKeyDown={(e) => { if (e.key === "Enter" && results[0]) choose(results[0].slug); }}
               className="h-11 rounded-full border-white/10 bg-black/55 pl-10 backdrop-blur-md" aria-controls="map-results" />
           </div>
@@ -121,7 +119,7 @@ export default function EcosystemMap() {
                 <li key={h.slug}>
                   <button type="button" onClick={() => choose(h.slug)} className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left hover:bg-white/[0.06] focus-visible:bg-white/[0.06] focus-visible:outline-none">
                     <LogoTile hub={h} className="size-8" />
-                    <span className="min-w-0"><span className="block truncate text-sm font-medium">{h.name}</span><span className="block truncate text-xs text-muted-foreground">{h.domain}</span></span>
+                    <span className="min-w-0"><span className="block truncate text-sm font-medium">{h.name}</span><span className="block truncate text-xs text-muted-foreground">{mapNote(h)}</span></span>
                   </button>
                 </li>
               )) : <li className="px-4 py-3 text-sm text-muted-foreground">No Hub by that name yet. <Link href="/hub" className="text-orange-300 underline-offset-2 hover:underline">Make one</Link>.</li>}
@@ -132,7 +130,7 @@ export default function EcosystemMap() {
         {hover && !chosen && (
           <div aria-hidden className="pointer-events-none absolute z-10 hidden max-w-64 rounded-2xl bg-[#151312]/95 p-3 shadow-xl ring-1 ring-white/10 sm:block" style={hover.x > (canvas.current?.clientWidth ?? 0) - 290 ? { right: (canvas.current?.clientWidth ?? 0) - hover.x + 16, top: hover.y + 16 } : { left: hover.x + 16, top: hover.y + 16 }}>
             {hovered ? (
-              <div className="flex items-center gap-3"><LogoTile hub={hovered} className="size-10" /><span className="min-w-0"><span className="block truncate font-medium">{hovered.name}</span><span className="block truncate text-xs text-muted-foreground">Hub verified by {hovered.domain}</span></span></div>
+              <div className="flex items-center gap-3"><LogoTile hub={hovered} className="size-10" /><span className="min-w-0"><span className="block truncate font-medium">{hovered.name}</span><span className="block truncate text-xs text-muted-foreground">{mapNote(hovered)}</span></span></div>
             ) : <p className="text-sm"><span className="font-medium text-orange-300">Open plot.</span> Make a Hub and your tower goes up here.</p>}
           </div>
         )}
@@ -143,16 +141,18 @@ export default function EcosystemMap() {
               <LogoTile hub={chosen} className="size-12" />
               <div className="min-w-0 flex-1">
                 <h2 className="truncate font-heading text-xl font-extrabold tracking-tight">{chosen.name}</h2>
-                <p className="truncate text-sm text-muted-foreground">Hub verified by {chosen.domain}</p>
+                <p className="text-sm leading-snug text-muted-foreground">{mapNote(chosen)}</p>
               </div>
               <button type="button" onClick={() => setSelected(null)} aria-label="Close" className="-mt-1 -mr-1 grid size-11 shrink-0 place-content-center rounded-full text-muted-foreground hover:bg-white/[0.06] hover:text-foreground"><LuX aria-hidden className="size-5" /></button>
             </div>
-            <div className="mt-3 flex gap-1" aria-label={`${chosen.done} of ${KIT_PARTS.length} parts of the Hub filled in`} role="img">
-              {KIT_PARTS.map((p, i) => <span key={p} title={p} className="h-1.5 flex-1 rounded-full" style={{ background: i < chosen.done ? chosen.colors[1] : "rgb(255 255 255 / 0.1)" }} />)}
-            </div>
-            <p className="mt-1.5 text-xs text-muted-foreground">{chosen.done} of {KIT_PARTS.length} parts of the Hub filled in</p>
+            {chosen.kind === "hub" ? (<>
+              <div className="mt-3 flex gap-1" aria-label={`${chosen.done} of ${KIT_PARTS.length} parts of the Hub filled in`} role="img">
+                {KIT_PARTS.map((p, i) => <span key={p} title={p} className="h-1.5 flex-1 rounded-full" style={{ background: i < chosen.done ? chosen.colors[1] : "rgb(255 255 255 / 0.1)" }} />)}
+              </div>
+              <p className="mt-1.5 text-xs text-muted-foreground">{chosen.done} of {KIT_PARTS.length} parts of the Hub filled in</p>
+            </>) : <p className="mt-3 text-xs text-muted-foreground">{chosen.claimed ? "Its team claimed this page and keeps it." : "Drawn by Lumeo from public data. Its team can claim it and make it theirs."}</p>}
             <div className="mt-4 grid grid-cols-2 gap-2">
-              <Button asChild className="col-span-2 h-11 rounded-full"><Link href={hubPath(chosen.slug)}>Open the Hub<LuArrowUpRight aria-hidden /></Link></Button>
+              <Button asChild className="col-span-2 h-11 rounded-full"><Link href={mapHref(chosen)}>Open the Hub<LuArrowUpRight aria-hidden /></Link></Button>
               <Button variant="secondary" className="h-11 rounded-full" disabled={saving || noGl} onClick={() => save(true)}><LuDownload aria-hidden />Picture</Button>
               <Button variant="secondary" className="h-11 rounded-full" onClick={() => copyLink(chosen.slug)}><LuLink aria-hidden />Link</Button>
             </div>
@@ -179,9 +179,9 @@ export default function EcosystemMap() {
           <ul className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {hubs!.map((h) => (
               <li key={h.slug} className="flex items-center gap-1 rounded-2xl bg-white/[0.03] ring-1 ring-white/[0.06]">
-                <Link href={hubPath(h.slug)} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-2xl px-3 py-2 hover:bg-white/[0.04]">
+                <Link href={mapHref(h)} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-2xl px-3 py-2 hover:bg-white/[0.04]">
                   <LogoTile hub={h} className="size-10" />
-                  <span className="min-w-0"><span className="block truncate font-medium">{h.name}</span><span className="block truncate text-sm text-muted-foreground">{h.domain}</span></span>
+                  <span className="min-w-0"><span className="block truncate font-medium">{h.name}</span><span className="block truncate text-sm text-muted-foreground">{mapNote(h)}</span></span>
                 </Link>
                 <button type="button" onClick={() => { choose(h.slug); canvas.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }} className="mr-1 h-11 shrink-0 rounded-full px-3 text-sm text-muted-foreground hover:bg-white/[0.06] hover:text-foreground">Show</button>
               </li>
@@ -197,7 +197,7 @@ function LogoTile({ hub, className }: { hub: MapHub; className: string }) {
   return (
     <span className={`grid shrink-0 place-content-center rounded-xl ring-1 ring-white/10 ${className}`} style={{ background: hub.colors[0] }}>
       {/* eslint-disable-next-line @next/next/no-img-element -- a small same-site image the edge already caches */}
-      <img src={logoUrl(hub.slug)} alt="" className="size-[70%] object-contain" style={{ margin: "auto" }} loading="lazy" />
+      {mapLogo(hub) ? <img src={mapLogo(hub)!} alt="" className="size-[70%] object-contain" style={{ margin: "auto" }} loading="lazy" /> : <span aria-hidden className="font-heading font-extrabold" style={{ color: hub.colors[2] }}>{hub.name.slice(0, 1).toUpperCase()}</span>}
     </span>
   );
 }

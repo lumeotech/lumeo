@@ -8,7 +8,7 @@ import {
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { OPEN_PLOTS, plot, towerHeight, type MapHub } from "@/lib/map";
+import { mapLogo, OPEN_PLOTS, plot, towerHeight, type MapHub } from "@/lib/map";
 
 /**
  * The map's 3D city: Lumeo's coin in the middle, every Hub a glossy tower in its kit colors with its logo floating
@@ -25,18 +25,27 @@ type Tower = { hub: MapHub; group: Group; top: number; logo: Sprite; image: HTML
 const gloss = (color: string, o: MeshPhysicalMaterialParameters = {}) =>
   new MeshPhysicalMaterial({ color: new Color(color), roughness: 0.14, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.06, ...o });
 const CHROME = new MeshPhysicalMaterial({ color: "#e9e9ee", metalness: 1, roughness: 0.07, clearcoat: 1 });
+// One geometry per shape for every tower (a city can hold a few hundred), bodies one per height.
+const box = (w: number, h: number, seg: number, r: number) => new RoundedBoxGeometry(w, h, w, seg, r);
+let shapes: { plinth: RoundedBoxGeometry; band: RoundedBoxGeometry; cap: RoundedBoxGeometry; body: Map<number, RoundedBoxGeometry> } | null = null;
+const shape = () => (shapes ??= { plinth: box(1.5, 0.14, 2, 0.04), band: box(1.05, 0.12, 2, 0.04), cap: box(0.78, 0.07, 2, 0.03), body: new Map() });
+const bodyOf = (h: number) => { const b = shape().body; if (!b.has(h)) b.set(h, box(1, h, 4, 0.12)); return b.get(h)!; };
 
-/** The logo on a rounded tile of the kit's background, for the sprite above a tower. */
-function tile(bg: string, img: HTMLImageElement | null, aspect: number) {
+/** The logo on a rounded tile of the kit's background, for the sprite above a tower; the name's first letter without a logo. */
+function tile(hub: MapHub, img: HTMLImageElement | null, px: number) {
   const c = document.createElement("canvas");
-  c.width = c.height = 256;
+  c.width = c.height = px;
   const g = c.getContext("2d")!;
-  g.fillStyle = bg;
+  g.scale(px / 256, px / 256);
+  g.fillStyle = hub.colors[0];
   g.beginPath(); g.roundRect(8, 8, 240, 240, 56); g.fill();
   g.strokeStyle = "rgba(255,255,255,0.22)"; g.lineWidth = 3; g.stroke();
   if (img) {
-    const box = 164, w = aspect >= 1 ? box : box * aspect, h = aspect >= 1 ? box / aspect : box;
+    const box = 164, a = hub.aspect, w = a >= 1 ? box : box * a, h = a >= 1 ? box / a : box;
     g.drawImage(img, 128 - w / 2, 128 - h / 2, w, h);
+  } else if (!mapLogo(hub)) {
+    g.fillStyle = hub.colors[2]; g.font = "800 132px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(hub.name.slice(0, 1).toUpperCase(), 128, 136);
   }
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
@@ -58,7 +67,7 @@ export function createCity(canvas: HTMLCanvasElement, on: { hover(p: Pick | null
   const key = new DirectionalLight("#ffd2ad", 1.6); key.position.set(6, 10, 4); scene.add(key);
   const rim = new DirectionalLight("#c9d2ff", 0.7); rim.position.set(-8, 4, -6); scene.add(rim);
 
-  const floor = new Mesh(new PlaneGeometry(240, 240), new MeshStandardMaterial({ color: "#0f0d0c", metalness: 0, roughness: 0.92, envMapIntensity: 0.12 }));
+  const floor = new Mesh(new PlaneGeometry(800, 800), new MeshStandardMaterial({ color: "#0f0d0c", metalness: 0, roughness: 0.92, envMapIntensity: 0.12 }));
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
 
@@ -93,11 +102,13 @@ export function createCity(canvas: HTMLCanvasElement, on: { hover(p: Pick | null
   Object.assign(controls, { enableDamping: true, dampingFactor: 0.08, minDistance: 4, maxDistance: 70, maxPolarAngle: 1.36, minPolarAngle: 0.25, screenSpacePanning: false, autoRotate: !still, autoRotateSpeed: 0.35 });
   controls.addEventListener("start", () => { controls.autoRotate = false; fly = null; });
 
-  /** Where the camera stands to see the whole city at this aspect ratio. */
+  /** Where the camera stands to see the whole city, the coin on its spire included, at this aspect ratio. */
   function overview(aspect: number) {
     const v = (36 * Math.PI) / 180, h = 2 * Math.atan(Math.tan(v / 2) * aspect);
-    const d = (span * 1.08) / Math.tan(Math.min(v, h) / 2);
-    return { target: new Vector3(0, 0.9, 0), position: VIEW.clone().multiplyScalar(Math.max(d, 9)).add(new Vector3(0, 0.9, 0)) };
+    // The coin tops out near 6.2: a small city is framed by its spire, a big one by its streets, whose corners swing out sideways as it turns.
+    const fit = (w: number, fov: number) => (Math.hypot(w, 3.4) * 1.04) / Math.sin(fov / 2);
+    const target = new Vector3(0, 2.6, 0), d = Math.max(fit(span * Math.SQRT2, h), fit(span * 0.8, v));
+    return { target, position: VIEW.clone().multiplyScalar(d).add(target) };
   }
   /** Where the camera stands to show one tower, from the side it is looking from now. */
   function closeUp(t: Tower, from = camera.position) {
@@ -115,32 +126,35 @@ export function createCity(canvas: HTMLCanvasElement, on: { hover(p: Pick | null
   }
 
   function setHubs(hubs: MapHub[]) {
-    for (const t of towers.values()) t.group.traverse((o) => { if (o instanceof Mesh || o instanceof Sprite) o.geometry.dispose(); });
+    for (const t of towers.values()) { t.logo.material.map?.dispose(); t.group.traverse((o) => { if (o instanceof Mesh) (o.material as MeshPhysicalMaterial).dispose(); }); }
     city.clear(); open.clear();
-    const next = new Map<string, Tower>();
+    const next = new Map<string, Tower>(), { plinth, band, cap } = shape();
+    // Tiles cost GPU memory: a big city gets smaller ones (they stand far off anyway).
+    const px = hubs.length > 40 ? 128 : 256;
     hubs.forEach((hub, n) => {
       const [gx, gz] = plot(n), h = towerHeight(hub.done), [bg, accent, text, extra] = hub.colors;
       const group = new Group();
       group.position.set(gx * S, 0, gz * S);
       const parts: [Mesh, number][] = [
-        [new Mesh(new RoundedBoxGeometry(1.5, 0.14, 1.5, 2, 0.04), gloss(bg, { roughness: 0.25 })), 0.07],
-        [new Mesh(new RoundedBoxGeometry(1, h, 1, 4, 0.12), gloss(accent, { iridescence: 0.35, iridescenceIOR: 1.4 })), 0.14 + h / 2],
-        [new Mesh(new RoundedBoxGeometry(1.05, 0.12, 1.05, 2, 0.04), gloss(extra || text)), 0.14 + h * 0.8],
-        [new Mesh(new RoundedBoxGeometry(0.78, 0.07, 0.78, 2, 0.03), CHROME), 0.16 + h],
+        [new Mesh(plinth, gloss(bg, { roughness: 0.25 })), 0.07],
+        [new Mesh(bodyOf(h), gloss(accent, { iridescence: 0.35, iridescenceIOR: 1.4 })), 0.14 + h / 2],
+        [new Mesh(band, gloss(extra || text)), 0.14 + h * 0.8],
+        [new Mesh(cap, CHROME), 0.16 + h],
       ];
       for (const [m, y] of parts) { m.position.y = y; m.userData.slug = hub.slug; group.add(m); }
       const top = 0.2 + h;
-      const logo = new Sprite(new SpriteMaterial({ map: tile(bg, null, hub.aspect), fog: true }));
+      const logo = new Sprite(new SpriteMaterial({ map: tile(hub, null, px), fog: true }));
       logo.scale.setScalar(0.95); logo.position.y = top + 0.72; logo.userData.slug = hub.slug;
       group.add(logo);
       city.add(group);
       const t: Tower = { hub, group, top, logo, image: null };
       next.set(hub.slug, t);
-      loadImage(`/api/hub/${hub.slug}/logo`).then((img) => {
+      const src = mapLogo(hub);
+      if (src) loadImage(src).then((img) => {
         if (towers.get(hub.slug) !== t) return;
         t.image = img;
         logo.material.map?.dispose();
-        logo.material.map = tile(bg, img, hub.aspect); logo.material.needsUpdate = true;
+        logo.material.map = tile(hub, img, px); logo.material.needsUpdate = true;
       }).catch(() => undefined);
     });
     towers = next;
@@ -168,7 +182,11 @@ export function createCity(canvas: HTMLCanvasElement, on: { hover(p: Pick | null
     grid.position.y = 0.004;
     scene.add(grid);
     resize();
-    const view = overview(camera.aspect);
+    const view = overview(camera.aspect), far = view.position.distanceTo(view.target);
+    // Fog and the zoom limit follow the city's size, so a big one is not lost in the haze.
+    Object.assign(scene.fog!, { near: far * 0.8, far: far * 2.2 });
+    controls.maxDistance = Math.max(70, far * 1.5);
+    camera.far = Math.max(200, far * 3); camera.updateProjectionMatrix();
     // The first time, the camera comes down onto the city.
     if (!placed) { placed = true; camera.position.copy(view.position.clone().multiplyScalar(1.7)); controls.target.copy(view.target); }
     if (!selected) goTo(view);
