@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { IconType } from "react-icons";
 import { FaGithub, FaXTwitter } from "react-icons/fa6";
-import { LuAperture, LuAudioLines, LuBadgeCheck, LuBookOpen, LuChevronDown, LuCombine, LuFileSearch, LuGalleryVertical, LuHeartHandshake, LuLink, LuKeyRound, LuLandmark, LuLightbulb, LuLayoutDashboard, LuLayoutGrid, LuMap, LuMenu, LuMusic, LuPrinter, LuQrCode, LuPuzzle, LuRadar, LuReplace, LuScanEye, LuScanLine, LuShapes, LuShieldCheck, LuSmilePlus, LuSparkles, LuTerminal, LuType, LuUsers, LuUsersRound, LuWandSparkles } from "react-icons/lu";
+import { LuAperture, LuCpu, LuAudioLines, LuBadgeCheck, LuBookOpen, LuChevronDown, LuCombine, LuFileSearch, LuGalleryVertical, LuHeartHandshake, LuLink, LuKeyRound, LuLandmark, LuLightbulb, LuLayoutDashboard, LuLayoutGrid, LuMap, LuMenu, LuMusic, LuPrinter, LuQrCode, LuPuzzle, LuRadar, LuReplace, LuScanEye, LuScanLine, LuShapes, LuShieldCheck, LuSmilePlus, LuSparkles, LuTerminal, LuType, LuUsers, LuUsersRound, LuWandSparkles } from "react-icons/lu";
 import ContractAddress from "@/components/ContractAddress";
 import InstallApp from "@/components/pwa/InstallApp";
 import { Button } from "@/components/ui/button";
@@ -58,6 +58,7 @@ const MORE: NavLink[] = [
   { href: "/snap", label: "Snap a brand", icon: LuAperture },
   { href: "/emotes", label: "Emote pack", icon: LuSmilePlus },
   { href: "/print", label: "Print your logo", icon: LuPrinter },
+  { href: "/idlex", label: "Lumeo × Idlex", icon: LuCpu },
   { href: SITE.githubUrl, label: "GitHub", icon: FaGithub },
 ];
 const STUDIO: NavLink = { href: "/studio", label: "Open Studio", icon: LuWandSparkles };

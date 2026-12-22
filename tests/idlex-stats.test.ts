@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { planCard } from "../src/lib/cards.ts";
 import { formatById } from "../src/lib/formats.ts";
-import { API_MARK, IDLEX, idlexStatsSpec, readIdlexLogs, SOURCES_URL, sourcesOf, TOPIC, totalsOf, type IdlexApi, type IdlexLog } from "../src/lib/idlex-stats.ts";
+import { API_MARK, apiSources, IDLEX, idlexStatsSpec, PAYOUT_FIGURES, readIdlexLogs, siteSources, SOURCES_URL, sourcesOf, TOPIC, totalsOf, type IdlexApi, type IdlexLog } from "../src/lib/idlex-stats.ts";
 import { SAMPLE_KIT, type Kit } from "../src/lib/kit.ts";
 
 const IDLEX_KIT: Kit = { ...SAMPLE_KIT, name: "Idlex", colors: [{ role: "ground", value: "#F6F7F4" }, { role: "accent", value: "#86CC23" }, { role: "text", value: "#0C0E0D" }, { role: "extra", value: "#4F7A00" }] };
@@ -92,4 +92,26 @@ test("idlex: logs are read per contract in spans the RPC accepts", async () => {
   assert.equal(asked.length, 4 * 3);
   assert.ok(asked.every((a) => typeof a.address === "string" && a.to - a.from < 10_000_000));
   assert.equal(asked.filter((a) => a.address === IDLEX.ledger).at(-1)!.to, 12_000_099);
+});
+
+test("idlex: the site leaves out every payout and deposit figure, and keeps the job counts", async () => {
+  const s = sourcesOf(totalsOf(LOGS, { from: 1, to: 500 }), API);
+  assert.deepEqual(s.slice(-apiSources(API).length), apiSources(API));
+  const shown = siteSources(s);
+  assert.equal(shown.length, s.length - PAYOUT_FIGURES.size);
+  for (const x of shown) assert.doesNotMatch(x.figure, /\$IDLEX|NVDA|USDG/, x.figure);
+  assert.ok(shown.some((x) => x.figure === "Jobs sealed in ProofLedger"));
+  // the committed snapshot /idlex reads: every payout figure in it is a known name, so none slips through
+  const { readFileSync } = await import("node:fs");
+  const snap = JSON.parse(readFileSync("brand/x/idlex-collab/stats.json", "utf8")) as { sources: { figure: string }[] };
+  for (const x of siteSources(snap.sources as never)) assert.doesNotMatch(x.figure, /\$IDLEX|NVDA|USDG/, x.figure);
+});
+
+test("idlex page: two teams, no contract addresses of the vault, no payout wording", async () => {
+  const { readFileSync } = await import("node:fs");
+  const page = readFileSync("src/app/idlex/page.tsx", "utf8");
+  assert.doesNotMatch(page, /same team/i);
+  assert.match(page, /two teams/);
+  for (const a of [IDLEX.vault, IDLEX.rewards, IDLEX.credits]) assert.ok(!page.toLowerCase().includes(a), a);
+  assert.doesNotMatch(page, /\bAPY\b|\bAPR\b|per epoch|pool size/i);
 });

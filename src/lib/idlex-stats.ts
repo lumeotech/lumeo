@@ -91,7 +91,7 @@ export type IdlexApi = {
   at: number;
 };
 
-export type Source = { figure: string; value: string; kind: "onchain" | "Idlex API"; link: string; note: string };
+export type Source = { figure: string; value: string; kind: "onchain" | "Idlex API" | "Lumeo API"; link: string; note: string };
 
 const group = (n: number | bigint) => n.toLocaleString("en-US");
 const units = (v: bigint, decimals: number, places = 0) => displayFigure(exactUnits(v, decimals), places);
@@ -101,8 +101,6 @@ const events = (address: string) => `https://robin.etherscan.io/address/${addres
 export function sourcesOf(t: IdlexTotals, api: IdlexApi): Source[] {
   const chain = (figure: string, value: string, latest: Latest, address: string, what: string): Source =>
     ({ figure, value, kind: "onchain", link: latest ? txUrl(latest.tx) : events(address), note: `${what}; every event: ${events(address)}` });
-  const online = api.state.nodes.filter((n) => n.online).length;
-  const sd15 = api.checks.models.find((m) => m.model === "sd15")?.verified ?? 0;
   return [
     chain("Jobs sealed in ProofLedger", group(t.seals.jobs), t.seals.latest, IDLEX.ledger, `sum of Sealed(count) over ${t.seals.epochs} epochs`),
     chain("Epochs sealed", group(t.seals.epochs), t.seals.latest, IDLEX.ledger, "Sealed events"),
@@ -112,11 +110,26 @@ export function sourcesOf(t: IdlexTotals, api: IdlexApi): Source[] {
     chain("NVDA paid to $IDLEX holders", units(t.distributed.nvda, 18, 2), t.distributed.latest, IDLEX.vault, `sum of Distributed(nvda) over ${t.distributed.epochs} epoch payouts (the NVDA token has 18 decimals)`),
     chain("Paid jobs settled to the Holder Vault", group(t.settled.jobs), t.settled.latest, IDLEX.credits, `sum of Settled(jobs) over ${t.settled.epochs} settlements`),
     chain("USDG settled to the Holder Vault", units(t.settled.toVaultUsdg, 6, 2), t.settled.latest, IDLEX.credits, "sum of Settled(toVaultUsdg)"),
+    ...apiSources(api),
+  ];
+}
+
+/** The figures read from the Idlex API, each with its route. Cheap enough to read on every page view. */
+export function apiSources(api: IdlexApi): Source[] {
+  const online = api.state.nodes.filter((n) => n.online).length;
+  const sd15 = api.checks.models.find((m) => m.model === "sd15")?.verified ?? 0;
+  return [
     { figure: "Verified jobs, all time", value: group(Number(api.state.totals.verified)), kind: "Idlex API", link: `${IDLEX.api}/state`, note: "totals.verified, from the Idlex API" },
     { figure: "Nodes online", value: group(online), kind: "Idlex API", link: `${IDLEX.api}/state`, note: "nodes[].online, from the Idlex API" },
     { figure: "sd15 images verified", value: group(sd15), kind: "Idlex API", link: `${IDLEX.api}/checks`, note: "models[sd15].verified, from the Idlex API" },
   ];
 }
+
+/** Token amounts paid or deposited. lumeo.technology shows none of them (no payout or pool figures on the site). */
+export const PAYOUT_FIGURES: ReadonlySet<string> = new Set([
+  "$IDLEX credited to node owners", "$IDLEX claimed by node owners", "NVDA paid to $IDLEX holders", "USDG settled to the Holder Vault",
+]);
+export const siteSources = (sources: Source[]) => sources.filter((s) => !PAYOUT_FIGURES.has(s.figure));
 
 /** Where the card's QR leads: the list of every figure and its source, in Lumeo's public repo. */
 export const SOURCES_URL = "https://github.com/lumeotech/lumeo/blob/main/brand/x/idlex-collab/stats-sources.md";
