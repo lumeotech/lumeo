@@ -95,7 +95,7 @@ export async function canTelegram(): Promise<boolean> {
 }
 
 /** The clip for Telegram: made again at a lower rate until it is under 256 KB. */
-async function webm(art: StickerArt, onProgress?: (p: number) => void): Promise<Blob> {
+export async function webm(art: Pick<StickerArt, "seconds" | "draw">, onProgress?: (p: number) => void): Promise<Blob> {
   const { Output, WebMOutputFormat, BufferTarget, CanvasSource, Quality } = await import("mediabunny");
   const ctx = canvasOf(TELEGRAM.side), frames = Math.round(art.seconds * TELEGRAM.fps);
   let bitrate = (TELEGRAM.bytes * 8 * 0.8) / art.seconds / 2; // half for the colors, half for the see-through part
