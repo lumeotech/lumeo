@@ -54,6 +54,7 @@ import Timeline from "./Timeline";
 import { ChecksMark, ChecksPanel, DesignPanel, HistoryGroup, IconBtn, Kbd, KitPanel, LayersPanel, Seg } from "./Panels";
 import RailPanels, { Rail, type PanelId } from "./Rail";
 import Rulers from "./Rulers";
+import VoiceBar, { type VoiceHandle } from "./VoiceBar";
 import "./editor.css";
 
 /**
@@ -165,6 +166,7 @@ export default function DesignEditor() {
   const canvasBox = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const opener = useRef<HTMLInputElement>(null);
+  const voice = useRef<VoiceHandle>(null);
   const mobile = useMedia("(max-width: 767px)");
   const narrow = useMedia("(max-width: 1279px)");
   // Too small for both sides: an open panel takes the place of the right side.
@@ -770,7 +772,7 @@ export default function DesignEditor() {
     "view.zoomIn": () => zoomBy(1.5), "view.zoomOut": () => zoomBy(1 / 1.5), "view.zoom100": zoomTo100, "view.fit": () => fit(), "view.selection": () => fit(selection),
     "view.rulers": () => setRulers((r) => !r), "view.safe": () => setShowSafe((s) => !s), "view.panels": () => setPanels((s) => !s),
     "view.palette": () => { setMenu(null); setPalette(true); }, "view.shortcuts": () => { setMenu(null); setSheet(true); },
-    "lumeo.autofix": autoFix, "lumeo.formats": () => everySize(), "lumeo.write": () => openPanel("write"), "lumeo.templates": () => openPanel("templates"), "lumeo.devices": () => openPanel("devices"), "lumeo.cards": () => openPanel("cards"), "lumeo.languages": () => openPanel("languages"), "lumeo.checks": () => openSide("checks"), "lumeo.export": () => openSide("export"),
+    "lumeo.autofix": autoFix, "lumeo.formats": () => everySize(), "lumeo.write": () => openPanel("write"), "lumeo.templates": () => openPanel("templates"), "lumeo.devices": () => openPanel("devices"), "lumeo.cards": () => openPanel("cards"), "lumeo.languages": () => openPanel("languages"), "lumeo.checks": () => openSide("checks"), "lumeo.voice": () => voice.current?.press(), "lumeo.export": () => openSide("export"),
     "file.open": () => opener.current?.click(), "file.save": saveFile,
   };
   const run = (id: string) => { if (enabled(id)) runners[id]?.(); };
@@ -977,6 +979,13 @@ export default function DesignEditor() {
             letterSpacing: `${trackingFor(editNode.text, editNode.letterSpacing)}em`, color: paintHex(kit, editNode.color), textAlign: editNode.align === "middle" ? "center" : isRtl(editNode.text) ? "right" : "left", whiteSpace: editNode.autoWidth ? "pre" : "pre-wrap",
             paddingTop: (editNode.size * (ASCENT - 0.8 * editNode.lineHeight + (editNode.lineHeight - 1) / 2)) * view.zoom, caretColor: "#FF8A4C",
           }} />
+      )}
+      {ready && !empty && !sheetOpen && (
+        <VoiceBar handle={voice} doc={doc} kit={kit} focus={focusFrame} selection={selection} mobile={mobile}
+          onChange={(d, name) => change(d, undefined, name)}
+          onSelect={(ids) => { setSelection(ids); if (ids[0] && !doc.nodes[ids[0]]) pendingFocus.current = focusFrame ? [focusFrame, ids[0]] : [ids[0]]; }}
+          onUndo={() => { const nm = undoName(hist); if (nm) setHist(undo); return nm; }}
+          onRedo={() => { const nm = redoName(hist); if (nm) setHist(redo); return nm; }} />
       )}
       {mobile && report && (
         <button type="button" onClick={() => openSide("checks")} className={cn("absolute top-2 left-2 z-20 flex h-11 items-center gap-2 rounded-lg border px-3 text-[13px]", report.pass ? "border-emerald-400/25 bg-emerald-500/10" : "border-rose-400/30 bg-rose-500/10")}>

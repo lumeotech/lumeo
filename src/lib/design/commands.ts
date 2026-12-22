@@ -90,6 +90,7 @@ export const COMMANDS: Command[] = [
   { id: "lumeo.devices", label: "Put a screenshot in a device", group: "Lumeo", words: "mockup phone laptop browser screen app site" },
   { id: "lumeo.cards", label: "Make a card", group: "Lumeo", words: "pnl milestone stats recap leaderboard countdown partnership wrapped chart" },
   { id: "lumeo.languages", label: "Copy into other languages", group: "Lumeo", words: "translate language" },
+  { id: "lumeo.voice", label: "Talk to edit", group: "Lumeo", keys: ["M"], shown: "Hold M", words: "voice speak say mic microphone command tell" },
   { id: "lumeo.checks", label: "Brand checks", group: "Lumeo", words: "pass fail measured" },
   { id: "lumeo.export", label: "Export", group: "Lumeo", keys: ["Ctrl+Shift+E"], words: "png svg video download" },
 
