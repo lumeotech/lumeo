@@ -1,0 +1,58 @@
+{
+ "takes": {
+  "open": {
+   "width": 1280,
+   "height": 860,
+   "end": 186,
+   "kits": {
+    "x": 88,
+    "y": 290,
+    "width": 1104,
+    "height": 168
+   },
+   "scroll": 89,
+   "drawn": 131
+  },
+  "fix": {
+   "width": 1280,
+   "height": 860,
+   "end": 91,
+   "press": 21,
+   "fixed": 33,
+   "card": {
+    "x": 461.328125,
+    "y": 264,
+    "width": 357.328125,
+    "height": 304.671875
+   },
+   "checks": " | We ship every Friday | 5/6 checks | Safe area now fails"
+  },
+  "apply": {
+   "width": 1280,
+   "height": 860,
+   "end": 134,
+   "press": 15,
+   "done": 28,
+   "kept": 82,
+   "bar": {
+    "x": 88,
+    "y": 104,
+    "width": 1104,
+    "height": 44
+   }
+  },
+  "picture": {
+   "width": 1280,
+   "height": 860,
+   "end": 107,
+   "press": 12,
+   "done": 37
+  }
+ },
+ "ca": "0x5be717bedbd31be918e7ba830da24b851055454d",
+ "applied": "6 designs are now in Orbit. The old versions are kept: undo below.",
+ "pictureNotes": [
+  "Old logo found and swapped for the new one in its place.",
+  "Words in the picture keep the old typeface: they are pixels here. Open the design in /design to set them again."
+ ]
+}
