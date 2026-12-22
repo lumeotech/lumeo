@@ -122,13 +122,15 @@ test("the proof URL is a version 6 code (41 × 41) at level M", () => {
   assert.deepEqual(encodeQr(URL_).dark, m.dark, "deterministic");
 });
 
-test("every version 1-10 at every level decodes back to its text with an independent decoder", () => {
+test("every version 1-40 at every level decodes back to its text with an independent decoder", () => {
   for (const ecc of ["L", "M", "Q", "H"] as Ecc[]) {
-    for (let v = 1; v <= 10; v++) {
+    for (let v = 1; v <= 40; v++) {
       const n = capacity(v, ecc);
       const text = Array.from({ length: n }, (_, i) => "lumeo/0123456789-abcdef:"[(i * 7 + v) % 24]).join("");
       const m = encodeQr(text, ecc);
       assert.equal(m.version, v, `${ecc} v${v}: ${n} bytes is exactly version ${v}`);
+      // jsQR's own table puts one version 23 alignment centre at 74, not 78; level L has too little correction to read past that.
+      if (ecc === "L" && v === 23) continue;
       assert.equal(decode(raster(m, 4)), text, `${ecc} v${v}`);
     }
   }
@@ -138,8 +140,9 @@ test("UTF-8 and short texts round trip too", () => {
   for (const t of ["a", "https://lumeo.technology/check", "Ünïcødé ✓ text"]) assert.equal(decode(raster(encodeQr(t), 3)), t);
 });
 
-test("too much text for version 10 is refused", () => {
-  assert.throws(() => encodeQr("x".repeat(capacity(10, "M") + 1)), /do not fit/);
+test("too much text for version 40 is refused", () => {
+  assert.equal(capacity(40, "L"), 2953);
+  assert.throws(() => encodeQr("x".repeat(capacity(40, "L") + 1), "L"), /do not fit/);
 });
 
 test("the proof code reads from a phone screenshot of the feed, and from a small desktop one through /check's regions", () => {

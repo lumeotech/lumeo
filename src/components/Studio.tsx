@@ -1146,6 +1146,9 @@ export default function Studio() {
               <Link href="/stage" className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg text-xs text-muted-foreground ring-1 ring-white/10 transition hover:bg-white/[0.06] hover:text-foreground">
                 <LuRadioTower className="size-3.5" aria-hidden />Stream stage
               </Link>
+              <Link href="/ar" className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg text-xs text-muted-foreground ring-1 ring-white/10 transition hover:bg-white/[0.06] hover:text-foreground">
+                <LuBox className="size-3.5" aria-hidden />Logo in the room
+              </Link>
               <div className="flex items-center justify-between gap-2">
                 <Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" onClick={resetKit}><LuRotateCcw className="size-3.5" />Reset to the sample</Button>
                 <span className="flex items-center gap-1 text-[11px] text-emerald-300"><LuCheck className="size-3" />Saved in this browser</span>

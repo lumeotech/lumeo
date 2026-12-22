@@ -76,14 +76,14 @@ export function unpackLogo(bytes: Uint8Array): Pixels | null {
   return { w, h, rgba };
 }
 
-/** The best copy of a logo that fits in a link. `draw` gives the logo with its longer side this many pixels. */
-export function fitLogo(draw: (side: number) => Pixels): { bytes: Uint8Array; side: number; colors: number } {
+/** The best copy of a logo that fits in a link. `draw` gives the logo with its longer side this many pixels; `most`: the bytes it may take, and the longer limit for a photo. */
+export function fitLogo(draw: (side: number) => Pixels, most: readonly number[] = LOGO_BYTES): { bytes: Uint8Array; side: number; colors: number } {
   const tries = LOGO_SIDES.flatMap((side) => {
     const px = draw(side);
     // Coarser colors before a smaller logo, and fewer colors last.
     return ([[16, 1], [16, 2], ...(side > 96 ? [] : [[8, 1], [8, 2], [4, 2]])] as [number, 1 | 2][]).map(([colors, cell]) => ({ bytes: packLogo(px, colors, cell), side, colors }));
   });
-  return tries.find((t) => t.bytes.length <= LOGO_BYTES[0]) ?? tries.find((t) => t.bytes.length <= LOGO_BYTES[1]) ?? tries[tries.length - 1];
+  return tries.find((t) => t.bytes.length <= most[0]) ?? tries.find((t) => t.bytes.length <= most[1]) ?? tries[tries.length - 1];
 }
 
 // ---- the link -------------------------------------------------------------------------------------------------
