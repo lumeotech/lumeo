@@ -1,0 +1,112 @@
+{
+ "takes": {
+  "make": {
+   "link": 18,
+   "logo": 124,
+   "sticker": 194,
+   "settings": {
+    "x": 168,
+    "y": 96,
+    "width": 523,
+    "height": 830
+   },
+   "preview": {
+    "x": 723,
+    "y": 96,
+    "width": 549,
+    "height": 835
+   },
+   "width": 1440,
+   "height": 900,
+   "end": 276
+  },
+  "poster": {
+   "cta": 15,
+   "poster": 75,
+   "savepng": 169,
+   "savesvg": 225,
+   "settings": {
+    "x": 168,
+    "y": 96,
+    "width": 523,
+    "height": 830
+   },
+   "preview": {
+    "x": 723,
+    "y": 96,
+    "width": 549,
+    "height": 835
+   },
+   "width": 1440,
+   "height": 900,
+   "end": 295
+  }
+ },
+ "checks": {
+  "link": "https://kestrow.example/app",
+  "saved": {
+   "png": {
+    "name": "kestrow-qr-poster.png",
+    "bytes": 222257,
+    "isPng": true,
+    "natural": "1200x1600",
+    "reads": [
+     {
+      "k": 1,
+      "size": "1200x1600",
+      "data": "https://kestrow.example/app"
+     },
+     {
+      "k": 0.5,
+      "size": "600x800",
+      "data": "https://kestrow.example/app"
+     },
+     {
+      "k": 0.28,
+      "deg": 7,
+      "blur": 0.8,
+      "size": "336x448",
+      "data": "https://kestrow.example/app"
+     },
+     {
+      "k": 0.2,
+      "deg": -12,
+      "blur": 0.6,
+      "size": "240x320",
+      "data": "https://kestrow.example/app"
+     }
+    ]
+   },
+   "svg": {
+    "name": "kestrow-qr-poster.svg",
+    "bytes": 29225,
+    "isSvg": true,
+    "natural": "1200x1600",
+    "reads": [
+     {
+      "k": 1,
+      "size": "1200x1600",
+      "data": "https://kestrow.example/app"
+     },
+     {
+      "k": 0.4,
+      "deg": 5,
+      "size": "480x640",
+      "data": "https://kestrow.example/app"
+     }
+    ]
+   }
+  },
+  "kit": true,
+  "verdicts": {
+   "round": "Scans Passed: Contrast 16.5:1, dark on light Passed: Quiet zone of 4 modules is clear Passed: Read at full size: reads it Passed: Read small, as a phone sees a sticker: reads it Version 4, 33 × 33 modules, error correction H (about 30% of it can be covered and still read).",
+   "logo": "Scans Passed: Contrast 16.5:1, dark on light Passed: Quiet zone of 4 modules is clear Passed: Read at full size: reads it Passed: Read small, as a phone sees a sticker: reads it Version 4, 33 × 33 modules, error correction H (about 30% of it can be covered and still read).",
+   "sticker": "Scans Passed: Contrast 16.5:1, dark on light Passed: Quiet zone of 4 modules is clear Passed: Read at full size: reads it Passed: Read small, as a phone sees a sticker: reads it Version 4, 33 × 33 modules, error correction H (about 30% of it can be covered and still read).",
+   "poster": "Scans Passed: Contrast 16.5:1, dark on light Passed: Quiet zone of 4 modules is clear Passed: Read at full size: reads it Passed: Read small, as a phone sees a sticker: reads it Version 4, 33 × 33 modules, error correction H (about 30% of it can be covered and still read)."
+  },
+  "toast": false,
+  "saveEnabledWhenScans": true,
+  "allDecodeToLink": true
+ },
+ "errors": []
+}

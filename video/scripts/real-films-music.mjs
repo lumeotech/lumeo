@@ -58,6 +58,18 @@ const FILMS = {
       bell(sec(532), 84, 1.1); bell(sec(532), 88, 0.8); click(sec(581), 1.2); blip(sec(584), 89, 1);
     },
   },
+  // A minor, glassy bells over a soft pad; every cut a scanner sweep (rising air and a high glide); a blip when a code
+  // passes, a pluck per click, two bright notes for the saves.
+  qr: {
+    cuts: [105, 225, 330, 415, 520, 625], root: 45, chords: [[45, [69, 72, 76, 79]], [41, [65, 69, 72, 76]], [43, [67, 71, 74, 79]], [40, [64, 67, 71, 76]]],
+    lead: (t, m, k) => bell(t, m, 0.55, k % 2 ? 0.4 : -0.4), cut: (t) => { whoosh(t, 0.9); each(t - 0.3, 0.35, (i, x) => { const s = Math.sin(2 * Math.PI * (1800 + 2400 * (x / 0.35)) * x) * Math.sin((x / 0.35) * Math.PI) * 0.018; add(i, s, s, 0.3); }); },
+    hits: () => {
+      for (let k = 0; k < 14; k++) click(sec(113 + k * 4), 0.5);
+      [150, 262, 360, 500].forEach((f) => { blip(sec(f), 88, 1); blip(sec(f + 4), 93, 0.9); });
+      [231, 334, 425, 485].forEach((f) => pluck(sec(f), 81, 0.9));
+      click(sec(551), 1.2); bell(sec(553), 88, 1); click(sec(602), 1.2); bell(sec(604), 91, 1);
+    },
+  },
 };
 
 const film = FILMS[FILM];
