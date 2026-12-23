@@ -54,16 +54,16 @@ const Row: React.FC<{ k: React.ReactNode; v: React.ReactNode; on?: number }> = (
 );
 
 /** The cut: a clock hand sweeps round from twelve and leaves the next shot behind it. */
-const Sweep: React.FC<{ p: number; cx: number; cy: number; reach: number; children: React.ReactNode }> = ({ p, cx, cy, reach, children }) => {
+const Sweep: React.FC<{ p: number; cx: number; cy: number; reach: number; inner?: number; children: React.ReactNode }> = ({ p, cx, cy, reach, inner = 0, children }) => {
   if (p >= 1) return <AbsoluteFill>{children}</AbsoluteFill>;
   const a = p * 360, mask = `conic-gradient(from 0deg at ${cx}px ${cy}px, #000 0deg ${a}deg, transparent ${a}deg)`;
   const r = (a * Math.PI) / 180;
   return (
     <AbsoluteFill>
       <AbsoluteFill style={{ WebkitMaskImage: mask, maskImage: mask }}>{children}</AbsoluteFill>
-      <svg style={{ position: "absolute", inset: 0, overflow: "visible" }} width="100%" height="100%">
-        <line x1={cx} y1={cy} x2={cx + reach * Math.sin(r)} y2={cy - reach * Math.cos(r)} stroke={LIME} strokeWidth={6} strokeLinecap="round" />
-        <circle cx={cx} cy={cy} r={12} fill={LIME} />
+      <svg style={{ position: "absolute", inset: 0, overflow: inner ? "hidden" : "visible", borderRadius: inner ? 36 : 0 }} width="100%" height="100%">
+        <line x1={cx + inner * Math.sin(r)} y1={cy - inner * Math.cos(r)} x2={cx + reach * Math.sin(r)} y2={cy - reach * Math.cos(r)} stroke={LIME} strokeWidth={6} strokeLinecap="round" />
+        {inner === 0 && <circle cx={cx} cy={cy} r={12} fill={LIME} />}
       </svg>
     </AbsoluteFill>
   );
@@ -74,7 +74,7 @@ const Sweep: React.FC<{ p: number; cx: number; cy: number; reach: number; childr
 const HOUR = 245, CUT_ROOT = 255, CUT_WALLET = 375, CUT_CLAIM = 480;
 export const ENTRY_AT = Array.from({ length: 16 }, (_, k) => 12 + k * 14);
 const DISPUTED = 5, DISPUTE_AT = 150;
-const CX = 470, CY = 390, RING = 320; // the dial, inside the panel
+const CX = 470, CY = 390, RING = 320, PLATE = 218; // the dial, inside the panel; PLATE is the readout's disc
 
 const Dial: React.FC<{ s: number }> = ({ s }) => {
   const p = lin(s, 0, HOUR), a = p * 360, closed = s >= HOUR, flash = io(s, HOUR, HOUR + 4) * (1 - io(s, HOUR + 4, HOUR + 14));
@@ -85,6 +85,7 @@ const Dial: React.FC<{ s: number }> = ({ s }) => {
       <svg width={940} height={780} style={{ position: "absolute", inset: 0, overflow: "visible" }}>
         <defs>
           <radialGradient id="disc" cx="38%" cy="28%" r="80%"><stop offset="0%" stopColor="#372C80" /><stop offset="55%" stopColor="#1E1846" /><stop offset="100%" stopColor="#120E2E" /></radialGradient>
+          <radialGradient id="plate" cx="40%" cy="25%" r="85%"><stop offset="0%" stopColor="#2F2670" /><stop offset="100%" stopColor="#17123A" /></radialGradient>
           <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="rgba(255,255,255,.45)" /><stop offset="45%" stopColor="rgba(255,255,255,.05)" /><stop offset="100%" stopColor="rgba(255,255,255,.12)" /></linearGradient>
         </defs>
         <circle cx={CX} cy={CY} r={RING + 36} fill="url(#disc)" />
@@ -110,8 +111,10 @@ const Dial: React.FC<{ s: number }> = ({ s }) => {
             </g>
           );
         })}
-        {!closed && <line x1={CX} y1={CY} x2={CX + (RING - 40) * Math.sin((a * Math.PI) / 180)} y2={CY - (RING - 40) * Math.cos((a * Math.PI) / 180)} stroke={WHITE} strokeWidth={6} strokeLinecap="round" />}
-        <circle cx={CX} cy={CY} r={10} fill={WHITE} />
+        {!closed && <line x1={CX} y1={CY} x2={CX + (RING - 14) * Math.sin((a * Math.PI) / 180)} y2={CY - (RING - 14) * Math.cos((a * Math.PI) / 180)} stroke={WHITE} strokeWidth={6} strokeLinecap="round" />}
+        {/* the text plate over the hand's inner part */}
+        <circle cx={CX} cy={CY} r={PLATE} fill="url(#plate)" />
+        <circle cx={CX} cy={CY} r={PLATE - 1} fill="none" stroke="url(#rim)" strokeWidth={2} />
       </svg>
       {/* the readout in the middle of the dial */}
       <div style={{ position: "absolute", left: CX - 190, top: CY - 150, width: 380, display: "flex", flexDirection: "column", alignItems: "center", gap: 14, textAlign: "center" }}>
@@ -180,30 +183,29 @@ const Root: React.FC<{ t: number }> = ({ t }) => {
 
 /** The credit goes to the wallet Idlex pays for the job, which must hold the hour's minimum. */
 const Wallet: React.FC<{ t: number }> = ({ t }) => (
-  <div style={{ position: "absolute", inset: 0, ...GLOSS, borderRadius: 36, padding: "56px 60px", boxSizing: "border-box", display: "flex", flexDirection: "column", justifyContent: "center", fontFamily: TEXT, color: WHITE, overflow: "hidden" }}>
+  <div style={{ position: "absolute", inset: 0, ...GLOSS, borderRadius: 36, padding: "50px 56px", boxSizing: "border-box", display: "flex", flexDirection: "column", justifyContent: "flex-start", fontFamily: TEXT, color: WHITE, overflow: "hidden" }}>
     <Finish t={t} />
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
       <Mono color={WHITE}>Wallet Idlex pays for the job</Mono>
       <span style={{ fontFamily: MONO, fontSize: 20, color: MUTED }}>pay_node</span>
     </div>
-    <div style={{ position: "relative", marginTop: 36, height: 260, borderRadius: 28, background: "linear-gradient(135deg, #3A2F80 0%, #15102F 62%, #4A2560 100%)", boxShadow: `inset 0 1.5px 0 rgba(255,255,255,.25), inset 0 0 0 1px rgba(244,241,234,.16), ${lift(SHADE, 0.6)}`, overflow: "hidden" }}>
+    {/* this node's verified jobs, each in its own place in a row */}
+    <div style={{ marginTop: 26, display: "flex", gap: 14, height: 46 }}>
+      {[0, 1, 2, 3].map((k) => { const u = t < 14 + k * 10 ? 0 : pop(t, 14 + k * 10, 30, 240, 11); return <div key={k} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 16px", borderRadius: 999, background: PANEL2, boxShadow: `inset 0 0 0 1.5px ${LIME}`, opacity: Math.min(1, u * 2), transform: `translateY(${(1 - u) * 18}px) scale(${0.8 + 0.2 * u})` }}><Check size={22} /><Mono size={18} color={WHITE} upper={false}>{`lumeo-${["b41", "c07", "d9a", "e25"][k]}`}</Mono></div>; })}
+    </div>
+    <div style={{ position: "relative", marginTop: 26, height: 300, flex: "none", borderRadius: 28, background: "linear-gradient(135deg, #3A2F80 0%, #15102F 62%, #4A2560 100%)", boxShadow: `inset 0 1.5px 0 rgba(255,255,255,.25), inset 0 0 0 1px rgba(244,241,234,.16), ${lift(SHADE, 0.6)}`, overflow: "hidden" }}>
       <div style={{ position: "absolute", top: 0, bottom: 0, left: -200 + io(t, 80, 100) * 1100, width: 110, transform: "skewX(-18deg)", background: "rgba(244,241,234,.1)" }} />
       <div style={{ position: "absolute", left: 40, top: 34, padding: "6px 12px", borderRadius: 8, backgroundImage: SUNSET, fontFamily: MONO, fontSize: 18, letterSpacing: "0.08em", color: BG }}>NODE OWNER</div>
-      <div style={{ position: "absolute", left: 40, top: 110, fontFamily: MONO, fontSize: 88 }}>0x…7e2</div>
+      <div style={{ position: "absolute", left: 40, top: 92, fontFamily: MONO, fontSize: 112, letterSpacing: "0.01em" }}>0x…7e2</div>
+      <div style={{ position: "absolute", left: 42, bottom: 26 }}><Mono size={17}>Paid by Idlex for each job it runs</Mono></div>
       <div style={{ position: "absolute", right: 40, top: 34, display: "flex", gap: 10 }}>
         {[0, 1, 2, 3].map((k) => <span key={k} style={{ width: 22, height: 22, borderRadius: "50%", background: t >= 34 + k * 10 ? LIME : "rgba(244,241,234,.16)", transform: `scale(${t >= 34 + k * 10 ? 1 + 0.4 * (1 - io(t, 34 + k * 10, 42 + k * 10)) : 1})` }} />)}
       </div>
     </div>
-    {/* this node's verified jobs fly into the card */}
-    {[0, 1, 2, 3].map((k) => {
-      const u = io(t, 14 + k * 10, 34 + k * 10);
-      if (u <= 0 || u >= 1) return null;
-      return <div key={k} style={{ position: "absolute", left: 60 + u * (760 - 60 - k * 32), top: 600 - u * 470 - Math.sin(Math.PI * u) * 60, display: "flex", alignItems: "center", gap: 8, padding: "8px 14px", borderRadius: 999, background: PANEL2, boxShadow: `inset 0 0 0 1px ${LIME}` }}><Check size={20} /><Mono size={16} color={WHITE} upper={false}>{`lumeo-${["b41", "c07", "d9a", "e25"][k]}`}</Mono></div>;
-    })}
-    <div style={{ marginTop: 26 }}>
-      <Row k="Verified Lumeo jobs this hour" v={<><Check on={io(t, 36, 46)} />Counted</>} on={io(t, 30, 40)} />
-      <Row k="Holds the hour's minimum $LUMEO" v={<><Check on={io(t, 70, 80)} />Contract checked</>} on={io(t, 62, 72)} />
-      <Row k="$LUMEO credit" v={<><Check on={io(t, 86, 96)} />Credited</>} on={io(t, 80, 90)} />
+    <div style={{ marginTop: 18 }}>
+      <Row k="Verified Lumeo jobs this hour" v={t < 36 ? <Mono size={18}>pending</Mono> : <><Check on={io(t, 36, 46)} />Counted</>} on={0.35 + 0.65 * io(t, 30, 40)} />
+      <Row k="Holds the hour's minimum $LUMEO" v={t < 70 ? <Mono size={18}>pending</Mono> : <><Check on={io(t, 70, 80)} />Contract checked</>} on={0.35 + 0.65 * io(t, 62, 72)} />
+      <Row k="$LUMEO credit" v={t < 86 ? <Mono size={18}>pending</Mono> : <><Check on={io(t, 86, 96)} />Credited</>} on={0.35 + 0.65 * io(t, 80, 90)} />
     </div>
   </div>
 );
@@ -251,20 +253,27 @@ export const BEAT_AT = BEATS.map((b) => b.at);
 
 const Stage: React.FC = () => {
   const s = useCurrentFrame(), i = BEATS.filter((b) => s >= b.at).length - 1, B = BEATS[i], t = s - B.at;
-  const panel = (at: number, prev: React.ReactNode, next: React.ReactNode) => (s < at ? prev : <><div style={{ position: "absolute", inset: 0 }}>{s < at + SWEEP ? prev : null}</div><Sweep p={io(s, at, at + SWEEP)} cx={470} cy={390} reach={640}>{next}</Sweep></>);
+  const panel = (at: number, prev: React.ReactNode, next: React.ReactNode) => (s < at ? prev : <><div style={{ position: "absolute", inset: 0 }}>{s < at + SWEEP ? prev : null}</div><Sweep p={io(s, at, at + SWEEP)} cx={470} cy={390} reach={640} inner={PLATE + 12}>{next}</Sweep></>);
   const dial = <Dial s={s} />, root = <Root t={s - CUT_ROOT} />, wallet = <Wallet t={s - CUT_WALLET} />, claim = <Claim t={s - CUT_CLAIM} />;
   const right = s < CUT_ROOT ? dial : s < CUT_WALLET ? panel(CUT_ROOT, dial, root) : s < CUT_CLAIM ? panel(CUT_WALLET, root, wallet) : panel(CUT_CLAIM, wallet, claim);
-  const wipe = (k: number) => io(t, 4 + k * 5, 20 + k * 5), cam = lin(s, 0, 555);
+  const cam = lin(s, 0, 555), P = i > 0 ? BEATS[i - 1] : null;
+  const inn = (k: number) => io(t, 3 + k * 3, 17 + k * 3), out = (k: number) => io(t, k * 3, 14 + k * 3);
+  const head = (b: (typeof BEATS)[number], clip: (k: number) => string) => (
+    <div style={{ position: "absolute", left: 0, top: 0, width: 740 }}>
+      <div style={{ height: 32, clipPath: clip(0) }}><Mono size={22} color={C.amber}>{b.kicker}</Mono></div>
+      <div style={{ marginTop: 22, fontFamily: DISPLAY, fontWeight: 800, fontSize: 92, lineHeight: 1.02, letterSpacing: "-0.045em", color: WHITE }}>
+        {b.lines.map((l, k) => <div key={k} style={{ clipPath: clip(k + 1) }}>{k ? <Sun>{l}</Sun> : l}</div>)}
+      </div>
+      <div style={{ marginTop: 34, fontFamily: TEXT, fontWeight: 500, fontSize: 32, lineHeight: 1.35, color: MUTED, clipPath: clip(3) }}>{b.sub}</div>
+    </div>
+  );
   return (
     <Night at="71% 50%">
       <div style={{ position: "absolute", left: 100, top: 70, display: "flex", alignItems: "baseline", gap: 12, fontFamily: DISPLAY, fontWeight: 800, fontSize: 40, color: WHITE, letterSpacing: "-0.03em" }}>lumeo<span style={{ fontFamily: MONO, fontWeight: 500, fontSize: 22, color: MUTED }}>× idlex</span></div>
       <Layer p={cam} depth={0.35}>
       <div style={{ position: "absolute", left: 100, top: 300, width: 740 }}>
-        <div style={{ overflow: "hidden", height: 32 }}><div style={{ transform: `translateY(${(1 - wipe(0)) * 32}px)` }}><Mono size={22} color={C.amber}>{B.kicker}</Mono></div></div>
-        <div style={{ marginTop: 22, fontFamily: DISPLAY, fontWeight: 800, fontSize: 92, lineHeight: 1.02, letterSpacing: "-0.045em", color: WHITE }}>
-          {B.lines.map((l, k) => <div key={k} style={{ clipPath: `inset(0 ${(1 - wipe(k + 1)) * 100}% 0 0)` }}>{k ? <Sun>{l}</Sun> : l}</div>)}
-        </div>
-        <div style={{ marginTop: 34, fontFamily: TEXT, fontWeight: 500, fontSize: 32, lineHeight: 1.35, color: MUTED, opacity: wipe(3) }}>{B.sub}</div>
+        {P && out(3) < 1 && head(P, (k) => `inset(-12px -12px -24px ${out(k) * 100}%)`)}
+        {head(B, (k) => `inset(-12px ${(1 - inn(k)) * 100}% -24px -12px)`)}
       </div>
       </Layer>
       <div style={{ position: "absolute", left: 100, bottom: 80, display: "flex", alignItems: "center", gap: 12, padding: "12px 22px", borderRadius: 999, ...GLOSS, color: WHITE, fontFamily: TEXT, fontWeight: 600, fontSize: 24 }}>
