@@ -1,0 +1,27 @@
+{
+ "print": {
+  "thin": {
+   "end": 326,
+   "drag": 35,
+   "scroll": 77,
+   "warn": 122,
+   "thicken": 183,
+   "passes": 267
+  },
+  "objects": {
+   "end": 320,
+   "Coaster": 12,
+   "Desk sign": 86,
+   "Fridge magnet": 160,
+   "Keychain": 234
+  },
+  "files": {
+   "end": 161,
+   "3mf": 15,
+   "stl": 80
+  },
+  "uploads": [
+   "POST https://lumeo.technology/cdn-cgi/rum? 832 bytes"
+  ]
+ }
+}
