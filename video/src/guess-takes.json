@@ -1,0 +1,76 @@
+{
+ "takes": {
+  "board": {
+   "width": 1440,
+   "height": 900,
+   "end": 123,
+   "scroll": 42
+  },
+  "play": {
+   "width": 1440,
+   "height": 900,
+   "end": 518,
+   "g1": 80,
+   "g2": 187,
+   "g3": 293,
+   "g4": 428,
+   "canvas": {
+    "x": 183,
+    "y": 96,
+    "width": 402,
+    "height": 402
+   },
+   "rows": {
+    "x": 640,
+    "y": 213,
+    "width": 624,
+    "height": 328
+   },
+   "steps": {
+    "x": 176,
+    "y": 521,
+    "width": 416,
+    "height": 26
+   },
+   "field": {
+    "x": 640,
+    "y": 121,
+    "width": 532,
+    "height": 44
+   }
+  },
+  "result": {
+   "width": 1440,
+   "height": 900,
+   "end": 104,
+   "copy": 33,
+   "panel": {
+    "x": 640,
+    "y": 396,
+    "width": 624,
+    "height": 349
+   },
+   "canvas": {
+    "x": 183,
+    "y": 51,
+    "width": 402,
+    "height": 402
+   },
+   "rows": {
+    "x": 640,
+    "y": 44,
+    "width": 624,
+    "height": 328
+   }
+  },
+  "hub": {
+   "width": 1440,
+   "height": 900,
+   "end": 95
+  }
+ },
+ "day": "Daily logo · #1",
+ "answer": "HyperDex",
+ "grid": "Lumeo logo guess #1  4/6\r\n□ □ □ ■ · ·\r\nlumeo.technology/guess",
+ "hubUrl": "/hub/robinhood/0xaa5751ff3fb61e613993b2eb4eab1fce017081fc"
+}
