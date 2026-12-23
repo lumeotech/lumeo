@@ -5,6 +5,7 @@ import { ThreeCanvas } from "@remotion/three";
 import { AbsoluteFill, Audio, Img, Sequence, staticFile, useCurrentFrame } from "remotion";
 import { C, MONO, io } from "./Ad";
 import { CAMERA } from "./AlarmPicture";
+import { CoinShadow, Ground, Layer, lift, pop, Push, Sheen, TopLight } from "./Finish";
 import { Coin3D, Env, R } from "./Logo3D";
 
 /**
@@ -24,9 +25,18 @@ const LIME = "#C2EA4E", ROSE = C.rose, SWEEP = 18;
 const SUNSET = `linear-gradient(100deg, ${C.amber}, ${C.ember} 34%, ${C.rose} 68%, ${C.violet})`;
 const STAGE = 105, END = 660;
 const lin = (f: number, a: number, b: number) => Math.min(1, Math.max(0, (f - a) / (b - a)));
+const SHADE = "rgba(3,1,16,.55)";
+// the ground's own texture: sixty faint minute rays from the dial's centre
+const rays = (at: string) => `repeating-conic-gradient(from -0.3deg at ${at}, rgba(255,255,255,.07) 0deg 0.6deg, transparent 0.6deg 6deg)`;
+const Night: React.FC<{ at: string; children?: React.ReactNode }> = ({ at, children }) => (
+  <Ground base={BG} light="#33287A" edge="#07051A" pattern={rays(at)} patternSize="100% 100%" at={at} grain={0.08}>{children}</Ground>
+);
+/** A panel in glossy indigo: lit from the top, a fine rim, a passing sheen. */
+const GLOSS: React.CSSProperties = { background: "linear-gradient(165deg, #2D2468 0%, #1D1743 46%, #130E31 100%)", boxShadow: "inset 0 1.5px 0 rgba(255,255,255,.18), inset 0 0 0 1px rgba(255,255,255,.08)" };
+const Finish: React.FC<{ t: number }> = ({ t }) => <><TopLight strength={0.08} /><Sheen p={lin(t, 0, 110)} strength={0.06} /></>;
 const rand = (k: number) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
-const Sun: React.FC<{ children: React.ReactNode }> = ({ children }) => <span style={{ backgroundImage: SUNSET, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>{children}</span>;
+const Sun: React.FC<{ children: React.ReactNode }> = ({ children }) => <span style={{ backgroundImage: SUNSET, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", textShadow: "none" }}>{children}</span>;
 const Mono: React.FC<{ children: React.ReactNode; size?: number; color?: string; upper?: boolean }> = ({ children, size = 20, color = MUTED, upper = true }) => (
   <span style={{ fontFamily: MONO, fontWeight: 500, fontSize: size, letterSpacing: "0.08em", textTransform: upper ? "uppercase" : "none", color }}>{children}</span>
 );
@@ -73,7 +83,13 @@ const Dial: React.FC<{ s: number }> = ({ s }) => {
   return (
     <div style={{ position: "absolute", inset: 0 }}>
       <svg width={940} height={780} style={{ position: "absolute", inset: 0, overflow: "visible" }}>
-        <circle cx={CX} cy={CY} r={RING + 36} fill={PANEL} />
+        <defs>
+          <radialGradient id="disc" cx="38%" cy="28%" r="80%"><stop offset="0%" stopColor="#372C80" /><stop offset="55%" stopColor="#1E1846" /><stop offset="100%" stopColor="#120E2E" /></radialGradient>
+          <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="rgba(255,255,255,.45)" /><stop offset="45%" stopColor="rgba(255,255,255,.05)" /><stop offset="100%" stopColor="rgba(255,255,255,.12)" /></linearGradient>
+        </defs>
+        <circle cx={CX} cy={CY} r={RING + 36} fill="url(#disc)" />
+        <circle cx={CX} cy={CY} r={RING + 35} fill="none" stroke="url(#rim)" strokeWidth={2.5} />
+        <path d={arc(CX, CY, RING + 28, -58, 58)} fill="none" stroke="rgba(255,255,255,.09)" strokeWidth={14} strokeLinecap="round" />
         <circle cx={CX} cy={CY} r={RING} fill="none" stroke={closed ? LIME : LINE} strokeWidth={closed ? 4 + flash * 8 : 2} />
         {Array.from({ length: 60 }, (_, k) => {
           const r = (k * 6 * Math.PI) / 180, long = k % 5 === 0, done = k * 6 <= a;
@@ -83,13 +99,13 @@ const Dial: React.FC<{ s: number }> = ({ s }) => {
         <path d={arc(CX, CY, RING - 26, 0, Math.min(359.9, a))} fill="none" stroke={LIME} strokeOpacity={0.6} strokeWidth={10} strokeLinecap="round" />
         {ENTRY_AT.map((t, k) => {
           if (s < t) return null;
-          const r = ((t / HOUR) * 360 * Math.PI) / 180, pop = io(s, t, t + 8), bad = k === DISPUTED && s >= DISPUTE_AT;
+          const r = ((t / HOUR) * 360 * Math.PI) / 180, ring = io(s, t, t + 8), land = pop(s, t, 30, 260, 10), bad = k === DISPUTED && s >= DISPUTE_AT;
           const gone = k === DISPUTED ? io(s, DISPUTE_AT + 12, DISPUTE_AT + 30) : 0, out = gone * 120;
           const x = CX + (RING + out) * Math.sin(r), y = CY - (RING + out) * Math.cos(r) + gone * 60;
           return (
             <g key={k} opacity={1 - gone}>
-              <circle cx={x} cy={y} r={16 + (1 - pop) * 30} fill="none" stroke={bad ? ROSE : LIME} strokeWidth={3} opacity={1 - pop} />
-              <circle cx={x} cy={y} r={15 * pop} fill={bad ? ROSE : LIME} stroke={BG} strokeWidth={4} />
+              <circle cx={x} cy={y} r={16 + ring * 34} fill="none" stroke={bad ? ROSE : LIME} strokeWidth={3} opacity={1 - ring} />
+              <circle cx={x} cy={y} r={15 * land} fill={bad ? ROSE : LIME} stroke={BG} strokeWidth={4} />
               {bad && <path d={`M${x - 6} ${y - 6}l12 12M${x + 6} ${y - 6}l-12 12`} stroke={BG} strokeWidth={3.4} strokeLinecap="round" />}
             </g>
           );
@@ -128,7 +144,8 @@ const Root: React.FC<{ t: number }> = ({ t }) => {
   const x = (lv: number, k: number) => { const span = 2 ** lv; return (LX(k * span) + LX(k * span + span - 1)) / 2; };
   const y = (lv: number) => LY - lv * 110;
   return (
-    <div style={{ position: "absolute", inset: 0, background: PANEL, borderRadius: 36 }}>
+    <div style={{ position: "absolute", inset: 0, ...GLOSS, borderRadius: 36, overflow: "hidden" }}>
+      <Finish t={t} />
       <svg width={940} height={780} style={{ position: "absolute", inset: 0 }}>
         {levels.slice(1).map((n, i) => Array.from({ length: n }, (_, k) => [0, 1].map((c) => {
           const lv = i + 1, x0 = x(lv - 1, k * 2 + c), y0 = y(lv - 1), x1 = x(lv, k), y1 = y(lv), g = grow(lv);
@@ -152,8 +169,8 @@ const Root: React.FC<{ t: number }> = ({ t }) => {
       {Array.from({ length: LEAVES }, (_, k) => <div key={k} style={{ position: "absolute", left: LX(k) - 34, top: LY - 13, width: 68, textAlign: "center" }}><Mono size={15} color={WHITE}>{`r${k + 1}`}</Mono></div>)}
       <div style={{ position: "absolute", left: 40, top: 528, opacity: io(t, 52, 60) }}><Mono size={15}>Hour max</Mono></div>
       <div style={{ position: "absolute", left: 40, top: 718, opacity: io(t, 52, 60) }}><Mono size={15}>Hour min</Mono></div>
-      <div style={{ position: "absolute", left: x(3, 0) - 200, top: y(3) - 62, width: 400, display: "flex", justifyContent: "center", opacity: io(t, 46, 56), transform: `scale(${0.9 + 0.1 * io(t, 46, 56)})` }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "14px 24px", borderRadius: 16, background: LIME, color: BG }}>
+      <div style={{ position: "absolute", left: x(3, 0) - 200, top: y(3) - 62, width: 400, display: "flex", justifyContent: "center", opacity: io(t, 46, 52), transform: `scale(${0.6 + 0.4 * (t < 46 ? 0 : pop(t, 46, 30, 240, 11))})` }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "14px 24px", borderRadius: 16, background: "linear-gradient(180deg, #DDF77A, #B5DE3C)", boxShadow: "inset 0 1.5px 0 rgba(255,255,255,.7), 0 10px 26px rgba(194,234,78,.3)", color: BG }}>
           <span style={{ fontFamily: MONO, fontSize: 18, letterSpacing: "0.08em" }}>RECEIPT ROOT</span><span style={{ fontFamily: MONO, fontSize: 26, fontWeight: 600 }}>9f3c…e1</span>
         </div>
       </div>
@@ -163,12 +180,13 @@ const Root: React.FC<{ t: number }> = ({ t }) => {
 
 /** The credit goes to the wallet Idlex pays for the job, which must hold the hour's minimum. */
 const Wallet: React.FC<{ t: number }> = ({ t }) => (
-  <div style={{ position: "absolute", inset: 0, background: PANEL, borderRadius: 36, padding: "56px 60px", boxSizing: "border-box", display: "flex", flexDirection: "column", justifyContent: "center", fontFamily: TEXT, color: WHITE }}>
+  <div style={{ position: "absolute", inset: 0, ...GLOSS, borderRadius: 36, padding: "56px 60px", boxSizing: "border-box", display: "flex", flexDirection: "column", justifyContent: "center", fontFamily: TEXT, color: WHITE, overflow: "hidden" }}>
+    <Finish t={t} />
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
       <Mono color={WHITE}>Wallet Idlex pays for the job</Mono>
       <span style={{ fontFamily: MONO, fontSize: 20, color: MUTED }}>pay_node</span>
     </div>
-    <div style={{ position: "relative", marginTop: 36, height: 260, borderRadius: 28, background: "linear-gradient(135deg, #2E2566 0%, #15102F 62%, #3A1F4F 100%)", boxShadow: "inset 0 0 0 1px rgba(244,241,234,.18)", overflow: "hidden" }}>
+    <div style={{ position: "relative", marginTop: 36, height: 260, borderRadius: 28, background: "linear-gradient(135deg, #3A2F80 0%, #15102F 62%, #4A2560 100%)", boxShadow: `inset 0 1.5px 0 rgba(255,255,255,.25), inset 0 0 0 1px rgba(244,241,234,.16), ${lift(SHADE, 0.6)}`, overflow: "hidden" }}>
       <div style={{ position: "absolute", top: 0, bottom: 0, left: -200 + io(t, 80, 100) * 1100, width: 110, transform: "skewX(-18deg)", background: "rgba(244,241,234,.1)" }} />
       <div style={{ position: "absolute", left: 40, top: 34, padding: "6px 12px", borderRadius: 8, backgroundImage: SUNSET, fontFamily: MONO, fontSize: 18, letterSpacing: "0.08em", color: BG }}>NODE OWNER</div>
       <div style={{ position: "absolute", left: 40, top: 110, fontFamily: MONO, fontSize: 88 }}>0x…7e2</div>
@@ -195,7 +213,8 @@ const Claim: React.FC<{ t: number }> = ({ t }) => {
   const press = io(t, 32, 36) * (1 - io(t, 36, 42)), done = t >= 40;
   const cx = 500 + (1 - io(t, 6, 30)) * 240, cy = 556 + (1 - io(t, 6, 30)) * 150;
   return (
-    <div style={{ position: "absolute", inset: 0, background: PANEL, borderRadius: 36, overflow: "hidden", fontFamily: TEXT, color: WHITE }}>
+    <div style={{ position: "absolute", inset: 0, ...GLOSS, borderRadius: 36, overflow: "hidden", fontFamily: TEXT, color: WHITE }}>
+      <Finish t={t} />
       <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "24px 32px", borderBottom: `1px solid ${LINE}` }}>
         {[ROSE, C.amber, LIME].map((c) => <span key={c} style={{ width: 14, height: 14, borderRadius: "50%", background: c }} />)}
         <div style={{ marginLeft: 20, flex: 1, padding: "10px 20px", borderRadius: 999, background: PANEL2, fontFamily: MONO, fontSize: 22, color: WHITE }}>lumeo.technology</div>
@@ -210,7 +229,7 @@ const Claim: React.FC<{ t: number }> = ({ t }) => {
           <Row k="Claimed by" v="This wallet" />
         </div>
         <div style={{ marginTop: 80, display: "flex", justifyContent: "center" }}>
-          <div style={{ width: 520, height: 104, borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "center", gap: 14, background: done ? LIME : WHITE, color: BG, fontFamily: DISPLAY, fontWeight: 800, fontSize: 42, transform: `scale(${1 - press * 0.05})` }}>
+          <div style={{ width: 520, height: 104, borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "center", gap: 14, background: done ? "linear-gradient(180deg, #DDF77A, #B5DE3C)" : "linear-gradient(180deg, #FFFFFF, #E4DFD4)", boxShadow: `inset 0 1.5px 0 rgba(255,255,255,.8), ${done ? "0 14px 40px rgba(194,234,78,.35)" : lift(SHADE, 0.5)}`, color: BG, fontFamily: DISPLAY, fontWeight: 800, fontSize: 42, transform: `scale(${(1 - press * 0.05) * (done ? 0.94 + 0.06 * pop(t, 40, 30, 260, 10) : 1)})` }}>
             {done ? <><Check size={36} on={io(t, 40, 50)} />Claimed</> : "Claim"}
           </div>
         </div>
@@ -235,10 +254,11 @@ const Stage: React.FC = () => {
   const panel = (at: number, prev: React.ReactNode, next: React.ReactNode) => (s < at ? prev : <><div style={{ position: "absolute", inset: 0 }}>{s < at + SWEEP ? prev : null}</div><Sweep p={io(s, at, at + SWEEP)} cx={470} cy={390} reach={640}>{next}</Sweep></>);
   const dial = <Dial s={s} />, root = <Root t={s - CUT_ROOT} />, wallet = <Wallet t={s - CUT_WALLET} />, claim = <Claim t={s - CUT_CLAIM} />;
   const right = s < CUT_ROOT ? dial : s < CUT_WALLET ? panel(CUT_ROOT, dial, root) : s < CUT_CLAIM ? panel(CUT_WALLET, root, wallet) : panel(CUT_CLAIM, wallet, claim);
-  const wipe = (k: number) => io(t, 4 + k * 5, 20 + k * 5);
+  const wipe = (k: number) => io(t, 4 + k * 5, 20 + k * 5), cam = lin(s, 0, 555);
   return (
-    <AbsoluteFill style={{ background: BG }}>
+    <Night at="71% 50%">
       <div style={{ position: "absolute", left: 100, top: 70, display: "flex", alignItems: "baseline", gap: 12, fontFamily: DISPLAY, fontWeight: 800, fontSize: 40, color: WHITE, letterSpacing: "-0.03em" }}>lumeo<span style={{ fontFamily: MONO, fontWeight: 500, fontSize: 22, color: MUTED }}>× idlex</span></div>
+      <Layer p={cam} depth={0.35}>
       <div style={{ position: "absolute", left: 100, top: 300, width: 740 }}>
         <div style={{ overflow: "hidden", height: 32 }}><div style={{ transform: `translateY(${(1 - wipe(0)) * 32}px)` }}><Mono size={22} color={C.amber}>{B.kicker}</Mono></div></div>
         <div style={{ marginTop: 22, fontFamily: DISPLAY, fontWeight: 800, fontSize: 92, lineHeight: 1.02, letterSpacing: "-0.045em", color: WHITE }}>
@@ -246,15 +266,16 @@ const Stage: React.FC = () => {
         </div>
         <div style={{ marginTop: 34, fontFamily: TEXT, fontWeight: 500, fontSize: 32, lineHeight: 1.35, color: MUTED, opacity: wipe(3) }}>{B.sub}</div>
       </div>
-      <div style={{ position: "absolute", left: 100, bottom: 80, display: "flex", alignItems: "center", gap: 12, padding: "12px 22px", borderRadius: 999, background: PANEL, color: WHITE, fontFamily: TEXT, fontWeight: 600, fontSize: 24 }}>
+      </Layer>
+      <div style={{ position: "absolute", left: 100, bottom: 80, display: "flex", alignItems: "center", gap: 12, padding: "12px 22px", borderRadius: 999, ...GLOSS, color: WHITE, fontFamily: TEXT, fontWeight: 600, fontSize: 24 }}>
         <span style={{ width: 12, height: 12, borderRadius: "50%", background: LIME, boxShadow: `0 0 0 ${4 + 3 * Math.abs(Math.sin(s / 10))}px rgba(194,234,78,.22)` }} />Live · every hour
       </div>
-      <div style={{ position: "absolute", left: 900, top: 150, width: 940, height: 780 }}>{right}</div>
+      <Push p={cam} to={1.045} at="72% 50%"><Layer p={cam} depth={1}><div style={{ position: "absolute", left: 900, top: 150, width: 940, height: 780, filter: "drop-shadow(0 30px 40px rgba(3,1,16,.5)) drop-shadow(0 80px 120px rgba(3,1,16,.45))" }}>{right}</div></Layer></Push>
       {/* where we are in the story */}
       <div style={{ position: "absolute", left: 100, top: 230, display: "flex", gap: 10 }}>
         {BEATS.map((_, k) => <span key={k} style={{ width: k === i ? 46 : 18, height: 8, borderRadius: 4, background: k <= i ? LIME : "rgba(244,241,234,.18)" }} />)}
       </div>
-    </AbsoluteFill>
+    </Night>
   );
 };
 
@@ -286,27 +307,33 @@ const Ring: React.FC<{ x: number; y: number; r: number; p: number }> = ({ x, y, 
 const Opening: React.FC = () => {
   const f = useCurrentFrame();
   return (
-    <AbsoluteFill style={{ background: BG }}>
-      <Ring x={1580} y={560} r={300} p={lin(f, 0, 100)} />
+    <Night at="78% 52%">
+      <Push p={lin(f, 0, 105)} to={1.05} at="79% 52%">
+      <Ring x={1520} y={540} r={340} p={lin(f, 0, 100)} />
+      <CoinShadow x={1520} y={540} size={265} color="rgba(3,1,16,.6)" />
+      <Coin x={1520} y={540} size={265} turn={[0.12 + Math.sin(f / 26) * 0.05, -0.95 + f * 0.012]} />
+      </Push>
       <div style={{ position: "absolute", left: 110, top: 220, opacity: io(f, 2, 12) }}><Mono size={24} color={C.amber}>For Idlex node owners</Mono></div>
-      <Headline lines={["Every Lumeo job", "runs on someone's GPU."]} x={104} y={280} size={98} from={4} />
-      <div style={{ position: "absolute", left: 110, top: 520, fontFamily: TEXT, fontWeight: 600, fontSize: 46, color: WHITE, opacity: io(f, 34, 48), transform: `translateY(${(1 - io(f, 34, 48)) * 16}px)` }}>What does its owner get from Lumeo?</div>
-      <Coin x={1580} y={560} size={215} turn={[0.18 + Math.sin(f / 26) * 0.05, -0.55 + f * 0.012]} />
-    </AbsoluteFill>
+      <Headline lines={["Every Lumeo job", "runs on someone's GPU."]} x={104} y={280} size={90} from={4} />
+      <div style={{ position: "absolute", left: 110, top: 500, fontFamily: TEXT, fontWeight: 600, fontSize: 42, color: WHITE, opacity: io(f, 34, 48), transform: `translateY(${(1 - io(f, 34, 48)) * 16}px)` }}>What does its owner get from Lumeo?</div>
+    </Night>
   );
 };
 
 const End: React.FC = () => {
-  const f = useCurrentFrame(), show = (k: number) => io(f, 16 + k * 6, 30 + k * 6);
+  const f = useCurrentFrame(), show = (k: number) => io(f, 16 + k * 6, 30 + k * 6), u = f < 28 ? 0 : pop(f, 28);
   return (
-    <AbsoluteFill style={{ background: BG }}>
-      <Ring x={1500} y={540} r={320} p={1} />
+    <Night at="78% 50%">
+      <Push p={lin(f, 0, 90)} to={1.04} at="79% 50%">
+      <Ring x={1530} y={540} r={340} p={1} />
+      <CoinShadow x={1530} y={540} size={270} color="rgba(3,1,16,.6)" />
+      <Coin x={1530} y={540} size={270} turn={[0.16 + Math.sin(f / 24) * 0.05, -0.5 + f * 0.008]} />
+      </Push>
       <div style={{ position: "absolute", left: 110, top: 190, display: "flex", alignItems: "baseline", gap: 12, fontFamily: DISPLAY, fontWeight: 800, fontSize: 52, color: WHITE, letterSpacing: "-0.03em", opacity: io(f, 4, 14) }}>lumeo<span style={{ fontFamily: MONO, fontWeight: 500, fontSize: 28, color: MUTED }}>× idlex</span></div>
-      <Headline lines={["Live for Idlex", "node owners."]} x={104} y={290} size={124} from={8} />
+      <Headline lines={["Live for Idlex", "node owners."]} x={104} y={290} size={116} from={8} />
       <div style={{ position: "absolute", left: 110, top: 572, fontFamily: TEXT, fontWeight: 600, fontSize: 42, color: WHITE, opacity: show(1) }}>$LUMEO for verified Lumeo jobs, every hour.</div>
-      <div style={{ position: "absolute", left: 110, top: 676, opacity: show(2), transform: `translateY(${(1 - show(2)) * 20}px)`, background: WHITE, color: BG, fontFamily: DISPLAY, fontWeight: 800, fontSize: 50, letterSpacing: "-0.02em", padding: "20px 44px 24px", borderRadius: 999 }}>lumeo.technology/idlex</div>
-      <Coin x={1500} y={540} size={230} turn={[0.16 + Math.sin(f / 24) * 0.05, -0.5 + f * 0.008]} />
-    </AbsoluteFill>
+      <div style={{ position: "absolute", left: 110, top: 676, opacity: Math.min(1, u * 2), transform: `translateY(${(1 - u) * 30}px) scale(${0.95 + 0.05 * u})`, transformOrigin: "left center", background: "linear-gradient(180deg, #FFFFFF, #E4DFD4)", boxShadow: `inset 0 1.5px 0 #fff, ${lift(SHADE, 0.6)}`, color: BG, fontFamily: DISPLAY, fontWeight: 800, fontSize: 50, letterSpacing: "-0.02em", padding: "20px 44px 24px", borderRadius: 999 }}>lumeo.technology/idlex</div>
+    </Night>
   );
 };
 
