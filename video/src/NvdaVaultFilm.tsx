@@ -1,8 +1,8 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { loadFont } from "@remotion/google-fonts/Archivo";
 import { useThree } from "@react-three/fiber";
 import { ThreeCanvas } from "@remotion/three";
-import { AbsoluteFill, Audio, Img, Sequence, staticFile, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Audio, Img, Sequence, continueRender, delayRender, staticFile, useCurrentFrame } from "remotion";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -86,7 +86,9 @@ const Coin: React.FC<{ x: number; y: number; size: number; turn: [number, number
 );
 
 /* ---------------- the stage ---------------- */
-const TILT = 0.2, NODE = { x: -1250, y: -10 }, TANK = { r: 230, top: 210, bottom: -250 }, SPOUT = 262;
+const TILT = 0.2, NODE = { x: -1250, y: -140 }, TANK = { r: 230, top: 210, bottom: -250 }, SPOUT = 262, FLOOR = -290;
+/** The row of GPU nodes on the network, behind the one that takes the job. */
+const RACK = [-2150, -1550, -950, -350];
 let seed = 7;
 const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 /** The tokens, in the order they come out of the node: when, and where each comes to rest in the vault. */
@@ -98,11 +100,39 @@ const PIPE_FRAMES = 30, FALL_FRAMES = 16;
 export const LANDINGS = TOKENS.map((t) => STAGE + t.born + PIPE_FRAMES + FALL_FRAMES); // for the music
 /** Wallets: six $LUMEO holders (bigger holdings get more) and three whitelisted wallets (the same each). The first is
  * "your wallet", the one the camera comes in on. */
-const WALLETS: { x: number; y: number; n: number; white?: boolean }[] = [
-  { x: 700, y: 150, n: 5 }, { x: 940, y: 150, n: 4 }, { x: 1180, y: 150, n: 3 },
-  { x: 700, y: -110, n: 3 }, { x: 940, y: -110, n: 2 }, { x: 1180, y: -110, n: 2 },
-  { x: 1470, y: 220, n: 3, white: true }, { x: 1470, y: 40, n: 3, white: true }, { x: 1470, y: -140, n: 3, white: true },
+const WALLETS: { x: number; y: number; n: number; white?: boolean; tag: string }[] = [
+  { x: 700, y: 150, n: 5, tag: "a3f" }, { x: 940, y: 150, n: 4, tag: "7c1" }, { x: 1180, y: 150, n: 3, tag: "e09" },
+  { x: 700, y: -110, n: 3, tag: "4b2" }, { x: 940, y: -110, n: 2, tag: "91d" }, { x: 1180, y: -110, n: 2, tag: "c58" },
+  { x: 1470, y: 220, n: 3, white: true, tag: "2fa" }, { x: 1470, y: 40, n: 3, white: true, tag: "d60" }, { x: 1470, y: -140, n: 3, white: true, tag: "8e4" },
 ];
+
+/** A wallet card's face: dark glass with a crisp sheen band, what kind of wallet it is, a short made-up label and a chip. */
+const faceOf = (k: number) => {
+  const w = WALLETS[k], c = document.createElement("canvas"), W = 784, H = 464, x = c.getContext("2d")!;
+  c.width = W; c.height = H;
+  const bg = x.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#0E1417"); bg.addColorStop(1, "#22302C");
+  x.fillStyle = bg; x.fillRect(0, 0, W, H);
+  x.fillStyle = "rgba(255,255,255,.07)"; x.beginPath(); x.moveTo(W * 0.52, 0); x.lineTo(W * 0.7, 0); x.lineTo(W * 0.42, H); x.lineTo(W * 0.24, H); x.fill();
+  const accent = k === 0 ? "#B9E64C" : w.white ? "#D7F26A" : "#9FB2BF";
+  x.fillStyle = accent; x.font = `500 34px ${MONO}`; x.fillText(k === 0 ? "YOUR WALLET" : w.white ? "WHITELIST" : "$LUMEO HOLDER", 44, 74);
+  x.fillStyle = "#F4F7FA"; x.font = `500 92px ${MONO}`; x.fillText(`0x…${w.tag}`, 44, 250);
+  const chip = x.createLinearGradient(W - 170, 40, W - 50, 130); chip.addColorStop(0, "#F2F5F8"); chip.addColorStop(0.5, "#8D9AA6"); chip.addColorStop(1, "#E3E8EE");
+  x.fillStyle = chip; x.beginPath(); x.roundRect(W - 170, 40, 120, 90, 16); x.fill();
+  x.strokeStyle = "rgba(14,20,23,.45)"; x.lineWidth = 3; [70, 100].forEach((y) => { x.beginPath(); x.moveTo(W - 170, y); x.lineTo(W - 50, y); x.stroke(); });
+  x.fillStyle = accent; x.beginPath(); x.roundRect(44, H - 84, 300, 14, 7); x.fill();
+  x.fillStyle = "rgba(244,247,250,.25)"; [0, 1, 2].forEach((i) => { x.beginPath(); x.roundRect(380 + i * 110, H - 84, 90, 14, 7); x.fill(); });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+};
+/** The floor: light steel tiles with crisp seams. */
+const floorTexture = () => {
+  const c = document.createElement("canvas"), x = c.getContext("2d")!;
+  c.width = c.height = 512;
+  x.fillStyle = "#C4CED8"; x.fillRect(0, 0, 512, 512);
+  x.fillStyle = "#A3B1BF"; x.fillRect(0, 0, 512, 4); x.fillRect(0, 0, 4, 512);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(24, 16); t.anisotropy = 16;
+  return t;
+};
 /** Who each paid token goes to: the other wallets round by round so they fill at once, then your wallet last, slowly,
  * while the camera is on it. The rest stays in the vault. */
 const OTHERS = (() => {
@@ -116,10 +146,10 @@ export const PAYOUTS = PAID.map((_, j) => STAGE + leaveAt(j) + flightOf(j)); // 
 const SWAP = [190, 240], EPOCH = [300, 345];
 
 /** Where the stage sits: on the node, then the vault, then the wallets, then up close on your wallet. */
-const HERO = [-536, -209, 1100];
+const HERO = [-536, -209, 1100], NEAR = 260; // NEAR: the stage sits this much closer than the coin, to fill the frame
 const view = (s: number): [number, number, number] => {
-  const p = 850 - 850 * io(s, 70, 110) - 650 * io(s, 262, 300), v = io(s, 405, 450);
-  return [p + (HERO[0] - p) * v, HERO[1] * v, HERO[2] * v];
+  const p = 850 - 850 * io(s, 70, 110) - 720 * io(s, 262, 300), v = io(s, 405, 450);
+  return [p + (HERO[0] - p) * v, HERO[1] * v, NEAR + (HERO[2] - NEAR) * v];
 };
 /** A point on the stage to film pixels, for the labels. */
 const toScreen = (x: number, y: number, z: number, [ox, oy, oz]: [number, number, number]) => {
@@ -127,31 +157,42 @@ const toScreen = (x: number, y: number, z: number, [ox, oy, oz]: [number, number
   return [960 + (x + ox) * k, 540 - (yy + oy) * k];
 };
 
-const Stage3D: React.FC<{ s: number }> = ({ s }) => {
+const Stage3D: React.FC<{ s: number; faces: THREE.Texture[]; floor: THREE.Texture }> = ({ s, faces, floor }) => {
   const g = useMemo(() => {
-    const pipe = new THREE.CatmullRomCurve3([[-995, 70], [-870, 190], [-580, 270], [-260, 300], [-50, 295], [0, SPOUT]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
+    const pipe = new THREE.CatmullRomCurve3([[-995, -40], [-880, 130], [-600, 245], [-270, 290], [-50, 290], [0, SPOUT]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
     return {
       pipe, tube: new THREE.TubeGeometry(pipe, 160, 52, 32, false),
       token: new THREE.CylinderGeometry(42, 42, 12, 56), node: new RoundedBoxGeometry(500, 300, 170, 6, 26),
-      tile: new RoundedBoxGeometry(170, 170, 22, 4, 16), wallet: new RoundedBoxGeometry(200, 120, 34, 4, 14),
+      tile: new RoundedBoxGeometry(170, 170, 22, 4, 16), wallet: new RoundedBoxGeometry(212, 132, 30, 5, 16), face: new THREE.PlaneGeometry(198, 117),
       glass: new THREE.CylinderGeometry(TANK.r, TANK.r, TANK.top - TANK.bottom, 96, 1, true), rim: new THREE.TorusGeometry(TANK.r, 9, 20, 96),
     };
   }, []);
   const mat = useMemo(() => ({
     lime: new THREE.MeshPhysicalMaterial({ color: "#A6DA2C", metalness: 0.3, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.06, emissive: "#5E8F0A", emissiveIntensity: 0.15 }),
     nvda: new THREE.MeshPhysicalMaterial({ color: "#48B014", metalness: 0.85, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.05, emissive: "#2A7408", emissiveIntensity: 0.3 }),
-    wallet: new THREE.MeshPhysicalMaterial({ color: "#F6F8FA", metalness: 0.12, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.06 }),
+    faces: faces.map((map) => new THREE.MeshPhysicalMaterial({ map, metalness: 0.1, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.04 })),
+    floor: new THREE.MeshBasicMaterial({ map: floor }), // unlit, so the seams stay crisp under the key light
     chrome: new THREE.MeshPhysicalMaterial({ color: "#E8EDF2", metalness: 1, roughness: 0.1, clearcoat: 1 }),
     glass: new THREE.MeshPhysicalMaterial({ color: "#E4EEF5", metalness: 0, roughness: 0.04, clearcoat: 1, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false }),
     graphite: new THREE.MeshPhysicalMaterial({ color: "#1C2320", metalness: 0.6, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.08 }),
     tile: new THREE.MeshPhysicalMaterial({ color: sunsetAt(0.45), metalness: 0.2, roughness: 0.2, clearcoat: 1 }),
     strip: new THREE.MeshBasicMaterial({ color: LIME }),
-  }), []);
+  }), [faces, floor]);
   const ringY = TANK.bottom + (TANK.top - TANK.bottom) * io(s, SWAP[0], SWAP[1]), arc = Math.PI * 2 * Math.min(1, Math.max(0, (s - EPOCH[0]) / (EPOCH[1] - EPOCH[0])));
   const epochRing = useMemo(() => (arc > 0.01 ? new THREE.TorusGeometry(300, 8, 14, 120, arc) : null), [arc]);
   const jobIn = io(s, 6, 30), jobGone = io(s, 30, 40), pulse = 0.5 + 0.5 * Math.sin(s / 3);
   return (
     <group position={view(s)} rotation={[TILT, 0, 0]}>
+      <mesh material={mat.floor} position={[0, FLOOR, -2400]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[12000, 8000]} /></mesh>
+      {/* the other GPU nodes on the network, each light on its own beat */}
+      {RACK.map((x, k) => (
+        <group key={x} position={[x, NODE.y, -1150]}>
+          <mesh geometry={g.node} material={mat.graphite} />
+          {[-100, 100].map((dx) => <mesh key={dx} material={mat.chrome} position={[dx, -10, 88]}><torusGeometry args={[82, 8, 16, 64]} /></mesh>)}
+          <mesh material={mat.strip} position={[0, 118, 87]}><boxGeometry args={[400, 8, 3]} /></mesh>
+          <mesh position={[0, 118, 88]}><boxGeometry args={[400, 8, 3]} /><meshBasicMaterial color="#FFFFFF" transparent opacity={0.5 * Math.max(0, Math.sin(s / 7 + k * 1.9))} /></mesh>
+        </group>
+      ))}
       {/* the GPU node, its two fans, its light and the job going in */}
       <mesh geometry={g.node} material={mat.graphite} position={[NODE.x, NODE.y, 0]} />
       {[-100, 100].map((dx) => (
@@ -165,19 +206,19 @@ const Stage3D: React.FC<{ s: number }> = ({ s }) => {
       {jobGone < 1 && <mesh geometry={g.tile} material={mat.tile} position={[NODE.x - 720 + 470 * jobIn, NODE.y + 20, 60]} rotation={[0, 0.5 * (1 - jobIn), 0]} scale={1 - jobGone} />}
       {/* the glass pipe from the node to the vault */}
       <mesh geometry={g.tube} material={mat.glass} />
-      <mesh material={mat.chrome} position={[-995, 70, 0]} rotation={[0, 0, -0.85]}><cylinderGeometry args={[62, 62, 30, 48]} /></mesh>
+      <mesh material={mat.chrome} position={[-995, -40, 0]} rotation={[0, 0, -0.85]}><cylinderGeometry args={[62, 62, 30, 48]} /></mesh>
       <mesh material={mat.chrome} position={[0, SPOUT, 0]}><cylinderGeometry args={[62, 62, 30, 48]} /></mesh>
       {/* the vault: a glass tank on a chrome plinth, open at the top under the spout */}
       <mesh geometry={g.glass} material={mat.glass} position={[0, (TANK.top + TANK.bottom) / 2, 0]} />
       {[TANK.top, TANK.bottom].map((y) => <mesh key={y} geometry={g.rim} material={mat.chrome} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]} />)}
       <mesh material={mat.chrome} position={[0, TANK.bottom - 22, 0]}><cylinderGeometry args={[TANK.r + 40, TANK.r + 50, 36, 96]} /></mesh>
       {s >= SWAP[0] - 4 && s <= SWAP[1] + 6 && <mesh position={[0, ringY, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[TANK.r + 14, 7, 16, 96]} /><meshBasicMaterial color="#F6FFE6" /></mesh>}
-      {epochRing && <mesh geometry={epochRing} position={[0, TANK.bottom - 44, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 2]}><meshBasicMaterial color={GREEN} /></mesh>}
+      {epochRing && <mesh geometry={epochRing} position={[0, FLOOR + 3, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 2]}><meshBasicMaterial color={GREEN} /></mesh>}
       {/* the wallets */}
       {WALLETS.map((w, k) => (
         <group key={k} position={[w.x, w.y, 0]} scale={io(s, 266 + k * 3, 282 + k * 3)}>
-          <mesh geometry={g.wallet} material={mat.wallet} />
-          <mesh position={[0, -62, 18]}><boxGeometry args={[150, 6, 2]} /><meshBasicMaterial color={k === 0 ? GREEN : w.white ? LIME : "#9AA7B4"} /></mesh>
+          <mesh geometry={g.wallet} material={mat.chrome} />
+          <mesh geometry={g.face} material={mat.faces[k]} position={[0, 0, 15.5]} />
         </group>
       ))}
       {/* the tokens */}
@@ -212,13 +253,21 @@ const Tag: React.FC<{ s: number; at: [number, number, number]; from: number; to:
   );
 };
 
+const SKY = "linear-gradient(180deg, #EEF2F6 0%, #DFE6ED 100%)";
 const Stage: React.FC = () => {
   const s = useCurrentFrame();
+  // the wallet faces are drawn once the mono font is in, so the labels never fall back to another face
+  const [art, setArt] = useState<{ faces: THREE.Texture[]; floor: THREE.Texture } | null>(null);
+  const [wait] = useState(() => delayRender("wallet faces"));
+  useEffect(() => {
+    document.fonts.load(`500 92px ${MONO}`).then(() => { setArt({ faces: WALLETS.map((_, k) => faceOf(k)), floor: floorTexture() }); continueRender(wait); });
+  }, [wait]);
   return (
-    <AbsoluteFill style={{ background: GROUND }}>
+    <AbsoluteFill style={{ background: SKY }}>
       <ThreeCanvas width={1920} height={1080} camera={CAMERA} flat gl={{ antialias: true, alpha: true }} style={{ position: "absolute", inset: 0 }}>
         <Studio /><ambientLight intensity={0.45} /><directionalLight position={[-1200, 1400, 1600]} intensity={2} /><directionalLight position={[1500, 300, 900]} intensity={0.8} color="#E6F4D2" />
-        <Stage3D s={s} />
+        <fog attach="fog" args={["#E2E8EE", 3400, 9000]} />
+        {art && <Stage3D s={s} faces={art.faces} floor={art.floor} />}
       </ThreeCanvas>
       <Tag s={s} at={[NODE.x - 250, NODE.y + 20, 60]} from={8} to={42} dy={-150}>Lumeo job</Tag>
       <Tag s={s} at={[NODE.x, NODE.y - 150, 0]} from={14} to={110} dy={26}><Img src={staticFile("idlex-mark.svg")} style={{ width: 26, height: 26 }} />Idlex GPU node</Tag>
@@ -226,8 +275,8 @@ const Stage: React.FC = () => {
       <Tag s={s} at={[0, TANK.bottom - 40, 0]} from={100} to={298} dy={40}>Vault</Tag>
       <Tag s={s} at={[TANK.r + 40, 40, 0]} from={SWAP[0] + 22} to={402} dy={-20} accent>NVDA</Tag>
       <Tag s={s} at={[0, TANK.bottom - 44, 300]} from={EPOCH[0]} to={402} dy={34}>Every 6 hours</Tag>
-      <Tag s={s} at={[940, 300, 0]} from={290} to={402} dy={-30}>$LUMEO holders above a minimum</Tag>
-      <Tag s={s} at={[1470, 350, 0]} from={295} to={402} dy={-30}>Whitelisted</Tag>
+      <Tag s={s} at={[940, 250, 0]} from={290} to={402} dy={-30}>$LUMEO holders above a minimum</Tag>
+      <Tag s={s} at={[1470, 320, 0]} from={295} to={402} dy={-30}>Whitelisted</Tag>
       <Tag s={s} at={[700, 90, 0]} from={440} to={556} dy={16} accent>Your wallet</Tag>
       <div style={{ position: "absolute", right: 64, bottom: 56, fontFamily: SANS, fontWeight: 600, fontSize: 26, color: INK, background: "rgba(255,255,255,.78)", padding: "12px 22px", borderRadius: 999, boxShadow: `inset 0 0 0 2px ${GREEN}`, opacity: io(s, 6, 18) }}>Live on Robinhood Chain · first epochs coming</div>
       <Lines lines={["Where it comes from:", "a Lumeo job on an Idlex GPU node."]} x={90} y={70} size={64} from={4} to={72} />
@@ -244,7 +293,7 @@ const Opening: React.FC = () => {
   const f = useCurrentFrame();
   return (
     <AbsoluteFill style={{ background: GROUND }}>
-      <Coin x={1610} y={500} size={230} turn={[0.16 + Math.sin(f / 26) * 0.05, -0.55 + f * 0.012]} />
+      <Coin x={1620} y={500} size={250} turn={[0.16 + Math.sin(f / 26) * 0.05, -0.55 + f * 0.012]} />
       <Lines lines={["Most holder rewards are a black box.", "This one you can follow."]} x={110} y={380} size={72} from={6} />
     </AbsoluteFill>
   );
@@ -256,18 +305,18 @@ const End: React.FC = () => {
   const nvda = useMemo(() => new THREE.MeshPhysicalMaterial({ color: "#48B014", metalness: 0.85, roughness: 0.16, clearcoat: 1, emissive: "#2A7408", emissiveIntensity: 0.3 }), []);
   return (
     <AbsoluteFill style={{ background: GROUND }}>
-      <Coin x={1460} y={460} size={170} turn={[0.14 + Math.sin(f / 24) * 0.05, -0.45 + f * 0.007]}>
+      <Coin x={1440} y={470} size={230} turn={[0.14 + Math.sin(f / 24) * 0.05, -0.45 + f * 0.007]}>
         <Studio />
-        <group position={[1740 - 960, 540 - 700, 0]} rotation={[0.35, 0, 0]}>
-          {Array.from({ length: 6 }, (_, k) => <mesh key={k} material={nvda} position={[(k % 2) * 6 - 3, k * 15 + (1 - io(f, 10 + k * 3, 22 + k * 3)) * 160, 0]} rotation={[0, k * 0.7, 0]}><cylinderGeometry args={[70, 70, 13, 64]} /></mesh>)}
+        <group position={[1770 - 960, 540 - 720, 0]} rotation={[0.35, 0, 0]}>
+          {Array.from({ length: 6 }, (_, k) => <mesh key={k} material={nvda} position={[(k % 2) * 6 - 3, k * 18 + (1 - io(f, 10 + k * 3, 22 + k * 3)) * 160, 0]} rotation={[0, k * 0.7, 0]}><cylinderGeometry args={[88, 88, 16, 64]} /></mesh>)}
         </group>
       </Coin>
-      <div style={{ position: "absolute", left: 1740, top: 790, transform: "translateX(-50%)", fontFamily: MONO, fontWeight: 500, fontSize: 24, letterSpacing: "0.06em", color: "#FFFFFF", background: GREEN, padding: "8px 16px", borderRadius: 10, opacity: show(1) }}>NVDA</div>
+      <div style={{ position: "absolute", left: 1770, top: 830, transform: "translateX(-50%)", fontFamily: MONO, fontWeight: 500, fontSize: 24, letterSpacing: "0.06em", color: "#FFFFFF", background: GREEN, padding: "8px 16px", borderRadius: 10, opacity: show(1) }}>NVDA</div>
       <div style={{ position: "absolute", left: 110, top: 250, fontFamily: SANS, fontWeight: 800, fontSize: 80, lineHeight: 1.06, letterSpacing: "-0.04em", color: INK }}>
         <div style={{ opacity: show(0), transform: `translateY(${(1 - show(0)) * 30}px)` }}>The NVDA vault is live</div>
         <div style={{ opacity: show(0), transform: `translateY(${(1 - show(0)) * 30}px)` }}><Green>on Robinhood Chain.</Green></div>
       </div>
-      <div style={{ position: "absolute", left: 114, top: 470, fontFamily: SANS, fontWeight: 600, fontSize: 36, color: "rgba(13,19,24,.7)", opacity: show(1) }}>First epochs coming. Same design as Idlex's Holder Vault.</div>
+      <div style={{ position: "absolute", left: 114, top: 470, fontFamily: SANS, fontWeight: 600, fontSize: 40, color: "rgba(13,19,24,.72)", opacity: show(1) }}>First epochs coming.</div>
       <div style={{ position: "absolute", left: 110, top: 570, opacity: show(2), transform: `translateY(${(1 - show(2)) * 24}px)`, background: INK, color: "#FFFFFF", fontFamily: SANS, fontWeight: 800, fontSize: 46, letterSpacing: "-0.02em", padding: "18px 38px 22px", borderRadius: 999 }}>lumeo.technology/idlex</div>
       <div style={{ position: "absolute", left: 110, top: 708, opacity: show(3), transform: `translateY(${(1 - show(3)) * 24}px)`, background: "rgba(255,255,255,.8)", color: INK, fontFamily: MONO, fontWeight: 500, fontSize: 25, padding: "14px 26px", borderRadius: 12, boxShadow: "0 0 0 1px rgba(13,19,24,.18)" }}>CA {CA}</div>
     </AbsoluteFill>
