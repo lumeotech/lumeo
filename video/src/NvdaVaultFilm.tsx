@@ -1,290 +1,348 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { loadFont } from "@remotion/google-fonts/Archivo";
-import { useThree } from "@react-three/fiber";
+import React from "react";
+import { loadFont as loadDisplay } from "@remotion/google-fonts/BricolageGrotesque";
+import { loadFont as loadText } from "@remotion/google-fonts/InstrumentSans";
 import { ThreeCanvas } from "@remotion/three";
-import { AbsoluteFill, Audio, Img, Sequence, continueRender, delayRender, staticFile, useCurrentFrame } from "remotion";
-import * as THREE from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { MONO, io } from "./Ad";
+import { AbsoluteFill, Audio, Img, Sequence, staticFile, useCurrentFrame } from "remotion";
+import { C, MONO, io } from "./Ad";
 import { CAMERA } from "./AlarmPicture";
-import { CA } from "./Demo";
-import { Coin3D, Env, R, sunsetAt } from "./Logo3D";
+import { Coin3D, Env, R } from "./Logo3D";
 
 /**
- * The NVDA vault of the Lumeo × Idlex collab, with the holder as the hero, 25 s at 30 frames a second and 120 beats a minute (a beat is 15
- * frames). Its idea is plumbing you can see: a cold steel studio, an Idlex GPU node, a glass pipe and a glass vault. A
- * Lumeo job goes into the node, the collab bonus runs down the pipe into the vault as lime tokens, a chrome ring sweeps
- * up and turns them NVDA green, then an epoch ring closes on the floor and part of the vault goes out to $LUMEO holders
- * (more to bigger holdings) and to whitelisted wallets, and the camera comes in on "your wallet" as its NVDA lands. Every
- * cut fills the frame from below like the vault, under a
- * chrome waterline. It shows the mechanism only: no amounts, rates, minimum, dates or addresses. The vault is deployed but
- * pays no one yet, so the film says "first epochs coming".
+ * How a $LUMEO holder's NVDA comes from the Lumeo × Idlex collab, 25 s at 30 frames a second and 120 beats a minute (a
+ * beat is 15 frames). Flat and designed, in the house manner (warm cream ground, dark UI cards, a huge two-line headline
+ * with the sunset second line); the glossy 3D coin is the only 3D. Its own look is "printed steps": a dark rail on the
+ * left lists the five steps, and each step prints down out of a slot as a dark card, the way a receipt comes out of a
+ * printer. The cuts into and out of the steps are a print head passing down the frame. It shows the mechanism only:
+ * no amounts, rates, minimum figure, dates, addresses or contract. The vault is deployed but pays no one yet, so the
+ * film says "first epochs coming". The wallet labels (0x…a3f and the rest) are made up.
  */
-const { fontFamily: SANS } = loadFont("normal", { weights: ["600", "800"], subsets: ["latin"] });
+const { fontFamily: DISPLAY } = loadDisplay("normal", { weights: ["700", "800"], subsets: ["latin"] });
+const { fontFamily: TEXT } = loadText("normal", { weights: ["500", "600"], subsets: ["latin"] });
 export const NVDA_FRAMES = 750;
-const INK = "#0D1318", GREEN = "#4C9A12", LIME = "#B9E64C", WIPE = 16;
-const GREEN_TEXT = "linear-gradient(100deg, #2C7A0E, #4C9A12 50%, #79B32A)";
-const GROUND = "linear-gradient(180deg, #EDF1F5 0%, #DCE3EA 66%, #C8D2DC 66%, #D6DEE6 100%)";
+const INK = C.ink, CARD = C.card, CARD2 = "#1E1B19", CREAM = C.cream, MUTED = C.muted, LINE = "rgba(244,241,234,.1)";
+const LIME = "#C2EA4E", NV = "#5CC12E", WIPE = 16;
+const SUNSET = `linear-gradient(100deg, ${C.amber}, ${C.ember} 34%, ${C.rose} 68%, ${C.violet})`;
+const GROUND: React.CSSProperties = {
+  background: CREAM,
+  backgroundImage: "linear-gradient(rgba(11,10,10,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(11,10,10,.045) 1px, transparent 1px)",
+  backgroundSize: "60px 60px",
+};
 const STAGE = 105, END = 660;
 
-/** The studio light for the stage: the room map, brighter than the coin's. */
-const Studio: React.FC = () => {
-  const { gl, scene } = useThree();
-  useMemo(() => {
-    scene.environment = new THREE.PMREMGenerator(gl).fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 1;
-  }, [gl, scene]);
-  return null;
+const Sun: React.FC<{ children: React.ReactNode }> = ({ children }) => <span style={{ backgroundImage: SUNSET, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>{children}</span>;
+const Mono: React.FC<{ children: React.ReactNode; size?: number; color?: string; style?: React.CSSProperties }> = ({ children, size = 20, color = MUTED, style }) => (
+  <span style={{ fontFamily: MONO, fontWeight: 500, fontSize: size, letterSpacing: "0.08em", textTransform: "uppercase", color, ...style }}>{children}</span>
+);
+const Tick: React.FC<{ size?: number; color?: string; on?: number }> = ({ size = 26, color = NV, on = 1 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" style={{ flex: "none" }}>
+    <circle cx={12} cy={12} r={11} fill={color} opacity={on} />
+    <path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke={INK} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={16} strokeDashoffset={16 * (1 - on)} />
+  </svg>
+);
+const Cross: React.FC<{ size?: number }> = ({ size = 26 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" style={{ flex: "none" }}><circle cx={12} cy={12} r={11} fill="none" stroke={C.rose} strokeWidth={2} /><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke={C.rose} strokeWidth={2.4} strokeLinecap="round" /></svg>
+);
+/** A token as a flat glossy chip: a disc with a crisp highlight band, and its name. */
+const Token: React.FC<{ color: string; label: string; size?: number; style?: React.CSSProperties }> = ({ color, label, size = 30, style }) => (
+  <span style={{ display: "inline-flex", alignItems: "center", gap: 10, padding: "8px 16px 8px 8px", borderRadius: 999, background: "rgba(244,241,234,.08)", boxShadow: `inset 0 0 0 1px ${LINE}`, ...style }}>
+    <span style={{ width: size, height: size, borderRadius: "50%", background: `linear-gradient(160deg, #FFFFFF 0%, ${color} 34%, ${color} 70%, rgba(0,0,0,.35) 100%)`, boxShadow: `inset 0 0 0 2px rgba(255,255,255,.35)` }} />
+    <span style={{ fontFamily: MONO, fontWeight: 500, fontSize: size * 0.62, letterSpacing: "0.06em", color: CREAM }}>{label}</span>
+  </span>
+);
+/** A dark UI card with a mono header. */
+const Card: React.FC<{ x: number; y?: number; w: number; h: number; title: React.ReactNode; right?: React.ReactNode; children: React.ReactNode }> = ({ x, y = 0, w, h, title, right, children }) => (
+  <div style={{ position: "absolute", left: x, top: y, width: w, height: h, background: CARD, borderRadius: 28, boxShadow: `inset 0 0 0 1px ${LINE}, 0 14px 28px rgba(11,10,10,.14)`, overflow: "hidden", fontFamily: TEXT, color: CREAM }}>
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "26px 30px 20px", borderBottom: `1px solid ${LINE}` }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>{title}</div>
+      {right}
+    </div>
+    <div style={{ position: "relative", padding: "24px 30px" }}>{children}</div>
+  </div>
+);
+const Row: React.FC<{ k: string; v: React.ReactNode; on?: number }> = ({ k, v, on = 1 }) => (
+  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 0", borderBottom: `1px solid ${LINE}`, opacity: on, transform: `translateY(${(1 - on) * 12}px)` }}>
+    <span style={{ fontSize: 24, color: MUTED }}>{k}</span>
+    <span style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 25, fontWeight: 600 }}>{v}</span>
+  </div>
+);
+const Pill: React.FC<{ color: string; children: React.ReactNode }> = ({ color, children }) => (
+  <span style={{ display: "inline-flex", alignItems: "center", gap: 10, padding: "8px 16px", borderRadius: 999, background: "rgba(244,241,234,.07)", fontFamily: MONO, fontSize: 18, letterSpacing: "0.08em", textTransform: "uppercase", color: CREAM }}>
+    <span style={{ width: 10, height: 10, borderRadius: "50%", background: color }} />{children}
+  </span>
+);
+
+/* ---------------- the five steps ---------------- */
+/** 01: the job card, sent to an Idlex GPU node that draws and verifies it. */
+const Job: React.FC<{ t: number }> = ({ t }) => {
+  const drawn = io(t, 20, 68), done = t >= 70;
+  return (
+    <>
+      <Card x={0} y={20} w={560} h={500} title={<><span style={{ width: 22, height: 22, borderRadius: 6, backgroundImage: SUNSET }} /><Mono color={CREAM}>Lumeo job</Mono></>} right={<Mono>Studio</Mono>}>
+        <svg width={500} height={210} viewBox="0 0 500 210" style={{ display: "block", borderRadius: 16 }}>
+          <defs><linearGradient id="jobsky" x1={0} y1={0} x2={0} y2={1}><stop offset={0} stopColor="#2A1450" /><stop offset={1} stopColor="#7B3FE4" /></linearGradient></defs>
+          <rect width={500} height={210} fill="url(#jobsky)" />
+          <circle cx={330} cy={170} r={92} fill={C.ember} />
+          <circle cx={330} cy={170} r={64} fill={C.amber} />
+          {[0, 1, 2, 3].map((k) => <rect key={k} x={0} y={150 + k * 16} width={500} height={7} fill={C.violet} opacity={0.9} />)}
+          <polygon points="0,210 140,96 260,210" fill={C.rose} /><polygon points="90,210 200,130 330,210" fill="#1A0D33" />
+        </svg>
+        <div style={{ marginTop: 14 }}>
+          <Row k="Picture" v="Background scene" />
+          <Row k="Size" v="1920 × 1080" />
+          <Row k="Job tag" v={<span style={{ fontFamily: MONO, fontSize: 22 }}>lumeo-a3f2</span>} />
+        </div>
+      </Card>
+      <svg width={140} height={40} style={{ position: "absolute", left: 575, top: 250 }}>
+        <line x1={0} y1={20} x2={124} y2={20} stroke={INK} strokeWidth={3} strokeDasharray="10 8" strokeDashoffset={-t * 2} />
+        <path d="M118 10l14 10-14 10" fill="none" stroke={INK} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <Card x={730} y={20} w={570} h={500} title={<><Img src={staticFile("idlex-mark.svg")} style={{ width: 28, height: 28 }} /><Mono color={CREAM}>Idlex GPU node</Mono></>} right={done ? <Pill color={NV}>Verified</Pill> : <Pill color={C.amber}>Drawing</Pill>}>
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 8, height: 170, padding: "6px 0 14px" }}>
+          {Array.from({ length: 18 }, (_, k) => {
+            const h = done ? 0.38 + 0.12 * Math.sin(k * 1.3) : 0.3 + 0.7 * Math.abs(Math.sin(t * 0.22 + k * 0.75));
+            return <div key={k} style={{ flex: 1, height: `${h * 100}%`, borderRadius: 4, background: k % 3 ? "rgba(194,234,78,.85)" : LIME }} />;
+          })}
+        </div>
+        <div style={{ height: 12, borderRadius: 6, background: "rgba(244,241,234,.08)", overflow: "hidden" }}><div style={{ width: `${drawn * 100}%`, height: "100%", background: LIME }} /></div>
+        <div style={{ marginTop: 10 }}>
+          <Row k="Network check" v={done ? <><Tick />Passed</> : <Mono>running</Mono>} />
+          <Row k="Receipt" v={<><Tick on={io(t, 74, 84)} />Kept</>} on={io(t, 72, 82)} />
+        </div>
+      </Card>
+    </>
+  );
 };
 
-/** The cut: the next shot rises from below like the vault filling, under a moving chrome waterline. */
-const Fill: React.FC<{ children: React.ReactNode; first?: boolean }> = ({ children, first }) => {
-  const f = useCurrentFrame();
-  if (first || f > WIPE) return <AbsoluteFill>{children}</AbsoluteFill>;
-  const level = 1110 - 1170 * io(f, 0, WIPE), pts: [number, number][] = [];
-  for (let x = 0; x <= 1920; x += 40) pts.push([x, level + Math.sin(x / 150 + f * 0.8) * 18]);
-  const clip = `polygon(${pts.map(([x, y]) => `${x}px ${y}px`).join(", ")}, 1920px 1080px, 0px 1080px)`;
+/** 02: the verified job's collab bonus goes into the vault, a chip at a time. */
+const BONUS_CHIPS = [24, 38, 52, 66];
+const Bonus: React.FC<{ t: number }> = ({ t }) => {
+  const landed = BONUS_CHIPS.filter((a) => t >= a + 18).length;
   return (
-    <AbsoluteFill>
-      <AbsoluteFill style={{ clipPath: clip, WebkitClipPath: clip }}>{children}</AbsoluteFill>
-      <svg width={1920} height={1080} style={{ position: "absolute", inset: 0 }}>
-        <defs>
-          <linearGradient id="waterline" x1={0} y1={0} x2={1920} y2={0} gradientUnits="userSpaceOnUse">
-            {["#FFFFFF", "#8E9BA8", "#FFFFFF", "#5F6E7C", "#F4F7FA", "#9AA7B4", "#FFFFFF"].map((c, k) => <stop key={k} offset={k / 6} stopColor={c} />)}
-          </linearGradient>
-        </defs>
-        <polyline points={pts.map(([x, y]) => `${x},${y}`).join(" ")} fill="none" stroke="url(#waterline)" strokeWidth={12} />
-        <polyline points={pts.map(([x, y]) => `${x},${y + 9}`).join(" ")} fill="none" stroke={GREEN} strokeWidth={3} opacity={0.8} />
-      </svg>
+    <>
+      <Card x={0} y={20} w={540} h={500} title={<><Tick size={24} /><Mono color={CREAM}>Job verified</Mono></>} right={<Mono>lumeo-a3f2</Mono>}>
+        <Row k="Drawn on" v="Idlex GPU node" />
+        <Row k="Checked by" v="The network" />
+        <Row k="Receipt" v={<><Tick size={24} />Kept</>} />
+        <div style={{ marginTop: 26, padding: 22, borderRadius: 18, background: CARD2, boxShadow: `inset 0 0 0 1px ${LINE}` }}>
+          <Mono>Part of every job</Mono>
+          <div style={{ marginTop: 12, display: "flex", alignItems: "center", gap: 14 }}><Token color={LIME} label="COLLAB BONUS" /><span style={{ fontSize: 26, fontWeight: 600 }}>→ vault</span></div>
+        </div>
+      </Card>
+      <Card x={700} y={20} w={600} h={500} title={<Mono color={CREAM}>NVDA vault</Mono>} right={<Pill color={NV}>Live</Pill>}>
+        <div style={{ position: "relative", height: 330, borderRadius: 22, background: CARD2, boxShadow: `inset 0 0 0 1px ${LINE}`, overflow: "hidden" }}>
+          {Array.from({ length: 12 }, (_, k) => <div key={k} style={{ position: "absolute", left: 0, right: 0, top: k * 28, height: 1, background: LINE }} />)}
+          {Array.from({ length: 4 }, (_, k) => {
+            const on = io(t, BONUS_CHIPS[k] + 18, BONUS_CHIPS[k] + 26);
+            return <div key={k} style={{ position: "absolute", left: 18, right: 18, bottom: 18 + k * 62, height: 52, borderRadius: 12, background: LIME, transformOrigin: "bottom", transform: `scaleY(${on})`, opacity: on, boxShadow: "inset 0 6px 0 rgba(255,255,255,.35)" }} />;
+          })}
+        </div>
+        <div style={{ marginTop: 16, display: "flex", justifyContent: "space-between" }}><Mono>Collab bonus in</Mono><Mono color={CREAM}>{"■".repeat(landed) + "□".repeat(4 - landed)}</Mono></div>
+      </Card>
+      {BONUS_CHIPS.map((a, k) => {
+        const u = io(t, a, a + 18);
+        if (t < a || t > a + 19) return null;
+        const x = 60 + (820 - 60) * u, y = 395 - Math.sin(Math.PI * u) * 40 + u * (420 - 395 - k * 62);
+        return <Token key={k} color={LIME} label="BONUS" style={{ position: "absolute", left: x, top: y, background: CARD2 }} />;
+      })}
+    </>
+  );
+};
+
+/** 03: the vault swaps the bonus to NVDA; the vault's layers turn over from the bottom. */
+const Swap: React.FC<{ t: number }> = ({ t }) => {
+  const turn = io(t, 26, 46), done = t >= 58;
+  return (
+    <>
+      <Card x={0} y={20} w={760} h={500} title={<Mono color={CREAM} size={24}>Vault swap</Mono>} right={done ? <Pill color={NV}>Swapped</Pill> : <Pill color={C.amber}>Swapping</Pill>}>
+        <div style={{ padding: 26, borderRadius: 20, background: CARD2, boxShadow: `inset 0 0 0 1px ${LINE}` }}>
+          <Mono>From</Mono>
+          <div style={{ marginTop: 12 }}><Token color={LIME} label="COLLAB BONUS" size={40} /></div>
+        </div>
+        <div style={{ display: "flex", justifyContent: "center", margin: "-14px 0" }}>
+          <div style={{ position: "relative", zIndex: 1, width: 64, height: 64, borderRadius: 18, background: CREAM, display: "grid", placeItems: "center", boxShadow: `0 0 0 6px ${CARD}` }}>
+            <svg width={30} height={30} viewBox="0 0 24 24" style={{ transform: `rotate(${turn * 360}deg)` }}><path d="M12 4v16M6 14l6 6 6-6" fill="none" stroke={INK} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </div>
+        </div>
+        <div style={{ padding: 26, borderRadius: 20, background: CARD2, boxShadow: `inset 0 0 0 1px ${done ? NV : LINE}` }}>
+          <Mono>To</Mono>
+          <div style={{ marginTop: 12, display: "flex", alignItems: "center", justifyContent: "space-between" }}><Token color={NV} label="NVDA" size={40} />{done && <span style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 26, fontWeight: 600, opacity: io(t, 58, 66) }}><Tick />In the vault</span>}</div>
+        </div>
+      </Card>
+      <Card x={800} y={20} w={500} h={500} title={<Mono color={CREAM}>NVDA vault</Mono>} right={<Pill color={NV}>Live</Pill>}>
+        <div style={{ position: "relative", height: 330, borderRadius: 22, background: CARD2, boxShadow: `inset 0 0 0 1px ${LINE}`, overflow: "hidden" }}>
+          {Array.from({ length: 4 }, (_, k) => {
+            const nv = io(t, 34 + k * 7, 44 + k * 7);
+            return <div key={k} style={{ position: "absolute", left: 18, right: 18, bottom: 18 + k * 62, height: 52, borderRadius: 12, background: nv > 0.5 ? NV : LIME, transform: `scaleX(${1 - Math.sin(Math.PI * nv) * 0.06})`, boxShadow: "inset 0 6px 0 rgba(255,255,255,.35)" }} />;
+          })}
+        </div>
+        <div style={{ marginTop: 16, display: "flex", justifyContent: "space-between" }}><Mono>Holding</Mono><Mono color={done ? NV : CREAM}>{done ? "NVDA" : "Swapping"}</Mono></div>
+      </Card>
+    </>
+  );
+};
+
+/** 04: one 6-hour epoch; each wallet's holding drawn across it against the minimum line. */
+const WALLETS = [
+  { tag: "a3f", you: true, white: false, path: [0.62, 0.66, 0.64, 0.7, 0.68, 0.72, 0.7], ok: "Held all epoch" },
+  { tag: "7c1", you: false, white: false, path: [0.84, 0.86, 0.88, 0.85, 0.9, 0.88, 0.9], ok: "Held all epoch" },
+  { tag: "e09", you: false, white: false, path: [0.66, 0.6, 0.22, 0.1, 0.4, 0.58, 0.64], ok: "" },
+  { tag: "2fa", you: false, white: true, path: [], ok: "Whitelist" },
+];
+const MIN = 0.45;
+const Epoch: React.FC<{ t: number }> = ({ t }) => {
+  const p = io(t, 10, 88), end = t >= 90, W = 640, H = 78;
+  return (
+    <Card x={0} y={20} w={1300} h={510} title={<Mono color={CREAM}>Epoch · 6 hours</Mono>} right={
+      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+        <Mono>0h</Mono><div style={{ width: 360, height: 10, borderRadius: 5, background: "rgba(244,241,234,.08)", overflow: "hidden" }}><div style={{ width: `${p * 100}%`, height: "100%", backgroundImage: SUNSET }} /></div><Mono>6h</Mono>
+      </div>
+    }>
+      {WALLETS.map((w, k) => {
+        const pts = w.path.map((v, i) => `${(i / (w.path.length - 1)) * W},${H - v * H}`).join(" ");
+        const status = !end ? null : w.ok ? <><Tick />{w.ok}</> : <><Cross />Dipped below</>;
+        return (
+          <div key={w.tag} style={{ display: "flex", alignItems: "center", gap: 30, padding: "8px 0", borderBottom: k < 3 ? `1px solid ${LINE}` : "none" }}>
+            <div style={{ width: 250, display: "flex", alignItems: "center", gap: 12 }}>
+              <span style={{ fontFamily: MONO, fontSize: 26, color: CREAM }}>0x…{w.tag}</span>
+              {w.you && <span style={{ padding: "4px 10px", borderRadius: 8, backgroundImage: SUNSET, fontFamily: MONO, fontSize: 16, letterSpacing: "0.08em", color: INK }}>YOU</span>}
+              {w.white && <span style={{ padding: "4px 10px", borderRadius: 8, background: LIME, fontFamily: MONO, fontSize: 16, letterSpacing: "0.08em", color: INK }}>LIST</span>}
+            </div>
+            <svg width={W} height={H} style={{ overflow: "visible" }}>
+              <line x1={0} x2={W} y1={H - MIN * H} y2={H - MIN * H} stroke={MUTED} strokeWidth={2} strokeDasharray="8 8" />
+              {k === 0 && <text x={W + 10} y={H - MIN * H + 6} fill={MUTED} fontFamily={MONO} fontSize={16} letterSpacing="0.08em">MINIMUM</text>}
+              <defs><clipPath id={`ep${k}`}><rect x={0} y={-20} width={W * p} height={H + 40} /></clipPath></defs>
+              <g clipPath={`url(#ep${k})`}>
+                {w.white ? <rect x={0} y={H * 0.18} width={W} height={H * 0.26} rx={8} fill={LIME} /> : <polyline points={pts} fill="none" stroke={w.ok ? (w.you ? C.ember : CREAM) : C.rose} strokeWidth={5} strokeLinejoin="round" strokeLinecap="round" />}
+              </g>
+            </svg>
+            <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 10, fontSize: 25, fontWeight: 600, color: w.ok ? CREAM : MUTED, opacity: io(t, 90 + k * 3, 98 + k * 3) }}>{status}</div>
+          </div>
+        );
+      })}
+    </Card>
+  );
+};
+
+/** 05: distribute() pays the epoch's wallets in one call, and NVDA lands in your wallet. */
+const PAYEES = [
+  { tag: "a3f", w: 0.7, you: true, white: false }, { tag: "7c1", w: 0.95, you: false, white: false }, { tag: "4b2", w: 0.5, you: false, white: false },
+  { tag: "91d", w: 0.38, you: false, white: false }, { tag: "2fa", w: 0.6, you: false, white: true }, { tag: "d60", w: 0.6, you: false, white: true },
+];
+const Distribute: React.FC<{ t: number }> = ({ t }) => {
+  const sent = (k: number) => io(t, 16 + k * 7, 24 + k * 7), land = io(t, 62, 76);
+  return (
+    <>
+      <Card x={0} y={20} w={580} h={500} title={<Mono color={CREAM} size={24} style={{ textTransform: "none" }}>distribute()</Mono>} right={<Mono>One call</Mono>}>
+        {PAYEES.map((p, k) => (
+          <div key={p.tag} style={{ display: "flex", alignItems: "center", gap: 16, padding: "11px 0", borderBottom: `1px solid ${LINE}` }}>
+            <span style={{ width: 130, fontFamily: MONO, fontSize: 22, color: p.you ? C.amber : CREAM }}>0x…{p.tag}</span>
+            <div style={{ flex: 1, height: 10, borderRadius: 5, background: "rgba(244,241,234,.08)" }}><div style={{ width: `${p.w * 100 * sent(k)}%`, height: "100%", borderRadius: 5, background: p.white ? LIME : p.you ? C.ember : CREAM }} /></div>
+            <span style={{ width: 90, display: "flex", justifyContent: "flex-end" }}><Tick size={24} on={sent(k)} /></span>
+          </div>
+        ))}
+        <div style={{ marginTop: 14, display: "flex", gap: 18 }}><Mono>■ Holders by holding</Mono><Mono color={LIME}>■ Whitelist</Mono></div>
+      </Card>
+      {/* your wallet, as a glossy card */}
+      <div style={{ position: "absolute", left: 650, top: 20, width: 650, height: 500, borderRadius: 32, background: "linear-gradient(135deg, #1D1A18 0%, #0B0A0A 60%, #221C2E 100%)", boxShadow: `inset 0 0 0 1px rgba(244,241,234,.16), 0 14px 28px rgba(11,10,10,.18)`, overflow: "hidden", fontFamily: TEXT, color: CREAM }}>
+        <div style={{ position: "absolute", top: 0, bottom: 0, left: -300 + land * 1200, width: 120, transform: "skewX(-18deg)", background: "rgba(244,241,234,.08)" }} />
+        <div style={{ position: "absolute", left: 40, top: 36, display: "flex", alignItems: "center", gap: 14 }}><span style={{ padding: "6px 12px", borderRadius: 8, backgroundImage: SUNSET, fontFamily: MONO, fontSize: 18, letterSpacing: "0.08em", color: INK }}>YOUR WALLET</span></div>
+        <div style={{ position: "absolute", right: 40, top: 32, width: 84, height: 62, borderRadius: 12, background: "linear-gradient(135deg, #F4F5F7, #8E99A4 50%, #E3E7EC)" }}>
+          {[20, 40].map((y) => <div key={y} style={{ position: "absolute", left: 0, right: 0, top: y, height: 2, background: "rgba(11,10,10,.35)" }} />)}
+        </div>
+        <div style={{ position: "absolute", left: 40, top: 120, fontFamily: MONO, fontSize: 76, letterSpacing: "0.02em" }}>0x…a3f</div>
+        <div style={{ position: "absolute", left: 40, right: 40, top: 250 }}>
+          <Row k="$LUMEO above the minimum" v={<><Tick />All epoch</>} />
+          <Row k="Incoming" v={land < 1 ? <Mono>distribute()</Mono> : <><Tick />NVDA received</>} />
+        </div>
+        {[0, 1, 2].map((k) => {
+          const u = io(t, 50 + k * 6, 66 + k * 6);
+          return <Token key={k} color={NV} label="NVDA" size={36} style={{ position: "absolute", left: 80 + k * 170, top: 420 + (1 - u) * 140, opacity: u, background: CARD2 }} />;
+        })}
+      </div>
+    </>
+  );
+};
+
+/* ---------------- the stage: rail, slot, headline ---------------- */
+const STEPS = [
+  { name: "Lumeo job", kicker: "01 · The job", lines: ["A Lumeo job runs", "on an Idlex GPU node."], Body: Job },
+  { name: "Collab bonus", kicker: "02 · Collab bonus", lines: ["Part of each job", "goes into the vault."], Body: Bonus },
+  { name: "Swap to NVDA", kicker: "03 · Swap", lines: ["The vault swaps", "the bonus to NVDA."], Body: Swap },
+  { name: "6-hour epoch", kicker: "04 · Epoch · holders + whitelist", lines: ["Hold above the minimum", "for a whole 6-hour epoch."], Body: Epoch },
+  { name: "Your wallet", kicker: "05 · distribute()", lines: ["distribute() sends NVDA", "to your wallet."], Body: Distribute },
+];
+export const BEATS = [0, 105, 225, 330, 450]; // every step starts on a beat (15 frames)
+export const STEP_STARTS = BEATS.map((b) => STAGE + b); // for the music
+const PRINT = 16;
+
+const Rail: React.FC<{ s: number; b: number }> = ({ s, b }) => (
+  <div style={{ position: "absolute", left: 80, top: 150, width: 400, height: 560, borderRadius: 28, background: INK, padding: "30px 28px", boxSizing: "border-box" }}>
+    <Mono size={18}>How NVDA reaches a holder</Mono>
+    <div style={{ position: "relative", marginTop: 26 }}>
+      <div style={{ position: "absolute", left: 6, top: 8 + (b + io(s - BEATS[b], 0, 12) - 1) * 92, width: 6, height: 76, borderRadius: 3, backgroundImage: SUNSET, opacity: b === 0 ? io(s, 0, 12) : 1 }} />
+      {STEPS.map((st, k) => (
+        <div key={k} style={{ display: "flex", alignItems: "center", gap: 18, height: 92, paddingLeft: 30, borderBottom: k < 4 ? `1px solid ${LINE}` : "none" }}>
+          <span style={{ fontFamily: MONO, fontSize: 20, color: k === b ? C.amber : MUTED }}>0{k + 1}</span>
+          <span style={{ fontFamily: TEXT, fontWeight: 600, fontSize: 30, color: k === b ? CREAM : k < b ? "rgba(244,241,234,.55)" : "rgba(244,241,234,.28)" }}>{st.name}</span>
+          {k < b && <span style={{ marginLeft: "auto" }}><Tick size={24} color="rgba(92,193,46,.8)" /></span>}
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
+const Stage: React.FC = () => {
+  const s = useCurrentFrame(), b = BEATS.filter((x) => s >= x).length - 1, t = s - BEATS[b];
+  const print = io(t, 0, PRINT), out = io(t, 0, 10), Step = STEPS[b], Prev = b > 0 ? STEPS[b - 1] : null;
+  const headOut = io(t, 0, 8), headIn = (k: number) => io(t, 6 + k * 4, 18 + k * 4);
+  return (
+    <AbsoluteFill style={GROUND}>
+      {/* top bar */}
+      <div style={{ position: "absolute", left: 80, top: 52, display: "flex", alignItems: "baseline", gap: 12, fontFamily: DISPLAY, fontWeight: 800, fontSize: 40, color: INK, letterSpacing: "-0.03em" }}>lumeo<span style={{ fontFamily: MONO, fontWeight: 500, fontSize: 22, letterSpacing: "0.04em", color: MUTED }}>/ idlex</span></div>
+      <div style={{ position: "absolute", right: 80, top: 50, display: "flex", alignItems: "center", gap: 12, padding: "12px 22px", borderRadius: 999, background: INK, color: CREAM, fontFamily: TEXT, fontWeight: 600, fontSize: 24 }}>
+        <span style={{ width: 12, height: 12, borderRadius: "50%", background: NV, boxShadow: `0 0 0 ${4 + 3 * Math.abs(Math.sin(s / 10))}px rgba(92,193,46,.25)` }} />Live on Robinhood Chain · first epochs coming
+      </div>
+      <Rail s={s} b={b} />
+      {/* the slot and the printed card under it */}
+      <div style={{ position: "absolute", left: 540, top: 142, width: 1300, height: 10, borderRadius: 5, background: INK }} />
+      <div style={{ position: "absolute", left: 540, top: 150, width: 1300, height: 590, overflow: "hidden" }}>
+        {Prev && out < 1 && <div style={{ position: "absolute", inset: 0, transform: `translateY(${out * 620}px)` }}><Prev.Body t={999} /></div>}
+        <div style={{ position: "absolute", inset: 0, transform: `translateY(${-(1 - print) * 600}px)` }}><Step.Body t={t} /></div>
+      </div>
+      {/* the chapter and its headline */}
+      <div style={{ position: "absolute", left: 80, right: 80, top: 770, height: 1, background: "rgba(11,10,10,.14)" }} />
+      <div style={{ position: "absolute", left: 80, top: 792, overflow: "hidden", height: 30 }}>
+        <div style={{ transform: `translateY(${(1 - headIn(0)) * 30}px)` }}><Mono size={22} color={C.ember}>{Step.kicker}</Mono></div>
+      </div>
+      <div style={{ position: "absolute", left: 80, top: 832, fontFamily: DISPLAY, fontWeight: 800, fontSize: 86, lineHeight: 1.02, letterSpacing: "-0.04em", color: INK }}>
+        {[0, 1].map((k) => (
+          <div key={k} style={{ height: 88, overflow: "hidden", position: "relative" }}>
+            {Prev && headOut < 1 && <div style={{ position: "absolute", transform: `translateY(${-headOut * 90}px)` }}>{k ? <Sun>{Prev.lines[1]}</Sun> : Prev.lines[0]}</div>}
+            <div style={{ transform: `translateY(${(1 - headIn(k)) * 90}px)` }}>{k ? <Sun>{Step.lines[1]}</Sun> : Step.lines[0]}</div>
+          </div>
+        ))}
+      </div>
     </AbsoluteFill>
   );
 };
 
-const Green: React.FC<{ children: React.ReactNode }> = ({ children }) => <span style={{ backgroundImage: GREEN_TEXT, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>{children}</span>;
-
-/** Two lines, the second in green, rising in one after the other. */
-const Lines: React.FC<{ lines: [string, string]; x: number; y: number; size: number; from?: number; to?: number }> = ({ lines, x, y, size, from = 0, to = Infinity }) => {
-  const f = useCurrentFrame(), out = Number.isFinite(to) ? io(f, to - 8, to) : 0, show = (k: number) => io(f, from + k * 5, from + k * 5 + 13);
-  if (f < from || f >= to) return null;
-  return (
-    <div style={{ position: "absolute", left: x, top: y, fontFamily: SANS, fontWeight: 800, fontSize: size, lineHeight: 1.08, letterSpacing: "-0.035em", color: INK, opacity: 1 - out }}>
-      {lines.map((l, k) => (
-        <div key={k} style={{ opacity: show(k), transform: `translateY(${(1 - show(k)) * 34 - out * 20}px)` }}>{k ? <Green>{l}</Green> : l}</div>
-      ))}
-    </div>
-  );
-};
-
-/** The Lumeo coin in its own canvas, at film pixels x, y with radius `size`. */
-const Coin: React.FC<{ x: number; y: number; size: number; turn: [number, number]; children?: React.ReactNode }> = ({ x, y, size, turn, children }) => (
+/* ---------------- the coin, the opening and the end card ---------------- */
+const Coin: React.FC<{ x: number; y: number; size: number; turn: [number, number] }> = ({ x, y, size, turn }) => (
   <ThreeCanvas width={1920} height={1080} camera={CAMERA} flat gl={{ antialias: true, alpha: true }} style={{ position: "absolute", inset: 0 }}>
-    <Env /><ambientLight intensity={0.5} /><directionalLight position={[-1300, 1100, 1500]} intensity={1.8} /><directionalLight position={[1400, -500, 900]} intensity={0.6} color="#DDEFC8" />
+    <Env /><ambientLight intensity={0.5} /><directionalLight position={[-1300, 1100, 1500]} intensity={1.8} /><directionalLight position={[1400, -500, 900]} intensity={0.6} color="#FFE2D0" />
     <group position={[x - 960, 540 - y, 0]} scale={size / R} rotation={[turn[0], turn[1], 0]}><Coin3D /></group>
-    {children}
   </ThreeCanvas>
 );
 
-/* ---------------- the stage ---------------- */
-const TILT = 0.2, NODE = { x: -1250, y: -140 }, TANK = { r: 230, top: 210, bottom: -250 }, SPOUT = 262, FLOOR = -290;
-/** The row of GPU nodes on the network, behind the one that takes the job. */
-const RACK = [-2150, -1550, -950, -350];
-let seed = 7;
-const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-/** The tokens, in the order they come out of the node: when, and where each comes to rest in the vault. */
-const TOKENS = Array.from({ length: 36 }, (_, i) => {
-  const layer = Math.floor(i / 6), a = rnd() * Math.PI * 2, r = 30 + rnd() * 120;
-  return { born: 34 + i * 3, rest: new THREE.Vector3(Math.cos(a) * r, TANK.bottom + 34 + layer * 25 + rnd() * 6, Math.sin(a) * r * 0.8), tilt: new THREE.Euler((rnd() - 0.5) * 0.45, rnd() * 3, (rnd() - 0.5) * 0.45), spin: rnd() * 6 };
-});
-const PIPE_FRAMES = 30, FALL_FRAMES = 16;
-export const LANDINGS = TOKENS.map((t) => STAGE + t.born + PIPE_FRAMES + FALL_FRAMES); // for the music
-/** Wallets: six $LUMEO holders (bigger holdings get more) and three whitelisted wallets (the same each). The first is
- * "your wallet", the one the camera comes in on. */
-const WALLETS: { x: number; y: number; n: number; white?: boolean; tag: string }[] = [
-  { x: 700, y: 150, n: 5, tag: "a3f" }, { x: 940, y: 150, n: 4, tag: "7c1" }, { x: 1180, y: 150, n: 3, tag: "e09" },
-  { x: 700, y: -110, n: 3, tag: "4b2" }, { x: 940, y: -110, n: 2, tag: "91d" }, { x: 1180, y: -110, n: 2, tag: "c58" },
-  { x: 1470, y: 220, n: 3, white: true, tag: "2fa" }, { x: 1470, y: 40, n: 3, white: true, tag: "d60" }, { x: 1470, y: -140, n: 3, white: true, tag: "8e4" },
-];
-
-/** A wallet card's face: dark glass with a crisp sheen band, what kind of wallet it is, a short made-up label and a chip. */
-const faceOf = (k: number) => {
-  const w = WALLETS[k], c = document.createElement("canvas"), W = 784, H = 464, x = c.getContext("2d")!;
-  c.width = W; c.height = H;
-  const bg = x.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#0E1417"); bg.addColorStop(1, "#22302C");
-  x.fillStyle = bg; x.fillRect(0, 0, W, H);
-  x.fillStyle = "rgba(255,255,255,.07)"; x.beginPath(); x.moveTo(W * 0.52, 0); x.lineTo(W * 0.7, 0); x.lineTo(W * 0.42, H); x.lineTo(W * 0.24, H); x.fill();
-  const accent = k === 0 ? "#B9E64C" : w.white ? "#D7F26A" : "#9FB2BF";
-  x.fillStyle = accent; x.font = `500 34px ${MONO}`; x.fillText(k === 0 ? "YOUR WALLET" : w.white ? "WHITELIST" : "$LUMEO HOLDER", 44, 74);
-  x.fillStyle = "#F4F7FA"; x.font = `500 92px ${MONO}`; x.fillText(`0x…${w.tag}`, 44, 250);
-  const chip = x.createLinearGradient(W - 170, 40, W - 50, 130); chip.addColorStop(0, "#F2F5F8"); chip.addColorStop(0.5, "#8D9AA6"); chip.addColorStop(1, "#E3E8EE");
-  x.fillStyle = chip; x.beginPath(); x.roundRect(W - 170, 40, 120, 90, 16); x.fill();
-  x.strokeStyle = "rgba(14,20,23,.45)"; x.lineWidth = 3; [70, 100].forEach((y) => { x.beginPath(); x.moveTo(W - 170, y); x.lineTo(W - 50, y); x.stroke(); });
-  x.fillStyle = accent; x.beginPath(); x.roundRect(44, H - 84, 300, 14, 7); x.fill();
-  x.fillStyle = "rgba(244,247,250,.25)"; [0, 1, 2].forEach((i) => { x.beginPath(); x.roundRect(380 + i * 110, H - 84, 90, 14, 7); x.fill(); });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  return t;
-};
-/** The floor: light steel tiles with crisp seams. */
-const floorTexture = () => {
-  const c = document.createElement("canvas"), x = c.getContext("2d")!;
-  c.width = c.height = 512;
-  x.fillStyle = "#C4CED8"; x.fillRect(0, 0, 512, 512);
-  x.fillStyle = "#A3B1BF"; x.fillRect(0, 0, 512, 4); x.fillRect(0, 0, 4, 512);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(24, 16); t.anisotropy = 16;
-  return t;
-};
-/** Who each paid token goes to: the other wallets round by round so they fill at once, then your wallet last, slowly,
- * while the camera is on it. The rest stays in the vault. */
-const OTHERS = (() => {
-  const left = WALLETS.map((w) => w.n), out: { wallet: number; slot: number }[] = [];
-  for (let round = 0; out.length < WALLETS.slice(1).reduce((s, w) => s + w.n, 0); round++) WALLETS.forEach((_, w) => { if (w > 0 && left[w] > 0) { left[w]--; out.push({ wallet: w, slot: round }); } });
-  return out;
-})();
-const PAID = [...OTHERS, ...Array.from({ length: WALLETS[0].n }, (_, slot) => ({ wallet: 0, slot }))];
-const leaveAt = (j: number) => (j < OTHERS.length ? 350 + j * 2.5 : 448 + (j - OTHERS.length) * 9), flightOf = (j: number) => (j < OTHERS.length ? 22 : 28);
-export const PAYOUTS = PAID.map((_, j) => STAGE + leaveAt(j) + flightOf(j)); // for the music
-const SWAP = [190, 240], EPOCH = [300, 345];
-
-/** Where the stage sits: on the node, then the vault, then the wallets, then up close on your wallet. */
-const HERO = [-536, -209, 1100], NEAR = 260; // NEAR: the stage sits this much closer than the coin, to fill the frame
-const view = (s: number): [number, number, number] => {
-  const p = 850 - 850 * io(s, 70, 110) - 720 * io(s, 262, 300), v = io(s, 405, 450);
-  return [p + (HERO[0] - p) * v, HERO[1] * v, NEAR + (HERO[2] - NEAR) * v];
-};
-/** A point on the stage to film pixels, for the labels. */
-const toScreen = (x: number, y: number, z: number, [ox, oy, oz]: [number, number, number]) => {
-  const yy = y * Math.cos(TILT) - z * Math.sin(TILT), zz = y * Math.sin(TILT) + z * Math.cos(TILT), k = CAMERA.position[2] / (CAMERA.position[2] - zz - oz);
-  return [960 + (x + ox) * k, 540 - (yy + oy) * k];
-};
-
-const Stage3D: React.FC<{ s: number; faces: THREE.Texture[]; floor: THREE.Texture }> = ({ s, faces, floor }) => {
-  const g = useMemo(() => {
-    const pipe = new THREE.CatmullRomCurve3([[-995, -40], [-880, 130], [-600, 245], [-270, 290], [-50, 290], [0, SPOUT]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
-    return {
-      pipe, tube: new THREE.TubeGeometry(pipe, 160, 52, 32, false),
-      token: new THREE.CylinderGeometry(42, 42, 12, 56), node: new RoundedBoxGeometry(500, 300, 170, 6, 26),
-      tile: new RoundedBoxGeometry(170, 170, 22, 4, 16), wallet: new RoundedBoxGeometry(212, 132, 30, 5, 16), face: new THREE.PlaneGeometry(198, 117),
-      glass: new THREE.CylinderGeometry(TANK.r, TANK.r, TANK.top - TANK.bottom, 96, 1, true), rim: new THREE.TorusGeometry(TANK.r, 9, 20, 96),
-    };
-  }, []);
-  const mat = useMemo(() => ({
-    lime: new THREE.MeshPhysicalMaterial({ color: "#A6DA2C", metalness: 0.3, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.06, emissive: "#5E8F0A", emissiveIntensity: 0.15 }),
-    nvda: new THREE.MeshPhysicalMaterial({ color: "#48B014", metalness: 0.85, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.05, emissive: "#2A7408", emissiveIntensity: 0.3 }),
-    faces: faces.map((map) => new THREE.MeshPhysicalMaterial({ map, metalness: 0.1, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.04 })),
-    floor: new THREE.MeshBasicMaterial({ map: floor }), // unlit, so the seams stay crisp under the key light
-    chrome: new THREE.MeshPhysicalMaterial({ color: "#E8EDF2", metalness: 1, roughness: 0.1, clearcoat: 1 }),
-    glass: new THREE.MeshPhysicalMaterial({ color: "#E4EEF5", metalness: 0, roughness: 0.04, clearcoat: 1, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false }),
-    graphite: new THREE.MeshPhysicalMaterial({ color: "#1C2320", metalness: 0.6, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.08 }),
-    tile: new THREE.MeshPhysicalMaterial({ color: sunsetAt(0.45), metalness: 0.2, roughness: 0.2, clearcoat: 1 }),
-    strip: new THREE.MeshBasicMaterial({ color: LIME }),
-  }), [faces, floor]);
-  const ringY = TANK.bottom + (TANK.top - TANK.bottom) * io(s, SWAP[0], SWAP[1]), arc = Math.PI * 2 * Math.min(1, Math.max(0, (s - EPOCH[0]) / (EPOCH[1] - EPOCH[0])));
-  const epochRing = useMemo(() => (arc > 0.01 ? new THREE.TorusGeometry(300, 8, 14, 120, arc) : null), [arc]);
-  const jobIn = io(s, 6, 30), jobGone = io(s, 30, 40), pulse = 0.5 + 0.5 * Math.sin(s / 3);
+const Headline: React.FC<{ lines: [string, string]; x: number; y: number; size: number; from?: number }> = ({ lines, x, y, size, from = 0 }) => {
+  const f = useCurrentFrame();
   return (
-    <group position={view(s)} rotation={[TILT, 0, 0]}>
-      <mesh material={mat.floor} position={[0, FLOOR, -2400]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[12000, 8000]} /></mesh>
-      {/* the other GPU nodes on the network, each light on its own beat */}
-      {RACK.map((x, k) => (
-        <group key={x} position={[x, NODE.y, -1150]}>
-          <mesh geometry={g.node} material={mat.graphite} />
-          {[-100, 100].map((dx) => <mesh key={dx} material={mat.chrome} position={[dx, -10, 88]}><torusGeometry args={[82, 8, 16, 64]} /></mesh>)}
-          <mesh material={mat.strip} position={[0, 118, 87]}><boxGeometry args={[400, 8, 3]} /></mesh>
-          <mesh position={[0, 118, 88]}><boxGeometry args={[400, 8, 3]} /><meshBasicMaterial color="#FFFFFF" transparent opacity={0.5 * Math.max(0, Math.sin(s / 7 + k * 1.9))} /></mesh>
-        </group>
-      ))}
-      {/* the GPU node, its two fans, its light and the job going in */}
-      <mesh geometry={g.node} material={mat.graphite} position={[NODE.x, NODE.y, 0]} />
-      {[-100, 100].map((dx) => (
-        <group key={dx} position={[NODE.x + dx, NODE.y - 10, 88]}>
-          <mesh material={mat.chrome}><torusGeometry args={[82, 8, 16, 64]} /></mesh>
-          {Array.from({ length: 7 }, (_, k) => <mesh key={k} material={mat.chrome} rotation={[0, 0, (k * Math.PI * 2) / 7 + s * 0.35]} position={[0, 0, -4]}><boxGeometry args={[70, 16, 4]} /></mesh>)}
-        </group>
-      ))}
-      <mesh material={mat.strip} position={[NODE.x, NODE.y + 118, 87]} scale={[1, 1, 1]}><boxGeometry args={[400, 8, 3]} /></mesh>
-      <mesh position={[NODE.x, NODE.y + 118, 88]}><boxGeometry args={[400 * (0.3 + 0.7 * io(s, 30, 55)), 8, 3]} /><meshBasicMaterial color="#FFFFFF" transparent opacity={0.55 * pulse * io(s, 30, 55)} /></mesh>
-      {jobGone < 1 && <mesh geometry={g.tile} material={mat.tile} position={[NODE.x - 720 + 470 * jobIn, NODE.y + 20, 60]} rotation={[0, 0.5 * (1 - jobIn), 0]} scale={1 - jobGone} />}
-      {/* the glass pipe from the node to the vault */}
-      <mesh geometry={g.tube} material={mat.glass} />
-      <mesh material={mat.chrome} position={[-995, -40, 0]} rotation={[0, 0, -0.85]}><cylinderGeometry args={[62, 62, 30, 48]} /></mesh>
-      <mesh material={mat.chrome} position={[0, SPOUT, 0]}><cylinderGeometry args={[62, 62, 30, 48]} /></mesh>
-      {/* the vault: a glass tank on a chrome plinth, open at the top under the spout */}
-      <mesh geometry={g.glass} material={mat.glass} position={[0, (TANK.top + TANK.bottom) / 2, 0]} />
-      {[TANK.top, TANK.bottom].map((y) => <mesh key={y} geometry={g.rim} material={mat.chrome} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]} />)}
-      <mesh material={mat.chrome} position={[0, TANK.bottom - 22, 0]}><cylinderGeometry args={[TANK.r + 40, TANK.r + 50, 36, 96]} /></mesh>
-      {s >= SWAP[0] - 4 && s <= SWAP[1] + 6 && <mesh position={[0, ringY, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[TANK.r + 14, 7, 16, 96]} /><meshBasicMaterial color="#F6FFE6" /></mesh>}
-      {epochRing && <mesh geometry={epochRing} position={[0, FLOOR + 3, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 2]}><meshBasicMaterial color={GREEN} /></mesh>}
-      {/* the wallets */}
-      {WALLETS.map((w, k) => (
-        <group key={k} position={[w.x, w.y, 0]} scale={io(s, 266 + k * 3, 282 + k * 3)}>
-          <mesh geometry={g.wallet} material={mat.chrome} />
-          <mesh geometry={g.face} material={mat.faces[k]} position={[0, 0, 15.5]} />
-        </group>
-      ))}
-      {/* the tokens */}
-      {TOKENS.map((t, i) => {
-        const age = s - t.born;
-        if (age < 0) return null;
-        const j = TOKENS.length - 1 - i, leave = j < PAID.length ? leaveAt(j) : Infinity; // the top of the heap leaves first
-        let p: THREE.Vector3, rot: [number, number, number] = [t.tilt.x, t.tilt.y, t.tilt.z];
-        if (age < PIPE_FRAMES) { p = g.pipe.getPointAt(age / PIPE_FRAMES); rot = [age * 0.3 + t.spin, age * 0.2, 1.2]; }
-        else if (age < PIPE_FRAMES + FALL_FRAMES) { const u = (age - PIPE_FRAMES) / FALL_FRAMES; p = new THREE.Vector3(t.rest.x * u, SPOUT - (SPOUT - t.rest.y) * u * u, t.rest.z * u); rot = [t.tilt.x + (1 - u) * 1.4, t.tilt.y, t.tilt.z]; }
-        else if (s < leave) p = t.rest.clone();
-        else {
-          const pay = PAID[j], w = WALLETS[pay.wallet], u = Math.min(1, (s - leave) / flightOf(j)), e = 1 - (1 - u) ** 3;
-          const to = new THREE.Vector3(w.x, w.y + 70 + pay.slot * 14, 0);
-          p = t.rest.clone().lerp(to, e); p.y += Math.sin(Math.PI * u) * 110; rot = [t.tilt.x * (1 - e), t.tilt.y + u * 4, t.tilt.z * (1 - e)];
-        }
-        const swapped = s >= SWAP[0] && (age >= PIPE_FRAMES + FALL_FRAMES ? t.rest.y <= ringY || s > SWAP[1] : false);
-        return <mesh key={i} geometry={g.token} material={swapped ? mat.nvda : mat.lime} position={p} rotation={rot} scale={age < PIPE_FRAMES ? 0.82 : 1} />;
+    <div style={{ position: "absolute", left: x, top: y, fontFamily: DISPLAY, fontWeight: 800, fontSize: size, lineHeight: 1.02, letterSpacing: "-0.045em", color: INK }}>
+      {lines.map((l, k) => {
+        const a = io(f, from + k * 6, from + k * 6 + 16);
+        return <div key={k} style={{ height: size * 1.04, overflow: "hidden" }}><div style={{ transform: `translateY(${(1 - a) * size * 1.05}px)` }}>{k ? <Sun>{l}</Sun> : l}</div></div>;
       })}
-    </group>
-  );
-};
-
-/** A small ink label at a point on the stage. */
-const Tag: React.FC<{ s: number; at: [number, number, number]; from: number; to: number; dy?: number; children: React.ReactNode; accent?: boolean }> = ({ s, at, from, to, dy = 0, children, accent }) => {
-  if (s < from || s >= to) return null;
-  const [x, y] = toScreen(at[0], at[1], at[2], view(s)), a = io(s, from, from + 10) * (1 - io(s, to - 8, to));
-  return (
-    <div style={{ position: "absolute", left: x, top: y + dy, transform: `translate(-50%, ${(1 - a) * 12}px)`, opacity: a, whiteSpace: "nowrap", fontFamily: MONO, fontWeight: 500, fontSize: 22, letterSpacing: "0.04em", textTransform: "uppercase", color: accent ? "#FFFFFF" : INK, background: accent ? GREEN : "rgba(255,255,255,.82)", padding: "9px 16px", borderRadius: 10, boxShadow: "0 0 0 1px rgba(13,19,24,.12), 0 10px 24px rgba(13,19,24,.12)", display: "flex", alignItems: "center", gap: 10 }}>
-      {children}
     </div>
-  );
-};
-
-const SKY = "linear-gradient(180deg, #EEF2F6 0%, #DFE6ED 100%)";
-const Stage: React.FC = () => {
-  const s = useCurrentFrame();
-  // the wallet faces are drawn once the mono font is in, so the labels never fall back to another face
-  const [art, setArt] = useState<{ faces: THREE.Texture[]; floor: THREE.Texture } | null>(null);
-  const [wait] = useState(() => delayRender("wallet faces"));
-  useEffect(() => {
-    document.fonts.load(`500 92px ${MONO}`).then(() => { setArt({ faces: WALLETS.map((_, k) => faceOf(k)), floor: floorTexture() }); continueRender(wait); });
-  }, [wait]);
-  return (
-    <AbsoluteFill style={{ background: SKY }}>
-      <ThreeCanvas width={1920} height={1080} camera={CAMERA} flat gl={{ antialias: true, alpha: true }} style={{ position: "absolute", inset: 0 }}>
-        <Studio /><ambientLight intensity={0.45} /><directionalLight position={[-1200, 1400, 1600]} intensity={2} /><directionalLight position={[1500, 300, 900]} intensity={0.8} color="#E6F4D2" />
-        <fog attach="fog" args={["#E2E8EE", 3400, 9000]} />
-        {art && <Stage3D s={s} faces={art.faces} floor={art.floor} />}
-      </ThreeCanvas>
-      <Tag s={s} at={[NODE.x - 250, NODE.y + 20, 60]} from={8} to={42} dy={-150}>Lumeo job</Tag>
-      <Tag s={s} at={[NODE.x, NODE.y - 150, 0]} from={14} to={110} dy={26}><Img src={staticFile("idlex-mark.svg")} style={{ width: 26, height: 26 }} />Idlex GPU node</Tag>
-      <Tag s={s} at={[-560, 270, 0]} from={50} to={170} dy={70}>Collab bonus</Tag>
-      <Tag s={s} at={[0, TANK.bottom - 40, 0]} from={100} to={298} dy={40}>Vault</Tag>
-      <Tag s={s} at={[TANK.r + 40, 40, 0]} from={SWAP[0] + 22} to={402} dy={-20} accent>NVDA</Tag>
-      <Tag s={s} at={[0, TANK.bottom - 44, 300]} from={EPOCH[0]} to={402} dy={34}>Every 6 hours</Tag>
-      <Tag s={s} at={[940, 250, 0]} from={290} to={402} dy={-30}>$LUMEO holders above a minimum</Tag>
-      <Tag s={s} at={[1470, 320, 0]} from={295} to={402} dy={-30}>Whitelisted</Tag>
-      <Tag s={s} at={[700, 90, 0]} from={440} to={556} dy={16} accent>Your wallet</Tag>
-      <div style={{ position: "absolute", right: 64, bottom: 56, fontFamily: SANS, fontWeight: 600, fontSize: 26, color: INK, background: "rgba(255,255,255,.78)", padding: "12px 22px", borderRadius: 999, boxShadow: `inset 0 0 0 2px ${GREEN}`, opacity: io(s, 6, 18) }}>Live on Robinhood Chain · first epochs coming</div>
-      <Lines lines={["Where it comes from:", "a Lumeo job on an Idlex GPU node."]} x={90} y={70} size={64} from={4} to={72} />
-      <Lines lines={["Part of each job is a collab bonus.", "It flows into the vault."]} x={90} y={70} size={64} from={78} to={186} />
-      <Lines lines={["The vault swaps", "the bonus to NVDA."]} x={90} y={70} size={64} from={192} to={296} />
-      <Lines lines={["Each 6-hour epoch, distribute() sends NVDA", "to holders above a minimum, plus the whitelist."]} x={90} y={70} size={52} from={302} to={404} />
-      <Lines lines={["Hold $LUMEO above the minimum all epoch,", "and NVDA comes to your wallet."]} x={90} y={70} size={54} from={410} to={560} />
-    </AbsoluteFill>
   );
 };
 
@@ -292,33 +350,39 @@ const Stage: React.FC = () => {
 const Opening: React.FC = () => {
   const f = useCurrentFrame();
   return (
-    <AbsoluteFill style={{ background: GROUND }}>
-      <Coin x={1620} y={500} size={250} turn={[0.16 + Math.sin(f / 26) * 0.05, -0.55 + f * 0.012]} />
-      <Lines lines={["Most holder rewards are a black box.", "This one you can follow."]} x={110} y={380} size={72} from={6} />
+    <AbsoluteFill style={GROUND}>
+      <div style={{ position: "absolute", left: 110, top: 150, opacity: io(f, 2, 12) }}><Mono size={24} color={C.ember}>Lumeo × Idlex · NVDA vault</Mono></div>
+      <Headline lines={["Most holder rewards", "are a black box."]} x={104} y={200} size={140} from={4} />
+      <div style={{ position: "absolute", left: 110, top: 540, fontFamily: TEXT, fontWeight: 600, fontSize: 44, color: INK, opacity: io(f, 30, 44), transform: `translateY(${(1 - io(f, 30, 44)) * 16}px)` }}>This one you can follow, step by step.</div>
+      <Coin x={1500} y={760} size={250} turn={[0.2 + Math.sin(f / 26) * 0.05, -0.6 + f * 0.012]} />
     </AbsoluteFill>
   );
 };
 
-/** 3. The end card: the coin, a short stack of NVDA tokens, where the vault stands, the link and the contract. */
+/** 3. The end card: the coin, where the vault stands and the link. */
 const End: React.FC = () => {
-  const f = useCurrentFrame(), show = (k: number) => io(f, 8 + k * 6, 22 + k * 6);
-  const nvda = useMemo(() => new THREE.MeshPhysicalMaterial({ color: "#48B014", metalness: 0.85, roughness: 0.16, clearcoat: 1, emissive: "#2A7408", emissiveIntensity: 0.3 }), []);
+  const f = useCurrentFrame(), show = (k: number) => io(f, 14 + k * 6, 28 + k * 6);
   return (
-    <AbsoluteFill style={{ background: GROUND }}>
-      <Coin x={1440} y={470} size={230} turn={[0.14 + Math.sin(f / 24) * 0.05, -0.45 + f * 0.007]}>
-        <Studio />
-        <group position={[1770 - 960, 540 - 720, 0]} rotation={[0.35, 0, 0]}>
-          {Array.from({ length: 6 }, (_, k) => <mesh key={k} material={nvda} position={[(k % 2) * 6 - 3, k * 18 + (1 - io(f, 10 + k * 3, 22 + k * 3)) * 160, 0]} rotation={[0, k * 0.7, 0]}><cylinderGeometry args={[88, 88, 16, 64]} /></mesh>)}
-        </group>
-      </Coin>
-      <div style={{ position: "absolute", left: 1770, top: 830, transform: "translateX(-50%)", fontFamily: MONO, fontWeight: 500, fontSize: 24, letterSpacing: "0.06em", color: "#FFFFFF", background: GREEN, padding: "8px 16px", borderRadius: 10, opacity: show(1) }}>NVDA</div>
-      <div style={{ position: "absolute", left: 110, top: 250, fontFamily: SANS, fontWeight: 800, fontSize: 80, lineHeight: 1.06, letterSpacing: "-0.04em", color: INK }}>
-        <div style={{ opacity: show(0), transform: `translateY(${(1 - show(0)) * 30}px)` }}>The NVDA vault is live</div>
-        <div style={{ opacity: show(0), transform: `translateY(${(1 - show(0)) * 30}px)` }}><Green>on Robinhood Chain.</Green></div>
-      </div>
-      <div style={{ position: "absolute", left: 114, top: 470, fontFamily: SANS, fontWeight: 600, fontSize: 40, color: "rgba(13,19,24,.72)", opacity: show(1) }}>First epochs coming.</div>
-      <div style={{ position: "absolute", left: 110, top: 570, opacity: show(2), transform: `translateY(${(1 - show(2)) * 24}px)`, background: INK, color: "#FFFFFF", fontFamily: SANS, fontWeight: 800, fontSize: 46, letterSpacing: "-0.02em", padding: "18px 38px 22px", borderRadius: 999 }}>lumeo.technology/idlex</div>
-      <div style={{ position: "absolute", left: 110, top: 708, opacity: show(3), transform: `translateY(${(1 - show(3)) * 24}px)`, background: "rgba(255,255,255,.8)", color: INK, fontFamily: MONO, fontWeight: 500, fontSize: 25, padding: "14px 26px", borderRadius: 12, boxShadow: "0 0 0 1px rgba(13,19,24,.18)" }}>CA {CA}</div>
+    <AbsoluteFill style={GROUND}>
+      <div style={{ position: "absolute", left: 110, top: 180, display: "flex", alignItems: "baseline", gap: 12, fontFamily: DISPLAY, fontWeight: 800, fontSize: 52, color: INK, letterSpacing: "-0.03em", opacity: io(f, 4, 14) }}>lumeo<span style={{ fontFamily: MONO, fontWeight: 500, fontSize: 28, color: MUTED }}>/ idlex</span></div>
+      <Headline lines={["The NVDA vault is live", "on Robinhood Chain."]} x={104} y={290} size={112} from={8} />
+      <div style={{ position: "absolute", left: 110, top: 552, fontFamily: TEXT, fontWeight: 600, fontSize: 44, color: INK, opacity: show(1) }}>First epochs coming.</div>
+      <div style={{ position: "absolute", left: 110, top: 660, opacity: show(2), transform: `translateY(${(1 - show(2)) * 20}px)`, background: INK, color: CREAM, fontFamily: DISPLAY, fontWeight: 800, fontSize: 50, letterSpacing: "-0.02em", padding: "20px 44px 24px", borderRadius: 999 }}>lumeo.technology/idlex</div>
+      <Coin x={1530} y={560} size={260} turn={[0.16 + Math.sin(f / 24) * 0.05, -0.5 + f * 0.008]} />
+    </AbsoluteFill>
+  );
+};
+
+/** The cut: a print head passes down the frame and leaves the next scene behind it. */
+const Print: React.FC<{ children: React.ReactNode; first?: boolean }> = ({ children, first }) => {
+  const f = useCurrentFrame();
+  if (first || f > WIPE) return <AbsoluteFill>{children}</AbsoluteFill>;
+  const y = -40 + 1160 * io(f, 0, WIPE);
+  return (
+    <AbsoluteFill>
+      <AbsoluteFill style={{ clipPath: `inset(0 0 ${Math.max(0, 1080 - y)}px 0)` }}>{children}</AbsoluteFill>
+      <div style={{ position: "absolute", left: 0, right: 0, top: y - 26, height: 26, background: INK }} />
+      <div style={{ position: "absolute", left: 0, right: 0, top: y, height: 5, backgroundImage: SUNSET }} />
     </AbsoluteFill>
   );
 };
@@ -327,9 +391,9 @@ export const CUTS = [0, STAGE, END];
 const SHOTS: React.ReactNode[] = [<Opening key="o" />, <Stage key="s" />, <End key="e" />];
 
 export const NvdaVaultFilm: React.FC = () => (
-  <AbsoluteFill style={{ background: GROUND, overflow: "hidden" }}>
+  <AbsoluteFill style={{ background: CREAM, overflow: "hidden" }}>
     {SHOTS.map((shot, i) => (
-      <Sequence key={i} from={CUTS[i]} durationInFrames={(CUTS[i + 1] ?? NVDA_FRAMES) - CUTS[i] + (i < SHOTS.length - 1 ? WIPE + 1 : 0)}><Fill first={i === 0}>{shot}</Fill></Sequence>
+      <Sequence key={i} from={CUTS[i]} durationInFrames={(CUTS[i + 1] ?? NVDA_FRAMES) - CUTS[i] + (i < SHOTS.length - 1 ? WIPE + 1 : 0)}><Print first={i === 0}>{shot}</Print></Sequence>
     ))}
     <Audio src={staticFile("audio/lumeo-nvda-vault.wav")} />
   </AbsoluteFill>
