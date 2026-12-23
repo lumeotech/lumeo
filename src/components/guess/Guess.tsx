@@ -23,7 +23,9 @@ export default function Guess({ header, footer }: { header: ReactNode; footer: R
   const [failed, setFailed] = useState("");
   const [answer, setAnswer] = useState<MapHub | null>(null);
   const [logo, setLogo] = useState<Logo | null>(null);
-  const [day] = useState(() => dayNumber(new Date()));
+  // The day comes from this browser's clock after mount, so the server's render (its own clock) never disagrees with it.
+  const [day, setDay] = useState<number | null>(null);
+  useEffect(() => setDay(dayNumber(new Date())), []);
   const [guesses, setGuesses] = useState<string[]>([]);
   const [stats, setStats] = useState<Stats>(NO_STATS);
   const [query, setQuery] = useState("");
@@ -35,6 +37,7 @@ export default function Guess({ header, footer }: { header: ReactNode; footer: R
 
   // The list (names, kit colors, claimed or not; no market figures), then today's logo: the first in the day's order that loads.
   useEffect(() => {
+    if (day === null) return;
     let gone = false;
     (async () => {
       try {
@@ -77,7 +80,7 @@ export default function Guess({ header, footer }: { header: ReactNode; footer: R
   const options = useMemo(() => (hubs ? suggest(hubs, query).filter((n) => !guesses.some((g) => g && g.toLowerCase() === n.toLowerCase())) : []), [hubs, query, guesses]);
 
   function play(name: string) {
-    if (!answer || over) return;
+    if (!answer || over || day === null) return;
     const next = [...guesses, name];
     setGuesses(next); setQuery(""); setOpen(false); setActive(0);
     write(GAME_KEY, { day, slug: answer.slug, guesses: next } satisfies Saved);
@@ -94,18 +97,18 @@ export default function Guess({ header, footer }: { header: ReactNode; footer: R
   }
 
   async function share() {
-    if (!answer) return;
+    if (!answer || day === null) return;
     try { await navigator.clipboard.writeText(shareText(day, guesses, answer)); toast.success("Result copied", { description: "The grid only. It never names the logo." }); }
     catch { toast.error("The browser did not allow copying."); }
   }
 
-  const streak = liveStreak(stats, day);
+  const streak = day === null ? 0 : liveStreak(stats, day);
   return (
     <>
       {header}
       <main className="mx-auto max-w-6xl px-5 pt-10 pb-20 sm:px-8 sm:pt-14">
         <div className="max-w-3xl">
-          <p className="font-mono text-xs font-semibold tracking-[0.18em] text-muted-foreground uppercase">Daily logo · #{day}</p>
+          <p className="font-mono text-xs font-semibold tracking-[0.18em] text-muted-foreground uppercase">Daily logo{day !== null && ` · #${day}`}</p>
           <h1 className="mt-3 font-heading text-[2.6rem] leading-[0.95] font-extrabold tracking-[-0.035em] sm:text-6xl">Whose logo<br />is this?</h1>
           <p className="mt-5 text-[15px] leading-relaxed text-muted-foreground sm:text-base">
             One logo from the Robinhood Chain Hub each day, the same one for everyone. It starts as a bare shape, and every wrong guess shows more: its inks, then blocks of its colors, then real parts. You get six guesses.
