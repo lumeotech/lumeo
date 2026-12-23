@@ -36,6 +36,8 @@ export type Look = {
   plate: React.CSSProperties;
   /** Shadow tint for lift(). */
   tint: string;
+  /** A light ground: headlines take a soft light shadow instead of a dark one. */
+  light?: boolean;
 };
 
 const slide = (f: number, a: number, b: number) => { const t = lin(f, a, b); return t * t * (3 - 2 * t); };
@@ -61,14 +63,14 @@ export const Coin: React.FC<{ x: number; y: number; size: number; turn: [number,
   </ThreeCanvas>
 );
 
-export const Sun: React.FC<{ children: React.ReactNode }> = ({ children }) => <span style={{ backgroundImage: SUNSET, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", filter: "drop-shadow(0 6px 18px rgba(0,0,0,.35))" }}>{children}</span>;
+export const Sun: React.FC<{ children: React.ReactNode; light?: boolean }> = ({ children, light }) => <span style={{ backgroundImage: SUNSET, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", filter: light ? "none" : "drop-shadow(0 6px 18px rgba(0,0,0,.35))" }}>{children}</span>;
 export const Mono: React.FC<{ children: React.ReactNode; size?: number; color: string }> = ({ children, size = 22, color }) => (
   <span style={{ fontFamily: MONO, fontWeight: 500, fontSize: size, letterSpacing: "0.08em", textTransform: "uppercase", color }}>{children}</span>
 );
 /** Two lines rising out of a mask in turn, the second in the sunset. */
-export const Lines: React.FC<{ f: number; lines: [string, string]; size: number; from?: number; ink: string; shadow?: string }> = ({ f, lines, size, from = 0, ink, shadow = "0 10px 34px rgba(0,0,0,.45)" }) => (
-  <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: size, lineHeight: 1.03, letterSpacing: "-0.045em", color: ink, textShadow: shadow }}>
-    {lines.map((l, k) => <div key={k} style={{ overflow: "hidden", paddingBottom: 8 }}><div style={{ transform: `translateY(${(1 - io(f, from + k * 6, from + k * 6 + 18)) * 110}%)` }}>{k ? <Sun>{l}</Sun> : l}</div></div>)}
+export const Lines: React.FC<{ f: number; lines: [string, string]; size: number; from?: number; ink: string; light?: boolean }> = ({ f, lines, size, from = 0, ink, light }) => (
+  <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: size, lineHeight: 1.03, letterSpacing: "-0.045em", color: ink, textShadow: light ? "0 2px 0 rgba(255,255,255,.35)" : "0 10px 34px rgba(0,0,0,.45)" }}>
+    {lines.map((l, k) => <div key={k} style={{ overflow: "hidden", paddingBottom: 8 }}><div style={{ transform: `translateY(${(1 - io(f, from + k * 6, from + k * 6 + 18)) * 110}%)` }}>{k ? <Sun light={light}>{l}</Sun> : l}</div></div>)}
   </div>
 );
 
@@ -84,7 +86,7 @@ export const Opening: React.FC<{ look: Look; kicker: string; lines: [string, str
         </Layer>
       </Push>
       <div style={{ position: "absolute", left: 104, top: 560, opacity: Math.max(0.001, io(f, 0, 10)) }}><Mono size={24} color={look.kicker}>{kicker}</Mono></div>
-      <div style={{ position: "absolute", left: 96, top: 604, width: 1700 }}><Lines f={f + 18} lines={lines} size={100} ink={look.ink} /></div>
+      <div style={{ position: "absolute", left: 96, top: 604, width: 1700 }}><Lines f={f + 18} lines={lines} size={100} ink={look.ink} light={look.light} /></div>
     </look.Ground>
   );
 };
@@ -122,7 +124,7 @@ export const EndCard: React.FC<{ look: Look; lines: [string, string]; path: stri
       <Push p={p} to={1.04} at="50% 40%">
         <CoinShadow x={960} y={210} size={150} color="rgba(0,0,0,.5)" />
         <Coin x={960} y={210} size={150} turn={[0.2, -0.4 + f * 0.016]} />
-        <div style={{ position: "absolute", left: 0, right: 0, top: 440, display: "grid", justifyItems: "center", textAlign: "center" }}><Lines f={f} lines={lines} size={92} from={4} ink={look.ink} /></div>
+        <div style={{ position: "absolute", left: 0, right: 0, top: 440, display: "grid", justifyItems: "center", textAlign: "center" }}><Lines f={f} lines={lines} size={92} from={4} ink={look.ink} light={look.light} /></div>
         <div style={{ position: "absolute", left: 0, right: 0, top: 712, display: "grid", justifyItems: "center" }}>
           <div style={{ position: "relative", overflow: "hidden", padding: "22px 52px 26px", borderRadius: 999, background: "linear-gradient(180deg,#2A2726,#0B0A0A)", boxShadow: `inset 0 1.5px 0 rgba(255,255,255,.22), inset 0 0 0 1px rgba(255,255,255,.08), ${lift(look.tint, 0.7)}`, color: C.cream, fontFamily: DISPLAY, fontWeight: 800, fontSize: 56, letterSpacing: "-0.02em", opacity: Math.min(1, w(2) * 1.3), transform: `translateY(${(1 - w(2)) * 30}px) scale(${0.94 + 0.06 * w(2)})`, ...pill }}>
             lumeo.technology/{path}

@@ -1,0 +1,97 @@
+{
+ "takes": {
+  "grid": {
+   "down": 36,
+   "hover": 153,
+   "chat": 222,
+   "width": 1440,
+   "height": 900,
+   "end": 354
+  },
+  "pack": {
+   "make": 21,
+   "made": 582,
+   "download": 631,
+   "cards": {
+    "x": 168,
+    "y": 120,
+    "width": 1104,
+    "height": 248
+   },
+   "width": 1440,
+   "height": 900,
+   "end": 710
+  }
+ },
+ "checks": {
+  "kit": true,
+  "tiles": [
+   "GM emote, moving",
+   "GN emote, moving",
+   "LFG emote, moving",
+   "Ship it emote, moving",
+   "WAGMI emote, moving",
+   "Thank you emote, moving",
+   "Wave emote, moving",
+   "Heart emote, moving",
+   "Nod emote, moving",
+   "Spin emote, moving",
+   "Thumbs up emote",
+   "Official emote"
+  ],
+  "reads": [
+   "Reads at 28 px",
+   "Reads at 28 px",
+   "Reads at 28 px",
+   "Reads at 28 px",
+   "Faint at 28 px on light",
+   "Reads at 28 px",
+   "Reads at 28 px",
+   "Reads at 28 px",
+   "Faint at 28 px on light",
+   "Faint at 28 px on light",
+   "Reads at 28 px",
+   "Faint at 28 px on light"
+  ],
+  "underLimitLine": true,
+  "cardsText": "The pack Discord 128 px emoji. Moving ones as GIF, still ones as PNG. 256 KB each. 12 files, the largest 75 KB of 256 KB Twitch 28, 56 and 112 px PNGs of every emote. 1 MB each. 36 files, the largest 8 KB of 1 MB Telegram 512 px stickers: a WebP still of each, a WebM of the moving ones. WebP 512 KB, WebM 256 KB. 22 files, the largest 143 KB of 256 KB Make and check the pack Download ZIP (70 files) Every file is under its platform's limit.",
+  "zip": {
+   "name": "kestrow-emotes.zip",
+   "files": 70,
+   "readme": "Kestrow emotes, made with Lumeo (lumeo.technology/emotes). |  | discord/ (12 files): Server Settings > Emoji > Upload Emoji. Moving ones are GIFs and need an animated emoji slot."
+  },
+  "allUnder": true,
+  "allRealKind": true,
+  "byPlatform": {
+   "discord": 12,
+   "twitch": 36,
+   "telegram": 22
+  },
+  "sizes": [
+   "discord png 128x128",
+   "discord gif 128x128",
+   "twitch png 112x112",
+   "twitch png 28x28",
+   "twitch png 56x56",
+   "telegram webp 512x512"
+  ],
+  "largest": {
+   "discord": "discord/kestrow_gn.gif 75 KB of 256 KB",
+   "twitch": "twitch/kestrow_wagmi_112.png 8 KB of 1000 KB",
+   "telegram": "telegram/kestrow_gn.webm 143 KB of 256 KB"
+  },
+  "gifFrames": [
+   "kestrow_gm.gif:19",
+   "kestrow_gn.gif:30",
+   "kestrow_heart.gif:12",
+   "kestrow_hi.gif:26",
+   "kestrow_lfg.gif:14",
+   "kestrow_nod.gif:17",
+   "kestrow_ship.gif:18",
+   "kestrow_spin.gif:25",
+   "kestrow_ty.gif:26",
+   "kestrow_wagmi.gif:21"
+  ]
+ },
+ "errors": []
+}
