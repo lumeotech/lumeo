@@ -1,0 +1,63 @@
+{
+ "takes": {
+  "setup": {
+   "width": 1440,
+   "height": 900,
+   "end": 614,
+   "name": 21,
+   "topic": 102,
+   "at": 210,
+   "scene1": 231,
+   "scene2": 296,
+   "scene3": 362,
+   "scene4": 428,
+   "scroll": 494,
+   "copy": 530,
+   "preview": {
+    "x": 104,
+    "y": 105,
+    "width": 832,
+    "height": 468
+   },
+   "setup": {
+    "x": 968,
+    "y": 318,
+    "width": 368,
+    "height": 1017
+   },
+   "head": {
+    "x": 968,
+    "y": 105,
+    "width": 368,
+    "height": 79
+   }
+  },
+  "show": {
+   "width": 1920,
+   "height": 1080,
+   "end": 414,
+   "live": 96,
+   "brb": 199,
+   "ending": 302
+  }
+ },
+ "checks": {
+  "kitShown": "Kestrow",
+  "at": "22:38",
+  "toast": true,
+  "openHref": true,
+  "link": "https://lumeo.technology/stage/show?pack=<1484 chars>&name=Kestrow+Weekly&topic=Shipping+the+mobile+app%2C+live&at=22%3A38",
+  "linkHasPack": true,
+  "linkHasWords": true,
+  "signInAsked": 0,
+  "showStorageEmpty": true,
+  "text": {
+   "soon": "Starting soon 1:10 Kestrow Weekly · Shipping the mobile app, live Stage by Lumeo · lumeo.technology/stage",
+   "soonLater": "Starting soon 1:08 Kestrow Weekly · Shipping the mobile app, live Stage by Lumeo · lumeo.technology/stage",
+   "live": "Kestrow Weekly Shipping the mobile app, live",
+   "brb": "Be right back Kestrow Weekly · Shipping the mobile app, live Stage by Lumeo · lumeo.technology/stage",
+   "end": "Thanks for watching Kestrow Weekly · Shipping the mobile app, live Stage by Lumeo · lumeo.technology/stage"
+  }
+ },
+ "errors": []
+}
