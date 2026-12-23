@@ -125,13 +125,13 @@ export default async function IdlexPage() {
 
         <section aria-labelledby="get" className="space-y-5">
           <div className="max-w-2xl space-y-2">
-            <h2 id="get" className="font-heading text-2xl font-extrabold tracking-tight">What whitelisted wallets and node owners get</h2>
+            <h2 id="get" className="font-heading text-2xl font-extrabold tracking-tight">What $LUMEO holders and node owners get</h2>
             <p className="text-muted-foreground">Both are rolling out now, one step at a time. Each step will show up here when it goes live.</p>
           </div>
           <div className="grid gap-3 md:grid-cols-2">
             <div className="rounded-2xl bg-white/[0.04] p-6 ring-1 ring-white/10">
-              <h3 className="font-heading text-xl font-extrabold tracking-tight">Lumeo&apos;s whitelisted wallets: NVDA</h3>
-              <p className="mt-2 text-sm text-muted-foreground">Part of the $IDLEX drawn for each Lumeo job is a collab bonus. It is swapped into NVDA the way Idlex&apos;s Holder Vault does it, and goes to Lumeo&apos;s whitelisted wallets.</p>
+              <h3 className="font-heading text-xl font-extrabold tracking-tight">Whitelisted wallets and $LUMEO holders: NVDA</h3>
+              <p className="mt-2 text-sm text-muted-foreground">Part of the $IDLEX drawn for each Lumeo job is a collab bonus. It is swapped into NVDA the way Idlex&apos;s Holder Vault does it, and shared between Lumeo&apos;s whitelisted wallets and $LUMEO holders above a minimum.</p>
             </div>
             <div className="rounded-2xl bg-white/[0.04] p-6 ring-1 ring-white/10">
               <h3 className="font-heading text-xl font-extrabold tracking-tight">Idlex node owners: $LUMEO</h3>

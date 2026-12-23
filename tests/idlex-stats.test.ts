@@ -114,8 +114,9 @@ test("idlex page: a collab, no job feed or Explorer links, NVDA to whitelisted w
   assert.doesNotMatch(page, /same team|separate|independent/i);
   // the owner decided: no public feed of jobs or receipts, no link to Idlex's /explorer or /proof
   assert.doesNotMatch(page, /explorer|\/proof|\/compute\/r\/|recent\.map|networkStatus\(\s*[2-9]/i);
-  assert.match(page, /NVDA the way Idlex&apos;s Holder Vault does it, and goes to Lumeo&apos;s whitelisted wallets\./);
-  assert.doesNotMatch(page, /\$LUMEO holders|NVDA[^.]*\bholders\b/);
+  assert.match(page, /NVDA the way Idlex&apos;s Holder Vault does it, and shared between Lumeo&apos;s whitelisted wallets and \$LUMEO holders above a minimum\./);
+  // no minimum, amount or pool size on the site
+  assert.doesNotMatch(page, /minimum of|at least [0-9]|[0-9][0-9,]* \$LUMEO|[0-9][0-9,]* NVDA/i);
   for (const a of [IDLEX.vault, IDLEX.rewards, IDLEX.credits]) assert.ok(!page.toLowerCase().includes(a), a);
   assert.doesNotMatch(page, /\bAPY\b|\bAPR\b|per epoch|pool size|audit/i);
 });
