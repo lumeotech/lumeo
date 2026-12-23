@@ -70,6 +70,19 @@ const FILMS = {
       click(sec(551), 1.2); bell(sec(553), 88, 1); click(sec(602), 1.2); bell(sec(604), 91, 1);
     },
   },
+  // Check: C minor on a muted piano, a loupe on each cut (a soft thunk and a glass ring), keys while the handles are typed,
+  // a low unsure pair for the look-alike and a bright chord for the real account.
+  check: {
+    cuts: [105, 180, 295, 360, 480, 625], root: 36, chords: [[36, [60, 63, 67, 70]], [32, [56, 60, 63, 67]], [39, [58, 63, 67, 70]], [34, [58, 62, 65, 70]]],
+    lead: (t, m, k) => piano(t, m, 0.6, k % 2 ? 0.35 : -0.35, 1.1), cut: (t) => { rise(t, 0.22, 0.6); sub(t, 36, 0.18, 0.7); bell(t + 0.02, 96, 0.45, 0.2); },
+    hits: () => {
+      for (let k = 0; k < 16; k++) click(sec(120 + k * 2.1), 0.45);
+      click(sec(172), 1.2); piano(sec(205), 63, 0.9, -0.2); piano(sec(211), 62, 0.8, 0.2);
+      for (let k = 0; k < 16; k++) click(sec(306 + k * 2.1), 0.45);
+      click(sec(358), 1.2); [72, 75, 79, 84].forEach((m, k) => bell(sec(373 + k * 2), m, 0.8, k * 0.2 - 0.3));
+      [490, 640].forEach((f) => pluck(sec(f), 79, 0.8));
+    },
+  },
 };
 
 const film = FILMS[FILM];

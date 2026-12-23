@@ -1,0 +1,44 @@
+{
+ "takes": {
+  "brand": {
+   "fake": 79,
+   "real": 405,
+   "field": {
+    "x": 176,
+    "y": 222,
+    "width": 654,
+    "height": 48
+   },
+   "width": 1440,
+   "height": 900,
+   "end": 591
+  },
+  "image": {
+   "honest": 15,
+   "doctored": 182,
+   "image": {
+    "x": 168,
+    "y": 80,
+    "width": 1104,
+    "height": 876
+   },
+   "width": 1440,
+   "height": 900,
+   "end": 321
+  }
+ },
+ "checks": {
+  "fake": "No brand found for @lumeotechnoiogy No project in the Robinhood Chain Hub lists this account, so Lumeo can't tell whose it is. This says whose brand something is. It is not a safety check, and not advice to buy.",
+  "real": "This is Lumeo's own account lumeo.technology links to @lumeotechnology, and it is the website Lumeo lists. Lumeo Named on its own website lumeo.technology @lumeotechnology Brand page <contract> This says whose brand something is. It is not a safety check, and not advice to buy.",
+  "addressAfter": "/check?q=%40lumeotechnology",
+  "honest": "PROOF CODE FOUND It points to transaction 0x81813c19…bd13. Read from Robinhood Chain just now: The figure on this image must read 91,435,455.49 LUMEO burned. If the image shows any other number, the image is wrong. Reading the figure on the image… Exact 91435455.491427345059578471 Token Lumeo 0x5be717…454d Block 132,269,773 · 2026-12-07 12:59 UTC Proof page Explorer The code is a pointer, not a signature: anyone can copy it onto another image. What counts is the comparison: the number on the image against the number on the chain. Or open a proof by transaction hash Open",
+  "doctored": "PROOF CODE FOUND It points to transaction 0x81813c19…bd13. Read from Robinhood Chain just now: The figure on this image must read 91,435,455.49 LUMEO burned. If the image shows any other number, the image is wrong. The image reads 97,435,455.49, but the chain says 91,435,455.49. This image does not match the transaction its code points to. Treat the figure on it as wrong. Read in your browser with OCR. Small or blurry images can be misread: the outlined figure on the image is what was read. Exact 91435455.491427345059578471 Token Lumeo 0x5be717…454d Block 132,269,773 · 2026-12-07 12:59 UTC Proof page Explorer The code is a pointer, not a signature: anyone can copy it onto another image. What",
+  "fileDropped": "No proof code found Try a sharper or larger screenshot (open the image full size first), or crop closer to the code. Visuals made before the code was added carry the proof line instead (“Checked on Robinhood Chain: lumeo.technology/p/…”): paste its transaction below. No code and no proof line means the figure on the image was not checked by Lumeo. A PNL SCREENSHOT FROM ANOTHER APP? Give the wallet and the token. Lumeo reads that wallet's trades of the token on Robinhood Chain and compares them with the figures on the image. Wallet Token contract Look back 1 hour 6 hours 24 hours Older trades need a longer window. Check against the chain Lumeo says “doesn't match” only when the chain clearly ",
+  "signInAsked": 0
+ },
+ "errors": [
+  "check CONSOLE Estimating resolution as 337",
+  "check CONSOLE Estimating resolution as 337",
+  "check CONSOLE Estimating resolution as 292"
+ ]
+}

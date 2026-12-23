@@ -75,7 +75,7 @@ export const Lines: React.FC<{ f: number; lines: [string, string]; size: number;
 );
 
 /** The opening: the glossy coin on the film's ground, a kicker and the problem in two lines. Frame 0 is a full thumbnail. */
-export const Opening: React.FC<{ look: Look; kicker: string; lines: [string, string]; len: number }> = ({ look, kicker, lines, len }) => {
+export const Opening: React.FC<{ look: Look; kicker: string; lines: [string, string]; len: number; size?: number }> = ({ look, kicker, lines, len, size = 100 }) => {
   const f = useCurrentFrame(), p = lin(f, 0, len + 10);
   return (
     <look.Ground at="76% 36%">
@@ -86,7 +86,7 @@ export const Opening: React.FC<{ look: Look; kicker: string; lines: [string, str
         </Layer>
       </Push>
       <div style={{ position: "absolute", left: 104, top: 560, opacity: Math.max(0.001, io(f, 0, 10)) }}><Mono size={24} color={look.kicker}>{kicker}</Mono></div>
-      <div style={{ position: "absolute", left: 96, top: 604, width: 1700 }}><Lines f={f + 18} lines={lines} size={100} ink={look.ink} light={look.light} /></div>
+      <div style={{ position: "absolute", left: 96, top: 604, width: 1700 }}><Lines f={f + 18} lines={lines} size={size} ink={look.ink} light={look.light} /></div>
     </look.Ground>
   );
 };
@@ -138,7 +138,7 @@ export const EndCard: React.FC<{ look: Look; lines: [string, string]; path: stri
 };
 
 /** A whole film: the opening, the shots, the end card, the cut between each, and the music. */
-export const RealFilm: React.FC<{ look: Look; dir: string; takes: Record<string, Take>; open: { len: number; kicker: string; lines: [string, string] }; shots: Shot[]; end: { lines: [string, string]; path: string; note: string; pill?: React.CSSProperties }; audio: string }> = ({ look, dir, takes, open, shots, end, audio }) => {
+export const RealFilm: React.FC<{ look: Look; dir: string; takes: Record<string, Take>; open: { len: number; kicker: string; lines: [string, string]; size?: number }; shots: Shot[]; end: { lines: [string, string]; path: string; note: string; pill?: React.CSSProperties }; audio: string }> = ({ look, dir, takes, open, shots, end, audio }) => {
   const starts = shots.reduce<number[]>((a, s) => [...a, a[a.length - 1] + s.len], [open.len]);
   const endAt = starts[starts.length - 1];
   return (
