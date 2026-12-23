@@ -23,5 +23,77 @@
   "uploads": [
    "POST https://lumeo.technology/cdn-cgi/rum? 832 bytes"
   ]
+ },
+ "link": {
+  "build": {
+   "end": 518,
+   "bio": 15,
+   "url0": 109,
+   "words0": 158,
+   "add1": 213,
+   "url1": 233,
+   "words1": 300,
+   "add2": 366,
+   "url2": 385,
+   "words2": 446
+  },
+  "layouts": {
+   "end": 300,
+   "Card": 12,
+   "Poster": 68,
+   "tile": 123,
+   "Stack": 179,
+   "copy": 229
+  },
+  "href": "https://lumeo.technology/link#b1.dYy9CsIwFIVfJdw59M-CxTFgEEcXh5AhmiuppElJrtTHty11ERzOcDjf-RScjLcYgIPs0VsWImFmjxQHRlNkFCdMeV5rUbe7Sjaia4Xcy-bYAa94vUUpuOIt94Qz6ojGfChLt5oLfJth9FiC5gouaCwjh8zG-6L9skstfg6ZTKL1dY6vFIz_735ugNb6Aw.7d3NjdswEAZQ6492SovdWapIF3bKsioI114jTg7RDHeFFYz3nQnicTjQiRj9-Pmtm8-n6-U4X07X82m-HK-X03w-Xs_H-df33S1d__9092VtWdi7f1o67pczNWL6srx3GeJr3_JsDydyyMc5u9jamoaqBCGVUhdPYUnJX01471rxeEka7id-ylqUBHv_3ljxBDvwlvhN1oxZSWLvfTeQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJBsSDItvWD8N6tJVg3Jy0jGLhnfExISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEpKgZCvT88qGJgquOmUxccx6yu1MngzPWUx3SaJTHuXeyoTSLU1t_fhmHznGX6ilkvT9MDbmELGWew6xE0-Hloyxst0lQ7DIu3d5JvEbrIlCWlLiDZbrxXSTLPff094Zyoq3U69nn5B8_qekNVM2q_UgCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCcmLSnYN7zAT78jiSTwJ-5Pga0OS15HUt67ZlFUgvickJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQvKMm8OFtzel6d-reRiYLDMMQpDSWJD_J7exIYhe8aRmCGIbef20fdDSMwSwke83GdW5lQessXTm19EH4D",
+  "visitorStorage": [],
+  "hosts": [
+   {
+    "text": "halden.example",
+    "x": 72,
+    "y": 321,
+    "w": 294,
+    "h": 17
+   },
+   {
+    "text": "docs.halden.example/start",
+    "x": 72,
+    "y": 389,
+    "w": 294,
+    "h": 17
+   },
+   {
+    "text": "halden.example/journal",
+    "x": 72,
+    "y": 458,
+    "w": 294,
+    "h": 17
+   }
+  ],
+  "visitor": {
+   "end": 163,
+   "width": 860,
+   "height": 1864,
+   "hover0": 28,
+   "hover1": 65,
+   "hover2": 102
+  },
+  "buttons": [
+   {
+    "href": "https://halden.example/",
+    "rel": "noopener ugc"
+   },
+   {
+    "href": "https://docs.halden.example/start",
+    "rel": "noopener ugc"
+   },
+   {
+    "href": "https://halden.example/journal",
+    "rel": "noopener ugc"
+   }
+  ],
+  "uploads": [
+   "POST https://lumeo.technology/cdn-cgi/rum? 847 bytes"
+  ]
  }
 }

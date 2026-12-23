@@ -21,13 +21,14 @@ export const Sun: React.FC<{ children: React.ReactNode; shadow?: string }> = ({ 
 );
 
 /** A two-line headline whose lines rise out of a mask; the second line in the sunset. */
-export const Lines: React.FC<{ f: number; lines: [string, string]; size: number; from?: number; color: string; shadow?: string; out?: number }> = ({ f, lines, size, from = 0, color, shadow = "0 10px 34px rgba(0,0,0,.5)", out }) => {
+/** On a light ground pass sun="none": the sunset line's dark drop shadow reads as a grey band there. */
+export const Lines: React.FC<{ f: number; lines: [string, string]; size: number; from?: number; color: string; shadow?: string; sun?: string; out?: number }> = ({ f, lines, size, from = 0, color, shadow = "0 10px 34px rgba(0,0,0,.5)", sun, out }) => {
   const gone = out === undefined ? 0 : io(f, out, out + 9);
   return (
     <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: size, lineHeight: 1.02, letterSpacing: "-0.045em", color, textShadow: shadow, opacity: 1 - gone }}>
       {lines.map((l, k) => (
         <div key={k} style={{ overflow: "hidden", paddingBottom: size * 0.08 }}>
-          <div style={{ transform: `translateY(${(1 - io(f, from + k * 6, from + k * 6 + 18) - gone) * 110}%)` }}>{k ? <Sun shadow={shadow === "none" ? "none" : undefined}>{l}</Sun> : l}</div>
+          <div style={{ transform: `translateY(${(1 - io(f, from + k * 6, from + k * 6 + 18) - gone) * 110}%)` }}>{k ? <Sun shadow={sun}>{l}</Sun> : l}</div>
         </div>
       ))}
     </div>
