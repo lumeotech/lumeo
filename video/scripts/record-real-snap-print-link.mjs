@@ -4,6 +4,7 @@
 // 64 px are cut. The brand kit is made up (Halden: an H whose crossbar is a hairline, a footbridge between two towers),
 // and so are the link targets (.example hosts). Clips go to <out dir> (public/rec/real/, not committed); the frame each
 // step happens on goes to ../src/real-snap-print-link-takes.json.
+// Snap is shot through Chrome's fake camera: [photo] is a .y4m of a CC0 sneaker photo with a handheld drift.
 // Usage: node record-real-snap-print-link.mjs <dir with playwright-core> <chrome exe> <ffmpeg exe> <out dir> <snap|print|link> [photo] [base]
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -24,7 +25,7 @@ const BAR = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect
 export const HALDEN = { id: "kit_halden", name: "Halden", colors: ["#1B1430", "#F2B84B", "#F7F2E8", "#5EC6B8"], useExtra: true, logo: { src: `data:image/svg+xml;base64,${Buffer.from(BAR).toString("base64")}`, aspect: 1, name: "halden.svg" }, display: "display", body: "text" };
 const STORE = JSON.stringify({ kits: [HALDEN], activeId: HALDEN.id, doc: { text: "", formatId: "post-16x9", style: "glow" } });
 
-const browser = await chromium.launch({ executablePath: exe, args: ["--hide-scrollbars", "--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio"] });
+const browser = await chromium.launch({ executablePath: exe, args: ["--hide-scrollbars", "--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio", ...(feature === "snap" ? ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-video-capture=${path.resolve(photo)}`] : [])] });
 const dress = (store) => {
   if (store && !localStorage.getItem("lumeo.kits.v2")) localStorage.setItem("lumeo.kits.v2", store);
   const mount = () => {
@@ -57,7 +58,7 @@ const dress = (store) => {
 };
 
 const ctx = await browser.newContext({ viewport: { width: W, height: H + HEAD }, deviceScaleFactor: DPR, acceptDownloads: true });
-await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
+await ctx.grantPermissions(["clipboard-read", "clipboard-write", ...(feature === "snap" ? ["camera"] : [])], { origin: base });
 await ctx.addInitScript(dress, STORE);
 const page = await ctx.newPage();
 page.setDefaultTimeout(30_000);
@@ -95,6 +96,48 @@ async function record(name, run, extra = {}) {
 }
 
 try {
+  if (feature === "snap") {
+    await page.goto(`${base}/snap`, { waitUntil: "networkidle", timeout: 120_000 }).catch(() => null);
+    await page.getByRole("button", { name: "Open the camera" }).waitFor({ timeout: 90_000 });
+    await wait(2500);
+    await page.mouse.move(900, 420, { steps: 2 });
+    // 1. Point the camera at a sneaker and snap it: the kit is read in the page.
+    await record("camera", async (mark) => {
+      await wait(700);
+      mark("scroll"); await scrollTo(page.getByRole("button", { name: "Open the camera" }), 460, 1100); await wait(300);
+      mark("open"); await press(page.getByRole("button", { name: "Open the camera" }), 26);
+      await page.getByRole("button", { name: "Snap", exact: true }).waitFor();
+      await wait(2600);
+      mark("snap"); await press(page.getByRole("button", { name: "Snap", exact: true }), 26);
+      await page.getByText("The first post, in the new kit").waitFor({ timeout: 60_000 });
+      mark("kit"); await wait(2200);
+    });
+    // what the page read, for the film's callouts
+    saved.snap.read = await page.evaluate(() => {
+      const sec = document.querySelector('section[aria-label="The kit from your photo"]');
+      return { roles: [...sec.querySelectorAll("li")].map((li) => li.innerText.split("\n")), type: [...sec.querySelectorAll("h2")].map((h) => h.parentElement.innerText.slice(0, 300)) };
+    });
+    // 2. The kit: a made-up name, the colors and their contrast checks, the type pairing, the pattern.
+    await record("kit", async (mark) => {
+      await wait(500);
+      const name = page.locator("#snap-name");
+      mark("name"); await press(name, 22); await page.keyboard.press("Control+A"); await page.keyboard.type("Solvo", { delay: 90 }); await wait(500);
+      mark("colors"); for (const r of ["Background", "Text", "Accent", "Fourth"]) { await glide(page.locator("section li", { hasText: r }).first(), 18, 0.35, 0.5); await wait(650); }
+      mark("type"); await scrollTo(page.getByRole("heading", { name: "Type" }), 40, 900); await wait(1400);
+      mark("pattern"); await scrollTo(page.getByRole("heading", { name: "Pattern" }), 40, 900); await glide(page.getByRole("heading", { name: "Pattern" }), 20, 0.5, 4); await wait(1800);
+    });
+    // 3. The first post in the new kit, saved with its pattern.
+    await scrollTo(page.getByText("The first post, in the new kit"), 30, 10); await wait(700);
+    await record("post", async (mark) => {
+      await wait(600);
+      mark("post"); await glide(page.locator('canvas[aria-label^="A first post"]'), 26, 0.3, 0.5); await wait(900);
+      mark("save"); await scrollTo(page.getByRole("button", { name: /^Post, 1600/ }), 520, 800); await wait(300);
+      const [d1] = await Promise.all([page.waitForEvent("download"), press(page.getByRole("button", { name: /^Post, 1600/ }), 22)]);
+      await d1.saveAs(path.join(out, d1.suggestedFilename())); await wait(700);
+      mark("pat"); const [d2] = await Promise.all([page.waitForEvent("download"), press(page.getByRole("button", { name: /^Pattern, 1080/ }), 20)]);
+      await d2.saveAs(path.join(out, d2.suggestedFilename())); await wait(1400);
+    });
+  }
   if (feature === "print") {
     await page.goto(`${base}/print`, { waitUntil: "networkidle", timeout: 120_000 }).catch(() => null);
     await page.getByText(/ × .* mm$/).first().waitFor({ timeout: 90_000 });

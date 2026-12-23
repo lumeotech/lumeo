@@ -95,5 +95,59 @@
   "uploads": [
    "POST https://lumeo.technology/cdn-cgi/rum? 847 bytes"
   ]
+ },
+ "snap": {
+  "camera": {
+   "end": 261,
+   "scroll": 21,
+   "open": 66,
+   "snap": 159,
+   "kit": 183
+  },
+  "read": {
+   "roles": [
+    [
+     "Background",
+     "#F7FAFA",
+     "Text on it: 15.1:1"
+    ],
+    [
+     "Text",
+     "#301D23",
+     "15.1:1, needs 4.5"
+    ],
+    [
+     "Accent",
+     "#F75F0B",
+     "3.0:1, needs 3"
+    ],
+    [
+     "Fourth",
+     "#341922",
+     "15.3:1, needs 3"
+    ]
+   ],
+   "type": [
+    "Colors\nBackground\n#F7FAFA\nText on it: 15.1:1\nText\n#301D23\n15.1:1, needs 4.5\nAccent\n#F75F0B\n3.0:1, needs 3\nFourth\n#341922\n15.3:1, needs 3\nRead from the photo",
+    "Type Engineered\n\nBuilt to the millimeter.\n\nSnap: a whole kit from one photo.\n\nHeadlines\nJetBrains Mono\nBody\nInstrument Sans\n\nLots of lines and muted color read as built and exact (50% of it sits on a hard edge and its color runs at 23%), so headlines are set in JetBrains Mono over Instrument Sans.",
+    "Pattern"
+   ]
+  },
+  "kit": {
+   "end": 321,
+   "name": 15,
+   "colors": 58,
+   "type": 151,
+   "pattern": 222
+  },
+  "post": {
+   "end": 192,
+   "post": 18,
+   "save": 50,
+   "pat": 124
+  },
+  "uploads": [
+   "POST https://lumeo.technology/cdn-cgi/rum? 836 bytes"
+  ]
  }
 }
