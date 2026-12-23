@@ -19,13 +19,19 @@ const when = (iso: string) => new Date(iso).toISOString().slice(0, 16).replace("
 // The snapshot keeps the stats card's wording; this one reads oddly on its own.
 const LABEL: Record<string, string> = { "Jobs in those credits": "Jobs in node-reward rounds" };
 
+// Last good read, kept per isolate: Idlex's status route is often slow on a cold call, so a miss falls back to it.
+let lastGood: { at: number; status: IdlexStatus } | null = null;
+const KEEP_MS = 10 * 60_000;
+
 async function readStatus(): Promise<IdlexStatus | null> {
   try {
     // www directly: the bare domain answers with a 308.
-    const r = await fetch(`${IDLEX.api}/status`, { headers: { accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(4_000) });
-    return r.ok ? parseStatus(await r.json()) : null;
+    const r = await fetch(`${IDLEX.api}/status`, { headers: { accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(9_000) });
+    const s = r.ok ? parseStatus(await r.json()) : null;
+    if (s) lastGood = { at: Date.now(), status: s };
+    return s ?? (lastGood && Date.now() - lastGood.at < KEEP_MS ? lastGood.status : null);
   } catch {
-    return null;
+    return lastGood && Date.now() - lastGood.at < KEEP_MS ? lastGood.status : null;
   }
 }
 
