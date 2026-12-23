@@ -14,12 +14,12 @@ const GRAIN = (() => {
 })();
 
 /** The ground: a lit centre falling off to the edges, the film's own pattern fading out with the light, grain, vignette. */
-export const Ground: React.FC<{ base: string; light: string; edge: string; pattern?: string; patternSize?: string; at?: string; grain?: number; children?: React.ReactNode }> = ({ base, light, edge, pattern, patternSize = "40px 40px", at = "58% 38%", grain = 0.06, children }) => (
+export const Ground: React.FC<{ base: string; light: string; edge: string; pattern?: string; patternSize?: string; at?: string; grain?: number; vignette?: number; children?: React.ReactNode }> = ({ base, light, edge, pattern, patternSize = "40px 40px", at = "58% 38%", grain = 0.06, vignette = 0.42, children }) => (
   <AbsoluteFill style={{ background: base }}>
     <AbsoluteFill style={{ background: `radial-gradient(ellipse 75% 85% at ${at}, ${light} 0%, ${base} 52%, ${edge} 100%)` }} />
     {pattern && <AbsoluteFill style={{ backgroundImage: pattern, backgroundSize: patternSize, WebkitMaskImage: `radial-gradient(ellipse 70% 75% at ${at}, #000 0%, rgba(0,0,0,.35) 60%, transparent 100%)`, maskImage: `radial-gradient(ellipse 70% 75% at ${at}, #000 0%, rgba(0,0,0,.35) 60%, transparent 100%)` }} />}
     <AbsoluteFill style={{ backgroundImage: GRAIN, backgroundSize: "240px 240px", opacity: grain, mixBlendMode: "overlay" }} />
-    <AbsoluteFill style={{ background: "radial-gradient(ellipse 90% 90% at 50% 45%, transparent 55%, rgba(0,0,0,.42) 100%)" }} />
+    <AbsoluteFill style={{ background: `radial-gradient(ellipse 90% 90% at 50% 45%, transparent 55%, rgba(0,0,0,${vignette}) 100%)` }} />
     {children}
   </AbsoluteFill>
 );

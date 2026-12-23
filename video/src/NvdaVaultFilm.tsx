@@ -5,6 +5,7 @@ import { ThreeCanvas } from "@remotion/three";
 import { AbsoluteFill, Audio, Img, Sequence, staticFile, useCurrentFrame } from "remotion";
 import { C, MONO, io } from "./Ad";
 import { CAMERA } from "./AlarmPicture";
+import { CoinShadow, darkGloss, Ground, lift, pop, Push, Sheen, TopLight } from "./Finish";
 import { Coin3D, Env, R } from "./Logo3D";
 
 /**
@@ -28,8 +29,15 @@ const GROUND: React.CSSProperties = {
   backgroundSize: "60px 60px",
 };
 const STAGE = 105, END = 660;
+const SHADE = "rgba(70,48,24,.2)";
+const lin = (f: number, a: number, b: number) => Math.min(1, Math.max(0, (f - a) / (b - a)));
+/** Warm paper under a soft light: the grid fades out with the light, fine grain, a light vignette. */
+const Paper: React.FC<{ at?: string; children?: React.ReactNode }> = ({ at = "55% 40%", children }) => (
+  <Ground base={CREAM} light="#FFFEFA" edge="#DDD4C3" pattern={GROUND.backgroundImage as string} patternSize="60px 60px" at={at} grain={0.05} vignette={0.16}>{children}</Ground>
+);
+const CardSheen: React.FC = () => <Sheen p={lin(useCurrentFrame() % 120, 10, 110)} strength={0.05} />;
 
-const Sun: React.FC<{ children: React.ReactNode }> = ({ children }) => <span style={{ backgroundImage: SUNSET, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>{children}</span>;
+const Sun: React.FC<{ children: React.ReactNode }> = ({ children }) => <span style={{ backgroundImage: SUNSET, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", textShadow: "none" }}>{children}</span>;
 const Mono: React.FC<{ children: React.ReactNode; size?: number; color?: string; style?: React.CSSProperties }> = ({ children, size = 20, color = MUTED, style }) => (
   <span style={{ fontFamily: MONO, fontWeight: 500, fontSize: size, letterSpacing: "0.08em", textTransform: "uppercase", color, ...style }}>{children}</span>
 );
@@ -51,12 +59,14 @@ const Token: React.FC<{ color: string; label: string; size?: number; style?: Rea
 );
 /** A dark UI card with a mono header. */
 const Card: React.FC<{ x: number; y?: number; w: number; h: number; title: React.ReactNode; right?: React.ReactNode; children: React.ReactNode }> = ({ x, y = 0, w, h, title, right, children }) => (
-  <div style={{ position: "absolute", left: x, top: y, width: w, height: h, background: CARD, borderRadius: 28, boxShadow: `inset 0 0 0 1px ${LINE}, 0 14px 28px rgba(11,10,10,.14)`, overflow: "hidden", fontFamily: TEXT, color: CREAM }}>
+  <div style={{ position: "absolute", left: x, top: y, width: w, height: h, borderRadius: 28, ...darkGloss(SHADE), overflow: "hidden", fontFamily: TEXT, color: CREAM }}>
+    <TopLight strength={0.07} />
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "26px 30px 20px", borderBottom: `1px solid ${LINE}` }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>{title}</div>
       {right}
     </div>
     <div style={{ position: "relative", padding: "24px 30px" }}>{children}</div>
+    <CardSheen />
   </div>
 );
 const Row: React.FC<{ k: string; v: React.ReactNode; on?: number }> = ({ k, v, on = 1 }) => (
@@ -243,7 +253,8 @@ const Distribute: React.FC<{ t: number }> = ({ t }) => {
         <div style={{ marginTop: 14, display: "flex", gap: 18 }}><Mono>■ Holders by holding</Mono><Mono color={LIME}>■ Whitelist</Mono></div>
       </Card>
       {/* your wallet, as a glossy card */}
-      <div style={{ position: "absolute", left: 650, top: 20, width: 650, height: 500, borderRadius: 32, background: "linear-gradient(135deg, #1D1A18 0%, #0B0A0A 60%, #221C2E 100%)", boxShadow: `inset 0 0 0 1px rgba(244,241,234,.16), 0 14px 28px rgba(11,10,10,.18)`, overflow: "hidden", fontFamily: TEXT, color: CREAM }}>
+      <div style={{ position: "absolute", left: 650, top: 20, width: 650, height: 500, borderRadius: 32, background: "linear-gradient(135deg, #1D1A18 0%, #0B0A0A 60%, #221C2E 100%)", boxShadow: `inset 0 1.5px 0 rgba(255,255,255,.2), inset 0 0 0 1px rgba(244,241,234,.14), ${lift(SHADE)}`, overflow: "hidden", fontFamily: TEXT, color: CREAM }}>
+        <TopLight strength={0.08} />
         <div style={{ position: "absolute", top: 0, bottom: 0, left: -300 + land * 1200, width: 120, transform: "skewX(-18deg)", background: "rgba(244,241,234,.08)" }} />
         <div style={{ position: "absolute", left: 40, top: 36, display: "flex", alignItems: "center", gap: 14 }}><span style={{ padding: "6px 12px", borderRadius: 8, backgroundImage: SUNSET, fontFamily: MONO, fontSize: 18, letterSpacing: "0.08em", color: INK }}>YOUR WALLET</span></div>
         <div style={{ position: "absolute", right: 40, top: 32, width: 84, height: 62, borderRadius: 12, background: "linear-gradient(135deg, #F4F5F7, #8E99A4 50%, #E3E7EC)" }}>
@@ -275,54 +286,55 @@ export const BEATS = [0, 105, 225, 330, 450]; // every step starts on a beat (15
 export const STEP_STARTS = BEATS.map((b) => STAGE + b); // for the music
 const PRINT = 16;
 
+const RAIL_X = 360, RAIL_W = 1480, STEP_W = RAIL_W / 5;
 const Rail: React.FC<{ s: number; b: number }> = ({ s, b }) => (
-  <div style={{ position: "absolute", left: 80, top: 150, width: 400, height: 560, borderRadius: 28, background: INK, padding: "30px 28px", boxSizing: "border-box" }}>
-    <Mono size={18}>How NVDA reaches a holder</Mono>
-    <div style={{ position: "relative", marginTop: 26 }}>
-      <div style={{ position: "absolute", left: 6, top: 8 + (b + io(s - BEATS[b], 0, 12) - 1) * 92, width: 6, height: 76, borderRadius: 3, backgroundImage: SUNSET, opacity: b === 0 ? io(s, 0, 12) : 1 }} />
-      {STEPS.map((st, k) => (
-        <div key={k} style={{ display: "flex", alignItems: "center", gap: 18, height: 92, paddingLeft: 30, borderBottom: k < 4 ? `1px solid ${LINE}` : "none" }}>
-          <span style={{ fontFamily: MONO, fontSize: 20, color: k === b ? C.amber : MUTED }}>0{k + 1}</span>
-          <span style={{ fontFamily: TEXT, fontWeight: 600, fontSize: 30, color: k === b ? CREAM : k < b ? "rgba(244,241,234,.55)" : "rgba(244,241,234,.28)" }}>{st.name}</span>
-          {k < b && <span style={{ marginLeft: "auto" }}><Tick size={24} color="rgba(92,193,46,.8)" /></span>}
-        </div>
-      ))}
-    </div>
+  <div style={{ position: "absolute", left: RAIL_X, top: 40, width: RAIL_W, height: 70, borderRadius: 20, ...darkGloss(SHADE, "#2A2622", "#0B0A09"), display: "flex", overflow: "hidden" }}>
+    <TopLight strength={0.06} />
+    <div style={{ position: "absolute", left: 18 + (b - 1 + io(s - BEATS[b], 0, 12)) * STEP_W, bottom: 8, width: STEP_W - 36, height: 5, borderRadius: 3, backgroundImage: SUNSET, opacity: b === 0 ? io(s, 0, 12) : 1 }} />
+    {STEPS.map((st, k) => (
+      <div key={k} style={{ position: "relative", width: STEP_W, display: "flex", alignItems: "center", gap: 12, padding: "0 22px", boxSizing: "border-box", borderLeft: k ? `1px solid ${LINE}` : "none" }}>
+        <span style={{ fontFamily: MONO, fontSize: 18, color: k === b ? C.amber : MUTED }}>0{k + 1}</span>
+        <span style={{ fontFamily: TEXT, fontWeight: 600, fontSize: 23, whiteSpace: "nowrap", color: k === b ? CREAM : k < b ? "rgba(244,241,234,.6)" : "rgba(244,241,234,.3)" }}>{st.name}</span>
+        {k < b && <span style={{ marginLeft: "auto" }}><Tick size={20} color="rgba(92,193,46,.85)" /></span>}
+      </div>
+    ))}
   </div>
 );
 
 const Stage: React.FC = () => {
   const s = useCurrentFrame(), b = BEATS.filter((x) => s >= x).length - 1, t = s - BEATS[b];
-  const print = io(t, 0, PRINT), out = io(t, 0, 10), Step = STEPS[b], Prev = b > 0 ? STEPS[b - 1] : null;
+  const print = pop(t, 0, 30, 150, 13), out = io(t, 0, 10), Step = STEPS[b], Prev = b > 0 ? STEPS[b - 1] : null;
+  const big = (node: React.ReactNode) => <div style={{ position: "absolute", left: 115, top: 0, width: 1300, height: 560, transform: "scale(1.3)", transformOrigin: "top left" }}>{node}</div>;
   const headOut = io(t, 0, 8), headIn = (k: number) => io(t, 6 + k * 4, 18 + k * 4);
   return (
-    <AbsoluteFill style={GROUND}>
+    <Paper at="50% 42%">
       {/* top bar */}
       <div style={{ position: "absolute", left: 80, top: 52, display: "flex", alignItems: "baseline", gap: 12, fontFamily: DISPLAY, fontWeight: 800, fontSize: 40, color: INK, letterSpacing: "-0.03em" }}>lumeo<span style={{ fontFamily: MONO, fontWeight: 500, fontSize: 22, letterSpacing: "0.04em", color: MUTED }}>/ idlex</span></div>
-      <div style={{ position: "absolute", right: 80, top: 50, display: "flex", alignItems: "center", gap: 12, padding: "12px 22px", borderRadius: 999, background: INK, color: CREAM, fontFamily: TEXT, fontWeight: 600, fontSize: 24 }}>
+      <div style={{ position: "absolute", right: 80, bottom: 48, display: "flex", alignItems: "center", gap: 12, padding: "12px 22px", borderRadius: 999, ...darkGloss(SHADE, "#2A2622", "#0B0A09"), color: CREAM, fontFamily: TEXT, fontWeight: 600, fontSize: 24 }}>
         <span style={{ width: 12, height: 12, borderRadius: "50%", background: NV, boxShadow: `0 0 0 ${4 + 3 * Math.abs(Math.sin(s / 10))}px rgba(92,193,46,.25)` }} />Live on Robinhood Chain · first epochs coming
       </div>
       <Rail s={s} b={b} />
       {/* the slot and the printed card under it */}
-      <div style={{ position: "absolute", left: 540, top: 142, width: 1300, height: 10, borderRadius: 5, background: INK }} />
-      <div style={{ position: "absolute", left: 540, top: 150, width: 1300, height: 590, overflow: "hidden" }}>
-        {Prev && out < 1 && <div style={{ position: "absolute", inset: 0, transform: `translateY(${out * 620}px)` }}><Prev.Body t={999} /></div>}
-        <div style={{ position: "absolute", inset: 0, transform: `translateY(${-(1 - print) * 600}px)` }}><Step.Body t={t} /></div>
+      <div style={{ position: "absolute", left: 80, top: 126, width: 1760, height: 12, borderRadius: 6, background: "linear-gradient(180deg, #2A2622, #0B0A0A)", boxShadow: "0 6px 14px rgba(70,48,24,.25)" }} />
+      <Push p={lin(s, 0, 555)} to={1.03} at="50% 40%">
+      <div style={{ position: "absolute", left: 0, right: 0, top: 136, height: 760, clipPath: "inset(0px -200px -400px -200px)" }}>
+        {Prev && out < 1 && <div style={{ position: "absolute", inset: 0, transform: `translateY(${out * 800}px)` }}>{big(<Prev.Body t={999} />)}</div>}
+        <div style={{ position: "absolute", inset: 0, transform: `translateY(${-(1 - print) * 760}px)` }}>{big(<Step.Body t={t} />)}</div>
       </div>
+      </Push>
       {/* the chapter and its headline */}
-      <div style={{ position: "absolute", left: 80, right: 80, top: 770, height: 1, background: "rgba(11,10,10,.14)" }} />
-      <div style={{ position: "absolute", left: 80, top: 792, overflow: "hidden", height: 30 }}>
+      <div style={{ position: "absolute", left: 80, top: 850, overflow: "hidden", height: 30 }}>
         <div style={{ transform: `translateY(${(1 - headIn(0)) * 30}px)` }}><Mono size={22} color={C.ember}>{Step.kicker}</Mono></div>
       </div>
-      <div style={{ position: "absolute", left: 80, top: 832, fontFamily: DISPLAY, fontWeight: 800, fontSize: 86, lineHeight: 1.02, letterSpacing: "-0.04em", color: INK }}>
+      <div style={{ position: "absolute", left: 80, top: 884, fontFamily: DISPLAY, fontWeight: 800, fontSize: 70, lineHeight: 1.02, letterSpacing: "-0.04em", color: INK }}>
         {[0, 1].map((k) => (
-          <div key={k} style={{ height: 88, overflow: "hidden", position: "relative" }}>
-            {Prev && headOut < 1 && <div style={{ position: "absolute", transform: `translateY(${-headOut * 90}px)` }}>{k ? <Sun>{Prev.lines[1]}</Sun> : Prev.lines[0]}</div>}
-            <div style={{ transform: `translateY(${(1 - headIn(k)) * 90}px)` }}>{k ? <Sun>{Step.lines[1]}</Sun> : Step.lines[0]}</div>
+          <div key={k} style={{ height: 74, overflow: "hidden", position: "relative" }}>
+            {Prev && headOut < 1 && <div style={{ position: "absolute", transform: `translateY(${-headOut * 76}px)` }}>{k ? <Sun>{Prev.lines[1]}</Sun> : Prev.lines[0]}</div>}
+            <div style={{ transform: `translateY(${(1 - headIn(k)) * 76}px)` }}>{k ? <Sun>{Step.lines[1]}</Sun> : Step.lines[0]}</div>
           </div>
         ))}
       </div>
-    </AbsoluteFill>
+    </Paper>
   );
 };
 
@@ -350,26 +362,32 @@ const Headline: React.FC<{ lines: [string, string]; x: number; y: number; size: 
 const Opening: React.FC = () => {
   const f = useCurrentFrame();
   return (
-    <AbsoluteFill style={GROUND}>
+    <Paper at="76% 62%">
+      <Push p={lin(f, 0, 105)} to={1.05} at="78% 66%">
+        <CoinShadow x={1530} y={720} size={270} color="rgba(70,48,24,.35)" />
+        <Coin x={1530} y={720} size={270} turn={[0.14 + Math.sin(f / 26) * 0.05, -0.95 + f * 0.012]} />
+      </Push>
       <div style={{ position: "absolute", left: 110, top: 150, opacity: io(f, 2, 12) }}><Mono size={24} color={C.ember}>Lumeo × Idlex · NVDA vault</Mono></div>
       <Headline lines={["Most holder rewards", "are a black box."]} x={104} y={200} size={140} from={4} />
       <div style={{ position: "absolute", left: 110, top: 540, fontFamily: TEXT, fontWeight: 600, fontSize: 44, color: INK, opacity: io(f, 30, 44), transform: `translateY(${(1 - io(f, 30, 44)) * 16}px)` }}>This one you can follow, step by step.</div>
-      <Coin x={1500} y={760} size={250} turn={[0.2 + Math.sin(f / 26) * 0.05, -0.6 + f * 0.012]} />
-    </AbsoluteFill>
+    </Paper>
   );
 };
 
 /** 3. The end card: the coin, where the vault stands and the link. */
 const End: React.FC = () => {
-  const f = useCurrentFrame(), show = (k: number) => io(f, 14 + k * 6, 28 + k * 6);
+  const f = useCurrentFrame(), show = (k: number) => io(f, 14 + k * 6, 28 + k * 6), u = f < 26 ? 0 : pop(f, 26);
   return (
-    <AbsoluteFill style={GROUND}>
+    <Paper at="76% 50%">
+      <Push p={lin(f, 0, 90)} to={1.04} at="80% 50%">
+        <CoinShadow x={1590} y={540} size={280} color="rgba(70,48,24,.35)" />
+        <Coin x={1590} y={540} size={280} turn={[0.16 + Math.sin(f / 24) * 0.05, -0.5 + f * 0.008]} />
+      </Push>
       <div style={{ position: "absolute", left: 110, top: 180, display: "flex", alignItems: "baseline", gap: 12, fontFamily: DISPLAY, fontWeight: 800, fontSize: 52, color: INK, letterSpacing: "-0.03em", opacity: io(f, 4, 14) }}>lumeo<span style={{ fontFamily: MONO, fontWeight: 500, fontSize: 28, color: MUTED }}>/ idlex</span></div>
-      <Headline lines={["The NVDA vault is live", "on Robinhood Chain."]} x={104} y={290} size={112} from={8} />
-      <div style={{ position: "absolute", left: 110, top: 552, fontFamily: TEXT, fontWeight: 600, fontSize: 44, color: INK, opacity: show(1) }}>First epochs coming.</div>
-      <div style={{ position: "absolute", left: 110, top: 660, opacity: show(2), transform: `translateY(${(1 - show(2)) * 20}px)`, background: INK, color: CREAM, fontFamily: DISPLAY, fontWeight: 800, fontSize: 50, letterSpacing: "-0.02em", padding: "20px 44px 24px", borderRadius: 999 }}>lumeo.technology/idlex</div>
-      <Coin x={1530} y={560} size={260} turn={[0.16 + Math.sin(f / 24) * 0.05, -0.5 + f * 0.008]} />
-    </AbsoluteFill>
+      <Headline lines={["The NVDA vault is live", "on Robinhood Chain."]} x={104} y={290} size={100} from={8} />
+      <div style={{ position: "absolute", left: 110, top: 530, fontFamily: TEXT, fontWeight: 600, fontSize: 44, color: INK, opacity: show(1) }}>First epochs coming.</div>
+      <div style={{ position: "absolute", left: 110, top: 640, opacity: Math.min(1, u * 2), transform: `translateY(${(1 - u) * 30}px) scale(${0.95 + 0.05 * u})`, transformOrigin: "left center", ...darkGloss(SHADE, "#2A2622", "#0B0A09"), color: CREAM, fontFamily: DISPLAY, fontWeight: 800, fontSize: 50, letterSpacing: "-0.02em", padding: "20px 44px 24px", borderRadius: 999 }}>lumeo.technology/idlex</div>
+    </Paper>
   );
 };
 
