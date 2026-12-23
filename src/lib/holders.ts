@@ -2,6 +2,7 @@
  * Holder access: a wallet that holds HOLDER_MIN $LUMEO gets new tools EARLY_DAYS before everyone else, more AI use and one vote in
  * the open poll. Everything that is free stays free. Nothing is locked or moved: the server reads the balance.
  */
+export const LUMEO_TOKEN = "0x5be717bedbd31be918e7ba830da24b851055454d";
 export const HOLDER_MIN = 1_000_000;
 export const EARLY_DAYS = 7;
 /** Holders get this many times the AI limit in Studio and Design (src/server/holders/access.ts). */
