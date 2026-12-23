@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EPOCH_SECONDS, type HolderState } from "../src/lib/vault.ts";
-import { Meter, runTick, type BlockRef, type EpochState, type Rule, type Transfer, type VaultChain, type VaultStore } from "../src/server/vault/runner.ts";
+import { Meter, runTick, type BlockRef, type EpochState, type NvdaVault, type Rule, type Transfer, type VaultChain, type VaultStore } from "../src/server/vault/runner.ts";
 
 // A chain with one block every 60 s from genesis - 1 h, so epoch 0 ends at block 360 + 60.
 const G = 1_800_000_000;
@@ -264,4 +264,78 @@ test("a failed payment is retried with exactly the same split, and never sent tw
   await tick(s, endOf(0) + 500);
   assert.equal(s.store.epochs.get(0)!.tx, "already");
   assert.equal(s.chain.paid.length, 1);
+});
+
+class MemNvda implements NvdaVault {
+  gen = G - 2 * EPOCH_SECONDS; // its epoch = LumeoVault epoch + 2
+  held = 100n * D;
+  bps = 100n;
+  paid: { epoch: number; holders: string[]; amounts: bigint[] }[] = [];
+  failPay = 0;
+  async genesis() {
+    return this.gen;
+  }
+  async budget() {
+    return (this.held * this.bps) / 10_000n;
+  }
+  async distributed(epoch: number) {
+    return this.paid.some((p) => p.epoch === epoch);
+  }
+  async distribute(epoch: number, holders: string[], amounts: bigint[]) {
+    if (this.failPay > 0) {
+      this.failPay--;
+      throw new Error("nvda rpc down");
+    }
+    this.paid.push({ epoch, holders, amounts });
+    return "0xnvda" + epoch;
+  }
+  async excluded() {
+    return [];
+  }
+}
+
+test("the NVDA vault pays the same holders and whitelist each epoch, within its cap, from its first epoch", async () => {
+  const s = setup();
+  const nvda = new MemNvda();
+  s.chain.send(10, ZERO, A, 100);
+  s.chain.send(11, ZERO, B, 300);
+  s.store.ruleList = [{ fromEpoch: 0, minLumeo: 50, multiplier: 1 }];
+  const run = (now: number) => {
+    s.meter.used = 0;
+    return runTick({ chain: s.chain, store: s.store, meter: s.meter, now, startBlock: 1n, nvda: { vault: nvda, firstEpoch: 3 } });
+  };
+  const r0 = await run(endOf(0) + 120);
+  assert.equal(r0.error, undefined, r0.error);
+  assert.deepEqual(s.store.epochs.get(0)!.nvda, { epoch: 2, budget: "0", paid: [], tx: "before vault" });
+  assert.equal(nvda.paid.length, 0);
+
+  nvda.failPay = 1;
+  const r1 = await run(endOf(1) + 120);
+  assert.match(r1.error!, /nvda rpc down/);
+  const split = structuredClone(s.store.epochs.get(1)!.nvda);
+  assert.equal(split!.epoch, 3);
+  assert.equal(split!.budget, (1n * D).toString(), "1% of the 100 NVDA held");
+  nvda.held = 500n * D; // more NVDA came in: the saved split is still the one sent
+  const r2 = await run(endOf(1) + 400);
+  assert.equal(r2.error, undefined, r2.error);
+  assert.deepEqual(s.store.epochs.get(1)!.nvda!.paid, split!.paid);
+  assert.equal(s.store.epochs.get(1)!.nvda!.tx, "0xnvda3");
+  assert.equal(nvda.paid.length, 1);
+  const [p] = nvda.paid;
+  assert.deepEqual(new Set(p.holders), new Set([A, B, W]), "the same holders and whitelist as the LumeoVault split");
+  assert.deepEqual(new Set(p.holders), new Set(s.chain.paid[1].holders));
+  const total = p.amounts.reduce((a, x) => a + x, 0n);
+  assert.ok(total <= 1n * D);
+  const amt = (w: string) => p.amounts[p.holders.indexOf(w)];
+  assert.equal(amt(B), 3n * amt(A), "weighted by $LUMEO held all epoch");
+  assert.equal(s.chain.paid.length, 2, "the LumeoVault is paid once per epoch all the same");
+});
+
+test("NVDA vault epochs that do not line up with LumeoVault epochs stop the tick with a clear error", async () => {
+  const s = setup();
+  const nvda = new MemNvda();
+  nvda.gen = G - 100;
+  s.meter.used = 0;
+  const r = await runTick({ chain: s.chain, store: s.store, meter: s.meter, now: endOf(0) + 120, startBlock: 1n, nvda: { vault: nvda, firstEpoch: 0 } });
+  assert.match(r.error!, /not aligned/);
 });

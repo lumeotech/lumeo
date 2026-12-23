@@ -14,6 +14,10 @@
  *   5. split     whitelist, contract check, budget = LumeoVault.epochBudget(); the split is saved BEFORE anything is
  *                sent, so a retry sends exactly the same amounts.
  *   6. pay       LumeoVault.distribute(epoch, holders, amounts), unless the split is empty or the epoch is already paid.
+ *   7. nvda      the same epoch for the Lumeo NVDA vault (HolderVault), when one is configured: the same holders and
+ *                whitelist with the same weights, budget = the NVDA it holds x its maxPayoutBps, split saved before
+ *                HolderVault.distribute(epoch + offset, ...) is sent. Its epochs run on their own genesis, aligned to
+ *                the same 6-hour boundaries, so its epoch number is this one plus a fixed offset.
  *
  * Epoch -1 is the bootstrap: everything before epoch 0 is indexed, then every wallet starts epoch 0 with the balance it
  * had then. It closes with no minimum and never pays anyone.
@@ -24,7 +28,7 @@
  * No I/O of its own: the chain and the store are interfaces (viem + Neon in production, in memory in the tests).
  */
 import {
-  MAX_HOLDERS, RULE, accrue, closeEpoch, epochEnd, ruleInForce, sharesFrom, splitBudget, type BalanceChange, type HolderState,
+  EPOCH_SECONDS, MAX_HOLDERS, RULE, accrue, closeEpoch, epochEnd, ruleInForce, sharesFrom, splitBudget, type BalanceChange, type HolderState,
 } from "../../lib/vault.ts";
 
 export type Transfer = { block: bigint; index: number; from: string; to: string; value: bigint };
@@ -55,6 +59,17 @@ export interface VaultChain {
   excluded(): Promise<string[]>;
 }
 
+/** The Lumeo NVDA vault (HolderVault): same holders and epoch boundaries, its own genesis, budget and payout. */
+export interface NvdaVault {
+  genesis(): Promise<number>;
+  /** NVDA held x maxPayoutBps / 10,000: exactly what one epoch may pay. */
+  budget(): Promise<bigint>;
+  distributed(epoch: number): Promise<boolean>;
+  distribute(epoch: number, holders: string[], amounts: bigint[]): Promise<string>;
+  /** Addresses that never count as holders here: the NVDA vault and the tokens and router it uses. */
+  excluded(): Promise<string[]>;
+}
+
 /** What one epoch has done so far. Stored as JSON on the epoch's row; amounts are decimal strings. */
 export type EpochState = {
   target?: { block: string; t: number };
@@ -63,6 +78,8 @@ export type EpochState = {
   /** The public record of the split: its inputs and the exact amounts sent ([address, amount, whitelisted]). */
   split?: { budget: string; minimum: string; multiplier: number; whitelist: string[]; paid: [string, string, 0 | 1][] };
   tx?: string;
+  /** The NVDA vault's payout for this epoch: its own epoch number, budget and exact split, then its tx. */
+  nvda?: { epoch: number; budget: string; paid: [string, string, 0 | 1][]; tx?: string };
   done?: boolean;
   error?: string;
 };
@@ -111,6 +128,8 @@ export const LOG_CHUNK = BigInt(process.env.VAULT_LOG_CHUNK || "50000");
 export const END_LAG_SECONDS = 60;
 /** Calls that must be left before a step starts. A tx (simulate, nonce, gas, send, receipt polling) needs the most. */
 export const NEEDS = { target: 40, index: 6, close: 4, swap: 30, split: 12, pay: 25 };
+/** NVDA_FIRST_EPOCH: the NVDA vault's first epoch to pay (in its own numbering); earlier ones are marked "before vault". */
+export type NvdaInput = { vault: NvdaVault; firstEpoch: number };
 
 class OutOfCalls extends Error {}
 
@@ -120,7 +139,9 @@ export type TickResult = { epoch: number | null; steps: string[]; more: boolean;
  * One tick: works on the oldest unfinished ended epoch, then the next, until the calls run out or the next epoch has
  * not ended. `startBlock` is where the index begins on the very first tick (the block $LUMEO was deployed in).
  */
-export async function runTick(input: { chain: VaultChain; store: VaultStore; meter: Meter; now: number; startBlock: bigint }): Promise<TickResult> {
+export async function runTick(input: {
+  chain: VaultChain; store: VaultStore; meter: Meter; now: number; startBlock: bigint; nvda?: NvdaInput;
+}): Promise<TickResult> {
   const { chain, store, meter, now } = input;
   const steps: string[] = [];
   const need = (n: number) => {
@@ -129,6 +150,12 @@ export async function runTick(input: { chain: VaultChain; store: VaultStore; met
   let e: number | null = null;
   try {
     const g = await chain.genesis();
+    let offset = 0;
+    if (input.nvda) {
+      const gap = g - (await input.nvda.vault.genesis());
+      if (gap % EPOCH_SECONDS !== 0) throw new Error(`NVDA vault epochs are not aligned to LumeoVault epochs (genesis gap ${gap} s)`);
+      offset = gap / EPOCH_SECONDS;
+    }
     for (;;) {
       const cur = await store.cursor();
       e = cur.epoch ?? -1;
@@ -174,12 +201,8 @@ export async function runTick(input: { chain: VaultChain; store: VaultStore; met
       if (e >= 0 && !s.split) {
         need(NEEDS.split);
         const minimum = BigInt(s.closed.minimum);
-        const rows = s.closed.rows.map(([address, accum]) => ({ address, accum: BigInt(accum) }));
-        const flags = await contractFlags(input, rows.map((r) => r.address));
         const whitelist = (await chain.whitelist()).map((a) => a.toLowerCase());
-        const shares = sharesFrom({
-          rows, minimum, multiplier: s.closed.multiplier, whitelist, exclude: await chain.excluded(), isContract: (a) => flags.get(a) === true,
-        });
+        const shares = await sharesOf(input, s.closed, whitelist, await chain.excluded());
         const budget = await chain.epochBudget();
         const paid = splitBudget(budget, shares);
         s.split = {
@@ -201,6 +224,32 @@ export async function runTick(input: { chain: VaultChain; store: VaultStore; met
         steps.push(`${e}:pay`);
       }
 
+      if (e >= 0 && input.nvda && !s.nvda?.tx) {
+        const { vault, firstEpoch } = input.nvda;
+        const ne = e + offset;
+        if (ne < firstEpoch) s.nvda = { epoch: ne, budget: "0", paid: [], tx: "before vault" };
+        else {
+          if (!s.nvda) {
+            need(NEEDS.split);
+            const exclude = [...(await chain.excluded()), ...(await vault.excluded())];
+            const shares = await sharesOf(input, s.closed, s.split!.whitelist, exclude);
+            const budget = await vault.budget();
+            const paid = splitBudget(budget, shares);
+            s.nvda = { epoch: ne, budget: budget.toString(), paid: paid.map((p) => [p.address, p.amount.toString(), p.whitelisted ? 1 : 0]) };
+            await store.saveEpoch(e, s);
+            steps.push(`${e}:nvda-split`);
+          }
+          const paid = s.nvda.paid;
+          if (paid.length === 0) s.nvda.tx = "none";
+          else {
+            need(NEEDS.pay);
+            s.nvda.tx = (await vault.distributed(ne)) ? "already" : await vault.distribute(ne, paid.map(([a]) => a), paid.map(([, amount]) => BigInt(amount)));
+          }
+        }
+        await store.saveEpoch(e, s);
+        steps.push(`${e}:nvda-pay`);
+      }
+
       s.done = true;
       delete s.error;
       await store.finish(e, s);
@@ -218,6 +267,18 @@ export async function runTick(input: { chain: VaultChain; store: VaultStore; met
     }
     return { epoch: e, steps, more: false, error };
   }
+}
+
+/** The epoch's shares: its qualifying rows (contracts and `exclude` dropped, top 500) plus the whitelist. */
+async function sharesOf(
+  input: { chain: VaultChain; store: VaultStore; meter: Meter },
+  closed: NonNullable<EpochState["closed"]>,
+  whitelist: string[],
+  exclude: string[],
+) {
+  const rows = closed.rows.map(([address, accum]) => ({ address, accum: BigInt(accum) }));
+  const flags = await contractFlags(input, rows.map((r) => r.address));
+  return sharesFrom({ rows, minimum: BigInt(closed.minimum), multiplier: closed.multiplier, whitelist, exclude, isContract: (a) => flags.get(a) === true });
 }
 
 /** Indexes blocks (after, to], chunk by chunk, saving each chunk with the cursor. Ends the tick when out of calls. */

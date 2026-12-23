@@ -28,14 +28,16 @@ async function tick(req: NextRequest) {
   if (!authorized(req)) return json({ error: "not found" }, 404);
   if (!process.env.VAULT_ADDRESS) return json({ skipped: "VAULT_ADDRESS not set" });
   if (!process.env.LUMEO_START_BLOCK) return json({ error: "LUMEO_START_BLOCK not set" }, 500);
-  const [{ vaultChain }, { Meter, runTick }, { vaultStore }] = await Promise.all([
+  const [{ vaultChain, nvdaVault, VAULT_ENV }, { Meter, runTick }, { vaultStore }] = await Promise.all([
     import("@/server/vault/chain"),
     import("@/server/vault/runner"),
     import("@/server/vault/store"),
   ]);
   const meter = new Meter(CALL_LIMIT);
+  const nvda = nvdaVault(meter);
   const result = await runTick({
     chain: vaultChain(meter),
+    nvda: nvda && { vault: nvda, firstEpoch: VAULT_ENV.nvdaFirstEpoch },
     store: vaultStore(meter),
     meter,
     now: Math.floor(Date.now() / 1000),

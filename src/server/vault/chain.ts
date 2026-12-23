@@ -4,7 +4,7 @@ import {
   type Address, type Hex,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { RPC_BATCH, type BlockRef, type Meter, type Transfer, type VaultChain } from "./runner.ts";
+import { RPC_BATCH, type BlockRef, type Meter, type NvdaVault, type Transfer, type VaultChain } from "./runner.ts";
 
 /**
  * Robinhood Chain adapter for the LumeoVault distributor (DRAFT: nothing is deployed). Every RPC request is counted on
@@ -19,6 +19,12 @@ import { RPC_BATCH, type BlockRef, type Meter, type Transfer, type VaultChain } 
  *   SWAP_SLIPPAGE_BPS default 100: the swap floor is a fresh quote minus this.
  *   VAULT_EXCLUDE     extra addresses (comma separated) that never count as holders, e.g. team or treasury wallets.
  * The payout token, USDG, $LUMEO, the router and the epoch clock are read from the vault's immutables.
+ *
+ * The Lumeo NVDA vault (HolderVault) is paid in the same tick (`nvdaVault`), only when both are set:
+ *   NVDA_VAULT_ADDRESS      the deployed HolderVault.
+ *   NVDA_DISTRIBUTOR_KEY    secret: its operator wallet, holding DISTRIBUTOR_ROLE there (never its admin).
+ *   NVDA_FIRST_EPOCH        its first epoch to pay, in its own numbering (default 0).
+ * Swaps into NVDA are not run here: whatever else it holds waits in the vault.
  */
 export const VAULT_ENV = {
   vault: process.env.VAULT_ADDRESS as Address | undefined,
@@ -28,6 +34,8 @@ export const VAULT_ENV = {
   usdgPayoutFee: Number(process.env.USDG_PAYOUT_FEE || "500"),
   lumeoUsdgFee: Number(process.env.LUMEO_USDG_FEE || "3000"),
   slippageBps: Number(process.env.SWAP_SLIPPAGE_BPS || "100"),
+  nvdaVault: process.env.NVDA_VAULT_ADDRESS as Address | undefined,
+  nvdaFirstEpoch: Number(process.env.NVDA_FIRST_EPOCH || "0"),
   exclude: (process.env.VAULT_EXCLUDE ?? "").split(",").map((a) => a.trim().toLowerCase()).filter((a) => /^0x[0-9a-f]{40}$/.test(a)),
 };
 
@@ -43,6 +51,16 @@ export const VAULT_ABI = parseAbi([
   "function whitelist() view returns (address[])",
   "function hasRole(bytes32 role, address account) view returns (bool)",
   "function swapToPayout(bytes path, uint256 amountIn, uint256 minOut) returns (uint256)",
+  "function distribute(uint64 epoch, address[] holders, uint256[] amounts)",
+]);
+export const NVDA_VAULT_ABI = parseAbi([
+  "function nvda() view returns (address)",
+  "function usdg() view returns (address)",
+  "function idlex() view returns (address)",
+  "function router() view returns (address)",
+  "function genesis() view returns (uint256)",
+  "function maxPayoutBps() view returns (uint256)",
+  "function distributed(uint64 epoch) view returns (bool)",
   "function distribute(uint64 epoch, address[] holders, uint256[] amounts)",
 ]);
 const ERC20 = parseAbi(["function balanceOf(address) view returns (uint256)", "function decimals() view returns (uint8)"]);
@@ -77,12 +95,12 @@ export async function isVaultAdmin(signer: Address) {
 export { recoverMessageAddress };
 
 /** The server wallet (secret DISTRIBUTOR_KEY) that sends the vault's and PixelRewards' transactions. */
-export function distributorAccount() {
+export function distributorAccount(name: "DISTRIBUTOR_KEY" | "NVDA_DISTRIBUTOR_KEY" = "DISTRIBUTOR_KEY") {
   // Wallets export the key without 0x, and a pasted secret can carry spaces or a newline.
-  const raw = process.env.DISTRIBUTOR_KEY?.trim();
-  if (!raw) throw new Error("DISTRIBUTOR_KEY is not set");
+  const raw = process.env[name]?.trim();
+  if (!raw) throw new Error(`${name} is not set`);
   const key = (raw.startsWith("0x") ? raw : `0x${raw}`) as Hex;
-  if (!/^0x[0-9a-fA-F]{64}$/.test(key)) throw new Error(`DISTRIBUTOR_KEY is not 64 hex characters (it has ${key.length - 2})`);
+  if (!/^0x[0-9a-fA-F]{64}$/.test(key)) throw new Error(`${name} is not 64 hex characters (it has ${key.length - 2})`);
   return privateKeyToAccount(key);
 }
 
@@ -223,4 +241,45 @@ export function vaultChain(meter: Meter): VaultChain {
       return [vault, usdg, lumeo, router].map((a) => a.toLowerCase()).concat(VAULT_ENV.exclude);
     },
   } satisfies VaultChain;
+}
+
+/** The Lumeo NVDA vault for the same tick, or undefined until NVDA_VAULT_ADDRESS and NVDA_DISTRIBUTOR_KEY are both set. */
+export function nvdaVault(meter: Meter): NvdaVault | undefined {
+  const vault = VAULT_ENV.nvdaVault;
+  if (!vault || !process.env.NVDA_DISTRIBUTOR_KEY?.trim()) return undefined;
+  const chain = chainDef();
+  const transport = http(VAULT_ENV.rpc, { batch: { batchSize: BATCH, wait: 0 }, retryCount: 1, onFetchRequest: () => meter.spend() });
+  const pub = createPublicClient({ chain, transport, pollingInterval: 1_000 });
+  const read = <F extends "nvda" | "usdg" | "idlex" | "router" | "genesis" | "maxPayoutBps">(functionName: F) =>
+    pub.readContract({ address: vault, abi: NVDA_VAULT_ABI, functionName });
+  return {
+    async genesis() {
+      return Number(await read("genesis"));
+    },
+    async budget() {
+      const [nvda, bps] = await Promise.all([read("nvda"), read("maxPayoutBps")]);
+      const held = await pub.readContract({ address: nvda, abi: ERC20, functionName: "balanceOf", args: [vault] });
+      return (held * bps) / 10_000n;
+    },
+    async distributed(epoch) {
+      return pub.readContract({ address: vault, abi: NVDA_VAULT_ABI, functionName: "distributed", args: [BigInt(epoch)] });
+    },
+    async distribute(epoch, holders, amounts) {
+      const wallet = createWalletClient({ chain, transport, account: distributorAccount("NVDA_DISTRIBUTOR_KEY") });
+      const args = [BigInt(epoch), holders as Address[], amounts] as const;
+      const { request } = await pub
+        .simulateContract({ account: wallet.account, address: vault, abi: NVDA_VAULT_ABI, functionName: "distribute", args })
+        .catch((e: Error & { shortMessage?: string }) => {
+          throw new Error(`NVDA distribute from ${wallet.account.address}: ${e.shortMessage ?? e.message}`);
+        });
+      const hash = await wallet.writeContract(request);
+      const receipt = await pub.waitForTransactionReceipt({ hash, timeout: 60_000 });
+      if (receipt.status !== "success") throw new Error(`NVDA distribute reverted: ${hash}`);
+      return hash;
+    },
+    async excluded() {
+      const [nvda, usdg, idlex, router] = await Promise.all([read("nvda"), read("usdg"), read("idlex"), read("router")]);
+      return [vault, nvda, usdg, idlex, router].map((a) => a.toLowerCase());
+    },
+  };
 }
