@@ -44,14 +44,14 @@ export default function Guess({ header, footer }: { header: ReactNode; footer: R
         const saved = read<Saved | null>(GAME_KEY, null);
         const order = dailyOrder(guessPool(all), day);
         const kept = saved?.day === day ? order.find((h) => h.slug === saved.slug) : undefined;
-        for (const h of kept ? [kept, ...order] : order.slice(0, 4)) {
+        for (const h of kept ? [kept, ...order.slice(0, 8)] : order.slice(0, 8)) {
           try {
             const l = readLogo(await loadLogo(logoSrc(h.slug)), h.slug);
             if (gone) return;
             setHubs(all); setAnswer(h); setLogo(l); setStats(read(STATS_KEY, NO_STATS));
             setGuesses(saved?.day === day && saved.slug === h.slug ? saved.guesses : []);
             return;
-          } catch { /* the next in today's order stands in */ }
+          } catch { /* no logo, a wordmark or a bare plate: the next in today's order stands in, the same for everyone */ }
         }
         if (!gone) setFailed(order.length ? "Today's logo could not be loaded. Try again in a minute." : "There are no Hub logos to guess yet.");
       } catch { if (!gone) setFailed("The Hub list is not reachable right now. Try again in a minute."); }

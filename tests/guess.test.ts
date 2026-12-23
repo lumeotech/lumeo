@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dailyOrder, dayNumber, guessPool, isRight, liveStreak, logoInks, logoMask, MAX_GUESSES, msToNextDay, nextStats, NO_STATS, revealFor, shareText, suggest, TILES, tileOrder } from "../src/lib/guess.ts";
+import { dailyOrder, dayNumber, guessPool, isRight, liveStreak, logoInks, logoMask, MAX_GUESSES, msToNextDay, nextStats, playable, NO_STATS, revealFor, shareText, suggest, TILES, tileOrder } from "../src/lib/guess.ts";
 import type { MapHub } from "../src/lib/map.ts";
 
 const page = (slug: string, name = slug, over: Partial<MapHub> = {}): MapHub => ({ kind: "chain", slug, name, domain: "", colors: ["#000", "#fff", "#f00"], aspect: 1, done: 1, claimed: false, logo: true, ...over });
@@ -62,6 +62,14 @@ test("guess: parts that hold the logo open first, in the same order for everyone
   assert.ok(order.slice(0, filled).every((i) => cover[i] > 0.02));
   assert.deepEqual(tileOrder(cover, "0xabc"), order);
   assert.notDeepEqual(tileOrder(cover, "0xdef"), order);
+});
+
+test("guess: wordmarks and bare plates are passed over", () => {
+  assert.ok(playable(300, 300, 0.5));
+  assert.ok(playable(300, 140, 0.6));
+  assert.ok(!playable(320, 80, 0.5)); // a wordmark spells its name
+  assert.ok(!playable(60, 300, 0.5));
+  assert.ok(!playable(300, 300, 0.95)); // a bare square says nothing
 });
 
 test("guess: the shape comes from alpha, or from the corners' color on a flat logo", () => {

@@ -1,4 +1,5 @@
-import { logoInks, logoMask, TILES, tileOrder, type Reveal } from "@/lib/guess";
+import { logoShape } from "@/lib/cast";
+import { logoInks, logoMask, playable, TILES, tileOrder, type Reveal } from "@/lib/guess";
 
 /** A logo read once: the picture, the logo cut from its ground, the order its parts open, its inks. */
 export type Logo = { img: HTMLImageElement; cut: HTMLCanvasElement; order: number[]; inks: string[]; /** Mostly dark inks: shown on a light plate, or they vanish on the dark screen. */ light: boolean };
@@ -10,25 +11,33 @@ export function loadLogo(src: string): Promise<HTMLImageElement> {
 }
 
 export function readLogo(img: HTMLImageElement, seed: string): Logo {
-  const k = SIDE / Math.max(img.naturalWidth, img.naturalHeight);
-  const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
-  const cut = document.createElement("canvas");
+  // Read on a square with room around it, as the cast reads a logo: a mark on a plate (or on a flat ground) is the mark.
+  const s = SIDE, k = (s * 0.86) / Math.max(img.naturalWidth, img.naturalHeight);
+  const read = document.createElement("canvas");
+  read.width = read.height = s;
+  const r = read.getContext("2d", { willReadFrequently: true })!;
+  r.drawImage(img, (s - img.naturalWidth * k) / 2, (s - img.naturalHeight * k) / 2, img.naturalWidth * k, img.naturalHeight * k);
+  const px = r.getImageData(0, 0, s, s).data, mask = logoShape(px, s) ?? logoMask(px, s, s);
+  // The cut is the mark's own box, so its parts are all mark.
+  let x0 = s, y0 = s, x1 = 0, y1 = 0;
+  mask.forEach((v, i) => { if (v) { const x = i % s, y = (i / s) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } });
+  if (x1 < x0) { x0 = y0 = 0; x1 = y1 = s - 1; }
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, cut = document.createElement("canvas");
   cut.width = w; cut.height = h;
-  const x = cut.getContext("2d", { willReadFrequently: true })!;
-  x.drawImage(img, 0, 0, w, h);
-  const data = x.getImageData(0, 0, w, h), mask = logoMask(data.data, w, h);
-  const inks = logoInks(data.data, mask);
+  const x = cut.getContext("2d")!, data = x.createImageData(w, h);
   const cover = new Array<number>(TILES * TILES).fill(0);
   let lum = 0, n = 0;
   for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) {
-    const p = y * w + i;
-    if (mask[p]) { lum += 0.2126 * data.data[p * 4] + 0.7152 * data.data[p * 4 + 1] + 0.0722 * data.data[p * 4 + 2]; n++; }
-    if (mask[p]) cover[Math.min(TILES - 1, Math.floor((y / h) * TILES)) * TILES + Math.min(TILES - 1, Math.floor((i / w) * TILES))]++;
-    else data.data[p * 4 + 3] = 0; // ground goes; the shape and blocks are the logo alone
+    const p = (y + y0) * s + i + x0, q = (y * w + i) * 4;
+    if (!mask[p]) continue; // ground and plate go; the shape and blocks are the mark alone
+    for (let c = 0; c < 4; c++) data.data[q + c] = px[p * 4 + c];
+    lum += 0.2126 * px[p * 4] + 0.7152 * px[p * 4 + 1] + 0.0722 * px[p * 4 + 2]; n++;
+    cover[Math.min(TILES - 1, Math.floor((y / h) * TILES)) * TILES + Math.min(TILES - 1, Math.floor((i / w) * TILES))]++;
   }
-  const cell = (w * h) / (TILES * TILES);
+  if (!playable(w, h, n / (w * h))) throw new Error("a wordmark or a bare plate");
   x.putImageData(data, 0, 0);
-  return { img, cut, order: tileOrder(cover.map((c) => c / cell), seed), inks, light: n > 0 && lum / n < 100 };
+  const cell = (w * h) / (TILES * TILES);
+  return { img, cut, order: tileOrder(cover.map((c) => c / cell), seed), inks: logoInks(px, mask), light: n > 0 && lum / n < 100 };
 }
 
 /** Draw the logo as the reveal says, centered in a square canvas of `size` CSS pixels. */

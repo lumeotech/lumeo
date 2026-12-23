@@ -69,6 +69,12 @@ export function revealFor(wrong: number, over: boolean): Reveal {
  * Which parts open first: those that hold some of the logo, in an order fixed by the page (the same for everyone),
  * then the empty ones. `cover` is how much of each tile is logo, 0 to 1.
  */
+/**
+ * Whether a logo can be the puzzle: a wordmark (far wider or taller than it is deep) would spell its own name, and a bare
+ * plate (the mark fills nearly all of its box) shows nothing in its shape. `fill` is the share of its box the mark covers.
+ */
+export const playable = (w: number, h: number, fill: number) => w / h <= 2.4 && h / w <= 2.4 && fill < 0.9;
+
 export function tileOrder(cover: number[], seed: string): number[] {
   const key = (i: number) => hash(`${seed}:${i}`);
   return cover.map((c, i) => i).sort((a, b) => Number(cover[b] > 0.02) - Number(cover[a] > 0.02) || key(a) - key(b));
