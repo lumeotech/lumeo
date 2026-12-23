@@ -6,6 +6,7 @@ import { MAX_TEXT } from "../parse.ts";
 import { isLang } from "../translate.ts";
 import { cleanPlan } from "./timeline.ts";
 import { MATERIAL_LOOKS, kindOf, validGpuSrc } from "./materials.ts";
+import { MAX_DOTS } from "../holder-mosaic.ts";
 import { WEIGHTS, type AutoLayout, type ChainSource, type Doc, type Fade, type MaterialLook, type SizeLink, type Stroke, type Node, type Paint } from "./model.ts";
 
 /**
@@ -18,12 +19,12 @@ import { WEIGHTS, type AutoLayout, type ChainSource, type Doc, type Fade, type M
 /**
  * 1: every design up to brand materials. 2: a design with a material layer, written as 2 only when it has one, so an
  * editor from before materials refuses it instead of opening it with its materials silently gone. Both open here.
- * 3: the same for a design with a device mockup.
+ * 3: the same for a design with a device mockup. 4: the same for a design with a holder mosaic.
  */
-export const FILE_VERSION = 3;
+export const FILE_VERSION = 4;
 export type DesignFile = { lumeoDesign: number; doc: Doc; kit?: unknown };
 
-export const fileVersionOf = (doc: Doc) => { const has = (t: Node["type"]) => Object.values(doc.nodes).some((n) => n.type === t); return has("device") ? 3 : has("material") ? 2 : 1; };
+export const fileVersionOf = (doc: Doc) => { const has = (t: Node["type"]) => Object.values(doc.nodes).some((n) => n.type === t); return has("mosaic") ? 4 : has("device") ? 3 : has("material") ? 2 : 1; };
 export const designFile = (doc: Doc, kit?: unknown) => JSON.stringify({ lumeoDesign: fileVersionOf(doc), doc, ...(kit ? { kit } : {}) } satisfies DesignFile);
 
 const PAINTS: Paint[] = ["ground", "accent", "text", "extra"];
@@ -139,6 +140,17 @@ export function cleanNode(id: string, v: unknown): Node | null {
         finish: n.finish === "satin" ? "satin" : "chrome", paint: paint(n.paint, "text"), src: validImageSrc(n.src) || validSvgSrc(n.src) ? n.src : null,
         fit: n.fit === "fit" ? "fit" : "fill", scroll: num(n.scroll, 0, 1, 0),
       };
+    case "mosaic": {
+      // Dot centres only (shares of the box): never an address or a balance.
+      const cells = Array.isArray(n.cells) ? n.cells.slice(0, MAX_DOTS * 4) : [];
+      if (!isAddress(n.token) || cells.length < 2 || cells.length % 2 || !cells.every((c) => typeof c === "number" && c >= 0 && c <= 1)) return null;
+      const count = cells.length / 2, filled = Math.round(num(n.filled, 0, count, 0)), you = typeof n.you === "number" ? Math.round(num(n.you, 0, count - 1, 0)) : null;
+      return {
+        ...base, type: "mosaic", token: (n.token as string).toLowerCase(), symbol: str(n.symbol, 20, ""), shape: n.shape === "word" ? "word" : "logo", word: str(n.word, 24, ""),
+        paint: paint(n.paint, "accent"), cells: cells as number[], dot: num(n.dot, 0.0005, 0.25, 0.01), filled, you, mode: n.mode === "recent" ? "recent" : "all",
+        capped: n.capped === true, holders: Math.round(num(n.holders, 0, 1e9, filled)), block: Math.round(num(n.block, 0, 1e12, 0)), at: typeof n.at === "string" && !Number.isNaN(Date.parse(n.at)) ? n.at.slice(0, 30) : new Date(0).toISOString(),
+      };
+    }
     default:
       return null;
   }
@@ -148,7 +160,7 @@ export function cleanNode(id: string, v: unknown): Node | null {
 export function parseDesign(text: string): { doc: Doc; kit: unknown } | null {
   let raw: DesignFile;
   try { raw = JSON.parse(text); } catch { return null; }
-  if (!raw || typeof raw !== "object" || ![1, 2, FILE_VERSION].includes(raw.lumeoDesign) || !raw.doc || typeof raw.doc !== "object") return null;
+  if (!raw || typeof raw !== "object" || ![1, 2, 3, FILE_VERSION].includes(raw.lumeoDesign) || !raw.doc || typeof raw.doc !== "object") return null;
   const d = raw.doc as Partial<Doc>;
   const nodes: Record<string, Node> = {};
   for (const [id, v] of Object.entries(d.nodes ?? {}).slice(0, 5000)) {

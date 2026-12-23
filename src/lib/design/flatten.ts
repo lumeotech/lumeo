@@ -1,8 +1,9 @@
 import { signalBlock, signalColor } from "../cards.ts";
 import { contrast, hexToRgb, luminance } from "../color.ts";
 import type { Kit } from "../kit.ts";
-import { measure, mockBackground, translatePath, turnPoint, type Fx, type Layer, type Layout, type Rect } from "../layout.ts";
+import { measure, mockBackground, translatePath, turnPoint, type Fx, type Layer, type Layout, type PathLayer, type Rect } from "../layout.ts";
 import { isRtl } from "../scripts.ts";
+import { dotsPath } from "../holder-mosaic.ts";
 import { deviceKey } from "./devices.ts";
 import { materialKey } from "./materials.ts";
 import { ASCENT, absRect, fontOf, paintHex, safeOf, sweepPaints, textLines, type Doc, type FrameNode, type Node, type Stroke, type TextNode } from "./model.ts";
@@ -103,6 +104,15 @@ export function flattenFrame(d: Doc, kit: Kit, frameId: string, opts: { skip?: S
       case "device":
         push({ type: "image", rect: r, src: deviceKey(n, paintHex(kit, n.paint), palette, kit.logo.src), radius: 0, opacity: n.opacity, ...fx({ shadow: true }) }, id);
         return;
+      case "mosaic": {
+        // Empty cells faint in the text color so the shape reads, holders in their paint, the signed-in wallet ringed.
+        const path = (name: string, d: string, o: Partial<PathLayer>) => { if (d) push({ type: "path", name, d, rect: r, fill: null, fillOpacity: 1, stroke: null, strokeWidth: 0, opacity: n.opacity, ...o }, id); };
+        const you = n.you !== null && n.you < n.filled ? n.you : -1;
+        path("Empty cells", dotsPath(n.cells, n.dot, r, n.filled, Infinity), { fill: paintHex(kit, "text"), opacity: n.opacity * 0.16 });
+        path("Holders", dotsPath(n.cells, n.dot, r, 0, you < 0 ? n.filled : you) + dotsPath(n.cells, n.dot, r, you + 1, you < 0 ? 0 : n.filled), { fill: paintHex(kit, n.paint) });
+        if (you >= 0) path("You", dotsPath(n.cells, n.dot * 1.35, r, you, you + 1), { fill: paintHex(kit, "extra"), stroke: paintHex(kit, "text"), strokeWidth: Math.max(1.5, n.dot * r.w * 0.5) });
+        return;
+      }
       case "logo":
         push({ type: "logo", rect: upright() }, id);
         return;

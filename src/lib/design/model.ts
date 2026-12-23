@@ -145,7 +145,34 @@ export type DeviceNode = Base & {
   scroll: number;
 };
 
-export type Node = FrameNode | TextNode | ShapeNode | ImageNode | LogoNode | QrNode | MaterialNode | DeviceNode;
+/**
+ * A holder mosaic (holder-mosaic.ts): a token's holders as the brand's logo or a word, one dot per wallet. Stores the
+ * dot centres in fill order (shares of the box) and how many are filled, never an address or a balance. Filled dots
+ * are drawn in `paint`, the rest faint in the kit's text color, and `you` (the signed-in wallet's dot) in the extra color.
+ */
+export type MosaicNode = Base & {
+  type: "mosaic";
+  token: string;
+  symbol: string;
+  shape: "logo" | "word";
+  word: string;
+  paint: Paint;
+  cells: number[];
+  /** A dot's radius as a share of the box's width. */
+  dot: number;
+  filled: number;
+  you: number | null;
+  /** All current holders, or those active in the last hours read (holder-mosaic-read.ts). */
+  mode: "all" | "recent";
+  /** More holders than dots: the most recently active are drawn. */
+  capped: boolean;
+  holders: number;
+  /** The block read up to, and when (ISO). */
+  block: number;
+  at: string;
+};
+
+export type Node = FrameNode | TextNode | ShapeNode | ImageNode | LogoNode | QrNode | MaterialNode | DeviceNode | MosaicNode;
 export type NodeType = Node["type"];
 
 /** video: how the frames play as a video (lib/design/timeline.ts); absent until someone edits it. */
@@ -249,10 +276,10 @@ export function safeOf(f: FrameNode): Rect {
 }
 
 export const DEFAULT_SIZE: Record<Exclude<NodeType, "frame">, { w: number; h: number }> = {
-  text: { w: 600, h: 80 }, rect: { w: 240, h: 160 }, ellipse: { w: 200, h: 200 }, image: { w: 400, h: 300 }, logo: { w: 120, h: 120 }, qr: { w: 132, h: 132 }, material: { w: 480, h: 480 }, device: { w: 480, h: 480 },
+  text: { w: 600, h: 80 }, rect: { w: 240, h: 160 }, ellipse: { w: 200, h: 200 }, image: { w: 400, h: 300 }, logo: { w: 120, h: 120 }, qr: { w: 132, h: 132 }, material: { w: 480, h: 480 }, device: { w: 480, h: 480 }, mosaic: { w: 480, h: 480 },
 };
 
-export const LABEL: Record<NodeType, string> = { frame: "Frame", text: "Text", rect: "Rectangle", ellipse: "Ellipse", image: "Image", logo: "Logo", qr: "Proof QR", material: "Material", device: "Device" };
+export const LABEL: Record<NodeType, string> = { frame: "Frame", text: "Text", rect: "Rectangle", ellipse: "Ellipse", image: "Image", logo: "Logo", qr: "Proof QR", material: "Material", device: "Device", mosaic: "Holder mosaic" };
 
 export const unionRect = (rs: Rect[]): Rect | null => {
   if (!rs.length) return null;

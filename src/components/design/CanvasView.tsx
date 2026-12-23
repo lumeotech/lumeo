@@ -91,7 +91,7 @@ function pathAt(d: Doc, x: number, y: number): string[] {
   return visit(d.roots);
 }
 
-const canTurn = (n: Node | undefined) => !!n && n.type !== "logo" && n.type !== "qr" && n.parent !== null && !n.locked;
+const canTurn = (n: Node | undefined) => !!n && n.type !== "logo" && n.type !== "qr" && n.type !== "mosaic" && n.parent !== null && !n.locked;
 
 /** A frame drawn once into a bitmap at `scale` canvas pixels per unit. */
 type Tile = { flat: Flat; assets: Assets; scale: number; canvas: HTMLCanvasElement };
@@ -398,7 +398,7 @@ export default function CanvasView(p: CanvasProps) {
       return;
     }
     if (drag.kind === "resize") {
-      const r = resized(drag.rect, drag.handle, pt.x - drag.start.x, pt.y - drag.start.y, e.shiftKey || ["logo", "qr", "device"].includes(doc.nodes[drag.id]?.type));
+      const r = resized(drag.rect, drag.handle, pt.x - drag.start.x, pt.y - drag.start.y, e.shiftKey || ["logo", "qr", "device", "mosaic"].includes(doc.nodes[drag.id]?.type));
       // Snap the moving edges.
       const parent = drag.base.nodes[drag.id].parent;
       const ex = drag.handle.includes("w") ? [r.x] : drag.handle.includes("e") ? [r.x + r.w] : [];

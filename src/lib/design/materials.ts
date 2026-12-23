@@ -124,19 +124,31 @@ export function addMaterial(d: Doc, kit: Kit, frameId: string, spec: Look, place
   let node: MaterialNode, index = 0;
   if (place === "background") node = { ...base, ...extra, x: 0, y: 0, w: f.w, h: f.h };
   else {
-    const s = safeOf(f), fr = absRect(d, frameId);
-    const kept = descendants(d, frameId).filter((c) => ["text", "logo", "qr"].includes(d.nodes[c].type) && !d.nodes[c].hidden)
-      .map((c) => { const r = absRect(d, c); return { ...r, x: r.x - fr.x, y: r.y - fr.y }; });
-    const spot = (k: number) => {
-      const side = Math.round(Math.min(s.w, s.h) * k), right = s.x + s.w - side, mid = s.x + (s.w - side) / 2, bottom = s.y + s.h - side, centre = s.y + (s.h - side) / 2;
-      return [[right, centre], [right, s.y], [right, bottom], [mid, s.y], [s.x, s.y], [mid, bottom], [s.x, bottom]]
-        .map(([x, y]) => ({ x: Math.round(x), y: Math.round(y), w: side, h: side })).find((r) => !kept.some((b) => overlaps(b, r)));
-    };
-    const side0 = Math.round(Math.min(s.w, s.h) * 0.62);
-    const r = spot(0.62) ?? spot(0.45) ?? spot(0.32) ?? { x: Math.round(s.x + s.w - side0), y: Math.round(s.y + (s.h - side0) / 2), w: side0, h: side0 };
-    node = { ...base, ...extra, ...r, radius: Math.round(r.w * 0.06) };
-    const words = f.children.findIndex((c) => ["text", "logo", "qr"].includes(d.nodes[c]?.type));
-    index = words < 0 ? f.children.length : words;
+    const b = blockSpot(d, frameId);
+    node = { ...base, ...extra, ...b.rect, radius: Math.round(b.rect.w * 0.06) };
+    index = b.index;
   }
   return { doc: addNode(d, kit, node, index), id: node.id };
+}
+
+/**
+ * Where a block goes on a frame: a box of the given ratio (w / h) in the safe area that touches none of the frame's
+ * words, logo or code (the largest that fits, right side first), and the child index under them. When nothing fits it
+ * goes on the right and the brand checks say so.
+ */
+export function blockSpot(d: Doc, frameId: string, ratio = 1): { rect: Rect; index: number } {
+  const f = d.nodes[frameId] as FrameNode;
+  const s = safeOf(f), fr = absRect(d, frameId);
+  const kept = descendants(d, frameId).filter((c) => ["text", "logo", "qr"].includes(d.nodes[c].type) && !d.nodes[c].hidden)
+    .map((c) => { const r = absRect(d, c); return { ...r, x: r.x - fr.x, y: r.y - fr.y }; });
+  const box = (k: number) => { const w = Math.round(Math.min(s.w, s.h * ratio) * k); return { w, h: Math.round(w / ratio) }; };
+  const spot = (k: number) => {
+    const { w, h } = box(k), right = s.x + s.w - w, mid = s.x + (s.w - w) / 2, bottom = s.y + s.h - h, centre = s.y + (s.h - h) / 2;
+    return [[right, centre], [right, s.y], [right, bottom], [mid, s.y], [s.x, s.y], [mid, bottom], [s.x, bottom]]
+      .map(([x, y]) => ({ x: Math.round(x), y: Math.round(y), w, h })).find((r) => !kept.some((b) => overlaps(b, r)));
+  };
+  const b0 = box(0.62);
+  const rect = spot(0.62) ?? spot(0.45) ?? spot(0.32) ?? { x: Math.round(s.x + s.w - b0.w), y: Math.round(s.y + (s.h - b0.h) / 2), ...b0 };
+  const words = f.children.findIndex((c) => ["text", "logo", "qr"].includes(d.nodes[c]?.type));
+  return { rect, index: words < 0 ? f.children.length : words };
 }

@@ -126,7 +126,7 @@ function useMedia(q: string) {
   return on;
 }
 
-const TYPE_NAME: Record<Node["type"], string> = { frame: "Frame", text: "Text", rect: "Rectangle", ellipse: "Ellipse", image: "Image", logo: "Logo", qr: "Proof QR", material: "Material", device: "Device" };
+const TYPE_NAME: Record<Node["type"], string> = { frame: "Frame", text: "Text", rect: "Rectangle", ellipse: "Ellipse", image: "Image", logo: "Logo", qr: "Proof QR", material: "Material", device: "Device", mosaic: "Holder mosaic" };
 
 export default function DesignEditor() {
   const [choices, setChoices] = useState<KitChoice[]>([]);

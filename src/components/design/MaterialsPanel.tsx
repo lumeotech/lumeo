@@ -9,6 +9,7 @@ import type { Patch } from "@/lib/design/ops";
 import { frameSentence } from "@/lib/design/write";
 import type { Kit } from "@/lib/kit";
 import { cn } from "@/lib/utils";
+import HolderMosaic from "./MosaicPanel";
 import { Num, Section, Seg } from "./Panels";
 
 /**
@@ -110,6 +111,7 @@ export default function MaterialsPanel({ doc, kit, frameId, show, tries }: { doc
       </fieldset>
 
       <GpuScene doc={doc} frame={frame} onScene={(src, s) => add("gpu", src, s)} />
+      <HolderMosaic doc={doc} kit={kit} frame={frame} show={show} />
     </div>
   );
 }

@@ -279,7 +279,7 @@ function paintsOf(n: Node): Paint[] {
   if (n.type === "frame") return [...(n.fill ? [n.fill] : []), ...(n.stroke ? [n.stroke.paint] : [])];
   if (n.type === "rect" || n.type === "ellipse") return n.stroke ? [n.fill, n.stroke.paint] : [n.fill];
   if (n.type === "text") return [n.color];
-  if (n.type === "device") return [n.paint];
+  if (n.type === "device" || n.type === "mosaic") return [n.paint];
   return [];
 }
 
@@ -356,7 +356,7 @@ export function autoFixFrame(d: Doc, kit: Kit, frameId: string): Doc {
           if (n.type === "frame" && n.fill) out = updateNode(out, kit, id, { fill: fix(n.fill) } as Partial<FrameNode>);
           if (n.type === "rect" || n.type === "ellipse") out = updateNode(out, kit, id, { fill: fix(n.fill) } as Partial<Node>);
           if (n.type === "text") out = updateNode(out, kit, id, { color: fix(n.color) } as Partial<TextNode>);
-          if (n.type === "device") out = updateNode(out, kit, id, { paint: fix(n.paint) } as Partial<Node>);
+          if (n.type === "device" || n.type === "mosaic") out = updateNode(out, kit, id, { paint: fix(n.paint) } as Partial<Node>);
         }
       }
       if (c.name === OWN_RULES && kit.rules.own) out = ownRulesFix(out, kit, frameId);

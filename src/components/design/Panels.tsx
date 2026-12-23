@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type D
 import {
   LuAlignCenterHorizontal, LuAlignCenterVertical, LuAlignEndHorizontal, LuAlignEndVertical, LuAlignHorizontalSpaceAround, LuAlignStartHorizontal,
   LuAlignStartVertical, LuAlignVerticalSpaceAround, LuChevronDown, LuChevronRight, LuCircle, LuCircleCheck, LuCircleX, LuEye, LuEyeOff, LuFrame,
-  LuGem, LuImage, LuLink, LuLock, LuLockOpen, LuQrCode, LuRotateCw, LuSearch, LuShapes, LuSmartphone, LuSquare, LuType, LuWandSparkles, LuX,
+  LuGem, LuGrip, LuImage, LuLink, LuLock, LuLockOpen, LuQrCode, LuRotateCw, LuSearch, LuShapes, LuSmartphone, LuSquare, LuType, LuWandSparkles, LuX,
 } from "react-icons/lu";
 import type { FrameReport } from "@/lib/design/checks";
 import { deviceAspect } from "@/lib/design/devices";
@@ -19,6 +19,7 @@ import { BG_LABEL, BG_STYLES, type BgStyle } from "@/lib/layout";
 import { cn } from "@/lib/utils";
 import { DeviceProps } from "./DevicesPanel";
 import { MaterialProps } from "./MaterialsPanel";
+import { MosaicProps } from "./MosaicPanel";
 
 export const FONT_NAME: Record<FontKey, string> = { display: "Bricolage Grotesque", text: "Instrument Sans", mono: "JetBrains Mono" };
 const ROLE_NAME: Record<ColorRole, string> = { ground: "Ground", accent: "Accent", text: "Text", extra: "Extra" };
@@ -152,7 +153,7 @@ export function Swatches({ kit, value, onPick, allowNone }: { kit: Kit; value: P
   );
 }
 
-const TYPE_ICON: Record<Node["type"], typeof LuType> = { frame: LuFrame, text: LuType, rect: LuSquare, ellipse: LuCircle, image: LuImage, logo: LuShapes, qr: LuQrCode, material: LuGem, device: LuSmartphone };
+const TYPE_ICON: Record<Node["type"], typeof LuType> = { frame: LuFrame, text: LuType, rect: LuSquare, ellipse: LuCircle, image: LuImage, logo: LuShapes, qr: LuQrCode, material: LuGem, device: LuSmartphone, mosaic: LuGrip };
 
 // ---- layers ----------------------------------------------------------------------------------------------------
 
@@ -436,6 +437,7 @@ export function DesignPanel({ doc, kit, selection, onChange, onDevice, onScreens
         </Section>
       )}
       {!many && n.type === "material" && <MaterialProps kit={kit} n={n} onPatch={one} />}
+      {!many && n.type === "mosaic" && <MosaicProps kit={kit} n={n} onPatch={one} />}
       {!many && n.type === "device" && <DeviceProps kit={kit} n={n} onPatch={one} onScreenshot={onScreenshot} />}
       {!many && n.type === "logo" && (
         <Section title="Logo">
