@@ -1,5 +1,6 @@
 import "server-only";
 import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
+import { LUMEO_TOKEN } from "@/lib/holders";
 import type { Alike, Live, Why } from "@/lib/brand-alarm";
 import { DRAFT_READER, listColors, pageRepo, type ListItem } from "@/lib/chain-hub";
 import { PROVE_TOKENS, type FoundAlike } from "./alarm";
@@ -11,7 +12,6 @@ import type { ChainStore, PoolRow, StoredProject, Takedown } from "./service";
  * never take the memory path.
  */
 
-const LUMEO_TOKEN = "0x5be717bedbd31be918e7ba830da24b851055454d";
 const DAY = 86_400_000;
 const hasLogo = (p: StoredProject) => !!(p.team?.kit.logo.src || (p.draft?.ok && p.draft.logos.length));
 const item = (p: StoredProject): ListItem => ({ token: p.token, name: p.team?.name ?? p.name, symbol: p.symbol, market: p.market, claimed: !!p.claim, hasLogo: hasLogo(p), colors: listColors(p.team?.kit ?? null, p.draft?.ok ? p.draft.colors : null), face: p.team?.kit.display ?? (p.draft?.ok ? p.draft.fonts?.display : null) ?? "display", x: p.links.x, listedAt: p.createdAt });

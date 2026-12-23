@@ -3,12 +3,14 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
-import { HOLDER_MIN, POLL, type HolderView } from "@/lib/holders";
-import { shortAddress } from "@/lib/site";
+import { HOLDER_MIN, LUMEO_TOKEN, POLL, type HolderView } from "@/lib/holders";
+import { SITE, shortAddress } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 // Only people who sign in here need it, and it brings the whole dashboard along.
 const SignIn = dynamic(() => import("../account/Dashboard").then((m) => m.SignIn), { loading: () => <p>Looking for a browser wallet…</p> });
+
+const BuyLumeo = dynamic(() => import("./BuyLumeo"), { ssr: false, loading: () => <p role="status">Opening Spice Flow…</p> });
 
 const n = (v: number) => v.toLocaleString("en-US");
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "America/New_York" });
@@ -20,6 +22,7 @@ export default function Holders() {
   const [error, setError] = useState<string | null>(null);
   const [choice, setChoice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [buying, setBuying] = useState(false);
   const [asking, setAsking] = useState(false);
 
   async function load(init?: RequestInit) {
@@ -29,6 +32,7 @@ export default function Holders() {
       const j = (await r.json()) as HolderView & { error?: string };
       if (!r.ok) throw new Error(j.error);
       setV(j); setChoice(j.poll.mine);
+      return j;
     } catch (e) { setError((e as Error).message || "Lumeo did not answer. Try again in a minute."); }
   }
   useEffect(() => { void load(); }, []);
@@ -52,6 +56,11 @@ export default function Holders() {
               <p className="font-mono text-sm">{shortAddress(v.wallet)}</p>
               <p className="font-heading text-5xl leading-none font-extrabold tracking-[-0.04em]">{v.tokens === null ? "Not read" : n(v.tokens)}<span className="mt-2 block text-xl tracking-normal">$LUMEO</span></p>
               <p className="font-medium">{v.testing ? "Test access. Your vote works here but isn't counted." : v.holder ? "You have holder access." : v.tokens === null ? "The chain could not be read. Reload in a minute." : `${n(HOLDER_MIN - v.tokens)} more for holder access.`}</p>
+              {SITE.contractAddress?.toLowerCase() === LUMEO_TOKEN && (buying ? (
+                <BuyLumeo key={v.wallet} wallet={v.wallet} held={v.tokens} button={button} refresh={load} onClose={() => setBuying(false)} />
+              ) : (
+                <button type="button" className={button} onClick={() => setBuying(true)}>Get $LUMEO with Spice Flow</button>
+              ))}
             </>
           ) : asking ? (
             // The sign-in is drawn for the dark site, so it keeps its ground here.

@@ -2,6 +2,11 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  turbopack: {
+    rules: {
+      "**/@spicenet-io/spiceflow-core/dist/index.*js": { loaders: ["./scripts/spice-public-rpc.cjs"] },
+    },
+  },
   reactStrictMode: true,
   // A small site-wide policy: no plugins, no <base> from injected markup, no MIME sniffing. /api/compute/output sets its
   // own stricter one (default-src 'none'; sandbox), so it is left out here.

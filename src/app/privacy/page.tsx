@@ -55,6 +55,7 @@ export default function PrivacyPage() {
         </Block>
 
         <Block title="Holder access and votes">
+          <p>If you choose to buy $LUMEO, Spice Flow uses Spicenet’s Privy account system. Spicenet and Privy receive your wallet address and the information needed to connect your wallet and process the purchase. The swap and transfers are public onchain. Checking holder access does not start a purchase.</p>
           <p>When a signed-in wallet opens the holder page or the brand board, or goes over the usual AI limit, Lumeo reads its $LUMEO balance from Robinhood Chain. The server may keep it in memory for ten minutes; it is never saved. If you vote, Lumeo stores your wallet address, your choice and the time. Only the totals are shown, never who voted for what.</p>
         </Block>
 
