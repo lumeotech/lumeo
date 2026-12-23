@@ -106,7 +106,7 @@ const Opening: React.FC = () => {
         <Coin x={1490} y={330} size={250} turn={[0.22 + Math.sin(f / 26) * 0.05, -0.7 + f * 0.012]} />
       </Push>
       <div style={{ position: "absolute", left: 104, top: 560, opacity: io(f, 2, 12) }}><Mono size={24} color="#B07A12">Lumeo · link in bio</Mono></div>
-      <div style={{ position: "absolute", left: 96, top: 606 }}><Lines f={f} lines={["Anyone can copy a link page.", "Holders can't tell which is real."]} size={100} from={4} color={INK} shadow="0 10px 30px rgba(60,40,100,.16)" sun="none" /></div>
+      <div style={{ position: "absolute", left: 96, top: 606 }}><Lines f={f} lines={["Scam links love link-in-bio pages,", "because nobody can see where a button goes."]} size={80} from={4} color={INK} shadow="0 10px 30px rgba(60,40,100,.16)" sun="none" /></div>
     </Wall>
   );
 };
