@@ -65,7 +65,9 @@ const TilePop: Look["Cut"] = ({ at }) => {
 };
 
 const LOOK: Look = {
-  Ground: Lilac, Frame: Slab, Cut: TilePop, light: true, ink: INK, muted: "rgba(29,22,64,.62)", kicker: "#6A4FE0", tint: "rgba(60,40,140,.28)",
+  // Every word on the lilac stands at least 4.5:1 against its brightest patch (relative luminance about 0.81).
+  Ground: Lilac, Frame: Slab, Cut: TilePop, light: true, ink: INK, muted: "rgba(29,22,64,.76)", kicker: "#5133C4",
+  sun: "linear-gradient(120deg, #B23A0A, #B0136A 50%, #6D28D9)", tint: "rgba(60,40,140,.28)",
   plate: { background: "linear-gradient(170deg, #FFFFFF 0%, #F3F0FF 60%, #E6E0FF 100%)", boxShadow: `inset 0 1.5px 0 #fff, inset 0 0 0 1px rgba(60,40,140,.08), ${lift("rgba(60,40,140,.25)", 0.6)}` },
 };
 
