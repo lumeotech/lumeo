@@ -1,12 +1,15 @@
 import "server-only";
 import { neon } from "@neondatabase/serverless";
+import { GpuNodeError, getJob } from "@/lib/gpunode";
+import { nodeDrawing, type Drawing } from "@/lib/pixel-rewards";
 import type { RewardStore } from "./run.ts";
 
 let ready: Promise<unknown> | null = null;
 
 /**
  * Which hours were credited (db only, never served), and the hour's pictures: the Pixel share points rows, so a
- * picture counts exactly when it earned points (sent, within the day's 20, not taken back by a check).
+ * picture counts exactly when it earned points (sent, within the day's 20, not taken back by a check), plus every
+ * Lumeo job a GPU node verified that hour, credited to the node's owner (owner, 2026-12-23).
  */
 export function rewardStore(): RewardStore | null {
   const url = process.env.DATABASE_URL?.trim();
@@ -20,7 +23,13 @@ export function rewardStore(): RewardStore | null {
       await ready;
       const rows = await sql`select p.ref, p.wallet, j.thumb from lumeo_points p left join lumeo_pixel_jobs j on j.id = p.ref
         where p.kind = 'pixel' and p.at >= ${from.toISOString()} and p.at < ${to.toISOString()} order by p.ref`;
-      return rows.map((r) => ({ id: String(r.ref), wallet: String(r.wallet), thumb: (r.thumb as string) ?? null }));
+      const jobs = await sql`select id, output_sha256 from lumeo_gpu_jobs where status = 'verified' and ended_at >= ${from.toISOString()} and ended_at < ${to.toISOString()} order by id`;
+      const nodes = await Promise.all(jobs.map(async (j) => nodeDrawing(
+        // A job the network no longer knows is skipped; any other failure throws, so the hour is retried next tick.
+        await getJob(String(j.id)).catch((e) => { if (e instanceof GpuNodeError && e.status === 404) return null; throw e; }),
+        (j.output_sha256 as string) ?? null,
+      )));
+      return [...rows.map((r) => ({ id: String(r.ref), wallet: String(r.wallet), thumb: (r.thumb as string) ?? null })), ...nodes.filter((d): d is Drawing => !!d)];
     },
   };
 }

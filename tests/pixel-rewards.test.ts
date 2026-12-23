@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planRound, readyRound, type Drawing, type Plan } from "../src/lib/pixel-rewards.ts";
+import { nodeDrawing, planRound, readyRound, type Drawing, type Plan } from "../src/lib/pixel-rewards.ts";
 import { payTick, type RewardChain, type RoundDone } from "../src/server/pixel-rewards/run.ts";
 
 const T = 10n ** 18n;
@@ -82,4 +82,13 @@ test("an hour with pictures is credited once; an already credited or unfunded ho
     assert.equal(x.tx, null);
     assert.deepEqual(g.sent, []);
   }
+});
+
+test("a GPU node job counts for the node owner only while the network has it verified", () => {
+  const job = { id: "0xjob", status: "verified", pay_node: "0x14884F8870A9C46A385770841DE776F87F9C4DEE" };
+  assert.deepEqual(nodeDrawing(job, "0xsha"), { id: "0xjob", wallet: "0x14884f8870a9c46a385770841de776f87f9c4dee", thumb: "0xsha" });
+  assert.equal(nodeDrawing({ ...job, status: "disputed" }, null), null);
+  assert.equal(nodeDrawing({ ...job, pay_node: null }, null), null);
+  assert.equal(nodeDrawing({ ...job, pay_node: "nope" }, null), null);
+  assert.equal(nodeDrawing(null, null), null);
 });

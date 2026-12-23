@@ -95,6 +95,8 @@ export type GpuNodeJob = {
   /** A text job's answer. */
   output_text?: string | null;
   note: string | null;
+  /** The wallet the network pays for this job (the node owner's). */
+  pay_node?: string | null;
   created_at: string;
 };
 

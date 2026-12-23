@@ -19,6 +19,15 @@ export const MAX_BATCH = 500;
 const FORMAT = "pixel";
 
 export type Drawing = { id: string; wallet: string; thumb: string | null };
+
+/**
+ * A Lumeo job a GPU node ran counts as one drawing for the node owner (the wallet the network pays), while the network
+ * still has it verified. The contract applies the same rules: the owner must hold the hour's minimum $LUMEO.
+ */
+export function nodeDrawing(job: { id: string; status: string; pay_node?: string | null } | null, sha: string | null): Drawing | null {
+  const w = job?.pay_node?.toLowerCase();
+  return job?.status === "verified" && w && /^0x[0-9a-f]{40}$/.test(w) ? { id: job.id, wallet: w, thumb: sha } : null;
+}
 export type RoundRules = { minReward: bigint; maxReward: bigint; hourlyCap: bigint; minHolding: bigint };
 export type Plan = { seed: Hex; wallets: Hex[]; amounts: bigint[]; jobs: bigint[]; total: bigint; drawings: number };
 
