@@ -80,7 +80,7 @@ export const SHOTS: Shot[] = [
 
 export const RealEmotesFilm: React.FC = () => (
   <RealFilm look={LOOK} dir="real-emotes" takes={takes} audio="lumeo-real-emotes.wav"
-    open={{ len: 105, kicker: "Lumeo · emote pack", lines: ["Your logo is sharp at 512 px.", "Chat shows it at 28."] }}
+    open={{ len: 105, kicker: "Lumeo · emote pack", lines: ["Most community emotes are a logo", "shrunk to 28 pixels until it's a smudge."], size: 80 }}
     shots={SHOTS}
     end={{ lines: ["Your logo,", "in every chat."], path: "emotes", note: "Twelve emotes. Discord, Twitch, Telegram. Every file checked." }} />
 );
