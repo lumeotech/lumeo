@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { planCard } from "../src/lib/cards.ts";
 import { formatById } from "../src/lib/formats.ts";
-import { API_MARK, apiSources, IDLEX, idlexStatsSpec, PAYOUT_FIGURES, readIdlexLogs, siteSources, SOURCES_URL, sourcesOf, TOPIC, totalsOf, type IdlexApi, type IdlexLog } from "../src/lib/idlex-stats.ts";
+import { API_MARK, apiSources, IDLEX, idlexStatsSpec, parseStatus, PAYOUT_FIGURES, readIdlexLogs, siteSources, statusSources, SOURCES_URL, sourcesOf, TOPIC, totalsOf, type IdlexApi, type IdlexLog } from "../src/lib/idlex-stats.ts";
 import { SAMPLE_KIT, type Kit } from "../src/lib/kit.ts";
 
 const IDLEX_KIT: Kit = { ...SAMPLE_KIT, name: "Idlex", colors: [{ role: "ground", value: "#F6F7F4" }, { role: "accent", value: "#86CC23" }, { role: "text", value: "#0C0E0D" }, { role: "extra", value: "#4F7A00" }] };
@@ -107,11 +107,25 @@ test("idlex: the site leaves out every payout and deposit figure, and keeps the 
   for (const x of siteSources(snap.sources as never)) assert.doesNotMatch(x.figure, /\$IDLEX|NVDA|USDG/, x.figure);
 });
 
-test("idlex page: two teams, no contract addresses of the vault, no payout wording", async () => {
+test("idlex page: a collab, no job feed or Explorer links, NVDA to whitelisted wallets, no payout wording", async () => {
   const { readFileSync } = await import("node:fs");
   const page = readFileSync("src/app/idlex/page.tsx", "utf8");
-  assert.doesNotMatch(page, /same team/i);
-  assert.match(page, /two teams/);
+  assert.match(page, /collab/);
+  assert.doesNotMatch(page, /same team|separate|independent/i);
+  // the owner decided: no public feed of jobs or receipts, no link to Idlex's /explorer or /proof
+  assert.doesNotMatch(page, /explorer|\/proof|\/compute\/r\/|recent\.map|networkStatus\(\s*[2-9]/i);
+  assert.match(page, /NVDA the way Idlex&apos;s Holder Vault does it, and goes to Lumeo&apos;s whitelisted wallets\./);
+  assert.doesNotMatch(page, /\$LUMEO holders|NVDA[^.]*\bholders\b/);
   for (const a of [IDLEX.vault, IDLEX.rewards, IDLEX.credits]) assert.ok(!page.toLowerCase().includes(a), a);
-  assert.doesNotMatch(page, /\bAPY\b|\bAPR\b|per epoch|pool size/i);
+  assert.doesNotMatch(page, /\bAPY\b|\bAPR\b|per epoch|pool size|audit/i);
+});
+
+test("idlex status: read defensively, degraded kept as is, nothing made up", () => {
+  const ok = parseStatus({ level: "degraded", gpus: { online: 1 }, jobs: { verified24h: 1695, waiting: 18 } });
+  assert.deepEqual(ok, { level: "degraded", gpusOnline: 1, verified24h: 1695 });
+  assert.deepEqual(statusSources(ok!).map((x) => [x.figure, x.value, x.link]), [
+    ["GPU nodes online", "1", `${IDLEX.api}/status`], ["Jobs verified, last 24 hours", "1,695", `${IDLEX.api}/status`],
+  ]);
+  assert.ok(IDLEX.api.startsWith("https://www.idlex.network/"));
+  for (const bad of [null, {}, { level: "ok" }, { level: "ok", gpus: { online: -1 }, jobs: { verified24h: 1 } }, { level: "ok", gpus: { online: "x" }, jobs: { verified24h: 1 } }]) assert.equal(parseStatus(bad), null);
 });

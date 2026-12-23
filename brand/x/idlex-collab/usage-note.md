@@ -25,5 +25,5 @@ Week: [start date] to [end date] (UTC). First verified job: [EXPLORER_LINK].
 
 ## Not claimed
 
-Idlex's contracts are unaudited. Lumeo and Idlex are separate teams, but this is a partner's note from inside the collab,
+Idlex's contracts are unaudited. Lumeo and Idlex are two teams in a collab, and this is a partner's note from inside it,
 not a customer review.

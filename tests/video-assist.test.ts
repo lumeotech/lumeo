@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { acceptShorter, nodeBonus, SHORT_MAX, shorterJob, spoken, voiceJob } from "../src/lib/video-assist.ts";
+import { acceptShorter, SHORT_MAX, shorterJob, spoken, voiceJob } from "../src/lib/video-assist.ts";
 
 test("video assist: the voice reads the sentence, links out and × as and, Latin only", () => {
   assert.equal(spoken("Orbit × Lumeo ship v2 https://orbit.xyz today"), "Orbit and Lumeo ship v2 today");
@@ -29,18 +29,4 @@ test("video assist: a shorter sentence is offered only with the same figures, sh
   assert.ok("refused" in acceptShorter("stat", src, "")); // empty
   assert.ok("refused" in acceptShorter("stat", src, "x".repeat(SHORT_MAX.stat + 1)));
   assert.ok("refused" in acceptShorter("announcement", "Ship small", "Ship small today")); // not shorter
-});
-
-test("video assist: the node bonus is half of each Lumeo job's draw per owner, scaled to the cap", () => {
-  const draws = [
-    { jobId: "0xA", owner: "0x1", amount: 110n },
-    { jobId: "0xb", owner: "0x1", amount: 101n },
-    { jobId: "0xc", owner: "0x2", amount: 120n },
-    { jobId: "0xd", owner: "0x3", amount: 200n }, // not a Lumeo job
-  ];
-  const lumeo = new Set(["0xa", "0xb", "0xc"]);
-  assert.deepEqual(nodeBonus(draws, lumeo, 10_000n), [{ owner: "0x1", amount: 105n, jobs: 2 }, { owner: "0x2", amount: 60n, jobs: 1 }]);
-  // over the cap: 165 owed, cap 33, so everything is a fifth
-  assert.deepEqual(nodeBonus(draws, lumeo, 33n), [{ owner: "0x1", amount: 21n, jobs: 2 }, { owner: "0x2", amount: 12n, jobs: 1 }]);
-  assert.deepEqual(nodeBonus(draws, new Set(), 100n), []);
 });

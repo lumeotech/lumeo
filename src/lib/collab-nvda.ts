@@ -1,6 +1,6 @@
 /**
  * The collab bonus in NVDA, planned off-chain. For every Lumeo job on Idlex's GPU nodes, a share of the $IDLEX the
- * network draws is the collab bonus. Part of it goes to a second HolderVault (same code and swap route as Idlex's),
+ * network draws is the collab bonus. Part of it goes to a second HolderVault (same code as Idlex's, funded in $IDLEX),
  * which swaps it to NVDA; after each 6-hour epoch that vault's distribute() pays Lumeo's whitelisted wallets.
  * This file only does the arithmetic: what goes to the vault, and each wallet's NVDA for one epoch, shaped as the
  * arguments distribute(epoch, holders, amounts) takes. Contracts, keys, swaps and payouts stay with the owner.

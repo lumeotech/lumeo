@@ -125,6 +125,22 @@ export function apiSources(api: IdlexApi): Source[] {
   ];
 }
 
+/** GET /api/network/status, cut to what /idlex reads. `level` is "ok" or "degraded". */
+export type IdlexStatus = { level: string; gpusOnline: number; verified24h: number };
+
+/** Reads the status answer defensively: anything missing or malformed gives null, never a made-up figure. */
+export function parseStatus(j: unknown): IdlexStatus | null {
+  const o = j as { level?: unknown; gpus?: { online?: unknown }; jobs?: { verified24h?: unknown } } | null;
+  const gpus = Number(o?.gpus?.online), verified = Number(o?.jobs?.verified24h);
+  if (typeof o?.level !== "string" || !Number.isSafeInteger(gpus) || gpus < 0 || !Number.isSafeInteger(verified) || verified < 0) return null;
+  return { level: o.level, gpusOnline: gpus, verified24h: verified };
+}
+
+export const statusSources = (s: IdlexStatus): Source[] => [
+  { figure: "GPU nodes online", value: group(s.gpusOnline), kind: "Idlex API", link: `${IDLEX.api}/status`, note: "gpus.online, from the Idlex API" },
+  { figure: "Jobs verified, last 24 hours", value: group(s.verified24h), kind: "Idlex API", link: `${IDLEX.api}/status`, note: "jobs.verified24h, from the Idlex API" },
+];
+
 /** Token amounts paid or deposited. lumeo.technology shows none of them (no payout or pool figures on the site). */
 export const PAYOUT_FIGURES: ReadonlySet<string> = new Set([
   "$IDLEX credited to node owners", "$IDLEX claimed by node owners", "NVDA paid to $IDLEX holders", "USDG settled to the Holder Vault",

@@ -75,21 +75,3 @@ export function acceptShorter(template: BvTemplate, sentence: string, answer: st
   if (!keepsSourceFigures(src, text) || !keepsSourceFigures(text, src)) return { refused: "Its sentence changed a figure, so it was not used." };
   return { text };
 }
-
-/**
- * The collab bonus (off-chain half, DRAFT: no contract, nothing is paid): a node owner who ran a Lumeo job gets
- * $LUMEO worth half the $IDLEX the network drew for that job, by token count. Only Lumeo's own jobs count. When the
- * total is over the day's cap, every amount is scaled down evenly. Amounts are whole tokens, rounded down.
- */
-export type Draw = { jobId: string; owner: string; amount: bigint };
-export function nodeBonus(draws: readonly Draw[], lumeoJobs: ReadonlySet<string>, cap: bigint): { owner: string; amount: bigint; jobs: number }[] {
-  const per = new Map<string, { amount: bigint; jobs: number }>();
-  for (const d of draws) {
-    if (!lumeoJobs.has(d.jobId.toLowerCase()) || d.amount <= 0n) continue;
-    const k = d.owner.toLowerCase(), o = per.get(k) ?? { amount: 0n, jobs: 0 };
-    per.set(k, { amount: o.amount + d.amount / 2n, jobs: o.jobs + 1 });
-  }
-  const total = [...per.values()].reduce((s, o) => s + o.amount, 0n);
-  const scale = (a: bigint) => (total > cap && total > 0n ? (a * cap) / total : a);
-  return [...per].map(([owner, o]) => ({ owner, amount: scale(o.amount), jobs: o.jobs })).filter((r) => r.amount > 0n).sort((a, b) => (b.amount > a.amount ? 1 : b.amount < a.amount ? -1 : 0));
-}

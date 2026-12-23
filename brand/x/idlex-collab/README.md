@@ -1,7 +1,7 @@
 # Lumeo × Idlex
 
 Lumeo's side of the collab: Lumeo does design work for Idlex, and Idlex runs Lumeo's GPU jobs as unpaid partner jobs (up to 100 a day).
-Lumeo and Idlex are two separate teams working together.
+Lumeo and Idlex are two teams in a collab.
 
 ## Brand kit (`kit/`)
 
