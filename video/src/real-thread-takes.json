@@ -1,0 +1,39 @@
+{
+ "thread-wind": {
+  "end": 214,
+  "nails": 9,
+  "begin": 20,
+  "done": 157
+ },
+ "panel": "3,000 lines, 775 m of thread about 0.25 mm thick, in 2 runs. Buy a tenth more for the turns around the nails.\n\n#2036E0: 1,500 lines, 495 m\n#FFFFFF: 1,500 lines, 281 m. The board's own color goes on last and sharpens the edges.\n\n97% like the logo from across a room. It reads at a glance.",
+ "files": {
+  "pdf": {
+   "name": "halden-string-art-40cm.pdf",
+   "bytes": 516947
+  },
+  "png": {
+   "name": "halden-string-art.png",
+   "bytes": 5231028
+  },
+  "mp4": {
+   "name": "halden-string-art.mp4",
+   "bytes": 3989490
+  }
+ },
+ "pages": 9,
+ "thread-real": {
+  "end": 180,
+  "tap0": 15,
+  "tap1": 30,
+  "tap2": 45,
+  "tap3": 59,
+  "tap4": 74,
+  "tap5": 89,
+  "tap6": 104,
+  "tap7": 119,
+  "tap8": 134
+ },
+ "uploads": [
+  "POST /__nextjs_original-stack-frames 4581 bytes"
+ ]
+}
