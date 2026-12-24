@@ -1,0 +1,16 @@
+{
+ "tiny-pack": {
+  "end": 148,
+  "word": 12,
+  "copy": 83
+ },
+ "post": "Our logo, as text:\nlumeo1(5C6tnG6JFwxDWBgoip7MLXmq0KigS0f157gORPGUvmFRh7HT5k9fnb)",
+ "code": "lumeo1(5C6tnG6JFwxDWBgoip7MLXmq0KigS0f157gORPGUvmFRh7HT5k9fnb)",
+ "says": "Characters 81 of 280 Pixels that match 96.7%",
+ "tiny-paste": {
+  "end": 145,
+  "box": 15,
+  "paste": 39
+ },
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 235 248\" width=\"485.16\" height=\"512\"><path fill=\"#14213D\" fill-rule=\"evenodd\" d=\"M79 248L0 248L0 0L79 0L79 248Z\"/><path fill=\"#E8432E\" fill-rule=\"evenodd\" d=\"M232 248L94 248L94 130L112 130C112.96 153.33 120.59 175.89 134 195C156.51 227.1 192.82 246.73 232 248ZM123 72C116.34 86.46 112.6 102.09 112 118L94 118L94 0L230 0C209.91 1 190.36 6.83 173 17C151.12 29.82 133.61 48.96 123 72Z\"/></svg>\n"
+}
