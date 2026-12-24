@@ -28,7 +28,7 @@
  * No I/O of its own: the chain and the store are interfaces (viem + Neon in production, in memory in the tests).
  */
 import {
-  EPOCH_SECONDS, MAX_HOLDERS, RULE, accrue, closeEpoch, epochEnd, ruleInForce, sharesFrom, splitBudget, type BalanceChange, type HolderState,
+  EPOCH_SECONDS, MAX_HOLDERS, RULE, accrue, closeEpoch, epochEnd, ruleInForce, sharesFrom, splitBudget, splitPools, type BalanceChange, type HolderState,
 } from "../../lib/vault.ts";
 
 export type Transfer = { block: bigint; index: number; from: string; to: string; value: bigint };
@@ -129,7 +129,7 @@ export const END_LAG_SECONDS = 60;
 /** Calls that must be left before a step starts. A tx (simulate, nonce, gas, send, receipt polling) needs the most. */
 export const NEEDS = { target: 40, index: 6, close: 4, swap: 30, split: 12, pay: 25 };
 /** NVDA_FIRST_EPOCH: the NVDA vault's first epoch to pay (in its own numbering); earlier ones are marked "before vault". */
-export type NvdaInput = { vault: NvdaVault; firstEpoch: number };
+export type NvdaInput = { vault: NvdaVault; firstEpoch: number; whitelistBps?: number };
 
 class OutOfCalls extends Error {}
 
@@ -225,7 +225,7 @@ export async function runTick(input: {
       }
 
       if (e >= 0 && input.nvda && !s.nvda?.tx) {
-        const { vault, firstEpoch } = input.nvda;
+        const { vault, firstEpoch, whitelistBps } = input.nvda;
         const ne = e + offset;
         if (ne < firstEpoch) s.nvda = { epoch: ne, budget: "0", paid: [], tx: "before vault" };
         else {
@@ -234,7 +234,7 @@ export async function runTick(input: {
             const exclude = [...(await chain.excluded()), ...(await vault.excluded())];
             const shares = await sharesOf(input, s.closed, s.split!.whitelist, exclude);
             const budget = await vault.budget();
-            const paid = splitBudget(budget, shares);
+            const paid = whitelistBps === undefined ? splitBudget(budget, shares) : splitPools(budget, shares, whitelistBps);
             s.nvda = { epoch: ne, budget: budget.toString(), paid: paid.map((p) => [p.address, p.amount.toString(), p.whitelisted ? 1 : 0]) };
             await store.saveEpoch(e, s);
             steps.push(`${e}:nvda-split`);

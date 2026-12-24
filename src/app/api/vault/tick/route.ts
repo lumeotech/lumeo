@@ -37,7 +37,7 @@ async function tick(req: NextRequest) {
   const nvda = nvdaVault(meter);
   const result = await runTick({
     chain: vaultChain(meter),
-    nvda: nvda && { vault: nvda, firstEpoch: VAULT_ENV.nvdaFirstEpoch },
+    nvda: nvda && { vault: nvda, firstEpoch: VAULT_ENV.nvdaFirstEpoch, whitelistBps: VAULT_ENV.nvdaWhitelistBps },
     store: vaultStore(meter),
     meter,
     now: Math.floor(Date.now() / 1000),

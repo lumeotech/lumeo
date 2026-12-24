@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  DEAD, EPOCH_SECONDS, MAX_HOLDERS, accrue, checkRule, closeEpoch, epochAt, epochEnd, ruleFor, ruleInForce, ruleMessage, sharesFrom, splitBudget,
+  DEAD, EPOCH_SECONDS, MAX_HOLDERS, accrue, checkRule, closeEpoch, epochAt, epochEnd, ruleFor, ruleInForce, ruleMessage, sharesFrom, splitBudget, splitPools,
   type HolderState,
 } from "../src/lib/vault.ts";
 
@@ -116,4 +116,23 @@ test("the launch rule (2,000,000 $LUMEO, 1x) decides every epoch before the firs
   const signed = [{ fromEpoch: 5, minLumeo: 3_000_000, multiplier: 2 }];
   assert.deepEqual(ruleInForce(signed, 4), { multiplier: 1, minLumeo: 2_000_000, fromEpoch: 0 });
   assert.deepEqual(ruleInForce(signed, 5), { multiplier: 2, minLumeo: 3_000_000, fromEpoch: 5 });
+});
+
+test("two pools: whitelisted wallets share their part equally, holders split the rest by weight", () => {
+  const shares = [
+    { address: A, weight: 300n, whitelisted: false },
+    { address: B, weight: 100n, whitelisted: false },
+    { address: W, weight: 999n, whitelisted: true },
+    { address: C, weight: 1n, whitelisted: true },
+  ];
+  const paid = splitPools(10_000n, shares, 9300);
+  const by = Object.fromEntries(paid.map((p) => [p.address, p.amount]));
+  assert.equal(by[W], 4650n);
+  assert.equal(by[C], 4650n);
+  assert.equal(by[A], 525n);
+  assert.equal(by[B], 175n);
+  assert.ok(paid.reduce((a, p) => a + p.amount, 0n) <= 10_000n);
+  // nobody whitelisted: their pool stays in the vault, holders still get only their part
+  assert.equal(splitPools(10_000n, shares.slice(0, 2), 9300).reduce((a, p) => a + p.amount, 0n), 700n);
+  assert.throws(() => splitPools(1n, shares, 10_001));
 });

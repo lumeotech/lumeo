@@ -24,6 +24,8 @@ import { RPC_BATCH, type BlockRef, type Meter, type NvdaVault, type Transfer, ty
  *   NVDA_VAULT_ADDRESS      the deployed HolderVault.
  *   NVDA_DISTRIBUTOR_KEY    secret: its operator wallet, holding DISTRIBUTOR_ROLE there (never its admin).
  *   NVDA_FIRST_EPOCH        its first epoch to pay, in its own numbering (default 0).
+ *   NVDA_WHITELIST_BPS      optional secret: the whitelisted wallets' pool, shared equally; the rest goes to holders by
+ *                           weight. Unset: one pool by weight, as LumeoVault pays.
  * Swaps into NVDA are not run here: whatever else it holds waits in the vault.
  */
 export const VAULT_ENV = {
@@ -36,6 +38,7 @@ export const VAULT_ENV = {
   slippageBps: Number(process.env.SWAP_SLIPPAGE_BPS || "100"),
   nvdaVault: process.env.NVDA_VAULT_ADDRESS as Address | undefined,
   nvdaFirstEpoch: Number(process.env.NVDA_FIRST_EPOCH || "0"),
+  nvdaWhitelistBps: process.env.NVDA_WHITELIST_BPS?.trim() ? Number(process.env.NVDA_WHITELIST_BPS) : undefined,
   exclude: (process.env.VAULT_EXCLUDE ?? "").split(",").map((a) => a.trim().toLowerCase()).filter((a) => /^0x[0-9a-f]{40}$/.test(a)),
 };
 

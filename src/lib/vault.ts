@@ -127,6 +127,18 @@ export function splitBudget(budget: bigint, shares: readonly Share[]) {
     .filter((s) => s.amount > 0n);
 }
 
+/**
+ * Splits `budget` into two pools: `whitelistBps` / 10,000 shared equally by the whitelisted wallets, the rest by weight
+ * among the other holders. A pool with nobody in it pays nothing (it stays in the vault for a later epoch).
+ */
+export function splitPools(budget: bigint, shares: readonly Share[], whitelistBps: number) {
+  if (!Number.isInteger(whitelistBps) || whitelistBps < 0 || whitelistBps > 10_000) throw new Error(`whitelist share must be 0 to 10000 bps, got ${whitelistBps}`);
+  const wl = shares.filter((s) => s.whitelisted).map((s) => ({ ...s, weight: 1n }));
+  const rest = shares.filter((s) => !s.whitelisted);
+  const wlBudget = (budget * BigInt(whitelistBps)) / 10_000n;
+  return [...splitBudget(wlBudget, wl), ...splitBudget(budget - wlBudget, rest)];
+}
+
 /** The exact one-line text a LumeoVault admin signs to set the holder minimum and the whitelist multiplier. */
 /** The line a LumeoVault admin signs to read the payout record: the record is not public (owner decision 2026-12-08). */
 export const recordMessage = (vault: string, issuedAt: string) =>
