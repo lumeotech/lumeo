@@ -1,6 +1,7 @@
 import { hexToRgb, hsl } from "./color.ts";
 import { cleanWords } from "./game/link.ts";
 import { simplify, traceMask, type Loop, type Pt } from "./neon.ts";
+import { A4, ascii, pdfFile, pdfText } from "./pdf.ts";
 
 /**
  * /stencil: a logo (and a short word) as a spray-paint stencil that can be cut. Works on a 1-bit cut mask (1 = cut
@@ -179,8 +180,7 @@ ${loops.map((l) => `<path d="${d(l)}"/>`).join("\n")}
 `;
 }
 
-/** A4 in mm, the blank edge a home printer leaves, and how far neighbouring pages overlap for taping. */
-export const A4 = { w: 210, h: 297 } as const;
+/** The blank edge a home printer leaves, in mm, and how far neighbouring pages overlap for taping. */
 export const PAGE_MARGIN = 10, OVERLAP = 12;
 
 /** How a sheet W × H mm splits onto A4 pages: portrait or landscape, whichever takes fewer. */
@@ -196,17 +196,15 @@ export function tilePlan(W: number, H: number) {
   return { ...best, pages };
 }
 
-const ascii = (s: string) => s.replace(/[^\x20-\x7e]/g, "").replace(/[()\\]/g, "");
-
 /**
  * The print: the cuts filled black on A4 pages, cropped to the printable area, with crop marks at its corners, a dashed
- * line where the next page overlaps and the page's place in the grid. Vector, hand-built (no PDF library in the browser).
+ * line where the next page overlaps and the page's place in the grid. Vector.
  */
 export function tiledPdf(loops: Loop[], sheet: { w: number; h: number }, title: string): Uint8Array {
-  const t = tilePlan(sheet.w, sheet.h), k = 72 / 25.4, PW = t.pw * k, PH = t.ph * k, name = ascii(title).slice(0, 24) || "Stencil";
+  const t = tilePlan(sheet.w, sheet.h), name = ascii(title).slice(0, 24) || "Stencil";
   const one = t.pages.length === 1, shapes = loops.map((l) => `${l.map((p, i) => `${n2(p.x)} ${n2(p.y)} ${i ? "l" : "m"}`).join(" ")} h`).join("\n");
   const pages = t.pages.map((pg, i) => {
-    const m = PAGE_MARGIN, aw = t.aw, ah = t.ah, out: string[] = [`q ${n2(k)} 0 0 ${n2(-k)} 0 ${n2(PH)} cm`];
+    const m = PAGE_MARGIN, aw = t.aw, ah = t.ah, out: string[] = [];
     // A single page centres the sheet; tiles start at the area's corner.
     const ox = one ? m + (aw - sheet.w) / 2 : m - pg.x, oy = one ? m + (ah - sheet.h) / 2 : m - pg.y;
     out.push(`q ${m} ${m} ${aw} ${ah} re W n 1 0 0 1 ${n2(ox)} ${n2(oy)} cm 0 g\n${shapes}\nf`);
@@ -224,24 +222,10 @@ export function tiledPdf(loops: Loop[], sheet: { w: number; h: number }, title: 
     }
     const label = one ? `${name} stencil, ${n2(sheet.w / 10)} x ${n2(sheet.h / 10)} cm sheet. Print at 100%, cut out the black.`
       : `${name} stencil, page ${i + 1} of ${t.pages.length} (row ${pg.row + 1}, column ${pg.col + 1}). Print at 100%. The strip before a dashed line repeats the page before: lay it on top, match, tape.`;
-    out.push(`BT /F1 2.6 Tf 0.3 g 1 0 0 -1 ${m} ${n2(t.ph - m + 4.5)} Tm (${label}) Tj ET Q`);
-    return out.join("\n");
+    out.push(pdfText(m, t.ph - m + 4.5, 2.6, label));
+    return { w: t.pw, h: t.ph, body: out.join("\n") };
   });
-  const objs: string[] = ["<< /Type /Catalog /Pages 2 0 R >>", "", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"];
-  const kids: number[] = [];
-  for (const c of pages) {
-    const page = objs.length + 1;
-    kids.push(page);
-    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n2(PW)} ${n2(PH)}] /Resources << /Font << /F1 3 0 R >> >> /Contents ${page + 1} 0 R >>`);
-    objs.push(`<< /Length ${c.length} >>\nstream\n${c}\nendstream`);
-  }
-  objs[1] = `<< /Type /Pages /Kids [${kids.map((n) => `${n} 0 R`).join(" ")}] /Count ${kids.length} >>`;
-  let pdf = "%PDF-1.4\n";
-  const at = objs.map((o, i) => { const pos = pdf.length; pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; return pos; });
-  const xref = pdf.length;
-  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map((p) => `${String(p).padStart(10, "0")} 00000 n \n`).join("")}`;
-  pdf += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return new TextEncoder().encode(pdf);
+  return pdfFile(pages);
 }
 
 /** The wall's own middle tone. */
