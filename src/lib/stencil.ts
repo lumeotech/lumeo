@@ -197,17 +197,17 @@ export function tilePlan(W: number, H: number) {
 }
 
 /**
- * The print: the cuts filled black on A4 pages, cropped to the printable area, with crop marks at its corners, a dashed
- * line where the next page overlaps and the page's place in the grid. Vector.
+ * A sheet split onto A4 pages, each cropped to the printable area, with crop marks at its corners, a dashed line where
+ * the next page overlaps and the page's place in the grid. `body` draws the sheet in mm; `whole` is the line under a sheet
+ * that fits on one page. Pages `holds` says no to (by the area of the sheet they show) are left out.
  */
-export function tiledPdf(loops: Loop[], sheet: { w: number; h: number }, title: string): Uint8Array {
-  const t = tilePlan(sheet.w, sheet.h), name = ascii(title).slice(0, 24) || "Stencil";
-  const one = t.pages.length === 1, shapes = loops.map((l) => `${l.map((p, i) => `${n2(p.x)} ${n2(p.y)} ${i ? "l" : "m"}`).join(" ")} h`).join("\n");
-  const pages = t.pages.map((pg, i) => {
+export function tilePages(sheet: { w: number; h: number }, body: string, name: string, whole: string, holds: (x: number, y: number, w: number, h: number) => boolean = () => true): { w: number; h: number; body: string }[] {
+  const t = tilePlan(sheet.w, sheet.h), one = t.pages.length === 1, shown = t.pages.filter((pg) => one || holds(pg.x, pg.y, t.aw, t.ah));
+  return shown.map((pg, i) => {
     const m = PAGE_MARGIN, aw = t.aw, ah = t.ah, out: string[] = [];
     // A single page centres the sheet; tiles start at the area's corner.
     const ox = one ? m + (aw - sheet.w) / 2 : m - pg.x, oy = one ? m + (ah - sheet.h) / 2 : m - pg.y;
-    out.push(`q ${m} ${m} ${aw} ${ah} re W n 1 0 0 1 ${n2(ox)} ${n2(oy)} cm 0 g\n${shapes}\nf`);
+    out.push(`q ${m} ${m} ${aw} ${ah} re W n 1 0 0 1 ${n2(ox)} ${n2(oy)} cm ${body}`);
     out.push(`0.25 w 0.2 0.34 1 RG 0 0 ${n2(sheet.w)} ${n2(sheet.h)} re S Q`);
     const mark = 6, g = 1.5;
     out.push("0.15 w 0 G");
@@ -220,12 +220,16 @@ export function tiledPdf(loops: Loop[], sheet: { w: number; h: number }, title: 
       if (pg.row > 0) out.push(`${m} ${m + OVERLAP} m ${m + aw} ${m + OVERLAP} l S`);
       out.push("[] 0 d");
     }
-    const label = one ? `${name} stencil, ${n2(sheet.w / 10)} x ${n2(sheet.h / 10)} cm sheet. Print at 100%, cut out the black.`
-      : `${name} stencil, page ${i + 1} of ${t.pages.length} (row ${pg.row + 1}, column ${pg.col + 1}). Print at 100%. The strip before a dashed line repeats the page before: lay it on top, match, tape.`;
+    const label = one ? whole : `${name}, page ${i + 1} of ${shown.length} (row ${pg.row + 1}, column ${pg.col + 1}). Print at 100%. The strip before a dashed line repeats the page before: lay it on top, match, tape.`;
     out.push(pdfText(m, t.ph - m + 4.5, 2.6, label));
     return { w: t.pw, h: t.ph, body: out.join("\n") };
   });
-  return pdfFile(pages);
+}
+
+/** The print: the cuts filled black on A4 pages. Vector. */
+export function tiledPdf(loops: Loop[], sheet: { w: number; h: number }, title: string): Uint8Array {
+  const name = `${ascii(title).slice(0, 24) || "Stencil"} stencil`, shapes = loops.map((l) => `${l.map((p, i) => `${n2(p.x)} ${n2(p.y)} ${i ? "l" : "m"}`).join(" ")} h`).join("\n");
+  return pdfFile(tilePages(sheet, `0 g\n${shapes}\nf`, name, `${name}, ${n2(sheet.w / 10)} x ${n2(sheet.h / 10)} cm sheet. Print at 100%, cut out the black.`));
 }
 
 /** The wall's own middle tone. */
