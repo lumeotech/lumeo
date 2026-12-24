@@ -119,7 +119,7 @@ export function headerFaces(n: number, W = 1500, H = 500): { cx: number; cy: num
 // to the lead keeps it.
 const KEY = "lumeo-crew", SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 const CRC = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
-const crc32 = (b: Uint8Array) => { let c = 0xffffffff; for (const v of b) c = CRC[(c ^ v) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+export const crc32 = (b: Uint8Array) => { let c = 0xffffffff; for (const v of b) c = CRC[(c ^ v) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
 const isPng = (b: Uint8Array) => b.length > 20 && SIGNATURE.every((v, i) => b[i] === v);
 
 export type CrewTag = { name: string; role: string; crew: string };
