@@ -1,0 +1,118 @@
+{
+ "make": {
+  "end": 255,
+  "word": 18,
+  "status": "8 bridges added to hold 6 pieces that would fall out. They show in orange on the cut plan.\n\nSheet 24.0 x 33.2 cm, 2 A4 pages to print.",
+  "plan": 165,
+  "rings": [
+   {
+    "x": 888,
+    "y": 411
+   },
+   {
+    "x": 472,
+    "y": 429
+   },
+   {
+    "x": 610,
+    "y": 821
+   },
+   {
+    "x": 484,
+    "y": 825
+   },
+   {
+    "x": 762,
+    "y": 869
+   },
+   {
+    "x": 770,
+    "y": 885
+   },
+   {
+    "x": 856,
+    "y": 911
+   },
+   {
+    "x": 620,
+    "y": 935
+   }
+  ]
+ },
+ "bridges": {
+  "end": 275,
+  "thin": 44,
+  "sturdy": 125,
+  "size": 193,
+  "status": "12 bridges added to hold 6 pieces that would fall out. They show in orange on the cut plan.\n\nSheet 64.0 x 91.7 cm, 16 A4 pages to print.",
+  "rings": [
+   {
+    "x": 906,
+    "y": 401
+   },
+   {
+    "x": 454,
+    "y": 419
+   },
+   {
+    "x": 604,
+    "y": 845
+   },
+   {
+    "x": 890,
+    "y": 847
+   },
+   {
+    "x": 466,
+    "y": 849
+   },
+   {
+    "x": 768,
+    "y": 899
+   },
+   {
+    "x": 776,
+    "y": 915
+   },
+   {
+    "x": 872,
+    "y": 943
+   },
+   {
+    "x": 468,
+    "y": 965
+   },
+   {
+    "x": 614,
+    "y": 969
+   }
+  ]
+ },
+ "files": {
+  "end": 246,
+  "wall": 9,
+  "brick": 69,
+  "svg": 121,
+  "pdf": 159,
+  "png": 196,
+  "saved": {
+   "svg": {
+    "name": "doba-stencil-60cm-cut.svg",
+    "bytes": 10558
+   },
+   "pdf": {
+    "name": "doba-stencil-60cm-print.pdf",
+    "bytes": 197974
+   },
+   "png": {
+    "name": "doba-stencil-60cm-brick.png",
+    "bytes": 1643055
+   }
+  },
+  "pages": 16,
+  "pageBox": "crop=793:1122:303:3"
+ },
+ "uploads": [
+  "POST /__nextjs_original-stack-frames 4582 bytes"
+ ]
+}
