@@ -72,7 +72,7 @@ const mix = (a: string, b: string, k: number) => { const x = hexToRgb(a), y = he
 const hash = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
 /** The wall in full light, sized to the tube (`u` pixels wide): bricks, cast concrete, glazed tile or dark glass. */
-function paintWall(ctx: CanvasRenderingContext2D, wall: Wall, W: number, H: number, u: number) {
+export function paintWall(ctx: CanvasRenderingContext2D, wall: Wall, W: number, H: number, u: number) {
   if (wall === "brick") {
     const bh = u * 5.2, bw = bh * 3.2, gap = Math.max(1, u * 0.42), tones = ["#8E4A36", "#9A5440", "#83432F", "#A0573F", "#7C402E", "#94503B"];
     ctx.fillStyle = "#ABA197"; ctx.fillRect(0, 0, W, H);
