@@ -144,7 +144,7 @@ export const BRIDGE_NAME: Record<BridgeWidth, string> = { thin: "Thin", normal: 
 export const MARGIN_MM = 20;
 
 /** Corners rounded by at most `r` along each side (Chaikin's cut, bounded): the pixel steps melt, real corners stay sharp. */
-function round(l: Loop, r: number, passes = 2): Loop {
+export function round(l: Loop, r: number, passes = 2): Loop {
   let p = l;
   for (let k = 0; k < passes; k++) p = p.flatMap((a, i) => {
     const b = p[(i + 1) % p.length], u = Math.min(0.25, r / (Math.hypot(b.x - a.x, b.y - a.y) || 1));
