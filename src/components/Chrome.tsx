@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { IconType } from "react-icons";
 import { FaGithub, FaXTwitter } from "react-icons/fa6";
-import { LuActivity, LuAperture, LuCpu, LuAudioLines, LuBadgeCheck, LuBookOpen, LuChevronDown, LuCombine, LuFileSearch, LuGalleryVertical, LuHeartHandshake, LuLink, LuKeyRound, LuLandmark, LuLightbulb, LuLayoutDashboard, LuLayoutGrid, LuMap, LuMenu, LuMusic, LuPrinter, LuQrCode, LuPuzzle, LuPyramid, LuRadar, LuReplace, LuScanEye, LuScanLine, LuScissors, LuShapes, LuShirt, LuShieldCheck, LuSmilePlus, LuSparkles, LuTerminal, LuType, LuUsers, LuUsersRound, LuWandSparkles, LuCircleDot, LuRoute, LuContrast, LuEye, LuEyeOff } from "react-icons/lu";
+import { LuActivity, LuAperture, LuCpu, LuAudioLines, LuBadgeCheck, LuBookOpen, LuChevronDown, LuCombine, LuFileSearch, LuGalleryVertical, LuHeartHandshake, LuLink, LuKeyRound, LuLandmark, LuLightbulb, LuLayoutDashboard, LuLayoutGrid, LuMap, LuMenu, LuMusic, LuPrinter, LuQrCode, LuPuzzle, LuPyramid, LuRadar, LuReplace, LuScanEye, LuScanLine, LuScissors, LuShapes, LuShirt, LuShieldCheck, LuSmilePlus, LuSparkles, LuTerminal, LuType, LuUsers, LuUsersRound, LuWandSparkles, LuCircleDot, LuRoute, LuContrast, LuEye, LuEyeOff, LuGlobe } from "react-icons/lu";
 import ContractAddress from "@/components/ContractAddress";
 import InstallApp from "@/components/pwa/InstallApp";
 import { Button } from "@/components/ui/button";
@@ -41,6 +41,7 @@ const MORE: NavLink[] = [
   { href: "/collab", label: "Collab kit", icon: LuCombine },
   { href: "/check", label: "Brand check", icon: LuScanLine },
   { href: "/mark", label: "Invisible mark", icon: LuEyeOff },
+  { href: "/twins", label: "Look-alike domains", icon: LuGlobe },
   { href: "/radar", label: "Copycat radar", icon: LuRadar },
   { href: "/audit", label: "Brand audit", icon: LuFileSearch },
   { href: "/hub", label: "Official Hub", icon: LuBadgeCheck },
