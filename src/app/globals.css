@@ -255,3 +255,14 @@
     .flap-turn { animation: flap-turn 0.34s cubic-bezier(0.2, 0.8, 0.3, 1.15); transform-origin: 50% 50%; }
     @keyframes flap-turn { from { transform: rotateX(-88deg); } to { transform: none; } }
 }
+/* /tiny: one piece of metal type, lit hard from the top left. */
+@utility tiny-sort {
+  background: linear-gradient(135deg, #fffdf7 0 9%, #ded7ca 9% 52%, #cbc3b4 52% 88%, #8d8578 88%);
+  box-shadow: 0 1px 0 #4c453c, 0 2px 3px rgb(0 0 0 / 0.55);
+  @media (prefers-reduced-motion: no-preference) {
+    animation: tiny-set 260ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+}
+@keyframes tiny-set {
+  from { transform: translateY(-60%); opacity: 0; }
+}
