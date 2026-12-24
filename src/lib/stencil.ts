@@ -143,12 +143,22 @@ export const BRIDGE_NAME: Record<BridgeWidth, string> = { thin: "Thin", normal: 
 /** Sheet left round the art, in mm, so the spray has somewhere to land. */
 export const MARGIN_MM = 20;
 
+/** Corners rounded by at most `r` along each side (Chaikin's cut, bounded): the pixel steps melt, real corners stay sharp. */
+function round(l: Loop, r: number, passes = 2): Loop {
+  let p = l;
+  for (let k = 0; k < passes; k++) p = p.flatMap((a, i) => {
+    const b = p[(i + 1) % p.length], u = Math.min(0.25, r / (Math.hypot(b.x - a.x, b.y - a.y) || 1));
+    return [{ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u }, { x: b.x - (b.x - a.x) * u, y: b.y - (b.y - a.y) * u }];
+  });
+  return p;
+}
+
 /** A whole stencil for an art width in mm: the bridges at their width in mm, the cut paths in mm on the sheet. */
 export function stencilFor(cut: ArrayLike<number>, w: number, h: number, widthMm: number, bridgeMm: number) {
   const box = cutBox(cut, w, h), mmPx = widthMm / Math.max(1, box.w), st = makeStencil(cut, w, h, bridgeMm / mmPx);
   const toMm = (p: Pt) => ({ x: (p.x - box.x) * mmPx + MARGIN_MM, y: (p.y - box.y) * mmPx + MARGIN_MM });
-  // Kept within a fifth of a mm, and never under the pixel steps; no rounding, which would eat the corners and the bridges.
-  const loops = traceMask(st.mask, w, h).filter((l) => l.length >= 3).map((l) => simplify(l, Math.max(1, 0.2 / mmPx)).map(toMm));
+  // The pixel steps rounded off within a pixel, then straight runs kept within a sixth of a mm (never under the steps' size).
+  const loops = traceMask(st.mask, w, h).filter((l) => l.length >= 3).map((l) => simplify(round(l, 0.75), Math.max(0.5, 0.15 / mmPx)).map(toMm));
   return { stencil: st, loops, box, mmPx, sheet: { w: box.w * mmPx + MARGIN_MM * 2, h: box.h * mmPx + MARGIN_MM * 2 } };
 }
 

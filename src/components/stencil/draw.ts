@@ -45,7 +45,7 @@ async function wordMask(word: string, font: FontKey, width: number, most: number
 export async function cutMask(logo: { pic: CanvasImageSource; w: number; h: number } | null, word: string, font: FontKey): Promise<Cut | null> {
   let art: Cut | null = null;
   if (logo) {
-    const n = 640, [c, ctx] = sheet(n, n), k = (n * 0.8) / Math.max(logo.w, logo.h, 1);
+    const n = 1024, [c, ctx] = sheet(n, n), k = (n * 0.8) / Math.max(logo.w, logo.h, 1);
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(logo.pic, (n - logo.w * k) / 2, (n - logo.h * k) / 2, logo.w * k, logo.h * k);
     const shape = logoShape(ctx.getImageData(0, 0, n, n).data, n);
