@@ -1,0 +1,84 @@
+{
+ "stats": {
+  "cap": {
+   "Stitches": "1,982",
+   "Size": "47 × 55 mm",
+   "Run time": "About 2 min",
+   "Color changes": "2",
+   "Threads, in sewing order": "1. #F3EDE2 2. #E8A33D 3. #C2412D"
+  },
+  "chest": {
+   "Stitches": "4,533",
+   "Size": "76 × 90 mm",
+   "Run time": "About 6 min",
+   "Color changes": "2",
+   "Threads, in sewing order": "1. #F3EDE2 2. #E8A33D 3. #C2412D"
+  },
+  "patch": {
+   "Stitches": "2,866",
+   "Size": "75 mm round",
+   "Run time": "About 4 min",
+   "Color changes": "3",
+   "Threads, in sewing order": "1. #F3EDE2 2. #E8A33D 3. #C2412D 4. #F3EDE2"
+  }
+ },
+ "cap": {
+  "end": 206,
+  "look": 18,
+  "count": 70,
+  "stats": 106
+ },
+ "sizes": {
+  "end": 198,
+  "Chest": 15,
+  "Patch": 99
+ },
+ "dst": {
+  "name": "fenwick-cap.dst",
+  "label": "Fenwick",
+  "ST": 2021,
+  "CO": 2,
+  "+X": 234,
+  "-X": 233,
+  "+Y": 275,
+  "-Y": 277,
+  "records": 2021,
+  "stitches": 1982,
+  "jumps": 37,
+  "colors": 2,
+  "most": 119,
+  "box": [
+   234,
+   233,
+   275,
+   277
+  ],
+  "w": 46.7,
+  "h": 55.2,
+  "bytes": 6578,
+  "lines": [
+   "LA:Fenwick         ",
+   "ST:   2021",
+   "CO:  2",
+   "+X:  234",
+   "-X:  233",
+   "+Y:  275",
+   "-Y:  277",
+   "AX:+  122",
+   "AY:-   39",
+   "MX:+    0",
+   "MY:+    0",
+   "PD:******"
+  ]
+ },
+ "png": {
+  "name": "fenwick-cap-preview.png",
+  "bytes": 981713
+ },
+ "file": {
+  "end": 142,
+  "dst": 15,
+  "png": 67
+ },
+ "uploads": []
+}
