@@ -1,0 +1,37 @@
+{
+ "takes": {
+  "phone": {
+   "end": 327,
+   "w": 780,
+   "h": 1688
+  },
+  "maker": {
+   "end": 218,
+   "w": 1920,
+   "h": 1080,
+   "scroll": 48,
+   "tablet": 87,
+   "phone": 119,
+   "template": 147
+  },
+  "video": {
+   "end": 347,
+   "w": 1920,
+   "h": 1080,
+   "scroll": 15,
+   "wide": 50,
+   "save": 76,
+   "saved": 281
+  }
+ },
+ "files": {
+  "hologram-pyramid-phone.svg": 2350,
+  "avra-hologram-16x9.mp4": 1682482
+ },
+ "uploads": [],
+ "copy": [
+  "Trace it on a clear sheet: a CD case or an overhead sheet. Each face is 1 cm at the small end, 6 cm at the open end, 3.5 cm tall.",
+  "An 8 second loop, made in this browser: play it on repeat on any screen under the pyramid."
+ ],
+ "video": "stream|codec_name=h264|width=1920|height=1080\r\nformat|duration=8.000000"
+}
