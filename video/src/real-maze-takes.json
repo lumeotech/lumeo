@@ -1,0 +1,31 @@
+{
+ "maze-make": {
+  "end": 122,
+  "medium": 15,
+  "large": 59
+ },
+ "files": {
+  "png": {
+   "name": "logo-maze-medium.png",
+   "bytes": 2055256
+  },
+  "pdf": {
+   "name": "logo-maze-medium.pdf",
+   "bytes": 31382
+  }
+ },
+ "maze-solve": {
+  "end": 411,
+  "start": 19,
+  "solved": 288
+ },
+ "steps": 265,
+ "solved": "It's Sennet",
+ "board": {
+  "x": 268,
+  "y": 295.5,
+  "w": 1064,
+  "h": 1216
+ },
+ "uploads": []
+}
