@@ -22,6 +22,7 @@ import { materialNeeds } from "@/lib/design/materials";
 import { canRedo, canUndo, commit, redo, redoName, seal, startHistory, undo, undoName, type History } from "@/lib/design/history";
 import { activeKitId, carriedKit, kitChoices, kitFromStored, storedFromKit, STUDIO_STORE_KEY, type KitChoice } from "@/lib/design/kits";
 import { sameNodes, subtree } from "@/lib/design/layers";
+import { emptyLog, follow, packLog, statesOf, unpackLog } from "@/lib/design/making";
 import { absRect, ASCENT, emptyDoc, fontOf, paintHex, rootFrameOf, unionRect, type DeviceNode, type Doc, type FrameNode, type Node, type TextNode } from "@/lib/design/model";
 import {
   addNode, deleteNodes, duplicateNodes, frameAt, groupNodes, makeNode, moveNodes, pasteNodes, reorder, setAutoLayout, ungroup, updateNode, updateNodes, DEFAULT_AUTO,
@@ -29,7 +30,7 @@ import {
 import { picture } from "@/lib/picture";
 import { alignNodes, type Align } from "@/lib/design/snap";
 import { describeDesign, designHref, lookOf, nameFrom, readStart, START_SEED } from "@/lib/design/library";
-import { loadDesign, newDesignId, saveDesign } from "@/lib/design/storage";
+import { loadDesign, loadSteps, newDesignId, saveDesign, saveSteps } from "@/lib/design/storage";
 import { easeOut, lerpView, viewToFit, zoomAt, type View } from "@/lib/design/view";
 import { FORMATS, formatById, type FormatId } from "@/lib/formats";
 import { SAMPLE_KIT, type Kit } from "@/lib/kit";
@@ -50,6 +51,7 @@ import CanvasView, { type Tool } from "./CanvasView";
 import DevicesPanel, { type DevicePick } from "./DevicesPanel";
 import { CommandPalette, Menu, ShortcutSheet, type MenuItem } from "./Overlays";
 import Frames from "./Frames";
+import MakingOf from "./Making";
 import Timeline from "./Timeline";
 import { ChecksMark, ChecksPanel, DesignPanel, HistoryGroup, IconBtn, Kbd, KitPanel, LayersPanel, Seg } from "./Panels";
 import RailPanels, { Rail, type PanelId } from "./Rail";
@@ -155,6 +157,8 @@ export default function DesignEditor() {
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [palette, setPalette] = useState(false);
   const [sheet, setSheet] = useState(false);
+  /** The open making-of: the states it plays and the frame it is about. */
+  const [making, setMaking] = useState<{ states: Doc[]; first: string } | null>(null);
   const [canvasSize, setCanvasSize] = useState({ w: 0, h: 0 });
   // Studio's Batch can hand its lines to the week planner (update 21): Write opens with them.
   const [incoming, setIncoming] = useState<string | null>(null);
@@ -216,8 +220,19 @@ export default function DesignEditor() {
     } else if (r.state === "off") setSaved("off");
     else setClash(r.state);
   })), []);
+  // The steps behind the design (its making-of): the undo history, and the states that fall off its end. Stored a moment
+  // after the last change, apart from the design, so editing and saving never wait for them.
+  const log = useRef(emptyLog()), logged = useRef(hist), stepsKept = useRef<{ of: History<Doc>; ok: boolean }>({ of: hist, ok: true });
+  useEffect(() => { log.current = follow(log.current, logged.current, hist); logged.current = hist; }, [hist]);
+  const keepSteps = useCallback(() => {
+    const h = logged.current;
+    if (!live.current.on || !design.current.rev || stepsKept.current.of === h || !h.past.length) return;
+    stepsKept.current = { of: h, ok: stepsKept.current.ok };
+    void saveSteps(design.current.id, packLog(log.current, h)).then((ok) => { stepsKept.current.ok = !!ok; });
+  }, []);
+  useEffect(() => { const t = window.setTimeout(keepSteps, 3000); return () => window.clearTimeout(t); }, [hist, keepSteps]);
   /** Goes on with a document as a design of its own, next to the ones already stored. */
-  const beginDesign = (d: Doc) => { design.current = { id: newDesignId(), rev: 0, doc: null, kitId: null }; setClash(null); setIncoming(null); setHist(startHistory(d)); setSelection([]); window.history.replaceState(null, "", window.location.pathname); };
+  const beginDesign = (d: Doc) => { keepSteps(); log.current = emptyLog(); design.current = { id: newDesignId(), rev: 0, doc: null, kitId: null }; setClash(null); setIncoming(null); setHist(startHistory(d)); setSelection([]); window.history.replaceState(null, "", window.location.pathname); };
 
   // ---- start: kits from the studio, then the design asked for, one that another page sent, or the last one ----
   useEffect(() => {
@@ -242,6 +257,7 @@ export default function DesignEditor() {
       if (rec && opened) {
         first = opened.doc;
         design.current = { id: rec.id, rev: rec.meta.rev, doc: first, kitId: pick?.id ?? null };
+        log.current = unpackLog(await loadSteps(rec.id));
         window.history.replaceState(null, "", designHref(rec.id));
         setSaved("saved");
       } else if (start) {
@@ -375,11 +391,11 @@ export default function DesignEditor() {
     return () => window.clearTimeout(t);
   }, [doc, kitId, ready, clash, store]);
   useEffect(() => {
-    const leaving = () => { if (document.visibilityState === "hidden") void store(); };
+    const leaving = () => { if (document.visibilityState === "hidden") { void store(); keepSteps(); } };
     document.addEventListener("visibilitychange", leaving);
     window.addEventListener("pagehide", store);
     return () => { document.removeEventListener("visibilitychange", leaving); window.removeEventListener("pagehide", store); void store(); };
-  }, [store]);
+  }, [store, keepSteps]);
 
   const focusFrame = selection.length && doc.nodes[selection[0]] ? rootFrameOf(doc, selection[0]) : null;
   const report = focusFrame ? reports[focusFrame] ?? null : null;
@@ -635,6 +651,7 @@ export default function DesignEditor() {
     flash(`Updated ${r.results.length} size${r.results.length > 1 ? "s" : ""}${r.kept ? `, keeping ${r.kept} layer${r.kept > 1 ? "s" : ""} you moved by hand` : ""}.${bad.length ? ` Still failing a check: ${bad.join("; ")}.` : ""}`);
   };
   const openSide = (t: Tab) => { setTab(t); setPanels(true); if (mobile) setPanel("props"); else if (tight) setPanel(null); };
+  const openMakingOf = () => { const first = focusFrame ?? doc.roots.find((id) => doc.nodes[id]?.type === "frame"); if (first) setMaking({ states: statesOf(log.current, hist), first }); };
   const openPanel = (p: PanelId) => {
     setPanel(p); setPanels(true);
     if (p === "write") requestAnimationFrame(() => document.getElementById("dz-say")?.focus());
@@ -806,6 +823,7 @@ export default function DesignEditor() {
       case "object.ungroup": return !!sel1 && sel1.type === "frame" && sel1.parent !== null;
       case "lumeo.autofix": return !!report && !report.pass;
       case "lumeo.formats": case "object.copyPng": case "lumeo.look": return !!focusFrame;
+      case "lumeo.making": return doc.roots.some((id) => doc.nodes[id]?.type === "frame");
       default: return true;
     }
   };
@@ -829,7 +847,7 @@ export default function DesignEditor() {
     "view.zoomIn": () => zoomBy(1.5), "view.zoomOut": () => zoomBy(1 / 1.5), "view.zoom100": zoomTo100, "view.fit": () => fit(), "view.selection": () => fit(selection),
     "view.rulers": () => setRulers((r) => !r), "view.safe": () => setShowSafe((s) => !s), "view.panels": () => setPanels((s) => !s),
     "view.palette": () => { setMenu(null); setPalette(true); }, "view.shortcuts": () => { setMenu(null); setSheet(true); },
-    "lumeo.autofix": autoFix, "lumeo.formats": () => everySize(), "lumeo.write": () => openPanel("write"), "lumeo.templates": () => openPanel("templates"), "lumeo.devices": () => openPanel("devices"), "lumeo.cards": () => openPanel("cards"), "lumeo.languages": () => openPanel("languages"), "lumeo.checks": () => openSide("checks"), "lumeo.voice": () => voice.current?.press(), "lumeo.rebrand": () => { void store().then(() => { window.location.href = "/rebrand"; }); }, "lumeo.export": () => openSide("export"), "lumeo.look": () => void sendToLook(),
+    "lumeo.autofix": autoFix, "lumeo.formats": () => everySize(), "lumeo.write": () => openPanel("write"), "lumeo.templates": () => openPanel("templates"), "lumeo.devices": () => openPanel("devices"), "lumeo.cards": () => openPanel("cards"), "lumeo.languages": () => openPanel("languages"), "lumeo.checks": () => openSide("checks"), "lumeo.voice": () => voice.current?.press(), "lumeo.rebrand": () => { void store().then(() => { window.location.href = "/rebrand"; }); }, "lumeo.making": openMakingOf, "lumeo.export": () => openSide("export"), "lumeo.look": () => void sendToLook(),
     "file.open": () => opener.current?.click(), "file.save": saveFile,
   };
   const run = (id: string) => { if (enabled(id)) runners[id]?.(); };
@@ -839,7 +857,7 @@ export default function DesignEditor() {
   // ---- keyboard ----
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (palette || sheet || menu) return;
+      if (palette || sheet || menu || making) return;
       const t = e.target as HTMLElement;
       if (t?.closest?.("input,textarea,select,[contenteditable],[role=dialog],[role=menu]")) return;
       const id = commandForCombo(comboOf(e));
@@ -936,6 +954,8 @@ export default function DesignEditor() {
     <RailPanels panel={lastPanel} onClose={() => setPanel(null)} doc={doc} kit={kit} frameId={focusFrame} onChange={change} onSelect={setSelection} onFocus={(ids) => { pendingFocus.current = ids; }} onSeal={sealH} onVideo={(first) => { setVideo({ first }); if (mobile) setPanel(null); }}
       weekHandoff={weekHandoff} onWeekHandoffUsed={() => setWeekHandoff(null)} kitPanel={<KitPanel kit={kit} onLogo={() => addLogoRef.current()} />} devicesPanel={devicesPanel} layers={layers} tries={tries} />
   ), [doc, kit, focusFrame, lastPanel, weekHandoff, devicesPanel, layers, change, sealH, tries, mobile]);
+  const makingRef = useRef(openMakingOf);
+  makingRef.current = openMakingOf;
   const rightPanel = useMemo(() => (
     <>
       <div className="flex items-start">
@@ -945,7 +965,7 @@ export default function DesignEditor() {
       <div className="sticky top-0 z-10 bg-card px-3 pt-1 pb-2.5"><Seg label="Right panel" value={tab} onChange={setTab} options={[["design", "Design"], ["checks", "Checks"], ["export", "Export"]] as const} /></div>
       {tab === "design" && <DesignPanel doc={doc} kit={kit} selection={selection} onChange={change} onDevice={() => intoDevice.current(selection[0])} onScreenshot={() => picker.current?.click()} />}
       {tab === "checks" && <ChecksPanel report={focusFrame ? videoReports[focusFrame] ?? null : null} frameName={focusFrame ? doc.nodes[focusFrame]?.name ?? null : null} reports={videoReports} names={names} onFix={autoFix} onShow={(ids) => ids.length && setSelection(ids)} />}
-      {tab === "export" && <ExportPanel doc={doc} kit={kit} frameId={focusFrame} report={report} reports={reports} onFix={autoFix} onEverySize={everySize} onUpdateSizes={updateSizes} onVideo={() => { setVideo({ first: focusFrame }); if (mobile) setPanel(null); }} onFirstLook={() => void sendToLookRef.current()} />}
+      {tab === "export" && <ExportPanel doc={doc} kit={kit} frameId={focusFrame} report={report} reports={reports} onFix={autoFix} onEverySize={everySize} onUpdateSizes={updateSizes} onVideo={() => { setVideo({ first: focusFrame }); if (mobile) setPanel(null); }} onFirstLook={() => void sendToLookRef.current()} onMaking={() => makingRef.current()} />}
     </>
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ), [doc, kit, selection, reports, videoReports, report, focusFrame, tab, names, mobile]);
@@ -1086,6 +1106,7 @@ export default function DesignEditor() {
           onPick={(id) => { setSelection([id]); pendingFocus.current = [id]; requestAnimationFrame(() => fit([id])); }} />
       )}
       {sheet && <ShortcutSheet mac={mac} onClose={() => setSheet(false)} />}
+      {making && <MakingOf {...making} kit={kit} reports={reports} kept={stepsKept.current.ok} onClose={() => setMaking(null)} />}
     </>
   );
 

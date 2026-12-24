@@ -68,11 +68,11 @@ export function Menu({ x, y, items, onClose, label, align = "start" }: { x: numb
   );
 }
 
-function Modal({ onClose, children, label, wide }: { onClose: () => void; children: ReactNode; label: string; wide?: boolean }) {
+export function Modal({ onClose, children, label, wide, className }: { onClose: () => void; children: ReactNode; label: string; wide?: boolean; className?: string }) {
   return (
     <div className="dz-fade fixed inset-0 z-[70] bg-black/40" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-modal="true" aria-label={label}
-        className={cn("dz-pop absolute left-1/2 top-[12vh] max-h-[72vh] w-[min(560px,calc(100vw-24px))] -translate-x-1/2 overflow-hidden rounded-xl border border-white/10 bg-[#1f1e1c] shadow-[0_30px_80px_rgba(0,0,0,0.6)]", wide && "w-[min(760px,calc(100vw-24px))]")}
+        className={cn("dz-pop absolute left-1/2 top-[12vh] max-h-[72vh] w-[min(560px,calc(100vw-24px))] -translate-x-1/2 overflow-hidden rounded-xl border border-white/10 bg-[#1f1e1c] shadow-[0_30px_80px_rgba(0,0,0,0.6)]", wide && "w-[min(760px,calc(100vw-24px))]", className)}
         style={{ transformOrigin: "top center" }}>
         {children}
       </div>

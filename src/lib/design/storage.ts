@@ -1,3 +1,4 @@
+import type { PackedLog } from "./making.ts";
 import { describeDesign, oldDesignStep, writeVerdict, type DesignMeta, type DesignRecord, type OldCopy } from "./library.ts";
 import type { Doc } from "./model.ts";
 
@@ -136,6 +137,23 @@ export const setLook = (id: string, rev: number, look: Pick<DesignMeta, "look" |
   const now = (await done(meta.get(id))) as DesignMeta | undefined;
   if (now?.rev === rev) meta.put({ ...now, ...look });
   await end;
+});
+
+// ---- the steps behind each design (making.ts), so its making-of survives a reload ----
+const STEPS = "steps:";
+export const saveSteps = (id: string, log: PackedLog) => orNull(async () => {
+  const tx = (await designs()).transaction("state", "readwrite"), end = settled(tx);
+  tx.objectStore("state").put(log, STEPS + id);
+  await end;
+  return true;
+});
+/** The steps kept for a design. Steps of designs that were deleted (and not put back) are let go here. */
+export const loadSteps = (id: string) => orNull(async () => {
+  const tx = (await designs()).transaction(["meta", "state"], "readwrite"), end = settled(tx), state = tx.objectStore("state");
+  const [log, kept, ids] = await Promise.all([done(state.get(STEPS + id)) as Promise<PackedLog | undefined>, done(state.getAllKeys(IDBKeyRange.bound(STEPS, `${STEPS}\uffff`))), done(tx.objectStore("meta").getAllKeys())]);
+  for (const k of kept) if (!ids.includes(String(k).slice(STEPS.length))) state.delete(k);
+  await end;
+  return log ?? null;
 });
 
 // ---- rebrand (/rebrand): the designs as they were, kept until the person undoes or lets them go ----
