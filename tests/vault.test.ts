@@ -125,14 +125,14 @@ test("two pools: whitelisted wallets share their part equally, holders split the
     { address: W, weight: 999n, whitelisted: true },
     { address: C, weight: 1n, whitelisted: true },
   ];
-  const paid = splitPools(10_000n, shares, 9300);
+  const paid = splitPools(10_000n, shares, 8000);
   const by = Object.fromEntries(paid.map((p) => [p.address, p.amount]));
-  assert.equal(by[W], 4650n);
-  assert.equal(by[C], 4650n);
-  assert.equal(by[A], 525n);
-  assert.equal(by[B], 175n);
+  assert.equal(by[W], 4000n);
+  assert.equal(by[C], 4000n);
+  assert.equal(by[A], 1500n);
+  assert.equal(by[B], 500n);
   assert.ok(paid.reduce((a, p) => a + p.amount, 0n) <= 10_000n);
   // nobody whitelisted: their pool stays in the vault, holders still get only their part
-  assert.equal(splitPools(10_000n, shares.slice(0, 2), 9300).reduce((a, p) => a + p.amount, 0n), 700n);
+  assert.equal(splitPools(10_000n, shares.slice(0, 2), 8000).reduce((a, p) => a + p.amount, 0n), 2000n);
   assert.throws(() => splitPools(1n, shares, 10_001));
 });
