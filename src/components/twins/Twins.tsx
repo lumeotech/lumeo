@@ -79,7 +79,7 @@ export default function Twins() {
         </form>
         {run && (
           <div className="space-y-3">
-            <p className="text-[15px] leading-relaxed" aria-live="polite">{busy ? `Looking up names close to ${run.domain.full}.` : <>Of {total} names close to {run.domain.full}, <span className="font-semibold text-[#ffb35c]">{exists} exist</span> and {mail} of those {mail === 1 ? "is" : "are"} set up for mail. {count("none")} were not found in DNS{count("unknown") ? `, and ${count("unknown")} couldn't be checked` : ""}{done < total ? `. ${total - done} were not looked up` : ""}.</>}</p>
+            <p className="text-[15px] leading-relaxed" aria-live="polite">{busy ? `Looking up names close to ${run.domain.full}.` : <>Of {total} names close to {run.domain.full}, {exists ? <><span className="font-semibold text-[#ffb35c]">{exists} {exists === 1 ? "exists" : "exist"}</span> and {mail} of those {mail === 1 ? "is" : "are"} set up for mail.</> : "none showed up."} {count("none")} were not found in DNS{count("unknown") ? `, and ${count("unknown")} couldn't be checked` : ""}{done < total ? `. ${total - done} were not looked up` : ""}.</>}</p>
             <div className="grid grid-cols-2 gap-2">
               <Button variant="secondary" className="h-11 rounded-full" disabled={busy || !done} onClick={() => void deliver(new Blob([twinsCsv(rows)], { type: "text/csv" }), `${run.domain.full}-look-alikes.csv`)}><LuDownload aria-hidden />Save CSV</Button>
               <Button variant="secondary" className="h-11 rounded-full" onClick={() => void copy(twinsLink(location.origin, run.domain.full), "Link copied")}><LuLink aria-hidden />Copy link</Button>
