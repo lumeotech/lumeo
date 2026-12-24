@@ -102,10 +102,10 @@ function Viewer({ kit }: { kit: PyramidKit }) {
   }
   const pill = "inline-flex h-11 items-center justify-center gap-2 rounded-full bg-white/10 px-4 text-sm font-medium text-white ring-1 ring-white/15 transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white";
   return (
-    <main className="bg-black text-white">
+    <main className="flex h-svh flex-col bg-black text-white">
       <h1 className="sr-only">{kit.name} as a phone hologram</h1>
-      <Stage ref={box} made={made} kit={kit} full={full} onLeave={leave} className="h-svh" />
-      <div className="fixed inset-x-0 bottom-0 flex flex-col items-center gap-3 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <Stage ref={box} made={made} kit={kit} full={full} onLeave={leave} className="min-h-0 flex-1" />
+      <div className="flex shrink-0 flex-col items-center gap-3 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="flex flex-wrap justify-center gap-2">
           <button type="button" className={pill} onClick={enter}><LuMaximize className="size-4" aria-hidden />Full screen</button>
           <button type="button" className={pill} onClick={send}>{sent ? <LuCheck className="size-4" aria-hidden /> : <LuShare2 className="size-4" aria-hidden />}Send it on</button>
