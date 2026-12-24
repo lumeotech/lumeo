@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { IconType } from "react-icons";
 import { FaGithub, FaXTwitter } from "react-icons/fa6";
-import { LuActivity, LuAperture, LuCpu, LuAudioLines, LuBadgeCheck, LuBookOpen, LuChevronDown, LuCombine, LuFileSearch, LuGalleryVertical, LuHeartHandshake, LuLink, LuKeyRound, LuLandmark, LuLightbulb, LuLayoutDashboard, LuLayoutGrid, LuMap, LuMenu, LuMusic, LuPrinter, LuQrCode, LuPuzzle, LuPyramid, LuRadar, LuReplace, LuScanEye, LuScanLine, LuScissors, LuShapes, LuShirt, LuShieldCheck, LuSmilePlus, LuSparkles, LuTerminal, LuType, LuUsers, LuUsersRound, LuWandSparkles } from "react-icons/lu";
+import { LuActivity, LuAperture, LuCpu, LuAudioLines, LuBadgeCheck, LuBookOpen, LuChevronDown, LuCombine, LuFileSearch, LuGalleryVertical, LuHeartHandshake, LuLink, LuKeyRound, LuLandmark, LuLightbulb, LuLayoutDashboard, LuLayoutGrid, LuMap, LuMenu, LuMusic, LuPrinter, LuQrCode, LuPuzzle, LuPyramid, LuRadar, LuReplace, LuScanEye, LuScanLine, LuScissors, LuShapes, LuShirt, LuShieldCheck, LuSmilePlus, LuSparkles, LuTerminal, LuType, LuUsers, LuUsersRound, LuWandSparkles, LuCircleDot } from "react-icons/lu";
 import ContractAddress from "@/components/ContractAddress";
 import InstallApp from "@/components/pwa/InstallApp";
 import { Button } from "@/components/ui/button";
@@ -57,6 +57,7 @@ const MORE: NavLink[] = [
   { href: "/neon", label: "Neon sign", icon: LuLightbulb },
   { href: "/pyramid", label: "Phone hologram", icon: LuPyramid },
   { href: "/stencil", label: "Logo stencil", icon: LuScissors },
+  { href: "/marbles", label: "Marble drop", icon: LuCircleDot },
   { href: "/t/lumeo", label: "Brand in the terminal", icon: LuTerminal },
   { href: "/snap", label: "Snap a brand", icon: LuAperture },
   { href: "/emotes", label: "Emote pack", icon: LuSmilePlus },

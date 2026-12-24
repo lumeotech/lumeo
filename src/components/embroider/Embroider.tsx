@@ -5,13 +5,13 @@ import { LuCheck, LuDownload, LuImage, LuLink, LuLoaderCircle, LuUpload } from "
 import { toast } from "sonner";
 import { KitSwitcher } from "@/components/KitSwitcher";
 import { Button } from "@/components/ui/button";
-import { logoShape } from "@/lib/cast";
 import { activeKitId, kitChoices, STUDIO_STORE_KEY, type KitChoice } from "@/lib/design/kits";
 import { dst, embroider, embroiderLink, logoColors, readEmbroiderLink, runMinutes, SIZE, SIZES, STITCHES_PER_MIN, type Design, type Img, type SizeId } from "@/lib/embroider";
 import { cleanGame, decodeGame, encodeGame, fitLogo, type Pixels } from "@/lib/game/link";
 import { colorOf, palette } from "@/lib/kit";
 import { cn } from "@/lib/utils";
 import { saveBlob, slug } from "../export";
+import { logoImage } from "../logo-image";
 import { logoPixels, openLogo } from "../play/piece";
 import { paintPreview } from "./draw";
 
@@ -32,28 +32,6 @@ type Source = { key: string; name: string; logo: string | Pixels; colors: string
 const store = () => { try { return localStorage.getItem(STUDIO_STORE_KEY); } catch { return null; } };
 const fromKit = (c: KitChoice): Source => ({ key: c.id, name: c.kit.name, logo: c.kit.logo.src, colors: palette(c.kit), ground: (colorOf(c.kit, "ground") ?? palette(c.kit)[0]).toUpperCase() });
 const GARMENTS = [["Black", "#141416"], ["White", "#F2EFE8"], ["Navy", "#1C2840"], ["Grey", "#8E9196"]] as const;
-
-/**
- * The logo cut out the way /print and /cast do it (a mark on a solid plate loses the plate), on a square big enough
- * for 0.1 mm stitches, with its empty margins left out.
- */
-async function logoImage(logo: string | Pixels): Promise<Img | null> {
-  const src = await openLogo(logo), n = 768, c = document.createElement("canvas"), ctx = c.getContext("2d", { willReadFrequently: true })!, k = (n * 0.92) / Math.max(src.w, src.h);
-  c.width = c.height = n;
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(src.pic, (n - src.w * k) / 2, (n - src.h * k) / 2, src.w * k, src.h * k);
-  const data = ctx.getImageData(0, 0, n, n).data, mask = logoShape(data, n);
-  if (!mask) return null;
-  let x0 = n, y0 = n, x1 = -1, y1 = -1;
-  for (let i = 0; i < n * n; i++) {
-    data[i * 4 + 3] = mask[i] && data[i * 4 + 3] >= 128 ? 255 : 0;
-    if (data[i * 4 + 3]) { const x = i % n, y = (i / n) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  }
-  if (x1 < x0) return null;
-  const w = x1 - x0 + 1, h = y1 - y0 + 1, rgba = new Uint8ClampedArray(w * h * 4);
-  for (let y = 0; y < h; y++) rgba.set(data.subarray(((y + y0) * n + x0) * 4, ((y + y0) * n + x0 + w) * 4), y * w * 4);
-  return { w, h, rgba };
-}
 
 /** /embroider: a kit's logo as a machine-embroidery file for a cap, a hoodie or a patch, with a stitch-by-stitch preview. */
 export default function Embroider() {
