@@ -65,12 +65,6 @@ const cellAt = (m: Mark, u: number, v: number) => {
   return x < 0 || y < 0 || x >= m.n || y >= m.n ? -1 : y * m.n + x;
 };
 
-/** How far the point is from the logo (below zero inside), with (0, 0) the logo's middle and its longer side 1. */
-export function distanceAt(m: Mark, u: number, v: number): number {
-  const i = cellAt(m, u, v);
-  return i < 0 ? 1 : m.field[i];
-}
-
 /** The logo's color at the point, or -1 outside. `grow` draws the logo that much bolder on every side. */
 export function labelAt(m: Mark, u: number, v: number, grow = 0): number {
   const i = cellAt(m, u, v);
@@ -84,4 +78,12 @@ export function labelAt(m: Mark, u: number, v: number, grow = 0): number {
     if (d < near && m.label[b * m.n + a] >= 0) { near = d; best = m.label[b * m.n + a]; }
   }
   return best;
+}
+
+/** How far the point is from the logo's outline (below zero inside), blended between cells so the edge stays smooth when it is drawn large. */
+export function smoothDistanceAt(m: Mark, u: number, v: number): number {
+  const x = (u * FILL + 0.5) * m.n - 0.5, y = (v * FILL + 0.5) * m.n - 0.5, a = Math.floor(x), b = Math.floor(y);
+  if (a < 0 || b < 0 || a > m.n - 2 || b > m.n - 2) return 1;
+  const i = b * m.n + a, p = x - a, q = y - b, f = m.field;
+  return (f[i] * (1 - p) + f[i + 1] * p) * (1 - q) + (f[i + m.n] * (1 - p) + f[i + m.n + 1] * p) * q;
 }
