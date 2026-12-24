@@ -1,0 +1,128 @@
+{
+ "png": {
+  "name": "untitled-design-post-image.png",
+  "bytes": 128771
+ },
+ "mp4": {
+  "name": "untitled-design-making-of.mp4",
+  "bytes": 462014
+ },
+ "making": {
+  "end": 527,
+  "open": 16,
+  "play": 39,
+  "save": 357,
+  "done": 491
+ },
+ "says": "Making-of / 10.0 / 10.0 / Finished / Length / 6 s / 10 s / 15 s / Show the pointer and what changes / 26 steps. Undone work is left out; nudges and typing are joined. The steps stay in this browser after a reload, but do not travel in a .lumeo file. / Save MP4 / 1600 × 900 · 10 s · no sound / untitled-design-making-of.mp4 / 462 KB",
+ "steps": [
+  {
+   "at": 0,
+   "name": "Step 1: Start of Post image"
+  },
+  {
+   "at": 0.65,
+   "name": "Step 2: Edit Post image"
+  },
+  {
+   "at": 0.9,
+   "name": "Step 3: Add Rectangle"
+  },
+  {
+   "at": 1.15,
+   "name": "Step 4: Move Rectangle"
+  },
+  {
+   "at": 1.45,
+   "name": "Step 5: Move Rectangle"
+  },
+  {
+   "at": 1.7,
+   "name": "Step 6: Resize Rectangle"
+  },
+  {
+   "at": 2,
+   "name": "Step 7: Resize Rectangle"
+  },
+  {
+   "at": 2.25,
+   "name": "Step 8: Add Ellipse"
+  },
+  {
+   "at": 2.55,
+   "name": "Step 9: Move Ellipse"
+  },
+  {
+   "at": 2.8,
+   "name": "Step 10: Resize Ellipse"
+  },
+  {
+   "at": 3.1,
+   "name": "Step 11: Resize Ellipse"
+  },
+  {
+   "at": 3.4,
+   "name": "Step 12: Recolor Ellipse"
+  },
+  {
+   "at": 3.65,
+   "name": "Step 13: Edit text of Headline"
+  },
+  {
+   "at": 4.15,
+   "name": "Step 14: Type of Headline"
+  },
+  {
+   "at": 4.4,
+   "name": "Step 15: Edit Headline"
+  },
+  {
+   "at": 4.7,
+   "name": "Step 16: Move Headline"
+  },
+  {
+   "at": 5,
+   "name": "Step 17: Edit text of Supporting line"
+  },
+  {
+   "at": 5.6,
+   "name": "Step 18: Type of Supporting line"
+  },
+  {
+   "at": 5.85,
+   "name": "Step 19: Edit Supporting line"
+  },
+  {
+   "at": 6.1,
+   "name": "Step 20: Move Supporting line"
+  },
+  {
+   "at": 6.4,
+   "name": "Step 21: Add Rectangle"
+  },
+  {
+   "at": 6.65,
+   "name": "Step 22: Move Rectangle"
+  },
+  {
+   "at": 6.95,
+   "name": "Step 23: Move Rectangle"
+  },
+  {
+   "at": 7.2,
+   "name": "Step 24: Resize Rectangle"
+  },
+  {
+   "at": 7.5,
+   "name": "Step 25: Resize Rectangle"
+  },
+  {
+   "at": 7.75,
+   "name": "Step 26: Recolor Rectangle"
+  },
+  {
+   "at": 8,
+   "name": "The finished design"
+  }
+ ]
+}
