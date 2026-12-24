@@ -1,0 +1,810 @@
+{
+ "mark-write": {
+  "end": 327,
+  "text": 9,
+  "go": 70,
+  "done": 214,
+  "tests": 236,
+  "result": "sollin.studio is in the picture. 48% of the pixels moved, by at most 5 steps out of 255. PSNR 51.3 dB.\n\nWe put copies of this picture through 6 tests, and the mark read back every time.\n\nJPEG at 80\n: reads back\nWebP at 80\n: reads back\n75% size, then JPEG at 75\n: reads back\nSaved twice as JPEG at 75\n: reads back\nJPEG at 60\n: reads back\nHalf size, then JPEG at 75\n: reads back"
+ },
+ "copy": {
+  "bytes": 69506,
+  "original": 776288
+ },
+ "mark-read": {
+  "end": 133,
+  "tab": 6,
+  "drop": 36,
+  "found": 42,
+  "result": "This picture carries the mark\n\nsollin.studio\n\nThat is what somebody typed when they marked it. It is not proof of who made the picture."
+ },
+ "twins-look": {
+  "end": 289,
+  "text": 10,
+  "go": 104,
+  "done": 211,
+  "result": "Of 130 names close to tilmorwick.com, none showed up. 130 were not found in DNS."
+ },
+ "rows": [
+  [
+   "tilrnorwick.com",
+   "tilrnorwick.com",
+   "Characters that look alike",
+   "Not found in DNS"
+  ],
+  [
+   "tiimorwick.com",
+   "tiimorwick.com",
+   "Characters that look alike",
+   "Not found in DNS"
+  ],
+  [
+   "tllmorwick.com",
+   "tllmorwick.com",
+   "Characters that look alike",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwlck.com",
+   "tilmorwlck.com",
+   "Characters that look alike",
+   "Not found in DNS"
+  ],
+  [
+   "ti1morwick.com",
+   "ti1morwick.com",
+   "Characters that look alike",
+   "Not found in DNS"
+  ],
+  [
+   "tilm0rwick.com",
+   "tilm0rwick.com",
+   "Characters that look alike",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorvvick.com",
+   "tilmorvvick.com",
+   "Characters that look alike",
+   "Not found in DNS"
+  ],
+  [
+   "xn--tlmorwick-v9h.com",
+   "tіlmorwick.com",
+   "Letters from another alphabet",
+   "Not found in DNS"
+  ],
+  [
+   "xn--timorwick-h9i.com",
+   "tiӏmorwick.com",
+   "Letters from another alphabet",
+   "Not found in DNS"
+  ],
+  [
+   "xn--tilmrwick-32h.com",
+   "tilmоrwick.com",
+   "Letters from another alphabet",
+   "Not found in DNS"
+  ],
+  [
+   "xn--tilmorick-vwj.com",
+   "tilmorԝick.com",
+   "Letters from another alphabet",
+   "Not found in DNS"
+  ],
+  [
+   "xn--tilmorwck-19h.com",
+   "tilmorwіck.com",
+   "Letters from another alphabet",
+   "Not found in DNS"
+  ],
+  [
+   "xn--tilmorwik-23h.com",
+   "tilmorwiсk.com",
+   "Letters from another alphabet",
+   "Not found in DNS"
+  ],
+  [
+   "t1lmorwick.com",
+   "t1lmorwick.com",
+   "Characters that look alike",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorw1ck.com",
+   "tilmorw1ck.com",
+   "Characters that look alike",
+   "Not found in DNS"
+  ],
+  [
+   "xn--ilmorwick-43b.com",
+   "ţilmorwick.com",
+   "Letters from another alphabet",
+   "Not found in DNS"
+  ],
+  [
+   "xn--tlmorwick-g5a.com",
+   "tílmorwick.com",
+   "Letters from another alphabet",
+   "Not found in DNS"
+  ],
+  [
+   "xn--timorwick-rub.com",
+   "tiłmorwick.com",
+   "Letters from another alphabet",
+   "Not found in DNS"
+  ],
+  [
+   "xn--tilorwick-7g6d.com",
+   "tilṃorwick.com",
+   "Letters from another alphabet",
+   "Not found in DNS"
+  ],
+  [
+   "xn--tilmrwick-86a.com",
+   "tilmórwick.com",
+   "Letters from another alphabet",
+   "Not found in DNS"
+  ],
+  [
+   "xn--tilmowick-u0b.com",
+   "tilmoŗwick.com",
+   "Letters from another alphabet",
+   "Not found in DNS"
+  ],
+  [
+   "xn--tilmorwck-m5a.com",
+   "tilmorwíck.com",
+   "Letters from another alphabet",
+   "Not found in DNS"
+  ],
+  [
+   "xn--tilmorwik-x3a.com",
+   "tilmorwiçk.com",
+   "Letters from another alphabet",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick.net",
+   "tilmorwick.net",
+   "Another ending",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick.org",
+   "tilmorwick.org",
+   "Another ending",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick.io",
+   "tilmorwick.io",
+   "Another ending",
+   "Not found in DNS"
+  ],
+  [
+   "tlimorwick.com",
+   "tlimorwick.com",
+   "Two letters swapped",
+   "Not found in DNS"
+  ],
+  [
+   "timlorwick.com",
+   "timlorwick.com",
+   "Two letters swapped",
+   "Not found in DNS"
+  ],
+  [
+   "tilomrwick.com",
+   "tilomrwick.com",
+   "Two letters swapped",
+   "Not found in DNS"
+  ],
+  [
+   "tilmrowick.com",
+   "tilmrowick.com",
+   "Two letters swapped",
+   "Not found in DNS"
+  ],
+  [
+   "tilmowrick.com",
+   "tilmowrick.com",
+   "Two letters swapped",
+   "Not found in DNS"
+  ],
+  [
+   "tilmoriwck.com",
+   "tilmoriwck.com",
+   "Two letters swapped",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwcik.com",
+   "tilmorwcik.com",
+   "Two letters swapped",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwikc.com",
+   "tilmorwikc.com",
+   "Two letters swapped",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick.co",
+   "tilmorwick.co",
+   "Another ending",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick.app",
+   "tilmorwick.app",
+   "Another ending",
+   "Not found in DNS"
+  ],
+  [
+   "tiilmorwick.com",
+   "tiilmorwick.com",
+   "A letter doubled",
+   "Not found in DNS"
+  ],
+  [
+   "tillmorwick.com",
+   "tillmorwick.com",
+   "A letter doubled",
+   "Not found in DNS"
+  ],
+  [
+   "tilmmorwick.com",
+   "tilmmorwick.com",
+   "A letter doubled",
+   "Not found in DNS"
+  ],
+  [
+   "tilmoorwick.com",
+   "tilmoorwick.com",
+   "A letter doubled",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorrwick.com",
+   "tilmorrwick.com",
+   "A letter doubled",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwwick.com",
+   "tilmorwwick.com",
+   "A letter doubled",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwiick.com",
+   "tilmorwiick.com",
+   "A letter doubled",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwicck.com",
+   "tilmorwicck.com",
+   "A letter doubled",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwickk.com",
+   "tilmorwickk.com",
+   "A letter doubled",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick.xyz",
+   "tilmorwick.xyz",
+   "Another ending",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick.ai",
+   "tilmorwick.ai",
+   "Another ending",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwicks.com",
+   "tilmorwicks.com",
+   "An s added or gone",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick.dev",
+   "tilmorwick.dev",
+   "Another ending",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick.info",
+   "tilmorwick.info",
+   "Another ending",
+   "Not found in DNS"
+  ],
+  [
+   "tlmorwick.com",
+   "tlmorwick.com",
+   "A letter missing",
+   "Not found in DNS"
+  ],
+  [
+   "timorwick.com",
+   "timorwick.com",
+   "A letter missing",
+   "Not found in DNS"
+  ],
+  [
+   "tilorwick.com",
+   "tilorwick.com",
+   "A letter missing",
+   "Not found in DNS"
+  ],
+  [
+   "tilmrwick.com",
+   "tilmrwick.com",
+   "A letter missing",
+   "Not found in DNS"
+  ],
+  [
+   "tilmowick.com",
+   "tilmowick.com",
+   "A letter missing",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorick.com",
+   "tilmorick.com",
+   "A letter missing",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwck.com",
+   "tilmorwck.com",
+   "A letter missing",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwik.com",
+   "tilmorwik.com",
+   "A letter missing",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwic.com",
+   "tilmorwic.com",
+   "A letter missing",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick.online",
+   "tilmorwick.online",
+   "Another ending",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick.site",
+   "tilmorwick.site",
+   "Another ending",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick.shop",
+   "tilmorwick.shop",
+   "Another ending",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwickapp.com",
+   "tilmorwickapp.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick.store",
+   "tilmorwick.store",
+   "Another ending",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwickclaim.com",
+   "tilmorwickclaim.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "itlmorwick.com",
+   "itlmorwick.com",
+   "Two letters swapped",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick-app.com",
+   "tilmorwick-app.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick.tech",
+   "tilmorwick.tech",
+   "Another ending",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwickairdrop.com",
+   "tilmorwickairdrop.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick.finance",
+   "tilmorwick.finance",
+   "Another ending",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick-claim.com",
+   "tilmorwick-claim.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwicksupport.com",
+   "tilmorwicksupport.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "ttilmorwick.com",
+   "ttilmorwick.com",
+   "A letter doubled",
+   "Not found in DNS"
+  ],
+  [
+   "t-ilmorwick.com",
+   "t-ilmorwick.com",
+   "A hyphen added or gone",
+   "Not found in DNS"
+  ],
+  [
+   "ti-lmorwick.com",
+   "ti-lmorwick.com",
+   "A hyphen added or gone",
+   "Not found in DNS"
+  ],
+  [
+   "til-morwick.com",
+   "til-morwick.com",
+   "A hyphen added or gone",
+   "Not found in DNS"
+  ],
+  [
+   "tilm-orwick.com",
+   "tilm-orwick.com",
+   "A hyphen added or gone",
+   "Not found in DNS"
+  ],
+  [
+   "tilmo-rwick.com",
+   "tilmo-rwick.com",
+   "A hyphen added or gone",
+   "Not found in DNS"
+  ],
+  [
+   "tilmor-wick.com",
+   "tilmor-wick.com",
+   "A hyphen added or gone",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorw-ick.com",
+   "tilmorw-ick.com",
+   "A hyphen added or gone",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwi-ck.com",
+   "tilmorwi-ck.com",
+   "A hyphen added or gone",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick.network",
+   "tilmorwick.network",
+   "Another ending",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick-airdrop.com",
+   "tilmorwick-airdrop.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwickhelp.com",
+   "tilmorwickhelp.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick.pro",
+   "tilmorwick.pro",
+   "Another ending",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick-support.com",
+   "tilmorwick-support.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwicklogin.com",
+   "tilmorwicklogin.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick.live",
+   "tilmorwick.live",
+   "Another ending",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick-help.com",
+   "tilmorwick-help.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwickofficial.com",
+   "tilmorwickofficial.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick-login.com",
+   "tilmorwick-login.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick.me",
+   "tilmorwick.me",
+   "Another ending",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwicktoken.com",
+   "tilmorwicktoken.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "ilmorwick.com",
+   "ilmorwick.com",
+   "A letter missing",
+   "Not found in DNS"
+  ],
+  [
+   "tulmorwick.com",
+   "tulmorwick.com",
+   "The key next door",
+   "Not found in DNS"
+  ],
+  [
+   "tolmorwick.com",
+   "tolmorwick.com",
+   "The key next door",
+   "Not found in DNS"
+  ],
+  [
+   "tikmorwick.com",
+   "tikmorwick.com",
+   "The key next door",
+   "Not found in DNS"
+  ],
+  [
+   "tilnorwick.com",
+   "tilnorwick.com",
+   "The key next door",
+   "Not found in DNS"
+  ],
+  [
+   "tilmirwick.com",
+   "tilmirwick.com",
+   "The key next door",
+   "Not found in DNS"
+  ],
+  [
+   "tilmprwick.com",
+   "tilmprwick.com",
+   "The key next door",
+   "Not found in DNS"
+  ],
+  [
+   "tilmoewick.com",
+   "tilmoewick.com",
+   "The key next door",
+   "Not found in DNS"
+  ],
+  [
+   "tilmotwick.com",
+   "tilmotwick.com",
+   "The key next door",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorqick.com",
+   "tilmorqick.com",
+   "The key next door",
+   "Not found in DNS"
+  ],
+  [
+   "tilmoreick.com",
+   "tilmoreick.com",
+   "The key next door",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwuck.com",
+   "tilmorwuck.com",
+   "The key next door",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwock.com",
+   "tilmorwock.com",
+   "The key next door",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwixk.com",
+   "tilmorwixk.com",
+   "The key next door",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwivk.com",
+   "tilmorwivk.com",
+   "The key next door",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwicj.com",
+   "tilmorwicj.com",
+   "The key next door",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwicl.com",
+   "tilmorwicl.com",
+   "The key next door",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick.cc",
+   "tilmorwick.cc",
+   "Another ending",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick-official.com",
+   "tilmorwick-official.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwickwallet.com",
+   "tilmorwickwallet.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick.us",
+   "tilmorwick.us",
+   "Another ending",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick-token.com",
+   "tilmorwick-token.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "gettilmorwick.com",
+   "gettilmorwick.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick.biz",
+   "tilmorwick.biz",
+   "Another ending",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick-wallet.com",
+   "tilmorwick-wallet.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "mytilmorwick.com",
+   "mytilmorwick.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "get-tilmorwick.com",
+   "get-tilmorwick.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick.top",
+   "tilmorwick.top",
+   "Another ending",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwickmail.com",
+   "tilmorwickmail.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "my-tilmorwick.com",
+   "my-tilmorwick.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwicksecure.com",
+   "tilmorwicksecure.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick-mail.com",
+   "tilmorwick-mail.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwickteam.com",
+   "tilmorwickteam.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick-secure.com",
+   "tilmorwick-secure.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "tilmorwick-team.com",
+   "tilmorwick-team.com",
+   "A word added",
+   "Not found in DNS"
+  ],
+  [
+   "rilmorwick.com",
+   "rilmorwick.com",
+   "The key next door",
+   "Not found in DNS"
+  ],
+  [
+   "yilmorwick.com",
+   "yilmorwick.com",
+   "The key next door",
+   "Not found in DNS"
+  ]
+ ]
+}
