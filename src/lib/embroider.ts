@@ -121,9 +121,11 @@ function regions(label: Int8Array, iw: number, ih: number, gw: number, gh: numbe
     }
     return all;
   };
-  // A part that is nearly all edge (under about two cells wide) is the halo round another color: it takes its neighbours' thread.
-  for (const p of parts()) if (p.list.length < p.edge * 2.2) { const to = [...p.around].sort((a, b) => b[1] - a[1])[0][0]; for (const c of p.list) g[c] = to; }
-  const out: Region[] = [], minCells = 1.5 / (GRID * GRID);
+  // A part that is nearly all edge (under about two cells wide) is the halo round another color, and a speck under
+  // 1.5 mm² is a few stitches nobody wants: both take their neighbours' thread (or none, on the edge of the logo).
+  const minCells = 1.5 / (GRID * GRID);
+  for (const p of parts()) if (p.list.length < p.edge * 2.2 || p.list.length < minCells) { const to = [...p.around].sort((a, b) => b[1] - a[1])[0][0]; for (const c of p.list) g[c] = to; }
+  const out: Region[] = [];
   for (const { t, list } of parts()) {
     if (list.length < minCells) continue;
     const mask = new Uint8Array(gw * gh);
@@ -209,6 +211,8 @@ function runAround(loop: Pt[], len: number, from: Pt): Pt[] {
 class Needle {
   ops: Op[] = [];
   at: Pt | null = null;
+  /** The thread runs from the last stitch (not yet tied off). */
+  private open = false;
   private q = (p: Pt) => ({ x: Math.round(p.x * 10), y: Math.round(p.y * 10) });
   stitch(p: Pt) {
     const { x, y } = this.q(p), last = this.ops[this.ops.length - 1];
@@ -226,17 +230,20 @@ class Needle {
   path(pts: Pt[], trim: boolean) {
     if (pts.length < 2) return;
     const a = this.at;
-    if (a && !trim && dist(a, pts[0]) <= 2) { for (const p of pts) this.stitch(p); return; }
+    if (a && this.open && !trim && dist(a, pts[0]) <= 2) { for (const p of pts) this.stitch(p); return; }
     if (a) this.end(trim || dist(a, pts[0]) > 6);
     const { x, y } = this.q(pts[0]);
     this.ops.push({ x, y, cmd: "jump" });
     this.tie(pts[0], pts[1], true);
     for (const p of pts.slice(1)) this.stitch(p);
+    this.open = true;
   }
   /** Lock the thread where it is, and cut it. */
   end(trim = true) {
     const a = this.at;
-    if (!a) return;
+    // Tie off once: a second tie after a color change would put the new thread where the old one stopped.
+    if (!a || !this.open) return;
+    this.open = false;
     const { x, y } = this.q(a), back = this.ops.findLast((o) => o.cmd === "stitch" && (o.x !== x || o.y !== y));
     if (back) this.tie(a, { x: back.x / 10, y: back.y / 10 }, false);
     if (trim) this.ops.push({ x, y, cmd: "trim" });

@@ -79,6 +79,8 @@ for (const size of ["cap", "chest", "patch"] as const) {
     assert.ok(r.box.x1 - r.box.x0 <= s.w * 10 + 10 && r.box.y1 - r.box.y0 <= s.h * 10 + 10, "inside the size");
     assert.ok(d.stitches > 1500 && d.stitches < 15000, `${d.stitches} stitches`);
     assert.ok(d.ops.filter((o) => o.cmd === "trim").length >= d.threads.length);
+    // A new thread starts with a jump to its own part, never with stitches where the last thread stopped.
+    d.ops.forEach((o, i) => { if (o.cmd === "color") assert.equal(d.ops[i + 1]?.cmd, "jump"); });
   });
 }
 

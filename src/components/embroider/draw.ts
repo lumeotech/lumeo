@@ -4,10 +4,21 @@ import { SIZE, type Design, type Fabric } from "@/lib/embroider";
 /** A seeded random source, so the fabric and the thread grain look the same on every redraw. */
 const seeded = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
 
-/** Thread and fibre noise on the pixels: each pixel a little lighter or darker. */
-function grain(ctx: CanvasRenderingContext2D, W: number, H: number, amount: number, rand: () => number) {
-  const img = ctx.getImageData(0, 0, W, H), d = img.data;
-  for (let i = 0; i < d.length; i += 4) { const n = (rand() - 0.5) * amount; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+/**
+ * Fibre noise (a few cells about 0.15 mm wide a step lighter or darker) and soft light from the top left, the light the
+ * thread sheen comes from, in 24 bands too fine to see on cloth. Free per-pixel noise and a dithered canvas gradient made
+ * a saved PNG 5 MB.
+ */
+function grain(ctx: CanvasRenderingContext2D, W: number, H: number, amount: number, rand: () => number, s: number) {
+  const img = ctx.getImageData(0, 0, W, H), d = img.data, cell = Math.max(1, Math.round(s * 0.15)), noise = new Float32Array(Math.ceil(W / cell)), B = 24;
+  const lift = Float32Array.from({ length: B + 1 }, (_, i) => 0.07 * (1 - i / B)), keep = lift.map((l, i) => 1 - l - (0.22 * i) / B);
+  for (let y = 0; y < H; y++) {
+    if (y % cell === 0) for (let c = 0; c < noise.length; c++) { const r = rand(); noise[c] = r < 0.15 ? -amount / 2 : r > 0.85 ? amount / 2 : 0; }
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4, n = noise[(x / cell) | 0], band = Math.round(((x / W + y / H) / 2) * B), k = keep[band], l = 255 * lift[band];
+      d[i] = (d[i] + n) * k + l; d[i + 1] = (d[i + 1] + n) * k + l; d[i + 2] = (d[i + 2] + n) * k + l;
+    }
+  }
   ctx.putImageData(img, 0, 0);
 }
 
@@ -23,29 +34,26 @@ function fibres(ctx: CanvasRenderingContext2D, W: number, H: number, count: numb
 }
 
 /** The garment under the stitches, s pixels to the mm: cap twill (fine diagonal ribs), hoodie fleece or patch felt. */
-export function paintFabric(ctx: CanvasRenderingContext2D, fabric: Fabric, color: string, W: number, H: number, s: number) {
+export function paintFabric(ctx: CanvasRenderingContext2D, fabric: Fabric, color: string, W: number, H: number, s: number, grainy = true) {
   const rand = seeded(7);
   ctx.fillStyle = color;
   ctx.fillRect(0, 0, W, H);
   if (fabric === "twill") {
-    const step = 0.55 * s;
+    // Whole pixels, so the ribs repeat exactly (and a saved PNG packs them small).
+    const step = Math.max(2, Math.round(0.55 * s));
     ctx.lineWidth = Math.max(0.5, step * 0.42);
     for (let k = -H; k < W + H; k += step) {
       ctx.strokeStyle = (Math.round(k / step) & 1) ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.16)";
       ctx.beginPath(); ctx.moveTo(k, 0); ctx.lineTo(k + H, H); ctx.stroke();
     }
-    grain(ctx, W, H, 14, rand);
+    grain(ctx, W, H, grainy ? 14 : 0, rand, s);
   } else if (fabric === "fleece") {
-    fibres(ctx, W, H, Math.round((W * H) / 260), [0.3 * s, 0.9 * s], 0.07, rand);
-    grain(ctx, W, H, 22, rand);
+    fibres(ctx, W, H, Math.round((W * H) / (s * s) / 4), [0.3 * s, 0.9 * s], 0.07, rand);
+    grain(ctx, W, H, 0, rand, s);
   } else {
-    fibres(ctx, W, H, Math.round((W * H) / 120), [0.6 * s, 1.8 * s], 0.06, rand);
-    grain(ctx, W, H, 12, rand);
+    fibres(ctx, W, H, Math.round((W * H) / (s * s) / 2), [0.6 * s, 1.8 * s], 0.06, rand);
+    grain(ctx, W, H, 0, rand, s);
   }
-  // Soft light from the top left, the same light the thread sheen comes from.
-  const g = ctx.createLinearGradient(0, 0, W, H);
-  g.addColorStop(0, "rgba(255,255,255,0.07)"); g.addColorStop(1, "rgba(0,0,0,0.22)");
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
 }
 
 const LIGHT = -Math.PI / 4;
@@ -69,7 +77,7 @@ export function paintStitches(ctx: CanvasRenderingContext2D, d: Design, s: numbe
         const a = { x: prev.x + ux * e, y: prev.y + uy * e }, b = { x: p.x - ux * e, y: p.y - uy * e };
         const line = (ox: number, oy: number) => { ctx.beginPath(); ctx.moveTo(a.x + ox, a.y + oy); ctx.lineTo(b.x + ox, b.y + oy); ctx.stroke(); };
         ctx.strokeStyle = "rgba(0,0,0,0.38)"; ctx.lineWidth = tw * 1.3; line(0.09 * s, 0.13 * s);
-        const shade = (0.68 + 0.3 * k) * (0.95 + rand() * 0.1), [r, g, bl] = rgb[Math.min(thread, rgb.length - 1)];
+        const shade = (0.68 + 0.3 * k) * (0.95 + Math.floor(rand() * 4) * 0.033), [r, g, bl] = rgb[Math.min(thread, rgb.length - 1)];
         ctx.strokeStyle = `rgb(${Math.min(255, r * shade)},${Math.min(255, g * shade)},${Math.min(255, bl * shade)})`; ctx.lineWidth = tw; line(0, 0);
         // The sheen sits on the side the light comes from.
         const nx = -uy, ny = ux, side = nx * Math.cos(LIGHT) + ny * Math.sin(LIGHT) < 0 ? -1 : 1;
@@ -84,7 +92,8 @@ export function paintStitches(ctx: CanvasRenderingContext2D, d: Design, s: numbe
 export function paintPreview(ctx: CanvasRenderingContext2D, d: Design, fabric: string, W: number, H: number, room = 1.3) {
   const size = SIZE[d.size], s = Math.min(W / (d.w * room), H / (d.h * room)), cx = W / 2, cy = H / 2;
   if (size.round) {
-    paintFabric(ctx, "twill", "#1A1A1E", W, H, s);
+    // The table under a patch: plain ribs, so the felt and its border carry the detail (and the PNG stays small).
+    paintFabric(ctx, "twill", "#1A1A1E", W, H, s, false);
     const R = (size.w / 2 + 0.4) * s;
     ctx.save();
     ctx.shadowColor = "rgba(0,0,0,0.55)"; ctx.shadowBlur = 1.6 * s; ctx.shadowOffsetY = 0.8 * s;

@@ -134,7 +134,8 @@ export default function Embroider() {
   function saveDst() { if (design && source) saveBlob(new Blob([dst(design, source.name).slice()], { type: "application/octet-stream" }), `${name}.dst`); }
   async function savePng() {
     if (!design) return;
-    const s = 16, c = document.createElement("canvas");
+    // Up to 12 px to the mm and at most 1.1 megapixels: every stitch reads, and the PNG stays under 1.5 MB.
+    const s = Math.min(12, Math.sqrt(1.1e6 / (design.w * design.h * 1.69))), c = document.createElement("canvas");
     c.width = Math.round(design.w * 1.3 * s); c.height = Math.round(design.h * 1.3 * s);
     paintPreview(c.getContext("2d", { willReadFrequently: true })!, design, fabric, c.width, c.height);
     const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/png"));
