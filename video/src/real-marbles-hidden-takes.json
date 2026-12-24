@@ -1,0 +1,33 @@
+{
+ "marbles-pour": {
+  "end": 189,
+  "press": 5,
+  "pour": 21
+ },
+ "marbles": {
+  "count": 3718,
+  "seconds": 8,
+  "bytes": {
+   "video": 17996012,
+   "wide": 2945787,
+   "square": 1820513,
+   "tall": 2600656
+  }
+ },
+ "hidden": {
+  "png": 344932,
+  "link": 1373,
+  "named": false,
+  "status": "The picture was moved 140 pixels against itself. Where the two copies match, it went dark. The logo is what did not match.",
+  "tells": false
+ },
+ "hidden-show": {
+  "end": 187,
+  "press": 15,
+  "slide": 31
+ },
+ "hidden-puzzle": {
+  "end": 110,
+  "look": 7
+ }
+}
