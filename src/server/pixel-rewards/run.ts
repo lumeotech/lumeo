@@ -21,14 +21,14 @@ export type RewardStore = {
   drawings(from: Date, to: Date): Promise<Drawing[]>;
 };
 
+/** Rounds credited per call; a full call may have more waiting. */
+export const ROUNDS = 2;
+
 /**
  * One cron tick: credits the next ended hours, oldest first, at most `most` of them. It starts with the newest ready
  * hour, never earlier ones. An hour without pictures, or with nothing to pay (an empty pool), is saved without a
  * transaction. An hour the contract already credited (a crash after sending) is saved as is.
  */
-/** Rounds credited per call; a full call may have more waiting. */
-export const ROUNDS = 2;
-
 export async function payTick(chain: RewardChain, store: RewardStore, now: number, most = ROUNDS): Promise<RoundDone[]> {
   const genesis = await chain.genesis(), ready = readyRound(genesis, now);
   if (ready < 0) return [];
