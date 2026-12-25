@@ -8,7 +8,7 @@ import { json } from "@/server/x/owner";
 
 /**
  * POST /api/x/tick with "Authorization: Bearer <CRON_SECRET>": one tick of the X scheduler (src/server/x/runner.ts),
- * called by the Cron Trigger in cloudflare/worker.ts every 5 minutes. Posts nothing the owner did not queue.
+ * called by the Cron Trigger in cloudflare/worker.ts every 30 minutes. Posts nothing the owner did not queue.
  */
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;

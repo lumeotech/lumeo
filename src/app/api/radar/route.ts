@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { untilNextRun } from "@/lib/cron";
 import { projectPath } from "@/lib/chain-hub";
 import { CALL_LABEL, mostCopied, type Call, type Checked } from "@/lib/radar";
 import { radarStore } from "@/server/radar/store";
@@ -12,7 +13,7 @@ import { radarStore } from "@/server/radar/store";
  */
 export const maxDuration = 10;
 const CALLS = Object.keys(CALL_LABEL) as Call[];
-const HEAD = { "access-control-allow-origin": "*", "cache-control": "public, max-age=60, s-maxage=60" };
+const head = () => ({ "access-control-allow-origin": "*", "cache-control": `public, max-age=60, s-maxage=${untilNextRun()}` });
 
 const view = (l: Checked) => ({
   token: l.token, name: l.name, symbol: l.symbol, launchedAt: l.at, x: l.x, site: l.site,
@@ -25,16 +26,16 @@ export async function GET(req: Request) {
   const calls = (u.searchParams.get("call") ?? "").split(",").map((c) => c.trim()).filter((c): c is Call => CALLS.includes(c as Call));
   const limit = Math.min(100, Math.max(1, Number(u.searchParams.get("limit")) || 50));
   const store = radarStore();
-  if (!store) return NextResponse.json({ error: "The radar is not running here." }, { status: 503, headers: HEAD });
+  if (!store) return NextResponse.json({ error: "The radar is not running here." }, { status: 503, headers: head() });
   try {
     const days = Math.min(30, Math.max(0, Math.floor(Number(u.searchParams.get("top")) || 0)));
     if (days) {
       const top = mostCopied(await store.recent(1000, ["copycat", "lifted"]), new Date(Date.now() - days * 86_400_000).toISOString(), 10);
-      return NextResponse.json({ days, top: top.map((c) => ({ ...c, hubPage: c.token ? `https://lumeo.technology${projectPath(c.token)}` : null })), about: "https://lumeo.technology/radar" }, { headers: HEAD });
+      return NextResponse.json({ days, top: top.map((c) => ({ ...c, hubPage: c.token ? `https://lumeo.technology${projectPath(c.token)}` : null })), about: "https://lumeo.technology/radar" }, { headers: head() });
     }
     const rows = q ? (await store.find(q, limit)).filter((l) => !calls.length || calls.includes(l.verdict!.call)) : await store.recent(limit, calls.length ? calls : undefined);
-    return NextResponse.json({ launches: rows.map(view), about: "https://lumeo.technology/radar" }, { headers: HEAD });
+    return NextResponse.json({ launches: rows.map(view), about: "https://lumeo.technology/radar" }, { headers: head() });
   } catch {
-    return NextResponse.json({ error: "Storage is not reachable right now." }, { status: 503, headers: HEAD });
+    return NextResponse.json({ error: "Storage is not reachable right now." }, { status: 503, headers: head() });
   }
 }

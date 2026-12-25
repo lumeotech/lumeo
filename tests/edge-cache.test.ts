@@ -121,5 +121,8 @@ test("edge cache: the radar's bot API is kept per query, in any parameter order,
   await ask(`/api/radar/feed?since=${"a".repeat(700)}`);
   assert.equal(runs, before + 2, "a very long query is never kept");
   await ask("/api/radar"); await ask("/api/radar");
-  assert.equal(runs, before + 4, "the older /api/radar is not part of this");
+  await ask("/api/radar/widget?handle=own"); await ask("/api/radar/widget?handle=own");
+  assert.equal(runs, before + 4, "the older /api/radar and the extension's widget are kept too");
+  await ask("/api/radar/widget/logo?u=a"); await ask("/api/radar/widget/logo?u=a");
+  assert.equal(runs, before + 6, "the widget's logo proxy is not part of this");
 });

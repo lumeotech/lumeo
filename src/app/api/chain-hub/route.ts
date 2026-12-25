@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isTokenizedAsset } from "@/lib/chain-hub";
+import { untilNextRun } from "@/lib/cron";
 import { MAX_BODY } from "@/lib/hub";
 import { allow, clientIp } from "@/lib/rate";
 import { sameOrigin, withSession } from "@/server/account/http";
@@ -22,7 +23,7 @@ export async function GET() {
   const store = chainStore();
   if (!store) return json({ error: OFF }, 503);
   try {
-    return json({ projects: (await store.listed(300)).filter((p) => !isTokenizedAsset(p.name, { website: null, x: null })) }, 200, "public, max-age=60, s-maxage=60, stale-while-revalidate=600");
+    return json({ projects: (await store.listed(300)).filter((p) => !isTokenizedAsset(p.name, { website: null, x: null })) }, 200, `public, max-age=60, s-maxage=${untilNextRun()}`);
   } catch {
     return json({ error: "Storage is not reachable right now." }, 503);
   }

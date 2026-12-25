@@ -26,7 +26,10 @@ export type RewardStore = {
  * hour, never earlier ones. An hour without pictures, or with nothing to pay (an empty pool), is saved without a
  * transaction. An hour the contract already credited (a crash after sending) is saved as is.
  */
-export async function payTick(chain: RewardChain, store: RewardStore, now: number, most = 2): Promise<RoundDone[]> {
+/** Rounds credited per call; a full call may have more waiting. */
+export const ROUNDS = 2;
+
+export async function payTick(chain: RewardChain, store: RewardStore, now: number, most = ROUNDS): Promise<RoundDone[]> {
   const genesis = await chain.genesis(), ready = readyRound(genesis, now);
   if (ready < 0) return [];
   const last = await store.last(), first = last == null ? ready : last + 1, out: RoundDone[] = [];

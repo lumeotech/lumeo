@@ -6,6 +6,7 @@
  * Nothing here says a launch is safe: a launch the radar has not checked is "pending" or "unknown", and a bot must read both as
  * not known yet.
  */
+import { CRON_MINUTES } from "./cron.ts";
 import { CALL_LABEL, type Call, type Checked, type Launch } from "./radar.ts";
 import { originalOf, originOf, reasonOf, SITE, type Origin } from "./radar-card.ts";
 
@@ -41,11 +42,11 @@ export function parseTokens(token: string | null, tokens: string | null): { toke
 export function resultOf(token: string, row: Checked | null, twins: Map<string, Launch>, now?: Date): Result {
   const radarUrl = `${SITE}/radar?t=${token}`, age = (iso: string) => (now ? { ageSeconds: Math.max(0, Math.round((now.getTime() - Date.parse(iso)) / 1000)) } : {});
   const none = (status: "pending" | "unknown", reason: string, launched: string | null): Result => ({ token, status, call: null, label: null, reason, original: null, launchedAt: launched, checkedAt: null, ...(launched ? age(launched) : now ? { ageSeconds: null } : {}), radarUrl });
-  if (!row) return none("unknown", "The radar has no record of this contract: it may be too new (launches are seen within about 5 minutes), or not a Pons launch. Treat it as not known yet.", null);
+  if (!row) return none("unknown", `The radar has no record of this contract: it may be too new (launches are seen within about ${CRON_MINUTES} minutes), or not a Pons launch. Treat it as not known yet.`, null);
   if (!row.verdict) {
     // Past the window the radar no longer picks it up, so waiting for it would be waiting for nothing.
     if (now && now.getTime() - Date.parse(row.at) > CHECK_WINDOW_MS) return none("unknown", "The radar saw this launch but never checked it, and no longer will. Treat it as not known yet.", row.at);
-    return none("pending", "The radar has seen this launch and has not checked it yet. Checks run every 5 minutes. Treat it as not known yet.", row.at);
+    return none("pending", `The radar has seen this launch and has not checked it yet. Checks run every ${CRON_MINUTES} minutes. Treat it as not known yet.`, row.at);
   }
   const v = row.verdict;
   return {

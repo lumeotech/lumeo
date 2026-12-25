@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LuArrowUpRight, LuBell, LuCheck, LuCopy, LuEqual, LuSearch, LuX } from "react-icons/lu";
 import { writeClipboard } from "@/components/ContractAddress";
+import { CRON_MINUTES } from "@/lib/cron";
 
 type Call = "copycat" | "lifted" | "official" | "unclear";
 /** What a flagged launch copied: an earlier launch, a Hub brand, or an X account whose picture it borrowed. */
@@ -153,12 +154,12 @@ function CaseFile({ i, now, onClose }: { i: Item; now: number; onClose: () => vo
   );
 }
 
-/** The radar runs on the worker's cron, every 5 minutes on the clock (the cron in wrangler.jsonc): the time left to the next run. */
-const ROUND = 5 * 60_000;
+/** The radar runs on the worker's cron, on the clock: the time left to the next run. */
+const ROUND = CRON_MINUTES * 60_000;
 function NextCheck() {
   const [left, setLeft] = useState<number | null>(null);
   useEffect(() => { const tick = () => setLeft(ROUND - (Date.now() % ROUND)); tick(); const t = setInterval(tick, 1000); return () => clearInterval(t); }, []);
-  if (left === null) return <span>every 5 min</span>;
+  if (left === null) return <span>every {CRON_MINUTES} min</span>;
   const sec = Math.ceil(left / 1000);
   return <span>next check <span className="tabular-nums text-foreground">{Math.floor(sec / 60)}:{String(sec % 60).padStart(2, "0")}</span></span>;
 }
@@ -290,7 +291,7 @@ export default function RadarList({ items, stats, top, start, find, openToken, n
         <main className="scrollbar-thin relative min-w-0 space-y-8 px-4 pt-6 pb-16 sm:px-6 lg:overflow-y-auto">
           <div className="space-y-2">
             <h1 className="font-heading text-3xl leading-tight font-extrabold tracking-tight sm:text-4xl">Who copied <span className="text-sunset">whom.</span></h1>
-            <p className="max-w-2xl text-[15px] leading-snug text-muted-foreground">Every new launch on Robinhood Chain (Pons), checked every 5 minutes against the logos and names it might be copying.</p>
+            <p className="max-w-2xl text-[15px] leading-snug text-muted-foreground">Every new launch on Robinhood Chain (Pons), checked every {CRON_MINUTES} minutes against the logos and names it might be copying.</p>
           </div>
 
           {/* Phone and tablet: the newest few right under the title. */}
@@ -342,7 +343,7 @@ export default function RadarList({ items, stats, top, start, find, openToken, n
               </>
             ) : (
               <p className="py-12 text-sm text-muted-foreground">
-                {items.length ? "No launch here matches these filters. " : "Nothing here yet. New launches are checked every 5 minutes. "}
+                {items.length ? "No launch here matches these filters. " : `Nothing here yet. New launches are checked every ${CRON_MINUTES} minutes. `}
                 {needle && <>Press Search to look through older launches, or <Link className="text-foreground underline underline-offset-2" href={`/check?q=${encodeURIComponent(q.trim())}`}>run a brand check on it</Link>.</>}
               </p>
             )}

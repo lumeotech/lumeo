@@ -101,7 +101,7 @@
       const unknown = res.status !== "pending";
       return {
         tone: "none", headline: unknown ? "Not on the radar" : "Not checked yet", status: unknown ? "No record" : STATUS.none, subject: "", logo: null, original: null,
-        reason: unknown ? "The radar has no record of this contract. It may be too new, or not a Pons launch." : "The radar has seen this launch and has not checked it yet. Checks run every 5 minutes.", links,
+        reason: unknown ? "The radar has no record of this contract. It may be too new, or not a Pons launch." : "The radar has seen this launch and has not checked it yet. Checks run every 30 minutes.", links,
       };
     }
     const tone = API_TONE[res.call] || "unclear", o = res.original;

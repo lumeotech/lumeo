@@ -130,7 +130,7 @@ export default function XScheduler({ ca }: { ca: string | null }) {
     const t = out.tick;
     if (t?.posted) setMsg({ ok: true, text: "Posted. Links are in the queue." });
     else if (t?.held) setMsg({ ok: true, text: `Queued. The minimum gap holds it until ${both(t.until)}.` });
-    else if (t?.waiting) setMsg({ ok: true, text: "Queued. X is still processing the video; it posts on the next tick (5 minutes at most)." });
+    else if (t?.waiting) setMsg({ ok: true, text: "Queued. X is still processing the video; it posts on the next tick (30 minutes at most)." });
     else if (t?.error) setMsg({ ok: false, text: t.error });
   };
   const edit = (i: XItem) => {

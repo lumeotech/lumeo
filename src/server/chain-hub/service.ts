@@ -76,7 +76,7 @@ const REFRESH_MS = 3_600_000;
 const MISSING_MS = 6 * 3_600_000;
 const DRAFT_RETRY_MS = 3 * DAY;
 const MAX_RECEIPTS = 40;
-/** New tokens whose name is read per tick, two calls each (about 5 open every 5 minutes). */
+/** New tokens whose name is read per tick, two calls each (about 30 open every 30 minutes). */
 const MAX_NAMES = 50;
 
 const hex = (n: number) => `0x${n.toString(16)}`;
@@ -103,6 +103,9 @@ async function tokenPairs(f: typeof fetch, tokens: string[], now: Date): Promise
 }
 
 export type TickResult = { scanned: [number, number] | null; pools: number; checked: number; added: number; refreshed: number };
+
+/** A full scan, lookup or refresh: there may be more waiting. */
+export const moreToDiscover = (r: TickResult) => (!!r.scanned && r.scanned[1] - r.scanned[0] + 1 >= SCAN_CALLS * SPAN) || r.checked >= MAX_DUE || r.refreshed >= DS_BATCH;
 
 /** A new page for a token that clears the bar. */
 export const newPage = (r: ReadPair, launch: Launch | null, now: Date): StoredProject => ({

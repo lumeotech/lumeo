@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import RefreshEvery from "@/components/RefreshEvery";
+import { CRON_MINUTES } from "@/lib/cron";
 import RadarList, { type Item, type Original, type Show } from "@/components/radar/RadarList";
 import { projectPath } from "@/lib/chain-hub";
 import { CALL_LABEL, mostCopied, radarAsk, type Call, type Checked, type Launch } from "@/lib/radar";
@@ -76,7 +77,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
         <p className="max-w-3xl pt-4 text-xs leading-relaxed text-muted-foreground">
           A flag is not proof. An Official launch gets its page on the <Link className="underline underline-offset-2 hover:text-foreground" href="/hub/robinhood">Official Hub</Link> right away, for the team to claim; it joins the directory once it clears the activity bar. Every brand on the Hub is compared with each new launch, by name and by its X profile picture.
         </p>} />}
-      <RefreshEvery seconds={60} />
+      <RefreshEvery seconds={CRON_MINUTES * 60} />
     </>
   );
 }

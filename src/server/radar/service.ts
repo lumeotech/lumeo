@@ -15,7 +15,7 @@ export const PONS_LAUNCHES = "https://ponsfamily.com/api/launches?sort=newest";
 /**
  * One call checks this many launches, oldest first: each costs about 9 subrequests (pages, DNS, logo fingerprints, the
  * database), up to LOOKS + 1 more when its logo is near another picture, and a Worker invocation may make 50. The cron
- * calls it three times every 5 minutes: 108 an hour, while Pons sees about 80 launches an hour.
+ * calls it until nothing is left, up to about 15 times every 30 minutes (cloudflare/cron.ts), while Pons sees 10 to 80 launches an hour.
  */
 export const CHECKS = 3, MARKS = 1;
 /** How many earlier logos a launch is compared with: about two days of Pons launches. */
@@ -66,10 +66,16 @@ export async function radarTick(d: RadarDeps): Promise<{ added: number; marks: n
     return (r?.ok ? grayOfPng(new Uint8Array(await r.arrayBuffer()))?.gray : null) ?? null;
   };
 
-  const r = await d.fetch(PONS_LAUNCHES, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8000) });
-  if (!r.ok) throw new Error(`Pons answered ${r.status}`);
-  const items = ((await r.json()) as { items?: unknown[] }).items ?? [];
-  const added = await d.store.add(items.map(readPonsLaunch).filter((l): l is Launch => !!l));
+  const pons = async (cursor?: string) => {
+    const r = await d.fetch(`${PONS_LAUNCHES}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error(`Pons answered ${r.status}`);
+    const j = (await r.json()) as { items?: unknown[]; nextCursor?: string };
+    return { launches: (j.items ?? []).map(readPonsLaunch).filter((l): l is Launch => !!l), next: j.nextCursor };
+  };
+  const first = await pons();
+  let added = await d.store.add(first.launches), checks = CHECKS;
+  // A page (40 launches) with nothing on it seen before: more came since the last run. The second page takes the place of one check.
+  if (first.next && added > 0 && added === first.launches.length) { added += await d.store.add((await pons(first.next)).launches); checks--; }
 
   const hub = await d.chain.brands(), brands = hub.filter((b) => !b.removed);
   const handles = [...new Set(brands.map((b) => b.links.x?.toLowerCase()).filter((h): h is string => !!h))];
@@ -84,7 +90,7 @@ export async function radarTick(d: RadarDeps): Promise<{ added: number; marks: n
 
   const known = await d.store.marks();
   let checked = 0, told = 0;
-  for (const l of await d.store.due(CHECKS)) {
+  for (const l of await d.store.due(checks)) {
     const host = hostOf(l.site);
     const [logo, xHtml, siteHtml] = await Promise.all([hashOf(l.logo), l.x ? page(`https://x.com/${l.x}`) : null, host ? page(`https://${host}/`) : null]);
     const profile = xHtml ? readXProfile(xHtml) : null;

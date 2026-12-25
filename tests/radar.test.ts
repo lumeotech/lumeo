@@ -204,6 +204,25 @@ function memStore(): RadarStore & { rows: Map<string, Checked> } {
   };
 }
 
+test("radar: a page of only new launches is followed by the second page, in place of one check", async () => {
+  const store = memStore(), asked: string[] = [];
+  const item = (n: number) => ({ address: "0x" + String(n).repeat(40), name: `N${n}`, symbol: `N${n}`, artwork: null, deployer: "0x" + "a".repeat(40), createdAt: 1797340000 + n * 60, socials: {} });
+  const fake = (async (u: string | URL | Request) => {
+    const url = String(u);
+    if (!url.startsWith(PONS_LAUNCHES)) return new Response("no", { status: 404 });
+    asked.push(url);
+    return Response.json(url.includes("&cursor=") ? { items: [item(2), item(1)], nextCursor: "c2" } : { items: [item(4), item(3)], nextCursor: "17.0x3" });
+  }) as typeof fetch;
+  const chain = { brands: async () => [], brandLive: async () => null, saveProjects: async () => {}, projects: async () => [], saveFigures: async () => {} };
+  const d = { store, chain, fetch: fake, resolve: async () => ["93.184.216.34"], now: () => new Date("2026-12-15T12:00:00Z") };
+  const first = await radarTick(d);
+  assert.deepEqual([first.added, first.checked], [4, 2]);
+  assert.deepEqual(asked, [PONS_LAUNCHES, `${PONS_LAUNCHES}&cursor=17.0x3`]);
+  assert.deepEqual([...store.rows.values()].filter((l) => l.verdict).map((l) => l.symbol).sort(), ["N1", "N2"], "the oldest first, from the second page");
+  const second = await radarTick(d);
+  assert.deepEqual([second.added, second.checked, asked.length], [0, 2, 3], "nothing new: one page is enough");
+});
+
 test("radar: a tick reads the launches, checks the oldest first and finds the copy of an earlier logo", async () => {
   const store = memStore(), logo = png(ramp(7)), other = png(ramp(7).map((x) => 255 - x));
   const item = (n: number, symbol: string, art: string, deployer: string, twitter?: string) => ({ address: "0x" + String(n).repeat(40), name: symbol, symbol, artwork: art, deployer: "0x" + deployer.repeat(40), createdAt: 1797340000 + n * 60, socials: { twitter } });

@@ -39,7 +39,7 @@ export const DEFAULT_GAP_MS = 3 * HOUR;
 /** X keeps an uploaded media id for 24 hours; reuse one only well inside that. */
 export const MEDIA_REUSE_MS = 20 * HOUR;
 
-/** 5 min, 15 min, 45 min, 2 h 15 min: the cron runs every 5 minutes, so shorter waits mean nothing. */
+/** 5 min, 15 min, 45 min, 2 h 15 min: the cron runs every 30 minutes (src/lib/cron.ts), so a try happens at the first run after its wait. */
 export const backoffMs = (attempt: number) => Math.min(5 * 60_000 * 3 ** Math.max(0, attempt - 1), 3 * HOUR);
 
 export const editable = (s: XStatus) => s === "queued" || s === "failed";

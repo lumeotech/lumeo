@@ -97,7 +97,7 @@ Once a page is claimed:
 - a different proof cannot take over the page.
 
 A claimed page follows a repo: the one it was claimed through, else the first GitHub repo among the team's links. Every
-five minutes `?step=push` (`src/server/chain-hub/push.ts`) reads its releases and commits. The example post then says
+half hour `?step=push` (`src/server/chain-hub/push.ts`) reads its releases and commits. The example post then says
 the newest change, and a team with Telegram connected gets new ones as drafts. Merges, tests, docs and version bumps are
 left out, and nothing is posted for the team. The first reading of a repo sends no message.
 
@@ -122,10 +122,12 @@ left out, and nothing is posted for the team. The first reading of a repo sends 
 
 ## Jobs
 
-The existing cron (every 5 minutes, `cloudflare/worker.ts`) also calls `/api/chain-hub/discover` (scan, DEX Screener,
+The existing cron (every 30 minutes, `cloudflare/cron.ts`) also calls `/api/chain-hub/discover` (scan, DEX Screener,
 recheck), `/api/chain-hub/discover?step=kit` (one draft kit per call) and `/api/chain-hub/discover?step=alarm` (Brand
 alarm's searches and messages). All send `CRON_SECRET`. They are separate
-requests so each gets its own 50 outgoing calls.
+requests so each gets its own 50 outgoing calls. A step that answers `more: true` is asked again in the same run, up to 31
+calls in all. The cron ran every 5 minutes until 26 Dec 2026: that kept the free database awake all day, and its monthly
+quota was gone after 17 days (`src/lib/cron.ts`).
 
 ## Design (third version, 13 Dec 2026)
 
@@ -164,8 +166,8 @@ and 378 tokens on 13 December: it keeps 40 tokens for 30 projects, and each of t
 alone added 30 more that were mostly unrelated, and a shared website alone caught launchpads' own tokens, so neither
 counts. Logos are not compared.
 
-**When**: discovery reads the name of every new pool's token from the chain (about 5 tokens per tick, one batch of calls),
-so a match is found within about five minutes. Tokens DEX Screener describes later are compared again with their links.
+**When**: discovery reads the name of every new pool's token from the chain (about 30 tokens per run),
+so a match is found within about half an hour. Tokens DEX Screener describes later are compared again with their links.
 Each page's name is also searched on DEX Screener when the page is new and every three days, for tokens made before.
 
 **Telling the team**: with the owner key, a team opens Connect Telegram on its page and picks a group. Telegram hands the

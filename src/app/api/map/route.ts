@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { untilNextRun } from "@/lib/cron";
 import { mapOrder } from "@/lib/map";
 import { chainMapList } from "@/server/chain-hub/store";
 import { mapReads } from "@/server/hub/store";
@@ -17,7 +18,7 @@ export async function GET() {
   if (!reads && !chain) return NextResponse.json({ error: "Hubs are not switched on here yet." }, { status: 503, headers });
   try {
     const [hubs, rows] = await Promise.all([reads?.list() ?? [], chain ?? []]);
-    return NextResponse.json({ hubs: mapOrder(hubs, rows) }, { headers: { ...headers, "cache-control": "public, max-age=60, s-maxage=300, stale-while-revalidate=600" } });
+    return NextResponse.json({ hubs: mapOrder(hubs, rows) }, { headers: { ...headers, "cache-control": `public, max-age=60, s-maxage=${untilNextRun()}` } });
   } catch {
     return NextResponse.json({ error: "Storage is not reachable right now." }, { status: 503, headers });
   }

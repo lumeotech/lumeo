@@ -24,7 +24,7 @@ export async function GET(req: Request) {
     const twinIds = [...new Set([...rows.values()].flatMap((l) => (l.verdict?.twin ? [l.verdict.twin] : [])))];
     const twins = new Map<string, Launch>((twinIds.length ? await store.byTokens(twinIds) : []).map((l) => [l.token, l]));
     const now = new Date();
-    return ok({ results: q.tokens.map((t) => resultOf(t, rows.get(t) ?? null, twins, now)), note: NOTE, about: "https://lumeo.technology/docs#radar-api" });
+    return ok({ results: q.tokens.map((t) => resultOf(t, rows.get(t) ?? null, twins, now)), asOf: now.toISOString(), note: NOTE, about: "https://lumeo.technology/docs#radar-api" });
   } catch {
     return fail(503, "unavailable", "Storage is not reachable right now. Treat the launch as not known yet.");
   }

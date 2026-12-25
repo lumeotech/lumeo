@@ -21,7 +21,7 @@ export default function BrandAlarm({ token, name, alikes, live, claimed, ownerKe
     <div>
       <p className="mt-1 mb-4 max-w-xl text-sm text-muted-foreground">
         {n ? `${n === 50 ? "50 or more other tokens use" : n === 1 ? "One other token uses" : `${n} other tokens use`} this name on Robinhood Chain${!copies ? "" : copies === n ? (n === 1 ? ", likely a copycat" : ", all likely copycats") : `, ${copies} likely ${copies === 1 ? "a copycat" : "copycats"}`}. ${brandText(name, live) ?? ""}`
-          : "No other token with this name found so far. Lumeo looks at new Robinhood Chain tokens every five minutes."}
+          : "No other token with this name found so far. Lumeo looks at new Robinhood Chain tokens every half hour."}
       </p>
       {n > 0 && (
         <ul className="divide-y divide-white/[0.08] rounded-xl bg-white/[0.05] px-5">

@@ -1,7 +1,7 @@
 import { allow, clientIp } from "@/lib/rate";
 import { feedPage, NOTE, parseFeed } from "@/lib/radar-api";
 import type { Launch } from "@/lib/radar";
-import { CORS, fail, ok, preflight, SHORT } from "@/server/radar/api-http";
+import { cacheControl, CORS, fail, ok, preflight } from "@/server/radar/api-http";
 import { radarStore } from "@/server/radar/store";
 
 /**
@@ -27,7 +27,7 @@ export async function GET(req: Request) {
     const page = feedPage(rows, twins, q.limit, from);
     // The body only changes when a launch arrives, so the cursor and the count name it.
     const etag = `W/"${page.nextCursor ?? "none"}.${page.items.length}"`;
-    if (req.headers.get("if-none-match")?.split(",").some((t) => t.trim() === etag)) return new Response(null, { status: 304, headers: { ...CORS, etag, "cache-control": SHORT } });
+    if (req.headers.get("if-none-match")?.split(",").some((t) => t.trim() === etag)) return new Response(null, { status: 304, headers: { ...CORS, etag, "cache-control": cacheControl() } });
     return ok({ items: page.items, nextCursor: page.nextCursor, hasMore: page.hasMore, note: NOTE, about: "https://lumeo.technology/docs#radar-api" }, { etag });
   } catch {
     return fail(503, "unavailable", "Storage is not reachable right now. Treat launches as not known yet.");

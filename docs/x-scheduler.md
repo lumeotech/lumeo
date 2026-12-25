@@ -1,10 +1,10 @@
 # X scheduler
 
-Lumeo can post to X for the owner. You attach a PNG or MP4 made in Lumeo, write the main post and any replies, then post now or pick a time. A Cloudflare cron sends queued posts every 5 minutes. Nothing goes to X unless the owner puts it in the queue.
+Lumeo can post to X for the owner. You attach a PNG or MP4 made in Lumeo, write the main post and any replies, then post now or pick a time. A Cloudflare cron sends queued posts every 30 minutes. Nothing goes to X unless the owner puts it in the queue.
 
 - Page: `https://lumeo.technology/x`. It isn't linked anywhere and isn't indexed. The page and every call behind it answer 404 unless the visitor is signed in (wallet sign-in on `/dashboard`) with a wallet listed in `COMMUNITY_ADMINS`, the same owner list that can hide community designs. Writes must also come from a page on lumeo.technology.
 - Code: `src/app/x`, `src/components/x/XScheduler.tsx`, `src/app/api/x/*`, `src/server/x/*`, `src/lib/x-text.ts`, `src/lib/x-queue.ts`. Tables: `db/011_x_scheduler.sql`. The tables are also created on first use.
-- Cron: the existing trigger in `cloudflare/worker.ts` (`*/5 * * * *`) now also calls `/api/x/tick`. The worker skips that call until `X_CLIENT_ID` is set.
+- Cron: the existing trigger in `cloudflare/cron.ts` (`*/30 * * * *`) now also calls `/api/x/tick`. The worker skips that call until `X_CLIENT_ID` is set.
 
 ## What the owner sets up
 
@@ -107,5 +107,5 @@ The posts the fake X received are at `http://localhost:4599/__tweets`. The unit 
 ## Limits worth knowing
 
 - One X account: connecting again replaces the stored one.
-- The cron runs every 5 minutes, so a scheduled post goes out up to 5 minutes after its time, and a video a few minutes later while X processes it.
+- The cron runs every 30 minutes, so a scheduled post goes out up to 30 minutes after its time, and a video that X is still processing goes out at the next run. Pick times on the hour or half hour.
 - On the Workers Free plan a request may make 50 outgoing calls. A 48 MB video uses about 30 of them, which fits, but the Free plan's CPU limit may be tight for large videos. Workers Paid removes both concerns.

@@ -4,7 +4,7 @@ import { needsRefresh, open, sealTokens } from "./oauth.ts";
 import type { XAccount, XStore } from "./store.ts";
 
 /**
- * One tick of the X scheduler, run by the Cron Trigger (cloudflare/worker.ts → POST /api/x/tick) every 5 minutes.
+ * One tick of the X scheduler, run by the Cron Trigger (cloudflare/worker.ts → POST /api/x/tick) every 30 minutes.
  * Posts at most one due item: claims it, refreshes the token if needed, uploads its media (chunked, waiting for video
  * processing), then posts the main post and its replies in order, saving each X id as it lands. Errors go through
  * afterError: retry with backoff, or failed when a retry could post twice.

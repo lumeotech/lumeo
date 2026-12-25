@@ -45,7 +45,7 @@ export function alarmCode(t: string, page: { token: string; keyHash: string | nu
 export const startCode = (text: unknown): string | null => /^\/start(?:@\w+)?\s+([\w-]{48})$/.exec(typeof text === "string" ? text.trim() : "")?.[1] ?? null;
 
 let botName: string | null = null;
-/** Points the bot at this site, once per server, and gives its name; null when Telegram did not answer. The timed job calls it too, so a new bot answers within five minutes. */
+/** Points the bot at this site, once per server, and gives its name; null when Telegram did not answer. The timed job calls it too, so a new bot answers within half an hour. */
 export async function readyBot(t: Telegram): Promise<string | null> {
   if (!botName) {
     const me = await t.call("getMe"), name = (me.result as { username?: string } | undefined)?.username;

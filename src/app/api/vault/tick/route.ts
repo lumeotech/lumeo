@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 /**
  * GET or POST /api/vault/tick with "Authorization: Bearer <CRON_SECRET>": one tick of the LumeoVault distributor (anything else gets 404)
- * (src/server/vault/runner.ts). Called by the Cron Trigger (cloudflare/worker.ts) every 5 minutes. Does nothing until
+ * (src/server/vault/runner.ts). Called by the Cron Trigger (cloudflare/cron.ts) every 30 minutes. Does nothing until
  * VAULT_ADDRESS is set. `more: true` means calls ran out and the next tick carries on. The vault modules (viem, the
  * store) load only once both settings are present, so an unconfigured tick stays cheap.
  */

@@ -4,6 +4,7 @@
  * posted for anyone.
  */
 import { esc } from "../../lib/telegram.ts";
+import { CRON_MINUTES } from "../../lib/cron.ts";
 import { SITE } from "../../lib/proof.ts";
 import { repoPosts, repoUrl, type RepoPost } from "../../lib/repo-posts.ts";
 import { github } from "../hub/record.ts";
@@ -39,8 +40,8 @@ export function pushMessage(p: Pick<PushPage, "name" | "repo">, posts: RepoPost[
 
 export async function pushTick(d: { store: PushStore; fetch: typeof fetch; githubToken?: string | null; telegram: Telegram | null; now?: () => Date }): Promise<{ read: number; fresh: number; told: number }> {
   const now = d.now?.() ?? new Date(), all = await d.store.pushPages();
-  // Eight pages a run, the next eight five minutes later.
-  const from = all.length > PAGES ? (Math.floor(now.getTime() / 300_000) * PAGES) % all.length : 0;
+  // Eight pages a run, the next eight in the next run.
+  const from = all.length > PAGES ? (Math.floor(now.getTime() / (CRON_MINUTES * 60_000)) * PAGES) % all.length : 0;
   const due = [...all.slice(from), ...all.slice(0, from)].slice(0, PAGES);
   let read = 0, fresh = 0, told = 0;
   await Promise.all(due.map(async (p) => {
