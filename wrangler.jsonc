@@ -34,8 +34,8 @@
   // VAULT_RPC_BATCH. A keyed RPC (Alchemy) set as the
   // secret CHAIN_RPC_URL would need this var removed first: a var and a secret cannot share a name.
   // NVDA vault payout (same tick, same holders): secrets NVDA_VAULT_ADDRESS and NVDA_DISTRIBUTOR_KEY (its operator
-  // wallet, DISTRIBUTOR_ROLE there). Off until both are set. NVDA_FIRST_EPOCH: its first epoch to pay, the first
-  // whole epoch after it was deployed (2026-12-23, during its epoch 140).
+  // wallet, DISTRIBUTOR_ROLE there). Off until both are set. NVDA_FIRST_EPOCH: its first epoch to pay. Epochs
+  // 141 to 149 are skipped, not paid late: the count starts at 150 (2026-12-25 12:00 UTC, owner decision).
   "vars": {
     "NEXT_PUBLIC_LUMEO_CA": "0x5be717bedbd31be918e7ba830da24b851055454d",
     "VAULT_ADDRESS": "0xcbfd4a9F3D5B5898A996379e2758b4F4DA7FC512",
@@ -43,7 +43,7 @@
     "CHAIN_RPC_URL": "https://robinhood.daybreak-rpc.network",
     "VAULT_LOG_CHUNK": "2000",
     "VAULT_RPC_BATCH": "20",
-    "NVDA_FIRST_EPOCH": "141"
+    "NVDA_FIRST_EPOCH": "150"
   },
   "minify": true,
   "observability": { "enabled": true }
