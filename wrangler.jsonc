@@ -18,6 +18,9 @@
   "ai": { "binding": "AI" },
   // The Pixel share library (src/server/pixels/library.ts): pictures drawn for Hub brands while no group asks for one.
   "r2_buckets": [{ "binding": "LIBRARY", "bucket_name": "lumeo-library" }],
+  // Sign-in, points, Pixel share, its credits and the vault job (src/server/d1), kept apart from Neon so a
+  // problem there does not stop them. New tables: a file in db/d1, then npx wrangler d1 migrations apply lumeo --remote.
+  "d1_databases": [{ "binding": "DB", "database_name": "lumeo", "database_id": "76a29063-1e16-4883-9054-3fe5eca39c6f", "migrations_dir": "db/d1" }],
   "routes": [
     { "pattern": "lumeo.technology", "custom_domain": true },
     { "pattern": "www.lumeo.technology", "custom_domain": true }

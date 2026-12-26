@@ -114,7 +114,7 @@ export default function Gallery() {
   const [mod, setMod] = useState<Mod>({ admin: false, items: [] });
   // Only a browser that signed in asks whether it is the owner.
   const loadMod = useCallback(() => {
-    if (!accountLocal()?.merged) return;
+    if (!accountLocal()) return;
     fetch("/api/community/admin", { cache: "no-store" }).then((r) => r.json()).then((j: Partial<Mod>) => setMod({ admin: !!j.admin, items: j.items ?? [] })).catch(() => {});
   }, []);
 

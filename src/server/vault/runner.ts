@@ -25,7 +25,7 @@
  * Workers Free allows 50 outgoing calls per request. The chain and the store count every call on the shared `Meter`;
  * the runner only starts a step when enough calls are left, and otherwise ends the tick with `more: true`.
  *
- * No I/O of its own: the chain and the store are interfaces (viem + Neon in production, in memory in the tests).
+ * No I/O of its own: the chain and the store are interfaces (viem + D1 in production, in memory in the tests).
  */
 import {
   EPOCH_SECONDS, MAX_HOLDERS, RULE, accrue, closeEpoch, epochEnd, ruleInForce, sharesFrom, splitBudget, splitPools, type BalanceChange, type HolderState,

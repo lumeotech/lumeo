@@ -41,7 +41,7 @@ export default function ShareForm() {
     setId(ts.find((t) => t.id === want)?.id ?? ts[0]?.id ?? "");
     setHubs(hubSlugs().filter((s) => hubKeyOf(s)));
     setKitNames(ownKits().map((k) => k.name));
-    if (!accountLocal()?.merged) { setSignedIn(false); return; }
+    if (!accountLocal()) { setSignedIn(false); return; }
     fetch("/api/auth/session", { cache: "no-store" }).then((r) => r.json()).then((j: { wallet?: string | null }) => setSignedIn(!!j.wallet)).catch(() => setSignedIn(false));
   }, []);
 

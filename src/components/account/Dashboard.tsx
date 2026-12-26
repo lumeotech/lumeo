@@ -245,7 +245,7 @@ export default function Dashboard() {
     window.addEventListener(LOCAL_CHANGE, refresh);
     window.addEventListener("storage", refresh);
     // Only a browser that signed in asks the server who it is; everyone else sends nothing.
-    if (accountLocal()?.merged) {
+    if (accountLocal()) {
       fetch("/api/auth/session", { cache: "no-store" }).then((r) => r.json()).then((j: { wallet?: string | null }) => {
         if (j.wallet) { setWallet(j.wallet); void syncOnce().then((r) => { setSync(r.state === "error" ? "Not saved to your account yet: will retry." : "Saved to your account."); refresh(); }); }
         else forgetSync();

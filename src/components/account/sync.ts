@@ -9,6 +9,8 @@ import { accountLocal, applyData, localData, setAccountLocal } from "./local";
 const LOGO = { src: "/lumeo-icon.svg", aspect: 1, name: "lumeo-icon.svg" };
 let lastSent = "";
 
+/** The server knows no session for this browser. */
+class NoSession extends Error {}
 type Remote = { data: AccountData; updatedAt: number | null };
 async function pull(): Promise<Remote | "signed-out"> {
   const r = await fetch("/api/account", { cache: "no-store", signal: AbortSignal.timeout(20_000) });
@@ -27,17 +29,21 @@ async function push(d: AccountData): Promise<number> {
   return j.updatedAt ?? Date.now();
 }
 
-/** Right after signing in: this device and the account merged, kept on both. */
-export async function mergeOnSignIn(wallet: string): Promise<AccountData> {
+/** This device and the account merged, kept on both. Until it has worked once, syncOnce tries again and sends nothing else. */
+async function merge(wallet: string): Promise<void> {
   setAccountLocal({ wallet, hubs: accountLocal()?.wallet === wallet ? accountLocal()!.hubs : [], syncedAt: 0, merged: false });
   const remote = await pull();
-  if (remote === "signed-out") throw new Error("The session did not start. Sign in again.");
+  if (remote === "signed-out") throw new NoSession("The session did not start. Sign in again.");
   const merged = mergeData(localData(), remote.data);
   setAccountLocal({ wallet, hubs: merged.hubs, syncedAt: 0, merged: true });
   applyData(merged);
   const at = await push(localData());
   setAccountLocal({ ...accountLocal()!, syncedAt: at });
-  return merged;
+}
+
+/** Right after signing in. While the account's storage can't be read the sign-in still stands: its kits merge later. */
+export async function mergeOnSignIn(wallet: string): Promise<void> {
+  try { await merge(wallet); } catch (e) { if (accountLocal()?.wallet !== wallet || e instanceof NoSession) { setAccountLocal(null); throw e; } }
 }
 
 export type SyncState = "idle" | "saving" | "saved" | "error" | "signed-out";
@@ -48,8 +54,9 @@ export type SyncState = "idle" | "saving" | "saved" | "error" | "signed-out";
  */
 export async function syncOnce(): Promise<{ state: SyncState; pulled: boolean }> {
   const a = accountLocal();
-  if (!a?.merged) return { state: "idle", pulled: false };
+  if (!a) return { state: "idle", pulled: false };
   try {
+    if (!a.merged) { await merge(a.wallet); return { state: "saved", pulled: true }; }
     if (!lastSent) {
       const remote = await pull();
       if (remote === "signed-out") { setAccountLocal(null); return { state: "signed-out", pulled: false }; }
@@ -66,7 +73,8 @@ export async function syncOnce(): Promise<{ state: SyncState; pulled: boolean }>
     const at = await push(now);
     setAccountLocal({ ...accountLocal()!, syncedAt: at });
     return { state: "saved", pulled: false };
-  } catch {
+  } catch (e) {
+    if (e instanceof NoSession) { setAccountLocal(null); return { state: "signed-out", pulled: false }; }
     return { state: "error", pulled: false };
   }
 }

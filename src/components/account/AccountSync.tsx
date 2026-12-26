@@ -17,7 +17,7 @@ export default function AccountSync() {
   useEffect(() => {
     let stop: (() => void) | null = null;
     const start = () => {
-      if (stop || !accountLocal()?.merged) return;
+      if (stop || !accountLocal()) return;
       let busy = false, again = false, timer = 0;
       const run = async () => {
         if (busy) { again = true; return; }
