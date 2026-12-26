@@ -14,6 +14,7 @@ import { RPC_BATCH, type BlockRef, type Meter, type NvdaVault, type Transfer, ty
  *   VAULT_ADDRESS     the deployed LumeoVault. Without it the job does nothing.
  *   DISTRIBUTOR_KEY   secret: the server wallet holding SWAPPER_ROLE and DISTRIBUTOR_ROLE (never the admin).
  *   CHAIN_RPC_URL     default the public Robinhood Chain RPC. CHAIN_ID default 4663.
+ *   VAULT_PAYOUT      "off" stops LumeoVault's own swaps and payouts; its epochs still close, for the NVDA vault.
  *   QUOTER_V2         Uniswap QuoterV2; without it swaps are skipped and the inputs wait in the vault (as in GpuNode).
  *   USDG_PAYOUT_FEE   pool fee USDG -> payout token, default 500. LUMEO_USDG_FEE: $LUMEO -> USDG, default 3000.
  *   SWAP_SLIPPAGE_BPS default 100: the swap floor is a fresh quote minus this.
@@ -36,6 +37,7 @@ export const VAULT_ENV = {
   usdgPayoutFee: Number(process.env.USDG_PAYOUT_FEE || "500"),
   lumeoUsdgFee: Number(process.env.LUMEO_USDG_FEE || "3000"),
   slippageBps: Number(process.env.SWAP_SLIPPAGE_BPS || "100"),
+  payoutOff: process.env.VAULT_PAYOUT === "off",
   nvdaVault: process.env.NVDA_VAULT_ADDRESS as Address | undefined,
   nvdaFirstEpoch: Number(process.env.NVDA_FIRST_EPOCH || "0"),
   nvdaWhitelistBps: process.env.NVDA_WHITELIST_BPS?.trim() ? Number(process.env.NVDA_WHITELIST_BPS) : undefined,

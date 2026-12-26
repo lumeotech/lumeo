@@ -141,6 +141,8 @@ export type TickResult = { epoch: number | null; steps: string[]; more: boolean;
  */
 export async function runTick(input: {
   chain: VaultChain; store: VaultStore; meter: Meter; now: number; startBlock: bigint; nvda?: NvdaInput;
+  /** LumeoVault's own payout is off: no swap and no distribute, its epochs close with tx "off". The NVDA payout goes on. */
+  payoutOff?: boolean;
 }): Promise<TickResult> {
   const { chain, store, meter, now } = input;
   const steps: string[] = [];
@@ -191,7 +193,7 @@ export async function runTick(input: {
         steps.push(`${e}:close`);
       }
 
-      if (e >= 0 && !s.swaps) {
+      if (e >= 0 && !s.swaps && !input.payoutOff) {
         need(NEEDS.swap);
         s.swaps = await chain.swapAll();
         await store.saveEpoch(e, s);
@@ -202,9 +204,8 @@ export async function runTick(input: {
         need(NEEDS.split);
         const minimum = BigInt(s.closed.minimum);
         const whitelist = (await chain.whitelist()).map((a) => a.toLowerCase());
-        const shares = await sharesOf(input, s.closed, whitelist, await chain.excluded());
-        const budget = await chain.epochBudget();
-        const paid = splitBudget(budget, shares);
+        const budget = input.payoutOff ? 0n : await chain.epochBudget();
+        const paid = input.payoutOff ? [] : splitBudget(budget, await sharesOf(input, s.closed, whitelist, await chain.excluded()));
         s.split = {
           budget: budget.toString(), minimum: minimum.toString(), multiplier: s.closed.multiplier, whitelist,
           paid: paid.map((p) => [p.address, p.amount.toString(), p.whitelisted ? 1 : 0]),
@@ -215,7 +216,8 @@ export async function runTick(input: {
 
       if (e >= 0 && !s.tx) {
         const paid = s.split!.paid;
-        if (paid.length === 0) s.tx = "none";
+        if (input.payoutOff) s.tx = "off"; // also for a split saved before it was turned off
+        else if (paid.length === 0) s.tx = "none";
         else {
           need(NEEDS.pay);
           s.tx = (await chain.distributed(e)) ? "already" : await chain.distribute(e, paid.map(([a]) => a), paid.map(([, amount]) => BigInt(amount)));

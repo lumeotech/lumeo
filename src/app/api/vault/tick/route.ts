@@ -42,6 +42,7 @@ async function tick(req: NextRequest) {
     meter,
     now: Math.floor(Date.now() / 1000),
     startBlock: BigInt(process.env.LUMEO_START_BLOCK),
+    payoutOff: VAULT_ENV.payoutOff,
   });
   if (result.error) console.error(`[vault] epoch ${result.epoch}: ${result.error}`);
   return json({ ...result, calls: meter.used }, result.error ? 500 : 200);

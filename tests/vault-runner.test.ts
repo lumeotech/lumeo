@@ -331,6 +331,33 @@ test("the NVDA vault pays the same holders and whitelist each epoch, within its 
   assert.equal(s.chain.paid.length, 2, "the LumeoVault is paid once per epoch all the same");
 });
 
+test("LumeoVault's payout turned off: a stuck epoch and the next ones pass without a transaction, and the NVDA payout stays the same", async () => {
+  const play = async (off: boolean) => {
+    const s = setup(), nvda = new MemNvda();
+    s.chain.send(10, ZERO, A, 100);
+    s.chain.send(11, ZERO, B, 300);
+    s.store.ruleList = [{ fromEpoch: 0, minLumeo: 50, multiplier: 1 }];
+    const run = (now: number, payoutOff: boolean) => {
+      s.meter.used = 0;
+      return runTick({ chain: s.chain, store: s.store, meter: s.meter, now, startBlock: 1n, payoutOff, nvda: { vault: nvda, firstEpoch: 2, whitelistBps: 5_000 } });
+    };
+    if (off) {
+      s.chain.failPay = 1;
+      assert.match((await run(endOf(0) + 120, false)).error!, /rpc down/);
+      assert.equal(nvda.paid.length, 0, "the stuck LumeoVault epoch holds NVDA back");
+    }
+    const swaps = s.chain.swaps;
+    for (const now of [endOf(0) + 400, endOf(1) + 120, endOf(1) + 400]) assert.equal((await run(now, off)).error, undefined);
+    return { s, nvda, swapped: s.chain.swaps - swaps };
+  };
+  const on = await play(false), off = await play(true);
+  assert.equal(on.s.chain.paid.length, 2);
+  assert.deepEqual([off.s.chain.paid.length, off.swapped], [0, 0]);
+  assert.deepEqual([0, 1].map((e) => [off.s.store.epochs.get(e)!.tx, off.s.store.epochs.get(e)!.done]), [["off", true], ["off", true]]);
+  assert.equal(off.nvda.paid.length, 2);
+  assert.deepEqual(off.nvda.paid, on.nvda.paid);
+});
+
 test("NVDA vault epochs that do not line up with LumeoVault epochs stop the tick with a clear error", async () => {
   const s = setup();
   const nvda = new MemNvda();
