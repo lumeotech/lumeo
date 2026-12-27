@@ -47,6 +47,8 @@ async function draw(job: PixelJob): Promise<{ file: Blob; thumb: string | null; 
 // This browser's own count for the day (UTC), and whether its holder left drawing on: both stay across reloads.
 const DAY_KEY = "lumeo-pixels-day", ON_KEY = "lumeo-pixels-on";
 const today = () => new Date().toISOString().slice(0, 10);
+/** The counts and the record are read again this often while drawing: each read costs a row per picture. */
+const REREAD = 5 * 60_000;
 const readDay = (): number => { try { const d = JSON.parse(localStorage.getItem(DAY_KEY) ?? "null"); return d?.date === today() ? Number(d.count) || 0 : 0; } catch { return 0; } };
 const keep = (fn: () => void) => { try { fn(); } catch { /* private mode: nothing kept */ } };
 
@@ -104,6 +106,7 @@ export default function Pixels() {
   const [made, setMade] = useState<{ count: number; points: number; last: string | null }>({ count: 0, points: 0, last: null });
   const [error, setError] = useState<string | null>(null);
   const [day, setDay] = useState(0);
+  const [seen, setSeen] = useState(0);
   const running = useRef(false);
 
   const load = useCallback(async () => {
@@ -121,6 +124,7 @@ export default function Pixels() {
   }, [on, day]);
 
   async function loop() {
+    let read = 0;
     while (running.current) {
       const c = await call<{ job: PixelJob | null } & Partial<Status>>("/api/pixels/claim", { method: "POST" });
       // A failed claim (a dropped connection, a busy server) waits and tries again instead of stopping the tab.
@@ -143,13 +147,17 @@ export default function Pixels() {
           const next = readDay() + 1;
           keep(() => localStorage.setItem(DAY_KEY, JSON.stringify({ date: today(), count: next })));
           setDay(next);
+          setStatus((s) => s && { ...s, doneToday: s.doneToday + 1 });
         }
         else setError(d.error);
-        const s = await call<Status>("/api/pixels");
-        if (s.ok) setStatus(s.j);
+        if (Date.now() - read > REREAD) {
+          read = Date.now(); setSeen((n) => n + 1);
+          const s = await call<Status>("/api/pixels");
+          if (s.ok) setStatus(s.j);
+        }
       } catch (e) { setError((e as Error).message); await wait(4000); }
     }
-    running.current = false; setOn(false); setNow(null);
+    running.current = false; setOn(false); setNow(null); setSeen((n) => n + 1);
   }
   function start() { if (running.current) return; setError(null); running.current = true; setOn(true); keep(() => localStorage.setItem(ON_KEY, "1")); void loop(); }
   function toggle() {
@@ -202,7 +210,7 @@ export default function Pixels() {
       </div>
 
       {me?.wallet && <PixelEarned wallet={me.wallet} />}
-      {me?.wallet && <Record wallet={me.wallet} more={made.count} />}
+      {me?.wallet && <Record wallet={me.wallet} more={seen} />}
 
       <section className="mt-20 grid gap-8 md:grid-cols-2">
         <div>

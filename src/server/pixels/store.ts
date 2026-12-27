@@ -1,7 +1,7 @@
 import "server-only";
 import { LEASE_SECONDS } from "@/lib/pixels";
 import { d1 } from "@/server/d1";
-import { pixelsOn } from "@/server/d1/pixels";
+import { pixelsOn, remember } from "@/server/d1/pixels";
 import type { Drawn, JobRow, PixelStore } from "./service";
 
 /** `next dev` keeps the queue in memory. */
@@ -32,8 +32,10 @@ function devStore(): PixelStore {
   };
 }
 
+const daily = remember(5 * 60_000);
+
 /** The Pixel share queue in Cloudflare D1 (db/d1). Null without it. */
 export function pixelStore(): PixelStore | null {
   const db = d1();
-  return db ? pixelsOn(db) : process.env.NODE_ENV === "development" ? devStore() : null;
+  return db ? pixelsOn(db, daily) : process.env.NODE_ENV === "development" ? devStore() : null;
 }

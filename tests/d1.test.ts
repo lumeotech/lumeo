@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { LEASE_SECONDS, type PixelInput } from "../src/lib/pixels.ts";
 import type { HolderState } from "../src/lib/vault.ts";
-import { pixelsOn } from "../src/server/d1/pixels.ts";
+import { pixelsOn, remember } from "../src/server/d1/pixels.ts";
 import { pointsOn } from "../src/server/d1/points.ts";
 import { roundsOn } from "../src/server/d1/rounds.ts";
 import { sessionsOn } from "../src/server/d1/sessions.ts";
@@ -89,6 +89,18 @@ test("d1 queue: oldest first, checks last and never by the wallet that drew it, 
   assert.deepEqual((await q.onGpu()).map((j) => [j.id, j.gpu]), [["b", "gpu1"]]);
   await q.setStatus(["a", "k"], "disputed");
   assert.equal((await q.get("k"))?.status, "disputed");
+});
+
+test("d1 queue: the day's count is read again only after its time is up, by any store that shares it", async () => {
+  const { db } = fakeD1(), t = { now: 0 }, daily = remember(300_000, () => t.now), done = async () => (await pixelsOn(db, daily).status()).doneToday;
+  const draw = async (id: string) => { const q = pixelsOn(db); await q.add({ id, kind: "scene", input, chat: null, replyTo: null, checkOf: null }); await q.claim(A); await q.finish(id, A, "t"); };
+  await draw("a");
+  assert.equal(await done(), 1);
+  await draw("b");
+  t.now = 299_999;
+  assert.equal(await done(), 1);
+  t.now = 300_000;
+  assert.equal(await done(), 2);
 });
 
 test("d1 rounds: an hour's pictures are its points rows with their thumbnail, plus the GPU nodes' ones", async () => {

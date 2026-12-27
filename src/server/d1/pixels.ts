@@ -10,8 +10,15 @@ const row = (r: Row): JobRow => ({
 });
 const one = (r: Row[]) => (r[0] ? row(r[0]) : null);
 
-/** The Pixel share queue on D1. D1 runs one statement at a time, so a claim never gives one job to two holders. */
-export const pixelsOn = (db: D1): PixelStore => ({
+/** Keeps an answer for `ms` in this isolate. Only the value is kept: a Worker can't await another request's promise. */
+export function remember(ms: number, now = Date.now) {
+  let at = -Infinity, value = 0;
+  return async (get: () => Promise<number>) => { if (now() - at >= ms) { value = await get(); at = now(); } return value; };
+}
+
+/** The Pixel share queue on D1. D1 runs one statement at a time, so a claim never gives one job to two holders.
+ *  `daily` keeps the day's count: it reads a row per picture, and the free plan reads 5 million a day. */
+export const pixelsOn = (db: D1, daily: ReturnType<typeof remember> = (get) => get()): PixelStore => ({
   add: async (j) => { await rows(db, "insert into pixel_jobs (id, kind, input, chat, reply_to, check_of, at) values (?, ?, ?, ?, ?, ?, ?)", j.id, j.kind, JSON.stringify(j.input), j.chat, j.replyTo, j.checkOf, Date.now()); },
   claim: async (wallet) => one(await rows(db, `update pixel_jobs set status = 'running', wallet = ?, claimed_at = ? where id = (
     select j.id from pixel_jobs j where (j.status = 'queued' or (j.status = 'running' and j.claimed_at < ?))
@@ -36,8 +43,8 @@ export const pixelsOn = (db: D1): PixelStore => ({
   async status() {
     const now = Date.now();
     const r = (await rows(db, `select (select count(*) from pixel_jobs where status = 'queued') queued,
-      (select count(distinct wallet) from pixel_jobs where claimed_at > ?) sharers,
-      (select count(*) from pixel_jobs where status = 'done' and done_at > ?) done`, now - 180_000, now - 86_400_000))[0];
-    return { queued: Number(r?.queued ?? 0), sharers: Number(r?.sharers ?? 0), doneToday: Number(r?.done ?? 0) };
+      (select count(distinct wallet) from pixel_jobs where claimed_at > ?) sharers`, now - 180_000))[0];
+    const doneToday = await daily(() => this.doneSince(new Date(now - 86_400_000)));
+    return { queued: Number(r?.queued ?? 0), sharers: Number(r?.sharers ?? 0), doneToday };
   },
 });
