@@ -113,12 +113,14 @@ export function distributorAccount(name: "DISTRIBUTOR_KEY" | "NVDA_DISTRIBUTOR_K
 const PROBES = 16;
 /** JSON-RPC calls per batched request. */
 const BATCH = RPC_BATCH;
+/** The public RPC refuses calls (429) for a few seconds at a time: wait 1, 2 and 4 s before giving up. Each try counts on the Meter. */
+const RETRY = { retryCount: 3, retryDelay: 1_000 };
 
 export function vaultChain(meter: Meter): VaultChain {
   const vault = VAULT_ENV.vault;
   if (!vault) throw new Error("VAULT_ADDRESS is not set");
   const chain = chainDef();
-  const transport = http(VAULT_ENV.rpc, { batch: { batchSize: BATCH, wait: 0 }, retryCount: 1, onFetchRequest: () => meter.spend() });
+  const transport = http(VAULT_ENV.rpc, { batch: { batchSize: BATCH, wait: 0 }, ...RETRY, onFetchRequest: () => meter.spend() });
   const pub = createPublicClient({ chain, transport, pollingInterval: 1_000 });
   let fixed: Promise<{ payout: Address; usdg: Address; lumeo: Address; router: Address; genesis: number }> | null = null;
   const immutables = () =>
@@ -253,7 +255,7 @@ export function nvdaVault(meter: Meter): NvdaVault | undefined {
   const vault = VAULT_ENV.nvdaVault;
   if (!vault || !process.env.NVDA_DISTRIBUTOR_KEY?.trim()) return undefined;
   const chain = chainDef();
-  const transport = http(VAULT_ENV.rpc, { batch: { batchSize: BATCH, wait: 0 }, retryCount: 1, onFetchRequest: () => meter.spend() });
+  const transport = http(VAULT_ENV.rpc, { batch: { batchSize: BATCH, wait: 0 }, ...RETRY, onFetchRequest: () => meter.spend() });
   const pub = createPublicClient({ chain, transport, pollingInterval: 1_000 });
   const read = <F extends "nvda" | "usdg" | "idlex" | "router" | "genesis" | "maxPayoutBps">(functionName: F) =>
     pub.readContract({ address: vault, abi: NVDA_VAULT_ABI, functionName });

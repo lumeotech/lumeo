@@ -267,7 +267,8 @@ export async function runTick(input: {
         // the error is still returned below
       }
     }
-    return { epoch: e, steps, more: false, error };
+    // An RPC that is busy or drops the call is asked again in the same cron run; what was indexed so far is saved.
+    return { epoch: e, steps, more: /Status: (429|5\d\d)|exceeds defined limit|HTTP request failed|took too long/.test(error), error };
   }
 }
 

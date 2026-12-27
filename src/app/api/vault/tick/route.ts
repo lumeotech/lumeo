@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 /**
  * GET or POST /api/vault/tick with "Authorization: Bearer <CRON_SECRET>": one tick of the LumeoVault distributor (anything else gets 404)
  * (src/server/vault/runner.ts). Called by the Cron Trigger (cloudflare/cron.ts) every 30 minutes. Does nothing until
- * VAULT_ADDRESS is set. `more: true` means calls ran out and the next tick carries on. The vault modules (viem, the
+ * VAULT_ADDRESS is set. `more: true` means calls ran out (or the RPC was busy) and the next tick carries on. The vault modules (viem, the
  * store) load only once both settings are present, so an unconfigured tick stays cheap.
  */
 export const dynamic = "force-dynamic";
@@ -45,7 +45,7 @@ async function tick(req: NextRequest) {
     payoutOff: VAULT_ENV.payoutOff,
   });
   if (result.error) console.error(`[vault] epoch ${result.epoch}: ${result.error}`);
-  return json({ ...result, calls: meter.used }, result.error ? 500 : 200);
+  return json({ ...result, calls: meter.used }, result.error && !result.more ? 500 : 200);
 }
 
 export const GET = tick;

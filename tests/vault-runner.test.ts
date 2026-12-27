@@ -366,3 +366,17 @@ test("NVDA vault epochs that do not line up with LumeoVault epochs stop the tick
   const r = await runTick({ chain: s.chain, store: s.store, meter: s.meter, now: endOf(0) + 120, startBlock: 1n, nvda: { vault: nvda, firstEpoch: 0 } });
   assert.match(r.error!, /not aligned/);
 });
+
+test("a busy RPC (429) keeps what was indexed and asks for another tick, which finishes the epoch once", async () => {
+  const s = setup(), real = s.chain.transfers.bind(s.chain);
+  s.chain.send(10, ZERO, A, 5_000_000);
+  s.chain.transfers = async () => { throw new Error("Request exceeds defined limit.\n\nStatus: 429\nDetails: too many concurrent requests"); };
+  const busy = await tick(s, endOf(0) + 120);
+  assert.match(busy.error!, /429/);
+  assert.equal(busy.more, true);
+  s.chain.transfers = real;
+  const r = await tick(s, endOf(0) + 120);
+  assert.equal(r.error, undefined);
+  assert.ok(s.store.epochs.get(0)!.done && !s.store.epochs.get(0)!.error);
+  assert.equal(s.chain.paid.length, 1);
+});
