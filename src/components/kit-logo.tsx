@@ -81,11 +81,11 @@ export function useKitLogo(read: () => { kit: string | null; packed: string | nu
   return { kits, id, logo: now, source, linked, upload, broken, share, file, pick: (v: string) => { setId(v); setUpload(null); setLinked(null); } };
 }
 
-export function LogoPicker({ of }: { of: ReturnType<typeof useKitLogo> }) {
+export function LogoPicker({ of, label = "Logo" }: { of: ReturnType<typeof useKitLogo>; label?: string }) {
   const input = useRef<HTMLInputElement>(null), { kits, id, linked, upload } = of;
   return (
     <div className="space-y-2">
-      <p className="text-sm font-medium">Logo</p>
+      <p className="text-sm font-medium">{label}</p>
       <KitSwitcher items={kits.map((k) => ({ id: k.id, name: k.name, kit: k.kit, group: k.own ? "Your kits" : "Ready-made" }))} activeId={id} onPick={of.pick} align="end" className="h-11 w-full px-3 text-sm" />
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { of.file(e.target.files?.[0]); e.target.value = ""; }} />
       <div className="flex gap-2">
