@@ -273,13 +273,13 @@ export function finer(tri: ArrayLike<number>, count: number): Finer {
   return { count: next, tri: Uint32Array.from(out), start, from: Uint32Array.from(from), weight: Float32Array.from(weight) };
 }
 /** `width` numbers a vertex, mixed. */
-export function refine(f: Finer, coarse: Float32Array, width: number, out = new Float32Array(f.count * width)): Float32Array {
+export function refine(f: Finer, coarse: Float32Array, width: number, out: Float32Array = new Float32Array(f.count * width)): Float32Array {
   for (let v = 0; v < f.count; v++) for (let k = 0; k < width; k++) { let s = 0; for (let i = f.start[v]; i < f.start[v + 1]; i++) s += coarse[f.from[i] * width + k] * f.weight[i]; out[v * width + k] = s; }
   return out;
 }
 
 /** Moves the coarse vertices out by what one mixing takes away, so the smooth surface runs through the simulated points and keeps the fine wrinkles as deep as they are. */
-export function through(f: Finer, coarse: Float32Array, out = new Float32Array(coarse.length)): Float32Array {
+export function through(f: Finer, coarse: Float32Array, out: Float32Array = new Float32Array(coarse.length)): Float32Array {
   for (let v = 0; v < coarse.length / 3; v++) for (let k = 0; k < 3; k++) { let s = 0; for (let i = f.start[v]; i < f.start[v + 1]; i++) s += coarse[f.from[i] * 3 + k] * f.weight[i]; out[v * 3 + k] = 2 * coarse[v * 3 + k] - s; }
   return out;
 }
