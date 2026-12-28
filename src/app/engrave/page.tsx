@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { SiteFooter, SiteHeader } from "@/components/Chrome";
-import Engrave from "@/components/engrave/Engrave";
+import EngraveLoader from "@/components/engrave/EngraveLoader";
 
 export const metadata: Metadata = {
   title: "Engraved note · Lumeo",
@@ -11,7 +11,7 @@ export default function EngravePage() {
   return (
     <div className="relative min-h-screen">
       <SiteHeader />
-      <Engrave />
+      <EngraveLoader />
       <SiteFooter />
     </div>
   );
