@@ -85,7 +85,7 @@ function printOf({ w, h, rgba }: Img) {
     if (u < 0 || v < 0 || u >= w || v >= h || !rgba[(v * w + u) * 4 + 3]) continue;
     // Rows run up in a texture.
     const i = (n - 1 - y) * n + x;
-    data.set(rgba.subarray((v * w + u) * 4, (v * w + u) * 4 + 4), i * 4);
+    for (let c = 0; c < 4; c++) data[i * 4 + c] = rgba[(v * w + u) * 4 + c];
     edge.push(i);
   }
   for (let r = 0; r < 40 && edge.length; r++) { const more: number[] = []; for (const i of edge) for (const j of [i - 1, i + 1, i - n, i + n]) if (j >= 0 && j < n * n && !data[j * 4 + 3]) { data.copyWithin(j * 4, i * 4, i * 4 + 4); more.push(j); } edge = more; }
