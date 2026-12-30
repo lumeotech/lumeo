@@ -85,6 +85,7 @@ const MORE: NavLink[] = [
   { href: "/popup", label: "Pop-up card", icon: LuMailOpen },
   { href: "/globe", label: "Snow globe", icon: LuSnowflake },
   { href: "/ice", label: "Ice countdown", icon: LuTimer },
+  { href: "/flipbook", label: "Flipbook", icon: LuBookOpen },
   { href: "/duo", label: "Two in one picture", icon: LuContrast },
   { href: "/hidden", label: "Hidden logo", icon: LuEye },
   { href: "/t/lumeo", label: "Brand in the terminal", icon: LuTerminal },
