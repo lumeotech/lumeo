@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { IconType } from "react-icons";
 import { FaGithub, FaXTwitter } from "react-icons/fa6";
-import { LuActivity, LuLetterText, LuAperture, LuCpu, LuAudioLines, LuBadgeCheck, LuBookOpen, LuChevronDown, LuCombine, LuFileSearch, LuGalleryVertical, LuHeartHandshake, LuLink, LuKeyRound, LuLandmark, LuLightbulb, LuLayoutDashboard, LuLayoutGrid, LuMap, LuMenu, LuMusic, LuPrinter, LuQrCode, LuPuzzle, LuPyramid, LuRadar, LuReplace, LuScanEye, LuScanLine, LuScissors, LuShapes, LuShirt, LuShieldCheck, LuSmilePlus, LuSparkles, LuTerminal, LuType, LuUsers, LuUsersRound, LuWandSparkles, LuBox, LuCircleDot, LuRoute, LuContrast, LuEye, LuEyeOff, LuGlobe, LuSpline, LuFootprints, LuWind, LuBanknote, LuTicket, LuFlag, LuGalleryHorizontalEnd, LuPartyPopper, LuPlaneTakeoff, LuToyBrick, LuJoystick, LuChurch, LuStamp, LuCog, LuZap, LuIdCard, LuDessert, LuCoffee, LuMailOpen, LuSnowflake, LuTimer, LuDisc3, LuGrab } from "react-icons/lu";
+import { LuActivity, LuLetterText, LuAperture, LuCpu, LuAudioLines, LuBadgeCheck, LuBookOpen, LuChevronDown, LuCombine, LuFileSearch, LuGalleryVertical, LuHeartHandshake, LuLink, LuKeyRound, LuLandmark, LuLightbulb, LuLayoutDashboard, LuLayoutGrid, LuMap, LuMenu, LuMusic, LuPrinter, LuQrCode, LuPuzzle, LuPyramid, LuRadar, LuReplace, LuScanEye, LuScanLine, LuScissors, LuShapes, LuShirt, LuShieldCheck, LuSmilePlus, LuSparkles, LuTerminal, LuType, LuUsers, LuUsersRound, LuWandSparkles, LuBox, LuCircleDot, LuRoute, LuContrast, LuEye, LuEyeOff, LuGlobe, LuSpline, LuFootprints, LuWind, LuBanknote, LuTicket, LuFlag, LuGalleryHorizontalEnd, LuPartyPopper, LuPlaneTakeoff, LuToyBrick, LuJoystick, LuChurch, LuStamp, LuCog, LuZap, LuIdCard, LuDessert, LuCoffee, LuMailOpen, LuSnowflake, LuTimer, LuDisc3, LuGrab, LuMagnet } from "react-icons/lu";
 import ContractAddress from "@/components/ContractAddress";
 import InstallApp from "@/components/pwa/InstallApp";
 import { Button } from "@/components/ui/button";
@@ -89,6 +89,7 @@ const MORE: NavLink[] = [
   { href: "/vinyl", label: "Pressed on vinyl", icon: LuDisc3 },
   { href: "/claw", label: "Claw machine", icon: LuGrab },
   { href: "/jigsaw", label: "Logo jigsaw", icon: LuPuzzle },
+  { href: "/ferro", label: "Magnetic liquid", icon: LuMagnet },
   { href: "/duo", label: "Two in one picture", icon: LuContrast },
   { href: "/hidden", label: "Hidden logo", icon: LuEye },
   { href: "/t/lumeo", label: "Brand in the terminal", icon: LuTerminal },
