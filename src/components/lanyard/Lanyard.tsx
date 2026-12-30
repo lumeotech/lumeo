@@ -15,7 +15,7 @@ import { deliver } from "../ar/capture";
 import { slug } from "../export";
 import { LogoPicker, Pills, useKitLogo } from "../kit-logo";
 import { loadScriptFonts } from "../script-fonts";
-import { printLogo } from "../vinyl/art";
+import { printLogo } from "../print-logo";
 import { foilOf, front, rear, webbing, type Print } from "./art";
 import type { Cam, Skin, Stage } from "./stage";
 
