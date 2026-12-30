@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { IconType } from "react-icons";
 import { FaGithub, FaXTwitter } from "react-icons/fa6";
-import { LuActivity, LuLetterText, LuAperture, LuCpu, LuAudioLines, LuBadgeCheck, LuBookOpen, LuChevronDown, LuCombine, LuFileSearch, LuGalleryVertical, LuHeartHandshake, LuLink, LuKeyRound, LuLandmark, LuLightbulb, LuLayoutDashboard, LuLayoutGrid, LuMap, LuMenu, LuMusic, LuPrinter, LuQrCode, LuPuzzle, LuPyramid, LuRadar, LuReplace, LuScanEye, LuScanLine, LuScissors, LuShapes, LuShirt, LuShieldCheck, LuSmilePlus, LuSparkles, LuTerminal, LuType, LuUsers, LuUsersRound, LuWandSparkles, LuBox, LuCircleDot, LuRoute, LuContrast, LuEye, LuEyeOff, LuGlobe, LuSpline, LuFootprints, LuWind, LuBanknote, LuTicket, LuFlag, LuGalleryHorizontalEnd, LuPartyPopper, LuPlaneTakeoff, LuToyBrick, LuJoystick, LuChurch, LuStamp, LuCog } from "react-icons/lu";
+import { LuActivity, LuLetterText, LuAperture, LuCpu, LuAudioLines, LuBadgeCheck, LuBookOpen, LuChevronDown, LuCombine, LuFileSearch, LuGalleryVertical, LuHeartHandshake, LuLink, LuKeyRound, LuLandmark, LuLightbulb, LuLayoutDashboard, LuLayoutGrid, LuMap, LuMenu, LuMusic, LuPrinter, LuQrCode, LuPuzzle, LuPyramid, LuRadar, LuReplace, LuScanEye, LuScanLine, LuScissors, LuShapes, LuShirt, LuShieldCheck, LuSmilePlus, LuSparkles, LuTerminal, LuType, LuUsers, LuUsersRound, LuWandSparkles, LuBox, LuCircleDot, LuRoute, LuContrast, LuEye, LuEyeOff, LuGlobe, LuSpline, LuFootprints, LuWind, LuBanknote, LuTicket, LuFlag, LuGalleryHorizontalEnd, LuPartyPopper, LuPlaneTakeoff, LuToyBrick, LuJoystick, LuChurch, LuStamp, LuCog, LuZap, LuIdCard } from "react-icons/lu";
 import ContractAddress from "@/components/ContractAddress";
 import InstallApp from "@/components/pwa/InstallApp";
 import { Button } from "@/components/ui/button";
@@ -77,6 +77,8 @@ const MORE: NavLink[] = [
   { href: "/glass", label: "Stained glass", icon: LuChurch },
   { href: "/seal", label: "Wax seal", icon: LuStamp },
   { href: "/gears", label: "Gear logo", icon: LuCog },
+  { href: "/laser", label: "Laser logo", icon: LuZap },
+  { href: "/lanyard", label: "Swinging badge", icon: LuIdCard },
   { href: "/duo", label: "Two in one picture", icon: LuContrast },
   { href: "/hidden", label: "Hidden logo", icon: LuEye },
   { href: "/t/lumeo", label: "Brand in the terminal", icon: LuTerminal },

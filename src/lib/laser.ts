@@ -100,16 +100,17 @@ export function joinRuns(m: Mark, img: Img): Mark {
 }
 
 /** Every outline of the logo, color by color. Two colors that touch are drawn a hair apart, so neither line hides the other. */
-export function strokesOf(m: Mark): Stroke[] {
+export const strokesOf = (m: Mark): Stroke[] => m.colors.flatMap((_, ink) => strokesIn(m, ink));
+/** The outlines of one color: a page takes them one by one, since each is a fifth of a second of work. */
+export function strokesIn(m: Mark, ink: number): Stroke[] {
   const { n } = m, long = Math.max(m.w, m.h), k = (2 / long) / (n * 0.8), out: Stroke[] = [];
-  m.colors.forEach((_, ink) => {
-    const mask = Uint8Array.from(m.label, (l) => (l === ink ? 1 : 0)), away = m.colors.length > 1 ? 0.0055 : 0, field = outlineField(mask, n).map((d) => 0.5 - (d + away) * n * 0.25);
-    for (const loop of trace(field, n, n)) {
-      if (perimeter(loop) < n * 0.03) continue;
-      const { runs, sharp } = runsOf(loop);
-      out.push({ ink, sharp, runs: runs.map((r) => r.map(([x, y]): Pt => [(x + 0.5 - n / 2) * k, (n / 2 - y - 0.5) * k])) });
-    }
-  });
+  if (!m.label.includes(ink)) return out;
+  const mask = Uint8Array.from(m.label, (l) => (l === ink ? 1 : 0)), away = m.colors.length > 1 ? 0.0055 : 0, field = outlineField(mask, n).map((d) => 0.5 - (d + away) * n * 0.25);
+  for (const loop of trace(field, n, n)) {
+    if (perimeter(loop) < n * 0.03) continue;
+    const { runs, sharp } = runsOf(loop);
+    out.push({ ink, sharp, runs: runs.map((r) => r.map(([x, y]): Pt => [(x + 0.5 - n / 2) * k, (n / 2 - y - 0.5) * k])) });
+  }
   return out;
 }
 
