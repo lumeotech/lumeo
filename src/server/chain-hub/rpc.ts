@@ -1,7 +1,7 @@
 import "server-only";
 
-/** One JSON-RPC batch to Robinhood Chain; a call that errors comes back as null (the others still count). */
-const RPCS = [process.env.CHAIN_RPC_URL, process.env.AGENT_RPC_URL, "https://robinhood.daybreak-rpc.network"].filter((u, i, all): u is string => !!u && u.startsWith("https://") && all.indexOf(u) === i);
+/** One JSON-RPC batch to Robinhood Chain; a call that errors comes back as null (the others still count). dRPC, last, takes 3 calls a batch. */
+const RPCS = [process.env.CHAIN_RPC_URL, process.env.AGENT_RPC_URL, "https://robinhood.daybreak-rpc.network", "https://robinhood.drpc.org"].filter((u, i, all): u is string => !!u && u.startsWith("https://") && all.indexOf(u) === i);
 
 export async function rpcBatch(calls: { method: string; params: unknown[] }[]): Promise<unknown[]> {
   if (!calls.length) return [];

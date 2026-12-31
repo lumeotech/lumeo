@@ -11,6 +11,15 @@ export const HOLDER_AI_TIMES = 3;
 export const isHolder = (wei: bigint) => wei >= BigInt(HOLDER_MIN) * 10n ** 18n;
 export const wholeTokens = (wei: bigint) => Number(wei / 10n ** 18n);
 
+/**
+ * Partner tier, the Paparazzi collab: a wallet holding PAPA_MIN $PAPA (0.1% of its 1B supply, 18 decimals) gets
+ * PAPA_EXTRA more free GPU renders a day in Studio. It stacks with the $LUMEO tier, which raises the AI limit instead.
+ */
+export const PAPA_TOKEN = "0x8adb88f79c991d572d82144ae6ca8516df2420fc";
+export const PAPA_MIN = 1_000_000;
+export const PAPA_EXTRA = 3;
+export const isPapaHolder = (wei: bigint) => wei >= BigInt(PAPA_MIN) * 10n ** 18n;
+
 /** True when a tool released at `releasedAt` (ISO) is open to this visitor: holders at once, everyone after EARLY_DAYS. */
 export const earlyOpen = (releasedAt: string, holder: boolean, now = Date.now()) =>
   now >= Date.parse(releasedAt) && (holder || now >= Date.parse(releasedAt) + EARLY_DAYS * 86_400_000);

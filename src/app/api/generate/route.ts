@@ -9,6 +9,8 @@ import { allow, clientIp } from "@/lib/rate";
 import { renderWithWorkersAi, workersAi } from "@/lib/workers-ai";
 import { fileBackground, teamOf, visitorLimits, visitorOf } from "@/server/compute/jobs";
 import { jobDeps } from "@/server/compute/store";
+import { withSession } from "@/server/account/http";
+import { partnerRenders } from "@/server/holders/access";
 
 /**
  * POST /api/generate {format, text, scene?, model?, seed?, fallback?}
@@ -76,6 +78,8 @@ export async function POST(req: NextRequest) {
   if (!team) {
     if (cfg.mode !== "live" || !free.perTeam) return json({ error: "Rendering on GPU nodes is open to the team only right now." }, 403);
     if (!allow(`generate:${ip}`, 6, 60_000)) return json({ error: "One at a time: try again in a minute." }, 429);
+    // A signed-in $PAPA holder (the Paparazzi collab) gets more free renders on the same daily count.
+    free.perTeam += await partnerRenders((await withSession(req).catch(() => null))?.session?.wallet);
   }
 
   const askedFallback = body.fallback === true;

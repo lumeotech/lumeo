@@ -251,6 +251,8 @@ export default function Studio() {
   const [access, setAccess] = useState("");
   /** Free GPU renders this visitor has left today, as the server last said; null before the first one. */
   const [rendersLeft, setRendersLeft] = useState<number | null>(null);
+  /** Extra free renders a day from the signed-in wallet's $PAPA (the Paparazzi collab); 0 when none. */
+  const [papa, setPapa] = useState(0);
   const [gpuOpen, setGpuOpen] = useState(false);
   /** The GPU scene picked by hand; null leaves it to the sentence. */
   const [scene, setScene] = useState<SceneId | SurfaceId | null>(null);
@@ -363,6 +365,7 @@ export default function Studio() {
     } catch { /* ignore */ }
     setReady(true);
     fetch("/api/compute/status").then((r) => r.json()).then((x) => setStatus({ mode: x.mode, renderer: x.renderer, models: Array.isArray(x.models) ? x.models : null, openPerDay: Number(x.openPerDay) || 0 })).catch(() => setStatus(null));
+    fetch("/api/partners").then((r) => r.json()).then((x) => setPapa(Number(x.papa) || 0)).catch(() => {});
     void aiReady().then(setAiOn);
     return () => { if (pollRef.current) clearTimeout(pollRef.current); };
   }, []);
@@ -1263,8 +1266,9 @@ export default function Studio() {
                       </div>
                       <Button className="h-11 w-full rounded-full lg:h-9" onClick={() => void renderScene()} disabled={busy || (!access.trim() && (!status?.openPerDay || rendersLeft === 0))}><LuCpu />Render this scene</Button>
                       <p className="text-xs leading-relaxed text-muted-foreground" role="status">
-                        {access.trim() ? "Using the team's access code." : !status?.openPerDay ? "Open to the team only right now." : rendersLeft === null ? `${status.openPerDay} free a day. No account, no wallet.` : rendersLeft > 0 ? `${rendersLeft} free ${rendersLeft === 1 ? "render" : "renders"} left today.` : "No free renders left today. They come back at 00:00 UTC."}
+                        {access.trim() ? "Using the team's access code." : !status?.openPerDay ? "Open to the team only right now." : rendersLeft === null ? (papa ? `${status.openPerDay + papa} free a day.` : `${status.openPerDay} free a day. No account, no wallet.`) : rendersLeft > 0 ? `${rendersLeft} free ${rendersLeft === 1 ? "render" : "renders"} left today.` : "No free renders left today. They come back at 00:00 UTC."}
                         {" "}Usually under a minute.
+                        {papa > 0 && !access.trim() && !!status?.openPerDay && <span className="mt-1.5 flex w-fit items-center rounded-full bg-orange-400/10 px-2 py-0.5 font-medium text-orange-200 ring-1 ring-orange-400/30">Paparazzi holder · +{papa} a day</span>}
                       </p>
                       <details className="text-xs text-muted-foreground">
                         <summary className="cursor-pointer py-1 hover:text-foreground">Team access code</summary>

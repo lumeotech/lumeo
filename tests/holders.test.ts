@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { earlyOpen, HOLDER_MIN, isHolder, type Poll } from "../src/lib/holders.ts";
-import { extraUse, testWallets, view, vote, type Deps, type Vote, type VoteStore } from "../src/server/holders/service.ts";
+import { earlyOpen, HOLDER_MIN, isHolder, PAPA_EXTRA, PAPA_MIN, type Poll } from "../src/lib/holders.ts";
+import { extraUse, papaExtra, testWallets, view, vote, type Deps, type Vote, type VoteStore } from "../src/server/holders/service.ts";
 
 const E18 = 10n ** 18n, MIN = BigInt(HOLDER_MIN) * E18;
 const A = `0x${"a".repeat(40)}`, B = `0x${"b".repeat(40)}`, C = `0x${"c".repeat(40)}`;
@@ -97,4 +97,34 @@ test("only a holder gets the extra AI use, and never when the chain can't be rea
   assert.equal(await extraUse(A, d.balances, take), false, "the extra runs out too");
   s.down = true; left = 1;
   assert.equal(await extraUse(A, d.balances, take), false);
+});
+
+test("Paparazzi partner tier: 1M $PAPA adds PAPA_EXTRA free renders a day, under it adds none, and it stacks with $LUMEO", async () => {
+  const P = BigInt(PAPA_MIN) * E18;
+  assert.equal(PAPA_MIN * 1000, 1_000_000_000, "0.1% of the 1B supply");
+  const papa: Record<string, bigint> = { [A]: P, [B]: P - 1n, [C]: P };
+  const lumeo: Record<string, bigint> = { [C]: MIN };
+  const read = (m: Record<string, bigint>) => async (w: string[]) => w.map((x) => m[x] ?? 0n);
+  assert.equal(await papaExtra(A, read(papa)), PAPA_EXTRA);
+  assert.equal(await papaExtra(B, read(papa)), 0);
+  assert.equal(await papaExtra(null, read(papa)), 0);
+  assert.equal(await papaExtra(A, async () => { throw new Error("rpc"); }), 0, "a chain that can't be read gives no extra");
+  assert.equal(await papaExtra(C, read(papa)), PAPA_EXTRA);
+  assert.equal(await extraUse(C, read(lumeo), () => true), true, "a wallet with both keeps the $LUMEO AI perk");
+
+  // The route adds the extra to the visitor's daily count: A files base + extra renders, B only the base.
+  const { visitorLimits, fileBackground, memoryJobStore } = await import("../src/server/compute/jobs.ts");
+  const { backgroundJob } = await import("../src/lib/background.ts");
+  const { formatById } = await import("../src/lib/formats.ts");
+  let n = 0;
+  const d = { store: memoryJobStore(), now: () => new Date("2027-01-01T12:00:00Z"), net: { submit: async () => ({ jobId: `0x${(++n).toString(16).padStart(64, "0")}`, status: "queued" }), job: async () => ({ status: "running", outputUrl: null, note: null }), output: async () => new Uint8Array() } };
+  const renders = async (wallet: string) => {
+    const free = visitorLimits({});
+    free.perTeam += await papaExtra(wallet, read(papa));
+    let filed = 0;
+    while ((await fileBackground(d, backgroundJob(["#000000", "#ffffff"], formatById("post-16x9")!, "sd15", n + 1000), `visitor:${wallet}`, free)).kind === "filed") filed++;
+    return filed;
+  };
+  assert.equal(await renders(A), visitorLimits({}).perTeam + PAPA_EXTRA);
+  assert.equal(await renders(B), visitorLimits({}).perTeam);
 });

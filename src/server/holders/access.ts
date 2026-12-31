@@ -4,21 +4,26 @@ import { HOLDER_AI_TIMES, isHolder } from "@/lib/holders";
 import { PIXEL_MIN } from "@/lib/pixels";
 import { allow, clientIp } from "@/lib/rate";
 import { withSession } from "@/server/account/http";
-import { extraUse, testWallets } from "./service";
-import { lumeoBalances } from "./store";
+import { extraUse, papaExtra, testWallets } from "./service";
+import { lumeoBalances, papaBalances } from "./store";
 
 const AI_WINDOW = 10 * 60_000;
-const read = new Map<string, { at: number; wei: bigint }>();
+type Read = Map<string, { at: number; wei: bigint }>;
 
-/** A balance, read from the chain at most once in ten minutes per wallet: only the extra AI use relies on it. */
-async function balances([wallet]: string[]): Promise<bigint[]> {
+/** A balance, read from the chain at most once in ten minutes per wallet: only the extra use relies on it. */
+const cached = (read: Read, from: (w: string[]) => Promise<bigint[]>) => async ([wallet]: string[]): Promise<bigint[]> => {
   const hit = read.get(wallet);
   if (hit && Date.now() - hit.at < AI_WINDOW) return [hit.wei];
-  const [wei] = await lumeoBalances([wallet]);
+  const [wei] = await from([wallet]);
   if (read.size > 1000) read.clear();
   read.set(wallet, { at: Date.now(), wei });
   return [wei];
-}
+};
+const balances = cached(new Map(), lumeoBalances);
+const papa = cached(new Map(), papaBalances);
+
+/** Extra free renders a day for the signed-in wallet's partner tier ($PAPA); 0 when there is none. */
+export const partnerRenders = (wallet: string | null | undefined) => papaExtra(wallet ?? null, papa);
 
 /** The AI limit: `max` calls in ten minutes per address, and for a signed-in holder HOLDER_AI_TIMES as many. */
 export async function allowAi(req: NextRequest, name: string, max: number): Promise<boolean> {

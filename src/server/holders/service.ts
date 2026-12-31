@@ -1,4 +1,4 @@
-import { isHolder, type HolderView, type Poll, wholeTokens } from "../../lib/holders.ts";
+import { isHolder, isPapaHolder, PAPA_EXTRA, type HolderView, type Poll, wholeTokens } from "../../lib/holders.ts";
 
 /**
  * Holder access and the poll, with chain and storage passed in so it runs in tests. One wallet, one vote, changeable
@@ -51,6 +51,12 @@ export async function view(wallet: string | null, d: Deps): Promise<HolderView> 
 export async function extraUse(wallet: string | null, balances: Deps["balances"], take: () => boolean): Promise<boolean> {
   if (!wallet) return false;
   try { return isHolder((await balances([wallet]))[0]) && take(); } catch { return false; }
+}
+
+/** Extra free renders a day for a $PAPA holder: PAPA_EXTRA, or 0 without a wallet, under the minimum or when the chain can't be read. */
+export async function papaExtra(wallet: string | null, balances: Deps["balances"]): Promise<number> {
+  if (!wallet) return 0;
+  try { return isPapaHolder((await balances([wallet]))[0]) ? PAPA_EXTRA : 0; } catch { return 0; }
 }
 
 export async function vote(wallet: string, choice: unknown, d: Deps): Promise<{ ok: true } | Fail> {

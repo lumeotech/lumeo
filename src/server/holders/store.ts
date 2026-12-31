@@ -1,5 +1,6 @@
 import "server-only";
 import { neon } from "@neondatabase/serverless";
+import { PAPA_TOKEN } from "@/lib/holders";
 import { SITE } from "@/lib/site";
 import { rpcBatch } from "@/server/chain-hub/rpc";
 import type { Vote, VoteStore } from "./service";
@@ -36,8 +37,13 @@ export function voteStore(): VoteStore | null {
 
 /** $LUMEO balances in wei, in the order asked. Throws when any of them can't be read: a missing answer is not a zero. */
 export async function lumeoBalances(wallets: string[]): Promise<bigint[]> {
-  const to = SITE.contractAddress;
-  if (!to) throw new Error("the $LUMEO address is not set");
+  if (!SITE.contractAddress) throw new Error("the $LUMEO address is not set");
+  return tokenBalances(SITE.contractAddress, wallets);
+}
+
+export const papaBalances = (wallets: string[]) => tokenBalances(PAPA_TOKEN, wallets);
+
+async function tokenBalances(to: string, wallets: string[]): Promise<bigint[]> {
   const calls = wallets.map((w) => ({ method: "eth_call", params: [{ to, data: `0x70a08231${w.slice(2).toLowerCase().padStart(64, "0")}` }, "latest"] }));
   const out: unknown[] = [];
   for (let i = 0; i < calls.length; i += 20) out.push(...(await rpcBatch(calls.slice(i, i + 20)))); // the free RPC takes 20 a batch
