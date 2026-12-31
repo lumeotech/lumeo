@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import { checkFrame } from "../src/lib/design/checks.ts";
 import { designFile, parseDesign } from "../src/lib/design/file.ts";
 import { flattenFrame } from "../src/lib/design/flatten.ts";
@@ -15,6 +15,8 @@ import {
 import type { Kit } from "../src/lib/kit.ts";
 
 const KITS = kitChoices(null).map((c) => c.kit), K = KITS[0], NOW = new Date(2026, 11, 19, 23, 30);
+// Copies to other sizes count the days from today, so today is NOW here: the sample countdown must not run out.
+mock.timers.enable({ apis: ["Date"], now: NOW });
 const PNG = "data:image/png;base64,iVBORw0KGgo=";
 const add = (id: VideoTemplateId, kit: Kit = K, sentence = "", d: Doc = emptyDoc(), v?: Values) => addVideoTemplate(d, kit, id, v ?? startValues(videoTemplate(id)!, kit, sentence, NOW), NOW, "abc123");
 const text = (d: Doc, id: string) => (d.nodes[id] as TextNode | undefined)?.text;
