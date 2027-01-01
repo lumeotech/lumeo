@@ -84,6 +84,13 @@ export function readStore(raw: string | null, legacy: string | null, defaults: {
   return { kits: [defaults.kit], activeId: defaults.kit.id, doc: defaults.doc };
 }
 
+/** An open Studio takes the kits an account just wrote. The sample kit is never in an account, so it stays, and the open post keeps its kit. */
+export function takeKits(open: Store, written: Store, sampleId: string): Store {
+  const sample = written.kits.some((k) => k.id === sampleId) || written.kits.length >= MAX_KITS ? undefined : open.kits.find((k) => k.id === sampleId);
+  const kits = sample ? [sample, ...written.kits] : written.kits;
+  return { kits, activeId: kits.some((k) => k.id === open.activeId) ? open.activeId : written.activeId, doc: open.doc };
+}
+
 /** The library with this ready-made kit active: the copy already there when it is unchanged, else a new one. Full library: unchanged. */
 export function openStarter(s: Store, k: Pick<StoredKit, "name" | "colors" | "logo" | "display" | "body">): Store {
   const have = s.kits.find((x) => x.name === k.name && x.logo.src === k.logo.src && x.display === k.display && x.body === k.body && !x.rules && !x.scene && x.useExtra && x.colors.join() === k.colors.join());

@@ -30,7 +30,7 @@ import { BG_LABEL, BG_STYLES, VARIANT_LABEL, type Layout } from "@/lib/layout";
 import { POST_TEMPLATES } from "@/lib/templates";
 import { templateLayout, type MyTemplate } from "@/lib/my-templates";
 import { AD_TEMPLATES } from "@/lib/ad-templates";
-import { kept, loadTemplates, LOCAL_CHANGE } from "./account/local";
+import { kept, KITS_FROM_ACCOUNT, loadTemplates, LOCAL_CHANGE } from "./account/local";
 import { dominantColors, logoInk, logoKit } from "@/lib/palette-extract";
 import { MAX_TEXT, parseAnnouncement, type Parsed } from "@/lib/parse";
 import { planPosts } from "@/lib/poster";
@@ -38,7 +38,7 @@ import { features } from "@/lib/ranker";
 import { proofLine, proofPath, proofUrl, shortTx, type ChainSource } from "@/lib/proof";
 import { makeReceipt, receiptJson, sha256Hex, type Receipt } from "@/lib/receipt";
 import { STARTER_KITS, type StarterKit } from "@/lib/starter-kits";
-import { decodeShare, encodeShare, kitFile, MAX_KITS, newId, openStarter, readStore, type Doc, type Store, type StoredKit } from "@/lib/studio-store";
+import { decodeShare, encodeShare, kitFile, MAX_KITS, newId, openStarter, readStore, takeKits, type Doc, type Store, type StoredKit } from "@/lib/studio-store";
 import { kitFromStored } from "@/lib/design/kits";
 import { kitHealth, libraryFile, mergeKits, parseKitImport, STORE_BUDGET, storeSize } from "@/lib/kit-library";
 import { KitSwitcher, type KitItem } from "./KitSwitcher";
@@ -56,6 +56,7 @@ import { layoutToBlob } from "./render";
 import { canMake3d, canMakeVideo, layoutToVideo, videoSize, type VideoDepth } from "./video";
 import MotionPreview from "./MotionPreview";
 import LogoIntro from "./studio/LogoIntro";
+import PapaPerk from "./studio/PapaPerk";
 import ScenePicker from "./studio/ScenePicker";
 import Motion3DPreview from "./Motion3DPreview";
 import ReceiptCard from "./ReceiptCard";
@@ -253,6 +254,9 @@ export default function Studio() {
   const [rendersLeft, setRendersLeft] = useState<number | null>(null);
   /** Extra free renders a day from the signed-in wallet's $PAPA (the Paparazzi collab); 0 when none. */
   const [papa, setPapa] = useState(0);
+  /** The signed-in wallet; null signed out, undefined until the server has said. */
+  const [wallet, setWallet] = useState<string | null>();
+  const loadPartners = () => fetch("/api/partners").then((r) => r.json()).then((x) => { setWallet(x.wallet ?? null); setPapa(Number(x.papa) || 0); return Number(x.papa) || 0; }).catch(() => 0);
   const [gpuOpen, setGpuOpen] = useState(false);
   /** The GPU scene picked by hand; null leaves it to the sentence. */
   const [scene, setScene] = useState<SceneId | SurfaceId | null>(null);
@@ -365,7 +369,7 @@ export default function Studio() {
     } catch { /* ignore */ }
     setReady(true);
     fetch("/api/compute/status").then((r) => r.json()).then((x) => setStatus({ mode: x.mode, renderer: x.renderer, models: Array.isArray(x.models) ? x.models : null, openPerDay: Number(x.openPerDay) || 0 })).catch(() => setStatus(null));
-    fetch("/api/partners").then((r) => r.json()).then((x) => setPapa(Number(x.papa) || 0)).catch(() => {});
+    void loadPartners();
     void aiReady().then(setAiOn);
     return () => { if (pollRef.current) clearTimeout(pollRef.current); };
   }, []);
@@ -380,8 +384,10 @@ export default function Studio() {
       const next = readStore(e.newValue, null, { kit: SAMPLE, doc: DEFAULT_DOC });
       setStore((s) => (JSON.stringify(s) === JSON.stringify(next) ? s : next));
     };
+    const onAccount = () => setStore((s) => takeKits(s, readStore(localStorage.getItem(STORE_KEY), null, { kit: SAMPLE, doc: DEFAULT_DOC }), SAMPLE.id));
     window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    window.addEventListener(KITS_FROM_ACCOUNT, onAccount);
+    return () => { window.removeEventListener("storage", onStorage); window.removeEventListener(KITS_FROM_ACCOUNT, onAccount); };
   }, []);
   useEffect(() => {
     if (!ready) return;
@@ -1253,7 +1259,7 @@ export default function Studio() {
                 {live && format.text && (
                   <Popover open={gpuOpen} onOpenChange={setGpuOpen}>
                     <PopoverTrigger disabled={busy} aria-label={busy ? "Rendering on a GPU node" : "GPU scene"} title="GPU scene" className={cn(STAGE_TOOL, busy ? "text-orange-200 disabled:opacity-100" : jobState?.imageUrl ? "text-emerald-300" : "text-muted-foreground hover:text-foreground")}>{busy ? <LuLoaderCircle className="size-3.5 animate-spin" aria-hidden /> : <LuCpu className="size-3.5" aria-hidden />}<span className={cn(!busy && "@max-2xl:hidden")}>{busy ? "Rendering…" : "GPU scene"}</span></PopoverTrigger>
-                    <PopoverContent align="end" className="st-touch w-80">
+                    <PopoverContent align="end" className="st-touch max-h-(--radix-popover-content-available-height) w-80 overflow-y-auto">
                       <p className="text-sm font-semibold">Render a scene on a GPU node</p>
                       <p className="text-xs leading-relaxed text-muted-foreground">Lumeo picks one that suits your sentence, or choose it here. The node makes it in black and white and Lumeo sets it in your kit&apos;s colors. Your logo, words and kit never go to the node.</p>
                       <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Scene">
@@ -1268,8 +1274,8 @@ export default function Studio() {
                       <p className="text-xs leading-relaxed text-muted-foreground" role="status">
                         {access.trim() ? "Using the team's access code." : !status?.openPerDay ? "Open to the team only right now." : rendersLeft === null ? (papa ? `${status.openPerDay + papa} free a day.` : `${status.openPerDay} free a day. No account, no wallet.`) : rendersLeft > 0 ? `${rendersLeft} free ${rendersLeft === 1 ? "render" : "renders"} left today.` : "No free renders left today. They come back at 00:00 UTC."}
                         {" "}Usually under a minute.
-                        {papa > 0 && !access.trim() && !!status?.openPerDay && <span className="mt-1.5 flex w-fit items-center rounded-full bg-orange-400/10 px-2 py-0.5 font-medium text-orange-200 ring-1 ring-orange-400/30">Paparazzi holder · +{papa} a day</span>}
                       </p>
+                      {wallet !== undefined && !access.trim() && !!status?.openPerDay && <PapaPerk wallet={wallet} extra={papa} onSignedIn={() => void loadPartners().then((more) => setRendersLeft((n) => (n === null ? n : n + more)))} />}
                       <details className="text-xs text-muted-foreground">
                         <summary className="cursor-pointer py-1 hover:text-foreground">Team access code</summary>
                         <Label htmlFor="access" className="sr-only">Team access code</Label>

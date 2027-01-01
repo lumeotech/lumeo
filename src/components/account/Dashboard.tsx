@@ -39,7 +39,7 @@ const readLocal = (): Local => ({ kits: ownKits(), templates: loadTemplates(), r
 const card = "rounded-2xl bg-card p-4";
 const link = "text-orange-300 underline underline-offset-4";
 
-export function SignIn({ onSignedIn, bare }: { onSignedIn: (wallet: string) => void; bare?: boolean }) {
+export function SignIn({ onSignedIn, bare, title = "Sign in to keep your kits and templates on every device" }: { onSignedIn: (wallet: string) => void; bare?: boolean; title?: string }) {
   const [wallets, setWallets] = useState<WalletOption[] | null>(null);
   const [busy, setBusy] = useState<{ id: string; name: string; step: SignInStep } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -62,7 +62,7 @@ export function SignIn({ onSignedIn, bare }: { onSignedIn: (wallet: string) => v
       <div className="flex items-start gap-3">
         <LuWallet aria-hidden="true" className="mt-1 size-5 shrink-0 text-orange-300" />
         <div className="space-y-1">
-          <p className="font-medium">Sign in to keep your kits and templates on every device</p>
+          <p className="font-medium">{title}</p>
           <p className="text-sm text-muted-foreground">Optional. Your wallet signs one message that proves you hold it. No transaction, no approval, no token permission, and Lumeo never asks for a key. The session lasts a day.</p>
         </div>
       </div>

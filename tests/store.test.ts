@@ -6,7 +6,7 @@ import { formatById } from "../src/lib/formats.ts";
 import { SAMPLE_KIT } from "../src/lib/kit.ts";
 import { planLayouts } from "../src/lib/layout.ts";
 import { parseAnnouncement } from "../src/lib/parse.ts";
-import { cleanKit, decodeShare, encodeShare, kitFile, MAX_KITS, openStarter, parseKitFile, readStore, validLogo, type Doc, type StoredKit } from "../src/lib/studio-store.ts";
+import { cleanKit, decodeShare, encodeShare, kitFile, MAX_KITS, openStarter, parseKitFile, readStore, takeKits, validLogo, type Doc, type Store, type StoredKit } from "../src/lib/studio-store.ts";
 
 const logo = { src: "/lumeo-icon.svg", aspect: 1, name: "lumeo-icon.svg" };
 const kit: StoredKit = { id: "kit_a", name: "Orbit", colors: ["#0E1B3D", "#3DDC97", "#F2F5FA", "#7B3FE4"], useExtra: false, logo, display: "display", body: "text" };
@@ -87,4 +87,19 @@ test("a ready-made kit opened from a link joins the library once, keeps the othe
   assert.equal(openStarter(edited, starter).kits.length, 3);
   const full = { ...start, kits: Array.from({ length: MAX_KITS }, (_, i) => ({ ...kit, id: `kit_${i}` })) };
   assert.equal(openStarter(full, starter), full);
+});
+
+test("an open Studio takes the account's kits, keeps its sample kit and its words, and stays on the kit it had open", () => {
+  const kit = (id: string): StoredKit => ({ id, name: id, colors: ["#111111", "#ffffff", "#ff0000"], useExtra: false, logo: { src: "/l.svg", aspect: 1, name: "l.svg" }, display: "display", body: "text" });
+  const doc = { text: "Typed just now", formatId: "square", style: "glow" } as Store["doc"];
+  const written: Store = { kits: [kit("a"), kit("b")], activeId: "b", doc: { ...doc, text: "older" } };
+  const fromSample = takeKits({ kits: [kit("sample")], activeId: "sample", doc }, written, "sample");
+  assert.deepEqual(fromSample.kits.map((k) => k.id), ["sample", "a", "b"]);
+  assert.equal(fromSample.activeId, "sample");
+  assert.equal(fromSample.doc.text, "Typed just now");
+  const fromOwn = takeKits({ kits: [kit("a")], activeId: "a", doc }, written, "sample");
+  assert.deepEqual([fromOwn.kits.map((k) => k.id), fromOwn.activeId], [["a", "b"], "a"]);
+  assert.equal(takeKits({ kits: [kit("gone")], activeId: "gone", doc }, written, "sample").activeId, "b");
+  const full = Array.from({ length: MAX_KITS }, (_, i) => kit(`k${i}`));
+  assert.equal(takeKits({ kits: [kit("sample")], activeId: "sample", doc }, { ...written, kits: full, activeId: "k0" }, "sample").kits.length, MAX_KITS);
 });

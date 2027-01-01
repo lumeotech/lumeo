@@ -15,6 +15,8 @@ export const RECENT_KEY = "lumeo.recent.v1";
 export const ACCOUNT_KEY = "lumeo.account.v1";
 const HUB_KEYS = "lumeo.hub.keys";
 export const LOCAL_CHANGE = "lumeo:local-change";
+/** The account's kits were just written to this browser; an open Studio takes them, or its next save would drop them. */
+export const KITS_FROM_ACCOUNT = "lumeo:kits-from-account";
 /** A template read in /audit on its way to /design for review (this tab only). */
 export const TEMPLATE_HANDOFF = "lumeo.template.handoff";
 
@@ -71,6 +73,7 @@ export function applyData(d: AccountData) {
     try { store = raw ? JSON.parse(raw) : store; } catch { /* replaced below */ }
     const activeId = d.kits.some((k) => k.id === store.activeId) ? store.activeId : d.kits[0].id;
     set(STUDIO_STORE_KEY, JSON.stringify({ ...store, kits: d.kits, activeId }));
+    window.dispatchEvent(new Event(KITS_FROM_ACCOUNT));
   }
   set(MY_TEMPLATES_KEY, templatesJson(d.templates));
   set(RECENT_KEY, JSON.stringify(d.recent));
